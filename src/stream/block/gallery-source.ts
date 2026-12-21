@@ -29,6 +29,12 @@ export class GallerySource extends AuthoredSource {
     return changed;
   }
   spawn(): [number, number, number, number] { return [exhibitX(0), .05, 15.2, Math.PI]; }
+  private person(b: ChunkBuilder, model: CatalogMesh, x: number, z: number, yaw: number): void {
+    for (const part of [model, this.ready.get(model.name + "/head"), this.ready.get(model.name + "/hair")]) {
+      if (part) b.put(part.id, MATERIAL.CLOTH, x, .01, z, 1, 1, 1, rgb(255, 255, 255), 0, yaw);
+    }
+  }
+
   load(cx: number, cz: number): WorldChunk {
     const b = new ChunkBuilder(cx, cz);
     if (cz !== 0) return b.finish();
@@ -42,14 +48,23 @@ export class GallerySource extends AuthoredSource {
       const exhibit = this.exhibits[i];
       if (!exhibit) continue;
       const x = exhibitX(i), dims = extent(exhibit), z = 26;
-      place(b, { name: exhibit.name, at: [x, .006, z], size: dims }, this.ready.get(exhibit.name), exhibit, true);
+      const loaded = this.ready.get(exhibit.name);
+      if (loaded && loaded.category === "character" && loaded.name.split("/").length === 2) this.person(b, loaded, x, z, 0);
+      else place(b, { name: exhibit.name, at: [x, .006, z], size: dims }, loaded, exhibit, true);
       const sign = new Frame(x, z - Math.min(2.2, dims[2] * .5 + .40), Math.PI);
       const label = exhibit.name.replace(/^.*\//, "").replace(/[^a-z0-9]+/gi, " ").toUpperCase();
       const labelW = Math.min(3.5, Math.max(.85, label.length * .094));
       b.fbox(sign, MATERIAL.PAINTED_METAL, 0, .107, 0, labelW, .19, .035, rgb(74, 70, 62));
       b.ftext(sign, label, 0, .108, .019, Math.min(.119, labelW / (label.length * .74)), rgb(221, 216, 193), 0, .010, MATERIAL.CONCRETE);
       b.spot(x, 6, z - 2, 16, 1, .79, .61, 73, .50);
-      actors.push({ at: [x - Math.min(12.9, dims[0] * .5 + .72), .01, z] as Point, yaw: .16, clip: "IDLE" as const, look: 0, seed: 1000 + i });
+      const scaleX = x - Math.min(12.9, dims[0] * .5 + .72);
+      const scaleModel = this.ready.get(exhibit.name === "character/kade" ? "character/mira" : "character/kade")
+        ?? this.ready.get("character/kade");
+      if (scaleModel) {
+        this.person(b, scaleModel, scaleX, z, .16);
+      } else {
+        actors.push({ at: [scaleX, .01, z] as Point, yaw: .16, clip: "IDLE" as const, look: 0, seed: 1000 + i });
+      }
     }
     return { ...b.finish(), actors: actorBuffer(actors) };
   }

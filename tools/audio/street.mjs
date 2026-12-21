@@ -49,6 +49,11 @@ for (const [name, id, start, length, channels, filter, overlap] of specs) {
         const releasing = Math.min(1, (frames - frame - 1) / (sampleRate * (name === "pass" ? .7 : .065)));
         samples[at + ch] *= Math.min(attacking, releasing);
       }
+      if (overlap) {
+        const edge = Math.min(frame, frames - frame - 1);
+        const taper = sampleRate * .009;
+        if (edge < taper) samples[at + ch] *= .5 - .5 * Math.cos(Math.PI * edge / taper);
+      }
       const value = samples[at + ch];
       peak = Math.max(peak, Math.abs(value));
       energy += value ** 2;

@@ -9,5 +9,6 @@ export function blockReviewPose(index: number) {
     x, y, z, yaw: Math.atan2(x - tx, z - tz),
     pitch: Math.atan2(ty - y, Math.hypot(x - tx, z - tz)), era: ERA.PRESENT,
     hour: shot.hour, rain: shot.rain, subject: shot.subject,
+    fov: shot.fovDegrees === undefined ? undefined : shot.fovDegrees * Math.PI / 180,
   };
 }

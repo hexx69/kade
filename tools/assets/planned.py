@@ -137,6 +137,8 @@ def model_rows(pair):
         centre=Vector(((lo.x+hi.x)/2,lo.y,(lo.z+hi.z)/2))
         pieces=[('main',centre,lo,hi)]
     assembled=[]
+    if slug=='covered_car':
+        pieces.extend(raw)
     if slug in ('fire_hydrant','metal_trash_can','exterior_aircon_unit') or slug.startswith('rollershutter_'):
         if slug=='fire_hydrant':
             clean_parts=[r for r in raw if 'aged' not in r[0].lower()]

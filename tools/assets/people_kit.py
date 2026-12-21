@@ -18,7 +18,7 @@ COLOURS=[
     [(242,218,194),(192,219,206),(223,208,223),(227,221,213),(199,212,199)],
     [(227,219,207),(193,218,230),(231,206,184),(205,219,203),(219,211,224)],
 ]
-SEAM=1.505
+SEAM=1.425
 
 
 def rgba(rgb):
@@ -115,8 +115,8 @@ def cut(obj,label,frame):
     if label=='head':
         rx,rz=(.053,.044) if frame.startswith('f-') else (.060,.049)
         for v in bm.verts:
-            if v.co.z < SEAM+.06:
-                blend=max(0,(SEAM+.06-v.co.z)/.06)**2
+            if v.co.z < SEAM+.035:
+                blend=max(0,(SEAM+.035-v.co.z)/.035)**2
                 angle=math.atan2(v.co.y,v.co.x)
                 v.co.x+=(rx*math.cos(angle)-v.co.x)*blend
                 v.co.y+=(rz*math.sin(angle)-v.co.y)*blend

@@ -35,12 +35,13 @@
     ],
     "aim": [
       31.0,
-      1.58,
+      1.41,
       15.22
     ],
     "hour": 17.5,
     "rain": 0,
-    "subject": true
+    "subject": true,
+    "fovDegrees": 32
   },
   {
     "at": [

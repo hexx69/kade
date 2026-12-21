@@ -20600,6 +20600,106 @@
     "status": "ready"
   },
   {
+    "name": "vehicle/covered-car/covered-car-wheel-01",
+    "category": "vehicle",
+    "min": [
+      -0.08056,
+      -0.29912,
+      -0.29912
+    ],
+    "max": [
+      0.08047,
+      0.29912,
+      0.29912
+    ],
+    "pivot": [
+      -0.7576,
+      0.3,
+      -1.2806
+    ],
+    "status": "planned"
+  },
+  {
+    "name": "vehicle/covered-car/covered-car-wheel-02",
+    "category": "vehicle",
+    "min": [
+      -0.08047,
+      -0.3,
+      -0.3
+    ],
+    "max": [
+      0.08056,
+      0.3,
+      0.3
+    ],
+    "pivot": [
+      0.6824,
+      0.3,
+      -1.2806
+    ],
+    "status": "planned"
+  },
+  {
+    "name": "vehicle/covered-car/covered-car-wheel-03",
+    "category": "vehicle",
+    "min": [
+      -0.08047,
+      -0.29997,
+      -0.29997
+    ],
+    "max": [
+      0.08056,
+      0.29997,
+      0.29997
+    ],
+    "pivot": [
+      0.6724,
+      0.3,
+      1.2994
+    ],
+    "status": "planned"
+  },
+  {
+    "name": "vehicle/covered-car/covered-car-wheel-04",
+    "category": "vehicle",
+    "min": [
+      -0.08056,
+      -0.3,
+      -0.3
+    ],
+    "max": [
+      0.08047,
+      0.3,
+      0.3
+    ],
+    "pivot": [
+      -0.7476,
+      0.3,
+      1.2994
+    ],
+    "status": "planned"
+  },
+  {
+    "name": "vehicle/covered-car/covered-car",
+    "category": "vehicle",
+    "min": [
+      -0.90468,
+      0.12576,
+      -2.17634
+    ],
+    "max": [
+      0.88428,
+      1.41111,
+      2.20392
+    ],
+    "pivot": [
+      -0.0376,
+      0.0,
+      -0.0376
+    ],
+    "status": "planned"
+  },
+  {
     "name": "animal/dog-german-shepard/main",
     "category": "animal",
     "min": [

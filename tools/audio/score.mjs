@@ -62,6 +62,15 @@ function bounce(notes, bpm, future) {
       }
     }
   }
+  // Give lossy encoders a short, smooth boundary at their padding frames.
+  const taper = Math.round(rate * .009);
+  for (let i = 0; i < taper; i++) {
+    const gain = .5 - .5 * Math.cos(Math.PI * i / taper);
+    samples[2 * i] *= gain;
+    samples[2 * i + 1] *= gain;
+    samples[samples.length - 2 - 2 * i] *= gain;
+    samples[samples.length - 1 - 2 * i] *= gain;
+  }
   return Buffer.from(samples.buffer);
 }
 

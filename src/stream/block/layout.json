@@ -1501,7 +1501,7 @@
         {"at":[25.55, 0, 42.28], "size":[18.89, 3.9, 0.24]}
       ],
       "signs": [
-        {"title":"SECOND SHIFT", "line":"COFFEE TILL WHENEVER", "at":[26.03, 3.82, 30.77], "size":[7.2, 0.92], "colors":[[56, 84, 78], [233, 205, 155]]},
+        {"title":"SECOND SHIFT", "lit":true, "line":"COFFEE TILL WHENEVER", "at":[26.03, 3.82, 30.77], "size":[7.2, 0.92], "colors":[[56, 84, 78], [233, 205, 155]]},
         {"title":"EGGS AGAIN", "line":"ASK ABOUT YESTERDAY", "at":[22.7, 2.63, 30.82], "size":[2.72, 0.4], "colors":[[124, 74, 51], [236, 217, 175]]},
         {"title":"SIGH COLA", "line":"FLAT SINCE 1998", "at":[32.7, 2.49, 30.76], "size":[1.25, 0.59], "colors":[[72, 81, 105], [227, 216, 172]]}
       ]

@@ -68,7 +68,7 @@ def compact_leaves(document,directory):
                 a,b,c=map(root,old[i:i+3])
                 origin=min(a,b,c)
                 parent[a]=parent[b]=parent[c]=origin
-            wanted=min(1,44_000/(len(old)//3))
+            wanted=min(1,64_000/(len(old)//3))
             cutoff=int(2**32*wanted)
             selected=array('I')
             remap={}
@@ -82,6 +82,15 @@ def compact_leaves(document,directory):
                     selected.append(remap.setdefault(j,len(remap)))
             require(0<len(selected)<len(old), 'source does not separate leaf islands')
             prim['indices']=add(selected.tobytes(),accessors[prim['indices']],len(selected),typ=5125)
+            p_raw,_,p_stride=read(prim['attributes']['POSITION'])
+            centres={}
+            positions={}
+            for j in remap:
+                pos=struct.unpack_from('<3f',p_raw,j*p_stride)
+                leaf=root(j)
+                positions[j]=(pos,leaf)
+                x,y,z,n=centres.get(leaf,(0.,0.,0.,0))
+                centres[leaf]=(x+pos[0],y+pos[1],z+pos[2],n+1)
             for label,idx in list(prim['attributes'].items()):
                 raw,width,step=read(idx)
                 coords=bytearray()
@@ -91,9 +100,16 @@ def compact_leaves(document,directory):
                     hi=[-math.inf]*3
                 for j in remap:
                     value=raw[j*step:j*step+width]
+                    if label=='POSITION':
+                        old_pos,leaf=positions[j]
+                        centre=centres[leaf]
+                        pivot=[component/centre[3] for component in centre[:3]]
+                        # Fewer leaf islands maintain canopy coverage by expanding
+                        # their source contours about their own local centres.
+                        p=tuple(c+3.5*(x-c) for c,x in zip(pivot,old_pos))
+                        value=struct.pack('<3f',*p)
                     coords.extend(value)
                     if label=='POSITION':
-                        p=struct.unpack('<3f',value)
                         for axis,x in enumerate(p):
                             lo[axis]=min(lo[axis],x)
                             hi[axis]=max(hi[axis],x)

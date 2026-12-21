@@ -38,7 +38,7 @@ YARD = {
     'modular_electric_cables':['cable-straight-long','cable-straight-medium','cable-turn-long',
                                'cable-bridge-1','cable-mount','cable-double-alt-long','cable-3way-junction'],
     'tree_small_02':['main'],
-    'covered_car':['main'],
+    'covered_car':['main','car-cover','wheel-01','wheel-02','wheel-03','wheel-04'],
     'security_camera_01':['main'],
     'modular_chainlink_fence':['modular-chainlink-fence-double','modular-chainlink-fence',
                                'modular-chainlink-fence-post','modular-chainlink-fence-door-gate'],
@@ -113,7 +113,7 @@ def gltf(slug):
     return model.parent,document,objects
 
 
-def surface_materials(directory,document,objects,pack,first,slug):
+def surface_materials(directory,document,objects,pack,first,slug,shared=None):
     materials={m.name:m for o in objects for m in o.data.materials if m}
     originals={m.get('name',f'Material {i}'):m for i,m in enumerate(document['materials'])}
     for name in materials:
@@ -121,9 +121,13 @@ def surface_materials(directory,document,objects,pack,first,slug):
     count=len(materials)
     cols=math.ceil(math.sqrt(count))
     rows=math.ceil(count/cols)
-    w,h=1024//cols,1024//rows
-    atlas_a=Image.new('RGBA',(1024,1024),(40,32,28,255))
-    atlas_b=Image.new('RGBA',(1024,1024),(128,128,170,0))
+    if shared:
+        sid,atlas_a,atlas_b,(origin_x,origin_y,atlas_w,atlas_h)=shared
+    else:
+        sid,origin_x,origin_y,atlas_w,atlas_h=first,0,0,1024,1024
+        atlas_a=Image.new('RGBA',(1024,1024),(40,32,28,255))
+        atlas_b=Image.new('RGBA',(1024,1024),(128,128,170,0))
+    w,h=atlas_w//cols,atlas_h//rows
     layout={}
     slots={}
     def image(info, default, mode='RGBA'):
@@ -145,7 +149,7 @@ def surface_materials(directory,document,objects,pack,first,slug):
             kind='glass'
         if any(s in slug for s in ('tree','plant')) and ('leaf' in name.lower() or 'leav' in name.lower()):
             kind='masked'
-        cx,cy=(i%cols)*w,(i//cols)*h
+        cx,cy=origin_x+(i%cols)*w,origin_y+(i//cols)*h
         factor=pbr.get('baseColorFactor',[1,1,1,1])
         a=image(pbr.get('baseColorTexture'),(255,255,255,255))
         a=a.point([round(j*f) for f in factor for j in range(256)])
@@ -163,10 +167,11 @@ def surface_materials(directory,document,objects,pack,first,slug):
         if key not in slots:
             mid=first+len(slots)
             slots[key]=mid
-            pack.material(mid,first,kind=kind,emissive=emission)
+            pack.material(mid,sid,kind=kind,emissive=emission)
         material['kpk_id']=slots[key]
         layout[name]=(cx+2,cy+2,w-4,h-4)
-    pack.surface(first,slug.replace('_',' '),1,atlas_a,atlas_b)
+    if not shared:
+        pack.surface(sid,slug.replace('_',' '),1,atlas_a,atlas_b)
     for obj in objects:
         active=obj.data.uv_layers.active
         if not active:
@@ -254,7 +259,7 @@ def build(out,sources):
             mesh_id=previous.get(name,next_mesh)
             if name not in previous:
                 next_mesh+=1
-            ratios=(.27,.115,.034) if slug=='tree_small_02' else (1,.53,.23)
+            ratios=(.31,.126,.041) if slug=='tree_small_02' else (1,.53,.23)
             convert(pack,name,mesh_id,[objs],origin=row['pivot'],ratios=ratios)
         packs.append(pack)
     publish(packs,out,'polyhaven-block',CONTRACT)

@@ -116,7 +116,7 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   statics = new StaticStore(d, b.instances, message => report(message, false));
   lights = new LightStore(d, b.lights);
   stats = new Float32Array(m.stats);
-  if(reviewLook) cloth=await optional("Loose cloth",()=>Cloth.create(c,progress));
+  cloth=await optional("Loose cloth",()=>Cloth.create(c,progress));
   packs=new Packs(c,cloth);
   if(reviewLook) packs.setLooks([reviewLook]);
   else void packs.loadLooks().then(()=>{history=false;}).catch(e=>report("Could not read character recipes: "+String(e),false));
@@ -316,7 +316,7 @@ function draw(now: number): void {
   lastWave = wave;
   f[O.voxelReset] = +rebuild;
   f[O.postEffects] = +reviewPost;
-  const bloom = reviewPost && daylight<.38 && valid;
+  const bloom = reviewPost && daylight<.38 && valid && c.scale>.56;
   f[O.bloomEnabled]=+bloom;
   f[O.screenEnabled]=+post.hasScreen;
   const q = c.device.queue;

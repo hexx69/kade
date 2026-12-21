@@ -181,6 +181,7 @@ fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
   let sd = lookv(0u, m);
   let md = sat(dot(dir, normalize(sd.xyz)));
   c += lookv(1u, m).rgb * (pow(md, 220.0) * 0.5 + pow(md, 14.0) * 0.03) * sd.w * 0.5;
+  if (F.daylight<.001) { return c; }
   let sun = normalize(sd.xyz);
   let daySky = atmosphere(dir,sun,clouds);
   var day = daySky;

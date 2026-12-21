@@ -35,7 +35,7 @@ export class BlockSource extends AuthoredSource {
         const [base, ink] = sign.colors;
         b.fbox(frame, MATERIAL.PAINTED_METAL, 0, y, 0, width, height, .045, rgb(...base));
         b.ftext(frame, sign.title, 0, y + (sign.line ? height * .13 : 0), .027,
-          Math.min(height * .6, width / (sign.title.length * .72)), rgb(...ink), 0, .024, MATERIAL.CONCRETE);
+          Math.min(height * .6, width / (sign.title.length * .72)), rgb(...ink), sign.lit ? 1.5 : 0, .024, sign.lit ? MATERIAL.NEON : MATERIAL.CONCRETE);
         if (sign.line) b.ftext(frame, sign.line, 0, y - height * .28, .028,
           Math.min(height * .20, width / (sign.line.length * .72)), rgb(...ink), 0, .012, MATERIAL.CONCRETE);
       }

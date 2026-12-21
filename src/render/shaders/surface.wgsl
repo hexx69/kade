@@ -68,14 +68,14 @@ fn ripples(p: vec2f, y: f32, fp: f32) -> vec2f {
   var g = vec2f(0.0);
   for (var j = -1; j <= 1; j++) {
     for (var i = -1; i <= 1; i++) {
-      if(abs(i)+abs(j)>1) { continue; }
+      if(abs(i)+abs(j)>1 || (F.effectStep>2.5 && (i!=0 || j!=0))) { continue; }
       let c = cell + vec2f(f32(i), f32(j));
       let h = hash32(c);
       if (h.z < 0.35) { continue; }
-      let center = (c + h.xy) / 3.2;
+      let center=(c+mix(h.xy,vec2f(.29)+h.xy*.42,select(0.0,1.0,F.effectStep>2.5)))/3.2;
       let life = fract(F.time * (0.7 + 0.5 * h.z) + h.z * 9.0 + h.x * 3.0);
       let d = distance(p, center);
-      let R = life * 0.2;
+      let R=life*select(.20,.094,F.effectStep>2.5);
       let ring = (d - R) / 0.014;
       let amp = (1.0 - life) * (1.0 - life);
       let e = exp(-ring * ring);

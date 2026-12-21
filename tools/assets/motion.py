@@ -10,7 +10,7 @@ import bpy
 from mathutils import Matrix, Quaternion, Vector
 
 from convert import BONE, CONTRACT, registered
-from motion_sources import FIRST, local
+from motion_sources import EXTRA, FIRST, local
 from pack import require
 from rest import FOOT, HIP
 
@@ -192,8 +192,8 @@ def load(data):
     return result
 
 
-def build(path):
-    clips=[clip(*source) for source in FIRST]
+def build(path, extra=False):
+    clips=[clip(*source) for source in FIRST+EXTRA if extra or source in FIRST]
     data=data_file(clips)
     load(data)
     path=Path(path)
@@ -205,4 +205,4 @@ def build(path):
 
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:]
-    build(args[0] if args else 'work/anim.kan')
+    build(args[0] if args else 'work/anim.kan','extra' in args[1:])

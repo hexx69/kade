@@ -31,6 +31,7 @@ const galleryPanel = find("gallery"), galleryStatus = find("gallery-status"), ga
 const subtitle = find("bark"), opening = find("opening"), walkIn = find<HTMLButtonElement>("walk-in"), hint = find("hint"), notice = find("notice");
 type Arrival = "loading" | "door" | "opening" | "live";
 let arrival: Arrival = "loading", openingStart = 0, lastCamera = 0, noticeTimer = 0, loadAside = 0;
+let renderPaused: boolean | undefined;
 const openingPose: Extract<ToSim, {type: "reviewShot"}> = { type: "reviewShot", x: 0, y: 0, z: 0, yaw: 0, pitch: 0, era: ERA.PRESENT };
 const loadingLines = [
   "Nobody mentions the invoice.",
@@ -86,6 +87,11 @@ function syncControls(): void {
 
 function syncPause(): void {
   sendSim({ type: "pause", paused: paused || reviewing || arrival !== "live" || document.hidden });
+  const nextRenderPause = paused || document.hidden;
+  if (nextRenderPause !== renderPaused) {
+    renderPaused = nextRenderPause;
+    sendRender({ type: "pause", paused: nextRenderPause });
+  }
   audio.setPlaying(ready && !paused && !document.hidden && !failed);
   if (!active()) {
     controls.clear();
@@ -209,7 +215,7 @@ async function shot(index: number): Promise<NonNullable<ReturnType<typeof snapsh
   return aimReview(reviewPose(index, seed, spawn));
 }
 
-async function aimReview(pose: ReturnType<typeof reviewPose>): Promise<NonNullable<ReturnType<typeof snapshot>>> {
+async function aimReview(pose: Omit<Extract<ToSim, {type: "reviewShot"}>, "type">): Promise<NonNullable<ReturnType<typeof snapshot>>> {
   reviewing = true;
   document.body.classList.add("reviewing");
   syncPause();
@@ -232,7 +238,7 @@ async function aimReview(pose: ReturnType<typeof reviewPose>): Promise<NonNullab
 
 function markState() {
   return {
-    date: new Date().toISOString(), seed, year: era === ERA.PRESENT ? 2026 : 2226,
+    date: new Date().toISOString(), scene: mode, seed, year: era === ERA.PRESENT ? 2026 : 2226,
     snapshot: snapshot(), settings: { ...tune, quality, crowd: crowd.valueAsNumber }, stats: stats(),
   };
 }
@@ -359,8 +365,11 @@ async function selectExhibit(index: number): Promise<void> {
   const depth = Math.min(20, exhibit.max[2] - exhibit.min[2]);
   const frameWidth = width + 1.25;
   const horizontal = Math.tan(25 * Math.PI / 180) * innerWidth / innerHeight;
-  const z = 26 - (depth * .5 + Math.max(3.2, frameWidth * .56 / horizontal, height * 1.22));
-  const y = Math.max(1.45, height * .48), target = Math.max(.45, height * .48);
+  const portrait = innerWidth <= 500;
+  const distance = depth * .5 + Math.max(3.2, frameWidth * .56 / horizontal, height * 1.22);
+  const z = 26 - distance * (portrait ? 1.32 : 1);
+  const y = Math.max(1.45, height * .48);
+  const target = Math.max(.45, height * (portrait ? .38 : .48));
   try {
     await aimReview({ x: x - .54, y, z, yaw: Math.PI, pitch: Math.atan2(target - y, 26 - z), era: ERA.PRESENT });
   } catch (cause) { if (!failed) galleryStatus.textContent = String(cause); }

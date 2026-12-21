@@ -27,7 +27,7 @@ Input: glTF/GLB, and FBX through Blender. Runs on the server, originals stay the
 It needs from the engine: mesh ids from `MESH_ASSET_BASE`, textured materials, skinned meshes. All are contract version 2.
 
 ## Register
-Source maps are registered individually. All Poly Haven material pages link to its CC0 licence.
+Source files are licensed per item. Poly Haven asset pages link to the CC0 license.
 
 | File | Source URL or project source | Author | Licence | Verified |
 | --- | --- | --- | --- | --- |
@@ -42,7 +42,6 @@ Source maps are registered individually. All Poly Haven material pages link to i
 | public/audio/shot.{webm,m4a} | https://freesound.org/people/snapssound/sounds/536630/ | snapssound | CC0 | 2026-12-22 |
 | public/audio/score-*, title.*, ending.* | In-house score and instrument synthesis | KADE | Original | 2026-12-22 |
 | public/audio/voice-*.bin | In-house dialogue, offline [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) using [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx) | KADE dialogue, hexgrad model, thewh1teagle ONNX tooling | Original dialogue, Apache-2.0 model, MIT tooling | 2026-12-22 |
-| tools/assets/build.py | In-house converter sample generator | KADE | Original | 2026-12-22 |
 | sources/polyhaven/asphalt_02/asphalt_02_diff_1k.jpg | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | 2026-12-22 |
 | sources/polyhaven/asphalt_02/asphalt_02_nor_gl_1k.jpg | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | 2026-12-22 |
 | sources/polyhaven/asphalt_02/asphalt_02_arm_1k.jpg | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | 2026-12-22 |
@@ -76,11 +75,6 @@ Source maps are registered individually. All Poly Haven material pages link to i
 | sources/polyhaven/box_profile_metal_sheet/box_profile_metal_sheet_diff_1k.jpg | https://polyhaven.com/a/box_profile_metal_sheet | Amal Kumar | CC0 | 2026-12-22 |
 | sources/polyhaven/box_profile_metal_sheet/box_profile_metal_sheet_nor_gl_1k.jpg | https://polyhaven.com/a/box_profile_metal_sheet | Amal Kumar | CC0 | 2026-12-22 |
 | sources/polyhaven/box_profile_metal_sheet/box_profile_metal_sheet_arm_1k.jpg | https://polyhaven.com/a/box_profile_metal_sheet | Amal Kumar | CC0 | 2026-12-22 |
-| tools/assets/props.py | In-house 2026 street props generator | KADE | Original | 2026-12-22 |
-| tools/assets/characters.py | In-house garment, hair and rig generator | KADE | Original | 2026-12-22 |
-| sources/makehuman/base.obj | https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj | Data Collection AB, Joel Palmius and Jonas Hauquier | CC0 | 2026-12-22 |
-| tools/assets/cars.py | In-house 2026 automotive generator | KADE | Original | 2026-12-22 |
-
 | sources/rocketbox/Male_Adult_04/Export/Male_Adult_04.fbx | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_04 | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/Female_Adult_07/Export/Female_Adult_07.fbx | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_07 | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/Male_Adult_04/Textures/m006_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_color.tga | Microsoft | MIT | 2026-12-22 |
@@ -139,24 +133,6 @@ Source maps are registered individually. All Poly Haven material pages link to i
 | sources/polyhaven/potted_plant_02/potted_plant_02_1k.gltf | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
 | sources/polyhaven/weed_plant_02/weed_plant_02_1k.gltf | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
 | sources/polyhaven/covered_car/covered_car_1k.gltf | https://polyhaven.com/a/covered_car | MP | CC0 | 2026-12-22 |
-
-### Approval-block placement
-
-The stable placement inventory is `public/packs/planned.json`. Its minimum and maximum are
-relative to each placement origin. The pivot records that origin in the rotated source scene,
-in metres, with +Y up and the street-facing side at -Z. Place a piece using its local bounds and
-the indicated join faces. The layout-scene pivot is useful for reconstructing groups of loose source parts.
-
-- Standard apartment and factory bays have 3 m horizontal and 3 m vertical joins. For example,
-  `wall-window-centered-large-01` and the corresponding `window-centered-large-01` share a bay
-  datum. Place the frame at the wall piece's local origin to populate the aperture.
-- Use the listed join edges on straight modules. Match the left edge to the prior right edge,
-  align the local wall planes, and stack matching top and bottom edges. Cornice, corner, and
-  separate window and door inserts retain their own offsets and do not set storey height.
-- Fire-escape platforms, railing, stairs, and ladder retain their authored relative pivots.
-  For an assembled object use the `main` entry or the indicated variant, such as
-  `prop/metal-trash-can/main@dirty`.
-
 | sources/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_2k.gltf | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
 | sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_arm_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
 | sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_diff_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
@@ -233,7 +209,6 @@ the indicated join faces. The layout-scene pivot is useful for reconstructing gr
 | sources/rocketbox/motion/static/f_gestic_listen_relaxed_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_gestic_listen_relaxed_01.max.fbx | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/motion/xyz/m_cell_phone_talk_02.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xyz/m_cell_phone_talk_02.max.fbx | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/motion/static/m_sit_chair_idle_neutral_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_sit_chair_idle_neutral_01.max.fbx | Microsoft | MIT | 2026-12-22 |
-
 | sources/polyhaven/sofa_02/textures/sofa_02_diff_1k.jpg | https://polyhaven.com/a/sofa_02 | Kirill Sannikov | CC0 | 2026-12-22 |
 | sources/polyhaven/sofa_02/textures/sofa_02_arm_1k.jpg | https://polyhaven.com/a/sofa_02 | Kirill Sannikov | CC0 | 2026-12-22 |
 | sources/polyhaven/sofa_02/textures/sofa_02_nor_gl_1k.jpg | https://polyhaven.com/a/sofa_02 | Kirill Sannikov | CC0 | 2026-12-22 |
@@ -281,7 +256,6 @@ the indicated join faces. The layout-scene pivot is useful for reconstructing gr
 | sources/polyhaven/modular_chainlink_fence/textures/modular_chainlink_fence_wire_diff_1k.jpg | https://polyhaven.com/a/modular_chainlink_fence | James Ray Cock, Amal Kumar | CC0 | 2026-12-22 |
 | sources/polyhaven/modular_chainlink_fence/textures/modular_chainlink_fence_posts_arm_1k.jpg | https://polyhaven.com/a/modular_chainlink_fence | James Ray Cock, Amal Kumar | CC0 | 2026-12-22 |
 | sources/polyhaven/modular_chainlink_fence/textures/modular_chainlink_fence_posts_diff_1k.jpg | https://polyhaven.com/a/modular_chainlink_fence | James Ray Cock, Amal Kumar | CC0 | 2026-12-22 |
-
 | sources/rocketbox/Female_Adult_04/Export/Female_Adult_04.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_04/Export/Female_Adult_04.fbx | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/Female_Adult_04/Textures/f004_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_04/Textures/f004_body_color.tga | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/Female_Adult_04/Textures/f004_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_04/Textures/f004_body_normal.tga | Microsoft | MIT | 2026-12-22 |
@@ -354,3 +328,83 @@ the indicated join faces. The layout-scene pivot is useful for reconstructing gr
 | sources/rocketbox/Dog_GermanShepard_01/Textures/shepherd_dog_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animals/Dog_GermanShepard_01/Textures/shepherd_dog_color.tga | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/Dog_GermanShepard_01/Textures/shepherd_dog_bump.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animals/Dog_GermanShepard_01/Textures/shepherd_dog_bump.tga | Microsoft | MIT | 2026-12-22 |
 | sources/rocketbox/Dog_GermanShepard_01/Textures/shepherd_dog_specular.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animals/Dog_GermanShepard_01/Textures/shepherd_dog_specular.tga | Microsoft | MIT | 2026-12-22 |
+
+| sources/polyhaven/cracked_concrete/cracked_concrete_diff_1k.jpg | https://polyhaven.com/a/cracked_concrete | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/cracked_concrete/cracked_concrete_nor_gl_1k.jpg | https://polyhaven.com/a/cracked_concrete | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/cracked_concrete/cracked_concrete_arm_1k.jpg | https://polyhaven.com/a/cracked_concrete | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/leaf_scattered_gravel/leaf_scattered_gravel_diff_1k.jpg | https://polyhaven.com/a/leaf_scattered_gravel | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/leaf_scattered_gravel/leaf_scattered_gravel_nor_gl_1k.jpg | https://polyhaven.com/a/leaf_scattered_gravel | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/leaf_scattered_gravel/leaf_scattered_gravel_arm_1k.jpg | https://polyhaven.com/a/leaf_scattered_gravel | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/ambientcg/Leaking001/Leaking001_1K-JPG_Color.jpg | https://ambientcg.com/view?id=Leaking001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/Leaking001/Leaking001_1K-JPG_Displacement.jpg | https://ambientcg.com/view?id=Leaking001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/Leaking001/Leaking001_1K-JPG_NormalDX.jpg | https://ambientcg.com/view?id=Leaking001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/Leaking001/Leaking001_1K-JPG_NormalGL.jpg | https://ambientcg.com/view?id=Leaking001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/Leaking001/Leaking001_1K-JPG_Opacity.jpg | https://ambientcg.com/view?id=Leaking001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/Leaking001/Leaking001_1K-JPG_Roughness.jpg | https://ambientcg.com/view?id=Leaking001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/Leaking001/Leaking001.png | https://ambientcg.com/view?id=Leaking001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/SurfaceImperfections001/SurfaceImperfections001_1K-JPG_Color.jpg | https://ambientcg.com/view?id=SurfaceImperfections001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/SurfaceImperfections001/SurfaceImperfections001_1K-JPG_NormalDX.jpg | https://ambientcg.com/view?id=SurfaceImperfections001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/SurfaceImperfections001/SurfaceImperfections001_1K-JPG_NormalGL.jpg | https://ambientcg.com/view?id=SurfaceImperfections001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/SurfaceImperfections001/SurfaceImperfections001_1K-JPG_Opacity.jpg | https://ambientcg.com/view?id=SurfaceImperfections001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/ambientcg/SurfaceImperfections001/SurfaceImperfections001.png | https://ambientcg.com/view?id=SurfaceImperfections001 | Lennart Demes | CC0 | 2026-12-22 |
+| sources/polyhaven/boombox/textures/boombox_nor_gl_1k.jpg | https://polyhaven.com/a/boombox | Thomas Paul Mouilleron | CC0 | 2026-12-22 |
+| sources/polyhaven/boombox/textures/boombox_speakers_arm_1k.jpg | https://polyhaven.com/a/boombox | Thomas Paul Mouilleron | CC0 | 2026-12-22 |
+| sources/polyhaven/boombox/textures/boombox_diff_1k.jpg | https://polyhaven.com/a/boombox | Thomas Paul Mouilleron | CC0 | 2026-12-22 |
+| sources/polyhaven/boombox/boombox.bin | https://polyhaven.com/a/boombox | Thomas Paul Mouilleron | CC0 | 2026-12-22 |
+| sources/polyhaven/boombox/textures/boombox_speakers_diff_1k.jpg | https://polyhaven.com/a/boombox | Thomas Paul Mouilleron | CC0 | 2026-12-22 |
+| sources/polyhaven/boombox/textures/boombox_arm_1k.jpg | https://polyhaven.com/a/boombox | Thomas Paul Mouilleron | CC0 | 2026-12-22 |
+| sources/polyhaven/old_tyre/textures/old_tyre_diff_1k.jpg | https://polyhaven.com/a/old_tyre | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/old_tyre/textures/old_tyre_arm_1k.jpg | https://polyhaven.com/a/old_tyre | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/old_tyre/old_tyre.bin | https://polyhaven.com/a/old_tyre | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/old_tyre/textures/old_tyre_nor_gl_1k.jpg | https://polyhaven.com/a/old_tyre | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/water_manhole_cover/textures/water_manhole_cover_arm_1k.jpg | https://polyhaven.com/a/water_manhole_cover | Raunox | CC0 | 2026-12-22 |
+| sources/polyhaven/water_manhole_cover/textures/water_manhole_cover_nor_gl_1k.jpg | https://polyhaven.com/a/water_manhole_cover | Raunox | CC0 | 2026-12-22 |
+| sources/polyhaven/water_manhole_cover/textures/water_manhole_cover_diff_1k.jpg | https://polyhaven.com/a/water_manhole_cover | Raunox | CC0 | 2026-12-22 |
+| sources/polyhaven/water_manhole_cover/water_manhole_cover.bin | https://polyhaven.com/a/water_manhole_cover | Raunox | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier/textures/concrete_road_barrier_nor_gl_1k.jpg | https://polyhaven.com/a/concrete_road_barrier | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier/textures/concrete_road_barrier_arm_1k.jpg | https://polyhaven.com/a/concrete_road_barrier | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier/textures/concrete_road_barrier_diff_1k.jpg | https://polyhaven.com/a/concrete_road_barrier | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier/concrete_road_barrier.bin | https://polyhaven.com/a/concrete_road_barrier | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier_02/concrete_road_barrier_02.bin | https://polyhaven.com/a/concrete_road_barrier_02 | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier_02/textures/concrete_road_barrier_02_arm_1k.jpg | https://polyhaven.com/a/concrete_road_barrier_02 | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier_02/textures/concrete_road_barrier_02_nor_gl_1k.jpg | https://polyhaven.com/a/concrete_road_barrier_02 | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier_02/textures/concrete_road_barrier_02_diff_1k.jpg | https://polyhaven.com/a/concrete_road_barrier_02 | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_metal_gutter/textures/modular_metal_gutter_arm_1k.jpg | https://polyhaven.com/a/modular_metal_gutter | Maxim Domnin | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_metal_gutter/textures/modular_metal_gutter_diff_1k.jpg | https://polyhaven.com/a/modular_metal_gutter | Maxim Domnin | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_metal_gutter/textures/modular_metal_gutter_nor_gl_1k.jpg | https://polyhaven.com/a/modular_metal_gutter | Maxim Domnin | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_metal_gutter/modular_metal_gutter.bin | https://polyhaven.com/a/modular_metal_gutter | Maxim Domnin | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/textures/modular_pipes_metal_nor_gl_1k.jpg | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/textures/modular_pipes_metal_diff_1k.jpg | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/textures/modular_pipes_metal_arm_1k.jpg | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/textures/modular_pipes_pvc_nor_gl_1k.jpg | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/textures/modular_pipes_pvc_diff_1k.jpg | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/textures/modular_pipes_pvc_arm_1k.jpg | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/modular_pipes.bin | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/textures/potted_plant_02_leaves_diff_1k.jpg | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/potted_plant_02.bin | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/textures/potted_plant_02_pot_rough_1k.jpg | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/textures/potted_plant_02_leaves_rough_1k.jpg | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/textures/potted_plant_02_pot_diff_1k.jpg | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/textures/potted_plant_02_leaves_nor_gl_1k.jpg | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/textures/potted_plant_02_pot_nor_gl_1k.jpg | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/weed_plant_02/textures/weed_plant_02_nor_gl_1k.jpg | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/weed_plant_02/textures/weed_plant_02_diff_1k.jpg | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/weed_plant_02/textures/weed_plant_02_arm_1k.jpg | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/weed_plant_02/weed_plant_02.bin | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+
+### Approval-block placement
+
+The stable placement inventory is `public/packs/planned.json`. Its minimum and maximum are
+relative to each placement origin. The pivot records that origin in the rotated source scene,
+in metres, with +Y up and the street-facing side at -Z. Place a piece using its local bounds and
+the indicated join faces. The layout-scene pivot is useful for reconstructing groups of loose source parts.
+
+- Standard apartment and factory bays have 3 m horizontal and 3 m vertical joins. For example,
+  `wall-window-centered-large-01` and the corresponding `window-centered-large-01` share a bay
+  datum. Place the frame at the wall piece's local origin to populate the aperture.
+- Use the listed join edges on straight modules. Match the left edge to the prior right edge,
+  align the local wall planes, and stack matching top and bottom edges. Cornice, corner, and
+  separate window and door inserts retain their own offsets and do not set storey height.
+- Fire-escape platforms, railing, stairs, and ladder retain their authored relative pivots.
+  For an assembled object use the `main` entry or the indicated variant, such as
+  `prop/metal-trash-can/main@dirty`.

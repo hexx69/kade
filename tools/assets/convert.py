@@ -15,7 +15,6 @@ from mathutils.bvhtree import BVHTree
 HOME = Path(__file__).resolve().parent
 sys.path.insert(0, str(HOME))
 from pack import Pack, VERT, SKIN, WORD, publish, require
-from PIL import Image, ImageDraw
 
 CONTRACT = json.loads(Path(os.environ['KADE_CONTRACT']).read_text())
 REGISTER = Path(os.environ['KADE_REGISTER']).read_text().split('## Register', 1)[1]
@@ -103,48 +102,6 @@ def weights(mesh, index, names):
         quantized[j] += 1
     indices = [j for j, _ in strongest]
     return SKIN.pack(*(indices + [0] * (4-len(indices))), *(quantized + [0] * (4-len(quantized))))
-
-
-class Palette:
-    def __init__(self, pack, first, label):
-        self.pack, self.first = pack, first
-        self.a = Image.new('RGBA', (1024, 1024), (74, 74, 74, 255))
-        self.b = Image.new('RGBA', (1024, 1024), (128, 128, 170, 0))
-        self.count = 0
-        self.label = label
-
-    def add(self, name, rgb, rough=.5, metal=0, kind='opaque', emit=0, holes=False):
-        cell = self.count
-        require(cell < 64, 'palette contains more than 64 materials')
-        self.count += 1
-        x, y = (cell % 8) * 128, (cell // 8) * 128
-        a, b = ImageDraw.Draw(self.a), ImageDraw.Draw(self.b)
-        for j in range(128):
-            for i in range(128):
-                grain = (i*163 + j*179 + (i*j)*11) % 19 / 19
-                stain = math.sin(i*.13 + math.sin(j*.1)) * math.sin(j*.081)
-                dist = math.hypot((i - 64)/11, (j - 64)/13)
-                opacity = 0 if holes and dist < 1 else 255
-                bump = max(0, 1 - abs(dist - 1.18) * 3.5) if holes else 0
-                color = tuple(max(0, min(255, round(c * (0.95 + grain*.07 + stain*.025)))) for c in rgb)
-                a.point((x+i, y+j), fill=(*color, opacity))
-                b.point((x+i, y+j), fill=(byte(.5 + (grain-.5)*.05 + bump*(i-64)*.019),
-                                           byte(.5 + (grain-.5)*.035 + bump*(j-64)*.019),
-                                           byte(rough + (grain-.5)*.12 + stain*.025), byte(metal)))
-        material = bpy.data.materials.new(name)
-        mid = self.first + cell
-        material['kpk_id'] = mid
-        material['tile'] = (x, y)
-        material['holes'] = holes
-        color = tuple(c/255/12.92 if c < 10.32 else ((c/255+.055)/1.055)**2.4 for c in rgb)
-        material.diffuse_color = (*color, 1)
-        material.roughness = rough
-        material.metallic = metal
-        self.pack.material(mid, self.first, kind=kind, emissive=emit)
-        return material
-
-    def finish(self):
-        self.pack.surface(self.first, self.label, 1, self.a, self.b)
 
 
 def local_uv(mesh):

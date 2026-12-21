@@ -23,3 +23,10 @@ Facade pieces x brick/paint/dirt sets; shop = front + sign + awning + interior s
 
 ## The test
 Put 20 generated people (cars, shops) in the gallery side by side. Point at the twins. Fix the kit.
+
+## Two classes of people
+- **Heroes** (Kade, Mara, June and the other main characters; anyone the camera comes near in a scene): the best models we can license, 40-80k triangles, 4K skin,
+  real hair cards in many layers, separate eyes, teeth and lashes, finger bones, face shapes. Bought or licensed, then adapted by us. Candidates: Reallusion
+  ActorCore / Character Creator (standard licence covers games in any engine, no handing out of raw files) and MetaHuman (use in other engines
+  is allowed; needs a strong Windows PC to author). The purchase is the user's decision.
+- **Crowd:** the Rocketbox kit, never closer than about 3 m in a composed picture.

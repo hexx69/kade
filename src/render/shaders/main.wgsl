@@ -227,14 +227,17 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
     default: {}
   }
   let fog = lookv(4u,em);
-  let haze = mix(fog.rgb*.4,atmosphere(normalize(si.wp-F.camPos),Lk,false),F.daylight);
   let density = mix(fog.w,.0024,F.daylight) * F.fogAmount * exp(-max(0.0,in.wpos.y)*lookv(7u,em).z);
   let hazeDepth=mix(viewZ,max(0.0,viewZ-150.0),F.daylight);
   if (F.froxelFog>.5) {
     let slice=sat(log(max(viewZ,F.near)/F.near)/log(F.fogDim.w/F.near));
     let volume=textureSampleLevel(fogVolume,smpLinear,vec3f(uv,max(0.0,slice-.5/F.fogDim.z)),0.0);
     col=col*volume.a+volume.rgb;
-  } else { col = mix(col,haze,1.0-exp(-density*hazeDepth)); }
+  } else {
+    var haze=fog.rgb*.4;
+    if(F.daylight>.004 && hazeDepth>0.0) { haze=mix(haze,atmosphere(normalize(si.wp-F.camPos),Lk,false),F.daylight); }
+    col=mix(col,haze,1.0-exp(-density*hazeDepth));
+  }
   return vec4f(min(col,vec3f(6e4)),select(1.0,S.alpha,in.decal!=0u));
 }
 

@@ -8,17 +8,18 @@ export class Voxels {
   readonly grid: GPUBuffer;
   readonly probes: GPUBuffer[];
   private readonly c: Ctx;
-  private readonly build: GPUComputePipeline;
-  private readonly shelter: GPUComputePipeline;
-  private readonly shelterGroup: GPUBindGroup;
-  private readonly trace: GPUComputePipeline;
-  private readonly gridBG: GPUBindGroup;
-  private readonly traceBG: GPUBindGroup[];
+  private readonly build?: GPUComputePipeline;
+  private readonly shelter?: GPUComputePipeline;
+  private readonly shelterGroup?: GPUBindGroup;
+  private readonly trace?: GPUComputePipeline;
+  private readonly gridBG?: GPUBindGroup;
+  private readonly traceBG: GPUBindGroup[]=[];
   private readonly buildPass = { label: "voxelize" };
   private readonly tracePass = { label: "trace irradiance" };
 
-  private constructor(c: Ctx, buffer: GPUBuffer, probes: GPUBuffer[], builder: GPUComputePipeline, tracer: GPUComputePipeline, shelter: GPUComputePipeline) {
+  private constructor(c: Ctx, buffer: GPUBuffer, probes: GPUBuffer[], builder?: GPUComputePipeline, tracer?: GPUComputePipeline, shelter?: GPUComputePipeline) {
     this.c = c; this.grid = buffer; this.probes = probes; this.build = builder; this.trace = tracer;
+    if(!builder || !tracer || !shelter) return;
     const resource = { buffer };
     this.shelter=shelter;
     this.shelterGroup=c.device.createBindGroup({layout:shelter.getBindGroupLayout(1),entries:[
@@ -37,6 +38,7 @@ export class Voxels {
     const buildLayout = makeBgl(d,"voxelize",[[0,STAGE.C,"sw"]]);
     const traceLayout = makeBgl(d,"trace irradiance",[[0,STAGE.C,"sr"],[1,STAGE.C,"sr"],[2,STAGE.C,"sw"]]);
     const shelterLayout=makeBgl(d,"rain shelter",[[0,STAGE.C,"sr"],[1,STAGE.C,"sw"]]);
+    try {
     const [bm,tm,sm] = await Promise.all([module(c,"voxelize",grid,build), module(c,"irradiance",grid,trace),module(c,"roof exposure",grid,shelterSource)]);
     const [bp,tp,sp] = await Promise.all([
       computePipeline(c,"voxelize",bm,"voxelize",[c.bgl.frame,buildLayout]),
@@ -45,9 +47,14 @@ export class Voxels {
     ]);
     progress("Voxel irradiance");
     return new Voxels(c,buffer,probes,bp,tp,sp);
+    } catch(e) {
+      c.report("Voxel irradiance disabled: "+String(e),false);
+      return new Voxels(c,buffer,probes);
+    }
   }
 
   encode(enc: GPUCommandEncoder, count: number, reset: boolean): void {
+    if(!this.build || !this.trace || !this.shelter) return;
     const c = this.c;
     if (reset) {
       enc.clearBuffer(this.grid);
@@ -56,13 +63,13 @@ export class Voxels {
       const pass = enc.beginComputePass(this.buildPass);
       pass.setPipeline(this.build);
       pass.setBindGroup(0,c.frameBG);
-      pass.setBindGroup(1,this.gridBG);
+      pass.setBindGroup(1,this.gridBG!);
       pass.dispatchWorkgroups(Math.max(1, Math.ceil(count/64)));
       pass.end();
       const roof=enc.beginComputePass();
       roof.setPipeline(this.shelter);
       roof.setBindGroup(0,c.frameBG);
-      roof.setBindGroup(1,this.shelterGroup);
+      roof.setBindGroup(1,this.shelterGroup!);
       roof.dispatchWorkgroups(8,8,2);
       roof.end();
     }

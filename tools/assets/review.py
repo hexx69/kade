@@ -388,7 +388,7 @@ def lineup(focus=None):
             street((0,1.47,0),(.46,1.49,-1.44),53,path,night=False,width=width,height=height,samples=14)
         x,y=i%columns*width,i//columns*(height+26)
         sheet.paste(Image.open(REVIEW/path),(x,y))
-        draw.text((x+8,y+height+6),f'{recipe["look"]:02d}  '+label,fill=(237,224,207))
+        draw.text((x+8,y+height+6),f'{recipe["look"]:02d}  '+label.replace('•','/'),fill=(237,224,207))
     file='kade-assets-characters.png' if focus is None else f'kade-look-{focus}.png'
     sheet.save(REVIEW/file)
 

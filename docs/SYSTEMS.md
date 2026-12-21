@@ -84,14 +84,14 @@ Shoulder camera, car camera, cinematic idle camera; focus and blur only when aim
 eye; photo mode (B). Grade per scene from light, never a heavy filter.
 
 ## 12. Screens and states (A, all of them)
-**No boxes, no default controls, no system wording.** The interface belongs to the street: sign painting, receipts, stickers, a cheap
-printed till font, all drawn by us. Real picture behind every screen.
+**No boxes, no default controls, no system wording.** Quiet, precise, cinematic type over the living game picture; street objects (a receipt, a
+bill) only as rare accents. Real picture behind every screen.
 | State | What it is |
 |---|---|
-| First paint (under 0.5 s) | Dark wall texture and the painted title, already beautiful, tiny download |
-| Loading | A full-screen still of the block (rendered by our engine, shipped as a small image) with a very slow push-in; the title being painted stroke by stroke **is** the progress; one dry line from Kade at a time |
+| First paint (under 0.5 s) | Black and one line of narration (OPENING.md) |
+| Loading | Full-screen film stills of our game with real depth drift; a hairline of progress (OPENING.md) |
 | Long load, slow connection | Honest and in voice: how much is left |
-| Ready | The picture turns into the live scene with no cut; "Click to walk in" |
+| Ready | The last still becomes the live camera with no change-over; any key or click anywhere |
 | Title and slow camera move | 12 s, letterbox, skippable |
 | First control | Three hints that appear when needed and disappear once used |
 | Playing | Clean screen; hud fades unless something changes |

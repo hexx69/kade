@@ -29,7 +29,7 @@ interface Place {
   decals?: Piece[];
   actors?: Actor[];
   lights?: Light[];
-  signs?: { title: string; line?: string; at: Point; size: [number, number]; colors: [Point, Point]; yaw?: number }[];
+  signs?: { title: string; line?: string; at: Point; size: [number, number]; colors: [Point, Point]; yaw?: number; lit?: boolean }[];
   cables?: { at: Point; to: Point; sag: number }[];
   colliders?: { at: Point; size: Point }[];
 }
@@ -38,7 +38,7 @@ export interface BlockLayout {
   spawn: [number, number, number, number];
   places: Place[];
   walk: { points: Point[]; edges: [number, number][] };
-  shots: { at: Point; aim: Point; hour: number; rain: number; subject?: boolean }[];
+  shots: { at: Point; aim: Point; hour: number; rain: number; subject?: boolean; fovDegrees?: number }[];
 }
 
 export interface PlannedMesh extends Omit<CatalogMesh, "id"> {
@@ -106,7 +106,8 @@ export function readLayout(source: unknown): BlockLayout {
     }
   }
   for (const shot of layout.shots) {
-    if (!tuple(shot.at, 3) || !tuple(shot.aim, 3) || !(shot.hour >= 0 && shot.hour <= 24) || !(shot.rain >= 0 && shot.rain <= 1)) {
+    if (!tuple(shot.at, 3) || !tuple(shot.aim, 3) || !(shot.hour >= 0 && shot.hour <= 24) || !(shot.rain >= 0 && shot.rain <= 1)
+        || shot.fovDegrees !== undefined && !(shot.fovDegrees >= 20 && shot.fovDegrees <= 95)) {
       throw new Error("Invalid shot pose");
     }
   }

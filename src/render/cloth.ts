@@ -75,7 +75,7 @@ export class Cloth {
   }
 
   choose(root: number, dest: number, mesh: number, distance: number): void {
-    if(distance>16 || !this.shapes.has(mesh)) return;
+    if(distance>25 || !this.shapes.has(mesh)) return;
     let slot=-1, furthest=0;
     for(let i=0;i<CLOTH_PEOPLE;i++) {
       if(this.roots[i]===root) { slot=i; break; }
