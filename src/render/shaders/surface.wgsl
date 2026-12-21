@@ -7,7 +7,7 @@ struct SIn {
 }
 struct Surf {
   albedo: vec3f, rough: f32, metal: f32, f0: f32,
-  emis: vec3f, n: vec3f, fiberAxis: vec3f, fiber: f32, ao: f32, alpha: f32, clear: f32, sss: f32, wet: f32, puddle: f32,
+  emis: vec3f, n: vec3f, fiberAxis: vec3f, fiber: f32, edge: f32, skin: f32, ao: f32, alpha: f32, clear: f32, sss: f32, wet: f32, puddle: f32,
 }
 struct Pf { uv: vec2f, T: vec3f, B: vec3f, up: bool }
 
@@ -497,7 +497,7 @@ fn evalSurface(i: SIn) -> Surf {
   var s: Surf;
   s.albedo = M.b.rgb * tint.rgb;
   s.rough = M.a.x; s.metal = M.a.y; s.f0 = 0.04;
-  s.emis = vec3f(0.0); s.n = i.n; s.ao = 1.0; s.alpha = 1.0; s.clear = 0.0; s.sss = 0.0; s.wet = 0.0; s.puddle = 0.0; s.fiberAxis=vec3f(0,1,0); s.fiber=0.0;
+  s.emis = vec3f(0.0); s.n = i.n; s.ao = 1.0; s.alpha = 1.0; s.clear = 0.0; s.sss = 0.0; s.wet = 0.0; s.puddle = 0.0; s.fiberAxis=vec3f(0,1,0); s.fiber=0.0; s.edge=0.0; s.skin=0.0;
   let pf = planar(i.ns, i.wp);
   var bump = 0.0;   // 0 none, 1 asphalt, 2 pavement, 3 brick, 4 concrete
   var bumpK = 0.0;

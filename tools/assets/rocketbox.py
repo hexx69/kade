@@ -18,7 +18,7 @@ CROWD = [
     ('Female_Adult_04','f004','ada'), ('Female_Adult_08','f008','bea'),
     ('Female_Adult_09','f009','cleo'), ('Female_Adult_11','f011','dara'), ('Female_Adult_14','f017','edy'),
     ('Male_Adult_02','m003','finn'), ('Male_Adult_03','m004','gus'), ('Male_Adult_05','m009','hugo'),
-    ('Male_Adult_10','m024','ivo'), ('Male_Adult_12','m007','jon'),
+    ('Male_Adult_10','m024','ivo'), ('Male_Adult_12','m007','jon'), ('Female_Adult_13','f019','eve'),
 ]
 SOURCE = Path('sources/rocketbox')
 DOWN = Vector((0,-1,0))
@@ -200,7 +200,7 @@ def tile(directory,prefix,label,shape,is_hero):
 
 
 
-def extra_strands(obj, atlas_a, atlas_b, seed):
+def extra_strands(obj, atlas_a, atlas_b, seed, box=(904,791,116,174)):
     """Short tapered wisps anchored to source hair-card vertices."""
     hair=next((m for m in obj.data.materials if m.name.endswith('_opacity')),None)
     if hair is None:
@@ -215,8 +215,10 @@ def extra_strands(obj, atlas_a, atlas_b, seed):
         points=[(x,172),(x+4,139),(x+8,98),(end+4,45),(end,9+rng.randint(0,27))]
         draw.line(points,fill=(46+i%7,32+i%6,25+i%4,opa),width=1+i%2)
     ink=ink.filter(ImageFilter.GaussianBlur(.33))
-    atlas_a.paste(ink,(904,791))
-    atlas_b.paste(Image.new('RGBA',ink.size,(128,128,135,0)),(904,791))
+    sx,sy,sw,sh=box
+    ink=ink.resize((sw,sh),Image.Resampling.LANCZOS)
+    atlas_a.paste(ink,(sx,sy))
+    atlas_b.paste(Image.new('RGBA',ink.size,(128,128,153,0)),(sx,sy))
     indices={idx for poly in obj.data.polygons if obj.data.materials[poly.material_index]==hair
              for idx in poly.vertices}
     candidates=[]
@@ -231,7 +233,7 @@ def extra_strands(obj, atlas_a, atlas_b, seed):
     points,faces,coords=[],[],[]
     selected=[]
     for p in candidates:
-        if len(selected)>=28:
+        if len(selected)>=(28 if sw>100 else 19):
             break
         if any((p-q).length<.017 for q in selected):
             continue
@@ -249,7 +251,7 @@ def extra_strands(obj, atlas_a, atlas_b, seed):
             centre=root+(tip*size)*t+Vector((0,0,-.0045))*t*t
             for side in (-1,1):
                 points.append(centre+tangent*side*width*(1-.55*t))
-                coords.append(((905 if side<0 else 1018)/1024,(963-171*t)/1024))
+                coords.append(((sx+1 if side<0 else sx+sw-2)/1024,(sy+sh-2-(sh-4)*t)/1024))
         faces.extend((k+j*2,k+j*2+1,k+j*2+3,k+j*2+2) for j in range(3))
     data=bpy.data.meshes.new('Additional silhouette wisps')
     data.from_pydata(points,[],faces)

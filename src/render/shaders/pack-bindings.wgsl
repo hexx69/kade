@@ -7,6 +7,14 @@ struct PackedMaterial { flags: u32, layer: f32, side: f32, metres: f32, world: f
 
 @group(3) @binding(5) var<storage, read> shelter: array<f32>;
 
+fn hairCoverage(alpha: f32, pos: vec2f, footprint: f32) -> bool {
+  if(F.portrait>.5) { return alpha >= .43; }
+  // The texture contains coverage, not an opaque surface with a translucent tint.
+  // A stable screen-space sequence integrates the partially covered edge in TAA.
+  let threshold=mix(.22,.80,ign(pos,F.frame));
+  return alpha >= threshold - min(footprint*.65,.045);
+}
+
 fn cutout(material: u32, uv: vec2f, footprint: f32) -> f32 {
   if (material >= MATERIAL_SLOTS) { return 1.0; }
   let m = packMaterials[material];

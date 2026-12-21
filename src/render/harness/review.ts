@@ -1,6 +1,7 @@
 import { BONE, ERA, FLAG, H, I, LOOK_SHIFT, INSTANCE_WORDS, L, LIGHT_WORDS, MATERIAL as M, MESH, S, SNAP_BYTES, SNAP_CONTROL, SNAP_CONTROL_WORDS, SNAP_HEADER_WORDS, SNAP_SLOTS, SNAP_WORDS, STATS_WORDS, TICK_HZ, type FromRender, type Quality, type ToRender, type Tune } from "../../shared/contract.ts";
 
 import { CLOTH_LOOK, costumePack } from "./cloth-fixture.ts";
+import { restParts } from "./portrait-pose.ts";
 import { HERO_MATERIAL, HERO_MESH, heroPack } from "./hero-pack.ts";
 
 const canvas = document.querySelector("canvas")!;
@@ -10,7 +11,8 @@ const snap = new SharedArrayBuffer(SNAP_BYTES);
 const stats = new SharedArrayBuffer(STATS_WORDS * 4);
 const sf = new Float32Array(snap), su = new Uint32Array(snap), ctrl = new Int32Array(snap, 0, SNAP_CONTROL_WORDS);
 const readings = new Float32Array(stats);
-const worker = params.has("post")
+const portrait=params.get("portrait");
+const worker = portrait ? new Worker(new URL("./portrait-worker.ts",import.meta.url),{type:"module"}) : params.has("post")
   ? new Worker(new URL("../worker.ts", import.meta.url), { type: "module" })
   : new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 const errors: string[] = [];
@@ -21,11 +23,12 @@ const stress = params.has("stress");
 const cloth= params.has("cloth");
 const sampleRate = Number(params.get("hz")) || TICK_HZ;
 let teleport=false;
+let heldPortrait=-1;
 let blend = shot === 6 ? 1 : 0;
 let era: number = blend ? ERA.FUTURE : ERA.PRESENT;
 let moving = params.has("move");
 let frame = 0;
-const count = cloth ? BONE.COUNT*6 : stress ? 1000 : shot === 4 ? 0 : 7;
+const count = portrait ? BONE.COUNT : cloth ? BONE.COUNT*6 : stress ? 1000 : shot === 4 ? 0 : 7;
 const stat = new ArrayBuffer(50_000 * INSTANCE_WORDS * 4);
 const statF = new Float32Array(stat), statU = new Uint32Array(stat);
 const lights = new ArrayBuffer(300 * LIGHT_WORDS * 4);
@@ -71,7 +74,10 @@ function car(x: number, z: number): void {
   }
 }
 box(0,-.27,-27,110,.5,115,M.ASPHALT,0x999898,MESH.BOX);
-if (shot === 2) {
+if(portrait) {
+  // A neutral stage keeps background and accent lighting identical between subjects.
+  light(1.8,2.6,-.6,4.5,1,1,1,1.6);
+} else if (shot === 2) {
   box(-2.74,3.8,-6,.5,7.7,28,M.BRICK,0x857977,MESH.BOX);
   box(2.74,3.8,-6,.5,7.7,28,M.BRICK,0xc0b0a0,MESH.BOX);
   box(0,3.8,-19,8,7.7,.5,M.CONCRETE,0x77726d,MESH.BOX);
@@ -126,17 +132,28 @@ function tick(): void {
   const slot = frame % SNAP_SLOTS;
   const h = SNAP_CONTROL_WORDS + slot * SNAP_WORDS;
   const t = frame / sampleRate;
-  const sx = shot === 2 ? .15 : shot === 4 ? 3.4 : .48;
-  const sy = shot === 4 ? 1.55 : 1.65;
-  const sz = shot === 2 ? 2.0 : shot === 4 ? -.4 : 2;
+  const sx = portrait ? Number(params.get("x")??0) : shot === 2 ? .15 : shot === 4 ? 3.4 : .48;
+  const sy = portrait ? Number(params.get("y")??1.58) : shot === 4 ? 1.55 : 1.65;
+  const sz = portrait ? 1.5 : shot === 2 ? 2.0 : shot === 4 ? -.4 : 2;
   sf[h+H.CAM_POS] = sx + (teleport?4:0) + (moving ? Math.sin(t*.9)*.8 : 0); sf[h+H.CAM_POS+1]=sy; sf[h+H.CAM_POS+2]=sz;
-  sf[h+H.CAM_YAW] = shot === 4 ? .65 : shot === 2 ? -.015 : .105; sf[h+H.CAM_PITCH] = shot === 4 ? -.15 : -.065;
-  sf[h+H.CAM_FOV] = 50 * Math.PI / 180;
+  sf[h+H.CAM_YAW] = portrait ? 0 : shot === 4 ? .65 : shot === 2 ? -.015 : .105; sf[h+H.CAM_PITCH] = portrait ? Number(params.get("pitch")??0) : shot === 4 ? -.15 : -.065;
+  sf[h+H.CAM_FOV]=Number(params.get("fov")??(portrait?37:50))*Math.PI/180;
   sf[h+H.PLAYER_POS] = sx; sf[h+H.PLAYER_POS+2] = sz-2.6;
   su[h+H.TICK] = frame; su[h+H.COUNT] = count; sf[h+H.TIME] = t; su[h+H.ERA] = era; sf[h+H.ERA_BLEND] = blend;
   const px = shot === 2 ? 1.44 : -.43, pz = shot === 2 ? -6.0 : -2.1;
   for (let i=0; i<count; i++) {
     const o = h+SNAP_HEADER_WORDS+i*INSTANCE_WORDS;
+    if(portrait) {
+      const rest=restParts[i];
+      const poseTime=heldPortrait>=0?heldPortrait:moving?t:0;
+      const turn=Math.PI+Number(params.get("yaw")??0)+Math.sin(poseTime*1.8)*.65;
+      const x=Math.cos(turn)*rest[0]+Math.sin(turn)*rest[2];
+      const z=Math.cos(turn)*rest[2]-Math.sin(turn)*rest[0];
+      const fall=poseTime>0?Math.sin(poseTime*4.2+(i%2)*Math.PI)*.045:0;
+      record(sf,su,o,x,rest[1]+fall,z,rest[3],rest[4],rest[5],i===BONE.HEAD?M.SKIN:M.CLOTH,0xbd9a85,MESH.BEVEL_BOX,ERA.PRESENT,0,turn,i+1);
+      su[o+I.FLAGS]|=FLAG.PERSON|(i===BONE.PELVIS?(portrait==="mira"?2:1)<<LOOK_SHIFT:0);
+      continue;
+    }
     if(cloth){
       const person=Math.floor(i/BONE.COUNT),part=i%BONE.COUNT;
       const swing=Math.sin(t*4.3+person*.62);
@@ -184,7 +201,7 @@ const quality = (params.get("quality") ?? "high") as Quality;
 post({type:"init",canvas:surface,width:Math.round(innerWidth*devicePixelRatio),height:Math.round(innerHeight*devicePixelRatio),snapshot:snap,stats,quality}, [surface]);
 const instances = stat.slice(0,ns*INSTANCE_WORDS*4), lamps = lights.slice(0,nl*LIGHT_WORDS*4);
 post({type:"chunk",cx:0,cz:0,instances,lights:lamps},[instances,lamps]);
-if (params.has("packs")) {
+if (portrait || params.has("packs")) {
   void fetch("/packs/index.json").then(r=>r.json() as Promise<import("../../shared/assets.ts").PackManifest>).then(async manifest => {
     for (const entry of manifest.packs) {
       const array = await fetch(entry.url).then(r=>r.arrayBuffer());
@@ -197,7 +214,8 @@ if(hero) {
   const pack=heroPack();
   post({type:"assets",pack},[pack]);
 }
-post({type:"tune", tune:{hour:Number(params.get("hour") ?? 22),fog:Number(params.get("fog") ?? 0),rain:Number(params.get("rain") ?? 1),bounce:params.has("noBounce") ? 0 : 1, exposure:Number(params.get("exposure") ?? 1)}});
+post({type:"tune", tune:{hour:Number(params.get("hour") ?? (portrait?12:22)),fog:Number(params.get("fog") ?? 0),rain:Number(params.get("rain") ?? (portrait?0:1)),bounce:params.has("noBounce") || portrait ? 0 : 1, exposure:Number(params.get("exposure") ?? 1)}});
+if(portrait && params.has("still")) post({type:"pause",paused:true});
 tick();
 setInterval(tick,1000/sampleRate);
 addEventListener("resize",resize);
@@ -205,6 +223,8 @@ Object.assign(window, {
   reviewStats: () => ({error: errors, assets: loadedAssets, ...Object.fromEntries(Object.entries(S).map(([k,v]) => [k,readings[v]]))}),
   reviewTune: (value:Partial<Tune>) => post({type:"tune",tune:value}),
   reviewEra: (target:number, amount:number) => { era = target; blend = amount; },
+  reviewPause: (value:boolean) => post({type:"pause",paused:value}),
+  reviewHoldPose: () => { heldPortrait=frame/sampleRate; moving=false; },
   reviewJump: (value:boolean) => { teleport=value; },
   reviewMove: (value:boolean) => { moving = value; },
 });

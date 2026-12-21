@@ -25,18 +25,20 @@
     <p id="gallery-status" role="status">Loading catalogue</p>
   </aside>
   <section id="loading" aria-label="Arriving">
-    <div class="arrival-wall" aria-hidden="true"></div>
-    <div class="arrival-type">
-      <svg data-painted-title data-loading-title role="img"></svg>
-      <p id="loading-status" role="status">Nobody mentions the invoice.</p>
-      <button id="walk-in" type="button" hidden>Click to walk in</button>
-      <div id="progress" role="progressbar" aria-label="Painted title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+    <div id="arrival-stills" aria-hidden="true">
+      <div class="arrival-still" data-still="alley"><div class="still-back"></div><div class="still-near"></div></div>
+      <div class="arrival-still" data-still="car"><div class="still-back"></div><div class="still-near"></div></div>
+      <div class="arrival-still" data-still="corner"><div class="still-back"></div><div class="still-near"></div></div>
     </div>
+    <div id="progress" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
   </section>
-  <div id="opening" hidden>
-    <svg data-painted-title role="img"></svg>
-    <button id="skip-opening" type="button">Skip <kbd>Esc</kbd></button>
-  </div>
+  <p id="opening-subtitle" role="status" aria-live="polite">They say your life flashes before your eyes.</p>
+  <div id="opening" hidden><h1 id="opening-title"></h1></div>
+  <nav id="arrival-menu" aria-label="Main menu" hidden>
+    <button id="walk-in" type="button">Continue</button>
+    <button id="menu-sandbox" type="button">Sandbox</button>
+    <button id="menu-settings" type="button">Settings</button>
+  </nav>
   <section id="fatal" hidden>
     <div>
       <h2 id="fatal-title">Street closed</h2>

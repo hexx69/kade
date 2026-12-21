@@ -61,12 +61,15 @@ let stats: Float32Array;
 let scaler: ScaleController;
 let ready = false;
 let running = false;
+let paused=false;
+let visualTime=0;
 let dead = false;
 let reviewPost = true;
 let profileReview = false;
 let reviewLook: PackLook|undefined;
-export function configureReview(postEffects: boolean, profile: boolean, look?: PackLook): void {
-  reviewPost=postEffects; profileReview=profile; reviewLook=look;
+let portrait=false;
+export function configureReview(postEffects: boolean, profile: boolean, look?: PackLook, nativePortrait=false): void {
+  reviewPost=postEffects;profileReview=profile;reviewLook=look;portrait=nativePortrait;
 }
 let history = false;
 let last = 0;
@@ -88,7 +91,7 @@ async function optional<T>(label: string, build: ()=>Promise<T>): Promise<T|unde
 
 async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   let done = 0;
-  function progress(label: string): void { send({ type: "progress", done: ++done, total: 24, label }); }
+  function progress(label: string): void { send({ type: "progress", done: ++done, total: 26, label }); }
   canvas = m.canvas;
   canvas.width = Math.max(1, m.width);
   canvas.height = Math.max(1, m.height);
@@ -99,11 +102,12 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   const layouts = createLayouts(d, b, samplers);
   const q = QUALITY[m.quality];
   scaler = new ScaleController(q.minScale, q.maxScale, q.startScale, 12.25);
+  if(portrait) scaler.fixed=1;
   c = {
     gpu, device: d, header: headerFor(), quality: m.quality, q, outW: canvas.width, outH: canvas.height,
     rw: 1, rh: 1, scale: scaler.scale, b, meshes, samplers, bgl: layouts, frameBG: layouts.frameBG,
     t: new Targets(d, canvas.width, canvas.height, q), ts: new Timing(d, gpu.timestamps),
-    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * DRAW_BUCKETS), drawCount: MESH.COUNT, decals: new Uint8Array(DRAW_BUCKETS), report,
+    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * DRAW_BUCKETS), drawCount: MESH.COUNT, decals: new Uint8Array(DRAW_BUCKETS), cards: new Uint8Array(DRAW_BUCKETS), report,
   };
   initDraws(c);
   const mats = new Float32Array(MATERIAL_SLOTS * 8);
@@ -150,6 +154,7 @@ function handle(m: ToRender): void {
         lights.dirty = true; resizePending = true;
       }
       break;
+    case "pause": paused=m.paused; break;
     case "tune": Object.assign(tune, m.tune); history = false; break;
     case "chunk": statics.add(m.cx, m.cz, m.instances); lights.add(m.cx, m.cz, m.lights); chunksChanged = true; break;
     case "dropChunk": statics.drop(m.cx, m.cz); lights.drop(m.cx, m.cz); chunksChanged = true; break;
@@ -215,7 +220,7 @@ function draw(now: number): void {
   const fov = Math.max(.25, Math.min(2.5, cam.fov || 1));
   const near = .12;
   const j = c.frameNo & 7;
-  const jx = 2 * haltonX[j] / c.rw, jy = 2 * haltonY[j] / c.rh;
+  const jx=portrait?0:2*haltonX[j]/c.rw, jy=portrait?0:2*haltonY[j]/c.rh;
   forwardOf(forward, cam.yaw, cam.pitch);
   viewFromYawPitch(view, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
   f.set(view, O.view);
@@ -237,7 +242,10 @@ function draw(now: number): void {
     if (c.frameNo%4!==0) mask&=~4;
     if (stable && c.frameNo%3===1) mask&=~1;
   }
-  weather.update(tune,Math.min(.1,dt/1000),now/1000);
+  const effectDt=paused?0:Math.min(.1,dt/1000);
+  visualTime+=effectDt;
+  weather.update(tune,effectDt,visualTime);
+  f[O.portrait]=+portrait;
   const hour=weather.hour;
   f[O.weather]=weather.wetness; f[O.weather+1]=weather.puddles;
   f[O.weather+2]=weather.gutter; f[O.weather+3]=weather.cloud;
@@ -255,7 +263,7 @@ function draw(now: number): void {
   const lyMix = LOOK_PRESENT[1]*(1-sunlit)+sunY*sunlit;
   const lzMix = LOOK_PRESENT[2]*(1-sunlit)+lz*sunlit;
   const ll = Math.hypot(lxMix,lyMix,lzMix);
-  const nx = lxMix/ll, ny = lyMix/ll, nz = lzMix/ll;
+  const nx=portrait?-.47:lxMix/ll, ny=portrait?.70:lyMix/ll, nz=portrait?.536:lzMix/ll;
   const look = O.looks;
   f[O.daylight] = daylight; f[O.hour] = hour;
   for (let i=0;i<2;i++) {
@@ -267,6 +275,10 @@ function draw(now: number): void {
     f[o+6]=.96*(1-daylight)+(.205+.60*w)*daylight;
     f[o+20]=.024+.113*daylight; f[o+21]=.030+.158*daylight; f[o+22]=.043+.240*daylight;
     f[o+23]=weather.wetness;
+    if(portrait) {
+      f[o+3]=3.08; f[o+4]=1; f[o+5]=.98; f[o+6]=.96;
+      f[o+20]=.18;f[o+21]=.18;f[o+22]=.18;
+    }
   }
   const hourChanged = Math.abs(hour-lastHour) > .01;
   const renderMask = hourChanged ? shadowMask : mask;
@@ -274,8 +286,8 @@ function draw(now: number): void {
   lights.update(cam.x, cam.z, c.q.maxLights);
   f[O.camPos] = cam.x; f[O.camPos+1] = cam.y; f[O.camPos+2] = cam.z;
   f.set(forward, O.camFwd); f.set(snapshots.player, O.playerPos);
-  snapshots.copySplashes(f,O.splash,now/1000);
-  f[O.time] = now / 1000; f[O.dt] = Math.min(.1, dt / 1000);
+  snapshots.copySplashes(f,O.splash,visualTime);
+  f[O.time]=visualTime; f[O.dt]=effectDt;
   f[O.renderSize] = c.rw; f[O.renderSize+1] = c.rh;
   f[O.outSize] = c.outW; f[O.outSize+1] = c.outH;
   const effectStep=c.scale<.68?3:2;
@@ -329,8 +341,7 @@ function draw(now: number): void {
   }
   const enc = c.device.createCommandEncoder();
   world.encodeCull(enc,statics.high+dynamicCount);
-  sway?.encode(enc,dynamicCount);
-  cloth?.encode(enc);
+  if(!paused) { sway?.encode(enc,dynamicCount); cloth?.encode(enc); }
   world.encodeLights(enc, lights.count);
   if (fog) world.encodeFog(enc);
   world.encodeShadows(enc, renderMask);

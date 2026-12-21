@@ -71,6 +71,7 @@ export interface Ctx {
   frameNo: number;
   drawCount: number;
   decals: Uint8Array;
+  cards: Uint8Array;
   drawOffsets: Uint32Array;
   report: (message: string, fatal: boolean) => void;
 }

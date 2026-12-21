@@ -8,6 +8,8 @@ const STEP = streetAssets.indexOf("step-0"), CLOTH = streetAssets.indexOf("cloth
 const SHOT = streetAssets.indexOf("shot"), PASS = streetAssets.indexOf("pass");
 const TITLE = streetAssets.indexOf("title"), CALM = streetAssets.indexOf("score-2026-calm");
 
+export interface OpeningLine { id: string; text: string }
+
 interface Channel {
   end: number;
   filter: BiquadFilterNode;
@@ -22,7 +24,10 @@ export function cityAudio() {
   const channels: Channel[] = [];
   let ctx: AudioContext | undefined, worker: Worker, master: GainNode;
   let voiceLevel: GainNode, voiceSource: AudioBufferSourceNode | undefined;
-  let opening: HTMLElement | null;
+  let opening: HTMLElement | null, titleOverride = false;
+  let narration: readonly OpeningLine[] = [];
+  let speechCaption: ((text: string) => void) | undefined;
+  let narrationIndex = 0, narrationAt = 0, narrationPlaying = false, narrationEnding = false;
   let head = 0, tail = 0, step = 0, rain = 0, playing = false, title = false;
   let nextPass = 0, rainDuck = 0, threatUntil = 0, threat = 0, score = 0, scoreStart = 0;
   let pendingVoice = "", voiceDeadline = 0;
@@ -74,10 +79,14 @@ export function cityAudio() {
     if (ctx.state !== "running") void ctx.resume().catch(console.warn);
   }
 
-  async function decode(event: MessageEvent<{ id?: number; key?: string; codec: string; data: ArrayBuffer }>): Promise<void> {
+  async function decode(event: MessageEvent<{ id?: number; key?: string; codec: string; data?: ArrayBuffer; unavailable?: boolean }>): Promise<void> {
     const context = ctx;
     if (!context) return;
     const { id, key, codec, data } = event.data;
+    if (!data) {
+      if (key === pendingVoice && narrationPlaying) finishSpeech(context.currentTime + 1.8);
+      return;
+    }
     try {
       const buffer = await context.decodeAudioData(data);
       if (id !== undefined) {
@@ -96,17 +105,29 @@ export function cityAudio() {
           mix(context.currentTime);
         }
       } else if (key === pendingVoice && playing && context.currentTime < voiceDeadline) {
-        voiceSource?.stop();
-        voiceSource = context.createBufferSource();
-        voiceSource.buffer = buffer;
-        voiceSource.connect(voiceLevel);
-        voiceSource.start();
+        if (voiceSource) voiceSource.stop();
+        const source = context.createBufferSource();
+        voiceSource = source;
+        source.buffer = buffer;
+        source.connect(voiceLevel);
+        if (narrationPlaying) {
+          const line = narration[narrationIndex - 1];
+          if (line?.id === key) speechCaption?.(line.text);
+          source.onended = () => {
+            if (voiceSource === source) voiceSource = undefined;
+            if (pendingVoice === key) finishSpeech(context.currentTime + .38);
+          };
+        }
+        source.start();
       }
     } catch (cause) {
       if (codec === "webm") {
         if (id !== undefined) worker.postMessage(id);
         else if (key && key === pendingVoice) worker.postMessage("!" + key);
-      } else console.warn("Couldn't decode street audio", id ?? key, cause);
+      } else {
+        if (key === pendingVoice && narrationPlaying) finishSpeech(context.currentTime + 1.8);
+        console.warn("Couldn't decode street audio", id ?? key, cause);
+      }
     }
   }
 
@@ -145,10 +166,38 @@ export function cityAudio() {
     }
   }
 
+  function finishSpeech(next: number): void {
+    pendingVoice = "";
+    narrationPlaying = false;
+    narrationAt = next;
+    if (narrationEnding) {
+      narration = [];
+      speechCaption?.("");
+    }
+  }
+
+  function openingVoice(now: number): boolean {
+    if (narrationPlaying) {
+      if (!voiceSource && now > voiceDeadline) finishSpeech(now + .6);
+      return true;
+    }
+    if (narrationIndex >= narration.length || narrationEnding) {
+      if (narration.length && now >= narrationAt) { narration = []; speechCaption?.(""); }
+      return false;
+    }
+    if (now < narrationAt) return true;
+    const line = narration[narrationIndex++];
+    narrationPlaying = true;
+    pendingVoice = line.id;
+    voiceDeadline = now + 7;
+    worker.postMessage(line.id);
+    return true;
+  }
+
   function pump(): void {
     if (!ctx || !playing || ctx.state !== "running") return;
     const now = ctx.currentTime;
-    const showTitle = opening?.hidden === false;
+    const showTitle = titleOverride || opening?.hidden === false;
     const nextScore = now < threatUntil ? threat : now < threatUntil + 8 && threat !== 0 ? 3 : 0;
     if (title !== showTitle || score !== nextScore || rainDuck && now >= rainDuck) {
       title = showTitle;
@@ -184,6 +233,7 @@ export function cityAudio() {
       nextPass = now + 19 + Math.random() * 16;
     }
     const key = takeBarkVoice();
+    if (openingVoice(now)) return;
     if (key && !title) {
       pendingVoice = key;
       voiceDeadline = now + .5;
@@ -193,6 +243,18 @@ export function cityAudio() {
 
   return {
     start,
+    beginOpening(lines: readonly OpeningLine[], onLine: (text: string) => void) {
+      if (narration.length || narrationIndex) return;
+      narration = lines;
+      speechCaption = onLine;
+      narrationAt = ctx?.currentTime ?? 0;
+      titleOverride = true;
+    },
+    endOpening(cancelNarration = false) {
+      titleOverride = false;
+      narrationEnding = cancelNarration;
+      if (cancelNarration && !narrationPlaying) { narration = []; speechCaption?.(""); }
+    },
     setRain(value: number) {
       rain = Math.max(0, Math.min(1, value));
       if (ctx) mix(ctx.currentTime);
@@ -206,6 +268,7 @@ export function cityAudio() {
         pendingVoice = "";
         voiceSource?.stop();
         voiceSource = undefined;
+        if (narrationPlaying) { narrationPlaying = false; narrationIndex--; }
       }
       if (ctx) master.gain.setTargetAtTime(value ? .68 : 0, ctx.currentTime, .08);
     },

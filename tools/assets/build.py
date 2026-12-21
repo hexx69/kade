@@ -21,6 +21,9 @@ elif stage == 'people-kit':
 elif stage == 'review':
     from review import view
     view(*args)
+elif stage == 'match':
+    from review import matched_faces
+    matched_faces()
 elif stage == 'look-review':
     from review import lineup
     lineup(*args)

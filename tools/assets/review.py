@@ -167,7 +167,7 @@ def lamp(name, location, target, energy, rgb, size):
     aim(obj, target)
 
 
-def street(target, location, lens, outfile, night=True, width=780, height=530, samples=16):
+def street(target, location, lens, outfile, night=True, width=780, height=530, samples=16, match=None):
     scene = bpy.context.scene
     wet = bpy.data.materials.new('Rain-speckled asphalt')
     wet.use_nodes = True
@@ -201,10 +201,24 @@ def street(target, location, lens, outfile, night=True, width=780, height=530, s
         key.angle=math.radians(2.5)
         sun=bpy.data.objects.new('Low afternoon sun',key)
         bpy.context.collection.objects.link(sun)
-        sun.location=blender((target[0]-4,2.7,-8))
-        aim(sun,target)
+        sun.location=blender((-4,2.7,-8))
+        aim(sun,(0,1.35,0))
+    if match:
+        neutral=match=='neutral'
+        key.energy=3.08 if neutral else 5.5
+        key.color=(1,.98,.96) if neutral else (1,.60,.33)
+        sun_direction=(.47,.70,-.536) if neutral else (-.59,.21,-.78)
+        sun.location=blender(sun_direction)
+        aim(sun,(0,0,0))
+        sky=scene.world.node_tree.nodes['Background']
+        sky.inputs['Strength'].default_value=.18
+        sky.inputs['Color'].default_value=(1,1,1,1) if neutral else (.33,.60,1,1)
     camera = bpy.data.cameras.new('Street camera')
     camera.lens = lens
+    if match:
+        camera.sensor_fit='VERTICAL'
+        camera.sensor_height=24
+        camera.angle_y=math.radians(lens)
     obj = bpy.data.objects.new('Street camera', camera)
     bpy.context.collection.objects.link(obj)
     obj.location = blender(location)
@@ -413,3 +427,34 @@ def yard_review():
         sheet.paste(Image.open(REVIEW/file),(x,j))
         draw.text((x+8,j+254),name,fill=(235,232,219))
     sheet.save(REVIEW/'kade-assets-yard.png')
+
+
+
+def matched_faces():
+    REVIEW.mkdir(exist_ok=True)
+    manifest=json.loads(Path('out/index.json').read_text())
+    assets=load_stage('rocketbox-kit')
+    by_id={entry[0]['id']:entry for entry in assets.values()}
+    for key,look_id,source_name in [('kade',1,'Male_Adult_04'),('mira',2,'Female_Adult_07')]:
+        recipe=next(row for row in manifest['looks'] if row['look']==look_id)
+        clear()
+        for part in recipe['parts']:
+            reconstruct(*by_id[part['mesh']],tint=part['tint'])
+        front=f'kade-match-{key}-face.png'
+        hands=f'kade-match-{key}-hands.png'
+        street((0,1.58,0),(0,1.58,-1.5),37,front,night=False,width=660,height=590,samples=24,match='neutral')
+        clear()
+        for part in recipe['parts']:
+            reconstruct(*by_id[part['mesh']],tint=part['tint'])
+        street((0,1.03,0),(0,1.03,-1.5),39,hands,night=False,width=660,height=590,samples=23,match='neutral')
+        source=Image.open(REVIEW/(source_name+'.png')).convert('RGB')
+        source.thumbnail((482,590),Image.Resampling.LANCZOS)
+        sheet=Image.new('RGB',(1830,626),(24,21,19))
+        sheet.paste(source,((510-source.width)//2,(590-source.height)//2))
+        sheet.paste(Image.open(REVIEW/front),(510,0))
+        sheet.paste(Image.open(REVIEW/hands),(1170,0))
+        draw=ImageDraw.Draw(sheet)
+        draw.text((10,600),'Rocketbox published source preview',fill=(243,227,213))
+        draw.text((521,600),'KPK in Blender / face and hair',fill=(243,227,213))
+        draw.text((1181,600),'KPK in Blender / hands and jacket',fill=(243,227,213))
+        sheet.save(REVIEW/f'kade-match-{key}.png')

@@ -219,7 +219,11 @@ export class Packs {
     mesh.lods.forEach((lod,i) => {
       const bucket = drawAt++;
       u[i]=bucket; meta[4+i]=lod.screen;
-      this.c.decals[bucket] = +decal;
+      this.c.decals[bucket]=+decal;
+      this.c.cards[bucket]=+lod.parts.some(part=>{
+        const kind=this.materialKinds.get(part.material);
+        return kind==="hair" || kind==="masked";
+      });
       const graph=i===0 && mesh.category==="character" ? clothGraph(pack,blob,lod,this.materialKinds) : undefined;
       const mapping=graph && this.cloth?.add(mesh.id,graph) ? graph.nodeByVertex : undefined;
       this.uploadLod(pack,blob,mesh,lod,bucket,decal,mapping);
@@ -332,6 +336,10 @@ export class Packs {
       const recipe=this.looks[look];
       const distance=Math.hypot(s.cam.x-s.outF[base+I.POS],s.cam.y-s.outF[base+I.POS+1],s.cam.z-s.outF[base+I.POS+2]);
       if(recipe && count+recipe.parts.length<=RENDER_DYNAMIC && this.readyLook(recipe,flags)) {
+        let hasHair=0;
+        for(let j=0;j<recipe.parts.length;j++) {
+          if(this.characterMeshes.get(recipe.parts[j].mesh)?.slot==="hair") hasHair=1;
+        }
         for(let j=0;j<recipe.parts.length;j++) {
           const part=recipe.parts[j];
           const mesh=this.characterMeshes.get(part.mesh)!;
@@ -348,6 +356,7 @@ export class Packs {
           this.rigWords[count*8]=i+1;
           this.rigFloats[count*8+2]=Math.max(0,Math.min(1,recipe.dirt));
           this.rigFloats[count*8+5]=1;
+          this.rigWords[count*8+6]=hasHair;
           if(!accessory) this.cloth?.choose(i,count,part.mesh,distance);
           count++;
         }

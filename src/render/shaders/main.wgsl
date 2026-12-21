@@ -91,50 +91,57 @@ fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f,
   let sss=surface.sss;
   let ndl = dot(N, L);
   let NoL = sat(ndl);
-  let wrap = select(NoL,sat((ndl+.25)/1.25),sss>0.0);
-  if (wrap <= 0.0 && sss <= .001) { return vec3f(0.0); }
+  let wrapped=vec3f(
+    sat((ndl+.26)/1.26),sat((ndl+.16)/1.16),sat((ndl+.10)/1.10)
+  );
+  let wrap=mix(vec3f(NoL),wrapped,clamp(sss,0.0,1.0));
+  if (wrap.r <= 0.0 && sss <= .001 && surface.fiber < .1) { return vec3f(0.0); }
   let NoH = sat(dot(N, H));
   let VoH = sat(dot(V, H));
   let a = max(rough * rough, 0.006);
   let D = D_GGX(NoH, a);
   let Vis = V_Smith(NoV, max(NoL, 0.02), a);
   let Fr = F_Schlick(f0, VoH);
-  var spec = D * Vis * Fr * NoL;
+  var spec=D*Vis*Fr*NoL*select(1.0,.045,surface.fiber>.8);
   if (clear > 0.0) {
     let ac = 0.045 * 0.045 * 4.0;
     let Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
     spec += vec3f(D_GGX(NoH, ac) * V_Smith(NoV, max(NoL, 0.02), ac) * Fc * NoL * clear);
   }
   let backscatter = select(vec3f(0),vec3f(1,.29,.17)*pow(sat(-ndl+.16),2.7)*sss*.075,sss>0.0);
-  let diff = diffC / PI * (vec3f(1.0) - Fr) * (vec3f(wrap)+backscatter);
+  let diff=diffC/PI*(vec3f(1.0)-Fr)*(wrap+backscatter);
   var fiberSpec=vec3f(0);
   if(surface.fiber>.1) {
     let T=surface.fiberAxis;
     let tangency=dot(H,T);
-    let lobeA=pow(sqrt(sat(1.0-pow(tangency-.16,2.0))),42.0);
-    let lobeB=pow(sqrt(sat(1.0-pow(tangency+.24,2.0))),17.0);
-    let forward=pow(sat(dot(-L,V)),4.0)*sat(-ndl)*.14;
-    fiberSpec=(vec3f(.10)*lobeA+diffC*lobeB*.23)*NoL*surface.fiber+
-      diffC*forward*surface.fiber;
+    let lobeA=pow(sqrt(sat(1.0-pow(tangency-.12,2.0))),58.0);
+    let lobeB=pow(sqrt(sat(1.0-pow(tangency+.19,2.0))),23.0);
+    let forward=pow(sat(dot(-L,V)),3.1)*sat(-ndl)*(.08+.20*surface.edge);
+    let rootTint=sqrt(max(diffC,vec3f(.001)));
+    fiberSpec=(vec3f(.011)*lobeA+rootTint*lobeB*.040)*NoL*surface.fiber+
+      rootTint*rootTint*forward*surface.fiber;
   }
   return (diff+spec+fiberSpec)*rad;
 }
 
 @fragment
-fn fs_main(in: VOut) -> @location(0) vec4f {
+fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let dpx = dpdx(in.wpos);
   let dpy = dpdy(in.wpos);
   let fp = max(length(dpx), length(dpy));
   let inst = instances[in.inst];
   let em = eraMixAt(in.wpos);
-  let si = makeSIn(in, fp, inst, em);
+  var si=makeSIn(in,fp,inst,em);
+  if(!front) { si.n=-si.n; si.ns=-si.ns; }
   let uvFootprint=max(length(dpdx(in.assetUV)),length(dpdy(in.assetUV)));
   let id=materialId(inst,in);
   var base: Surf;
   if (textureReady(id) && id!=MATERIAL_FACADE_OLD && id!=MATERIAL_FACADE_FUTURE) { base=packBase(si,id); }
   else { base=evalSurface(si); }
   let S=applyPack(base,si,in,uvFootprint);
-  if (S.alpha < select(.5,.008,in.decal!=0u)) { discard; }
+  if(S.fiber>.8) {
+    if(!hairCoverage(S.alpha,in.pos.xy,uvFootprint)) { discard; }
+  } else if(S.alpha<select(.50,.008,in.decal!=0u)){discard;}
 
   let N = normalize(S.n);
   let V = normalize(F.camPos - in.wpos);
@@ -159,7 +166,7 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let NoLk = sat(dot(si.n, Lk));
   if (NoLk > 0.0 || S.sss > 0.0 || S.fiber > .1) {
     let sh = shadowAt(in.wpos,si.n,viewZ,NoLk,rot)*select(1.0,mix(.33,1.0,contact.b),contactValid);
-    col += lightContrib(N, V, Lk, NoV, diffC, f0, rough,S,keyRad*sh*cloudSun(in.wpos,Lk));
+    col += lightContrib(N, V, Lk, NoV, diffC, f0, rough,S,keyRad*sh*select(cloudSun(in.wpos,Lk),1.0,F.portrait>.5));
   }
 
   // clustered lights
@@ -193,7 +200,8 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
   let ao=screenDiffuse.a;
   let ambTop = lookv(5u, em).rgb;
   let ambBot = lookv(4u, em).rgb * 0.35 + ambTop * 0.15;
-  let amb = mix(ambBot, ambTop, N.y * 0.5 + 0.5) * mix(1.0,.66,F.daylight);
+  let hemisphere=mix(ambBot,ambTop,N.y*.5+.5)*mix(1.0,.66,F.daylight);
+  let amb=select(hemisphere,vec3f(.18),F.portrait>.5);
   let aoT = ao * S.ao;
   col += diffC * amb * aoT;
 
@@ -207,7 +215,8 @@ fn fs_main(in: VOut) -> @location(0) vec4f {
     ssr = sampleHalf(frag + (N.xz - si.n.xz) * 600.0 * S.puddle, viewZ, ssrTex);
   }
   let specOcc = sat(pow(NoV + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
-  let spec = (ssr.rgb + envS * (1.0 - ssr.a) * mix(0.35, 1.0, sat(R.y * 4.0))) * envBRDF(f0, rough, NoV) * specOcc;
+  let environmentWeight=select(1.0,mix(.065,.21,aoT),S.fiber>.8);
+  let spec=(ssr.rgb+envS*(1.0-ssr.a)*mix(.35,1.0,sat(R.y*4.0)))*envBRDF(f0,rough,NoV)*specOcc*environmentWeight;
   col += spec;
   if (S.clear > 0.0) {
     col += (ssr.rgb + envS * (1.0 - ssr.a)) * envBRDF(vec3f(0.04), 0.06, NoV) * S.clear * 0.6 * specOcc * (1.0 - S.metal);

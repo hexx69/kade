@@ -18,7 +18,7 @@ COLOURS=[
     [(242,218,194),(192,219,206),(223,208,223),(227,221,213),(199,212,199)],
     [(227,219,207),(193,218,230),(231,206,184),(205,219,203),(219,211,224)],
 ]
-SEAM=1.425
+SEAM=1.395
 
 
 def rgba(rgb):
@@ -69,9 +69,9 @@ def detail(a,b,label,is_kade,obj):
     nx,ny,rough,metal=b.split()
     if label=='body':
         # A shared woven height signal is baked into each outfit's real normal map.
-        step=11
-        along=bytes(128+round(34*math.cos(math.tau*j/step)) for j in range(w))
-        cross=bytes(v for j in range(h) for v in [128+round(24*math.sin(math.tau*j/step))]*w)
+        step=4
+        along=bytes(128+round(5*math.cos(math.tau*j/step)) for j in range(w))
+        cross=bytes(v for j in range(h) for v in [128+round(4*math.sin(math.tau*j/step))]*w)
         padx=Image.frombytes('L',a.size,along*h)
         pady=Image.frombytes('L',a.size,cross)
         nx=ImageChops.add(nx,padx,offset=-128)
@@ -98,7 +98,8 @@ def cut(obj,label,frame):
     bpy.context.collection.objects.link(result)
     bm=bmesh.new()
     bm.from_mesh(result.data)
-    reject=[f for f in bm.faces if obj.data.materials[f.material_index].name.rsplit('_',1)[-1]!=label]
+    reject=[f for f in bm.faces if obj.data.materials[f.material_index].name.rsplit('_',1)[-1] not in
+            ({label,'scalp'} if label=='head' else {label})]
     bmesh.ops.delete(bm,geom=reject,context='FACES')
     if label=='head':
         # Preserve the actual clavicle/neck overlap in the outfit while cutting
@@ -150,13 +151,19 @@ def cut(obj,label,frame):
     return result
 
 
-def actor(pack,index,descriptor,atlas,region,main_surface,head_surface=None):
+def actor(pack,index,descriptor,atlas,region,main_surface,head_surface=None,cutouts=None):
     source,prefix,short=descriptor
     frame='f-average' if source.startswith('Female') else 'm-average'
     obj,texture_directory=source_actor(source)
-    palette_id=BASE+32+index*4
+    palette_id=BASE+32+index*4 if index<12 else BASE+168
     positions={}
     objects={}
+    from mathutils.kdtree import KDTree
+    hair_vertices={k for f in obj.data.polygons if obj.data.materials[f.material_index].name.endswith('_opacity') for k in f.vertices}
+    tree=KDTree(max(1,len(hair_vertices)))
+    for idx in hair_vertices:
+        tree.insert(obj.data.vertices[idx].co,idx)
+    tree.balance()
     for j,label in enumerate(('body','head','opacity')):
         slot={'body':'outfit','head':'head','opacity':'hair'}[label]
         matching=[m for m in obj.data.materials if m.name.rsplit('_',1)[-1]==label]
@@ -176,6 +183,26 @@ def actor(pack,index,descriptor,atlas,region,main_surface,head_surface=None):
         mid=palette_id+j
         pack.material(mid,sid,kind={'body':'cloth','head':'skin','opacity':'hair'}[label],tintable=label=='body')
         matching[0]['kpk_id']=mid
+        if label=='head' and hair_vertices:
+            # Shade scalp skin directly under the cards with a different,
+            # matte head-surface material. Face and skin highlights survive.
+            scalp=matching[0].copy()
+            scalp.name=short+'_scalp'
+            scalp['kpk_id']=palette_id+3
+            pack.material(palette_id+3,sid,kind='opaque')
+            pack.index['materials'][-1]['roughnessScale']=1.54
+            obj.data.materials.append(scalp)
+            scalp_slot=len(obj.data.materials)-1
+            for face in obj.data.polygons:
+                if obj.data.materials[face.material_index]!=matching[0]:
+                    continue
+                coordinate=face.center
+                if coordinate.z<1.645 or coordinate.y>.045 and coordinate.z<1.718:
+                    continue
+                if tree.find(coordinate)[2]<.017:
+                    face.material_index=scalp_slot
+        if label=='opacity' and cutouts is not None:
+            cutouts.append((x,y,w,h))
         part=cut(obj,label,frame)
         require(part,f'{source}: empty {slot}')
         active=part.data.uv_layers.active.data
@@ -183,7 +210,11 @@ def actor(pack,index,descriptor,atlas,region,main_surface,head_surface=None):
             u,v=active[li].uv
             active[li].uv=(x+max(0,min(1,u))*w)/1024,(y+(1-max(0,min(1,v)))*h)/1024
         objects[slot]=part
-    wisps=extra_strands(obj,*atlas,609+index) if index==0 else None
+    x,y,w,h=region['opacity']
+    strand_box=(904,791,116,174) if index==0 else (x+w+2,y,78,h)
+    wisps=extra_strands(obj,*atlas,609+index,strand_box) if 'hair' in objects else None
+    if wisps is not None and cutouts is not None:
+        cutouts.append(strand_box)
     bpy.context.view_layer.update()
     for slot,part in objects.items():
         mesh_number={'outfit':64+index,'head':260+index*2,'hair':261+index*2}[slot]
@@ -213,7 +244,7 @@ def recipes(catalog, accessories=None):
                           parts=parts_of(catalog[i],catalog[j],palette,accessory,show_hair=accessory is None or accessory!=(accessories or {}).get('hat')),dirt=dirt,tags=tags))
     push('Kade • worn zip jacket',0,0,0,.37,['kade','resident'])
     male=[0,7,8,9,10,11]
-    female=[1,2,3,4,5,6]
+    female=[1,2,3,4,5,6,12]
     names=[short for _,_,short in AVATARS+CROWD]
     for i in range(1,len(catalog)):
         push(names[i].title(),i,i,0,.12 if i%4==0 else .26,['resident'])
@@ -231,6 +262,9 @@ def recipes(catalog, accessories=None):
     push('Kade • checked shirt',0,10,3,.34,['kade','wardrobe'])
     push('Mira • late shift',1,4,4,.25,['worker'],(accessories or {}).get('watch'))
     push('Hugo • off duty',9,11,3,.40,['resident'],(accessories or {}).get('hat'))
+    # Block actor 14 is a unique face. Keep alternate Kade outfits outside
+    # the set of authored street actors.
+    looks[12]['look'],looks[13]['look']=14,13
     return looks
 
 
@@ -246,16 +280,17 @@ def build(out, accessories=None):
             actors=[(i,all_actors[i])]
         else:
             actors=list(enumerate(all_actors[i:i+2],i))
+        masks=[]
         for j,descriptor in actors:
             if i==0:
                 coords={'body':(2,2,1020,762),'head':(0,0,1024,1024),'opacity':(2,770,893,250)}
                 unique_head=sid+1
             else:
                 x=2+(j-i)*512
-                coords={'body':(x,2,508,391),'head':(x,397,508,508),'opacity':(x,909,508,112)}
+                coords={'body':(x,2,508,391),'head':(x,397,508,508),'opacity':(x,909,426,112)}
                 unique_head=None
-            catalog.append(actor(pack,j,descriptor,layers,coords,sid,unique_head))
-        pack.surface(sid,'Rocketbox street clothing, skin and hair',1,*layers)
+            catalog.append(actor(pack,j,descriptor,layers,coords,sid,unique_head,masks))
+        pack.surface(sid,'Rocketbox street clothing, skin and hair',1,*layers,cutouts=masks)
         packs.append(pack)
     looks=recipes(catalog,accessories)
     publish(packs,out,'rocketbox-kit',CONTRACT,replace=('rocketbox-people','rocketbox-crowd'),looks=looks)

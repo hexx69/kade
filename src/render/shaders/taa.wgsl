@@ -14,7 +14,39 @@ fn fromYC(c: vec3f) -> vec3f {
   return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z);
 }
 
+fn resolveUpscaled(pos:vec4f) -> vec4f {
+  let uv=pos.xy/F.outSize;
+  let px=uv*F.renderSize+F.jitter*vec2f(.5,-.5)*F.renderSize;
+  let edge=vec2i(F.renderSize)-1;
+  let base=clamp(vec2i(px),vec2i(0),edge);
+  let neighboring=vec2i(select(-1,1,fract(px.x)>.5),select(-1,1,fract(px.y)>.5));
+  let x=clamp(base+vec2i(neighboring.x,0),vec2i(0),edge);
+  let y=clamp(base+vec2i(0,neighboring.y),vec2i(0),edge);
+  let room=clamp(px,vec2f(.5),F.renderSize-.5)/vec2f(textureDimensions(curTex));
+  let current=comp(max(textureSampleLevel(curTex,smpLinear,room,0).rgb,vec3f(0)));
+  if(F.historyValid<.5){ return vec4f(uncomp(current),1); }
+  let a=comp(max(textureLoad(curTex,base,0).rgb,vec3f(0)));
+  let b=comp(max(textureLoad(curTex,x,0).rgb,vec3f(0)));
+  let c=comp(max(textureLoad(curTex,y,0).rgb,vec3f(0)));
+  let db=textureLoad(depthTex,base,0);
+  let dx=textureLoad(depthTex,x,0);
+  let dy=textureLoad(depthTex,y,0);
+  let nearest=select(select(base,x,dx>db),y,dy>max(db,dx));
+  let motion=textureLoad(velTex,nearest,0).xy;
+  let h=uv-motion;
+  if(any(h<vec2f(0)) || any(h>vec2f(1))) { return vec4f(uncomp(current),1); }
+  let low=min(current,min(min(a,b),c));
+  let high=max(current,max(max(a,b),c));
+  let pad=(high-low)*.16+.002;
+  let estimate=comp(max(textureSampleLevel(histTex,smpLinear,h,0).rgb,vec3f(0)));
+  let history=clamp(estimate,low-pad,high+pad);
+  let fresh=.13+min(length(motion*F.outSize)*.055,.75);
+  return vec4f(uncomp(mix(history,current,fresh)),1.0);
+}
+
 fn resolveTemporal(pos: vec4f) -> vec4f {
+  if(F.portrait>.5) { return textureLoad(curTex,vec2i(pos.xy),0); }
+  if(F.renderSize.x<F.outSize.x*.67){ return resolveUpscaled(pos); }
   let uv = pos.xy / F.outSize;
   let rs = F.renderSize;
   let jPx = vec2f(F.jitter.x * 0.5, -F.jitter.y * 0.5) * rs;

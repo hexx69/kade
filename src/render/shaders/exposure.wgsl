@@ -33,6 +33,7 @@ fn expose(@builtin(local_invocation_index) li: u32) {
     workgroupBarrier();
   }
   if (li == 0u) {
+    if (F.portrait>.5) { expo[0]=1.0; return; }
     let avg = exp2(shSum[0] / max(shW[0], 1e-4));
     let em = lookv(7u, select(0.0, 1.0, F.eraBlend > 0.5)).w;
     // night scenes should stay night: aim for a low mid-tone, not middle grey

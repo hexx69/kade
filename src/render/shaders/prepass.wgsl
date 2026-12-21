@@ -3,7 +3,7 @@
 struct PO { @location(0) nr: vec4f, @location(1) vel: vec2f }
 
 @fragment
-fn fs_prepass(in: VOut) -> PO {
+fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
   let dpx = dpdx(in.wpos);
   let dpy = dpdy(in.wpos);
   let fp = max(length(dpx), length(dpy));
@@ -11,7 +11,7 @@ fn fs_prepass(in: VOut) -> PO {
   let inst = instances[in.inst];
   let mat = min(inst.material, MATERIAL_COUNT - 1u);
   let em = eraMixAt(in.wpos);
-  let n = normalize(in.nrm);
+  let n=normalize(select(-in.nrm,in.nrm,front));
   if (mat == MATERIAL_HOLOGRAM) {
     let h = matHologram(makeSIn(in, fp, inst, em), Surf());
     if (h.alpha < 0.5) { discard; }
@@ -26,7 +26,9 @@ fn fs_prepass(in: VOut) -> PO {
   rough = mix(rough, 0.025, wf.x);
   let id = select(inst.material,in.assetMaterial-1u,in.assetMaterial>0u);
   if (textureReady(id)) {
-    if(cutout(id,in.assetUV,uvFootprint)<.5) { discard; }
+    let alpha=cutout(id,in.assetUV,uvFootprint);
+    let hair=(packMaterials[id].flags>>8u)==4u;
+    if(!select(alpha>=.50,hairCoverage(alpha,in.pos.xy,uvFootprint),hair)){discard;}
     rough=samplePackRoughness(id,in,makeSIn(in,fp,inst,em),uvFootprint,wf);
   }
   var o: PO;

@@ -9,14 +9,14 @@ import { exhibitList, exhibitX } from "./stream/block/gallery-layout.ts";
 import type { Exhibit } from "./stream/block/gallery-layout.ts";
 import { blockReviewPose } from "./stream/block/viewpoints.ts";
 import type { PackManifest } from "./shared/assets.ts";
-import { paintTitles } from "./ui/title.ts";
+import { fillTitle, MENU_POSES, OPENING_LINES, OPENING_STILL } from "./ui/arrival.ts";
 import { cityAudio } from "./ui/audio.ts";
 import { reviewPose } from "./stream/review.ts";
 import { connectInput, touchPreferred } from "./ui/input.ts";
 
 const find = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
-const canvas = find<HTMLCanvasElement>("scene"), loading = find("loading"), status = find("loading-status");
-const titleStrokes = paintTitles();
+const canvas = find<HTMLCanvasElement>("scene"), loading = find("loading");
+fillTitle(find("opening-title"));
 const progress = find("progress"), hud = find("hud"), pauseMenu = find("pause"), sandbox = find("sandbox");
 const caption = find("era-caption"), crosshair = find("crosshair"), perf = find("performance"), touch = find("touch");
 const captureHint = find("capture"), switchEra = find<HTMLButtonElement>("switch-era");
@@ -29,17 +29,19 @@ const tune: Tune = { hour: mode === "city" ? 22 : 17.5, rain: mode === "city" ? 
 const seedParam = params.get("seed");
 const galleryPanel = find("gallery"), galleryStatus = find("gallery-status"), gallerySelect = find<HTMLSelectElement>("gallery-asset");
 const subtitle = find("bark"), opening = find("opening"), walkIn = find<HTMLButtonElement>("walk-in"), hint = find("hint"), notice = find("notice");
-type Arrival = "loading" | "door" | "opening" | "live";
-let arrival: Arrival = "loading", openingStart = 0, lastCamera = 0, noticeTimer = 0, loadAside = 0;
+const openingSubtitle = find("opening-subtitle"), menu = find("arrival-menu");
+type CinemaCamera = NonNullable<Extract<ToSim, {type: "cinemaCamera"}>["pose"]>;
+type Arrival = "loading" | "matching" | "title" | "menu" | "entering" | "live";
+const arrivalStart = performance.now();
+let arrival: Arrival = "loading", arrivalAt = arrivalStart, noticeTimer = 0, loadAside = 0;
 let renderPaused: boolean | undefined;
-const openingPose: Extract<ToSim, {type: "reviewShot"}> = { type: "reviewShot", x: 0, y: 0, z: 0, yaw: 0, pitch: 0, era: ERA.PRESENT };
-const loadingLines = [
-  "Nobody mentions the invoice.",
-  "The city said five minutes.",
-  "This is the part where the meter starts.",
-  "I could’ve walked here by now.",
-];
+const cinema: CinemaCamera = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: .87266 };
+const cinemaMessage: Extract<ToSim, {type: "cinemaCamera"}> = { type: "cinemaCamera", pose: cinema };
+let playerCamera: CinemaCamera | undefined;
+let blendFrom: CinemaCamera | undefined, blendTo: CinemaCamera | undefined, blendDuration = 0, blendAt = 0;
+let arrivalSound = false, enterWhenReady = false, openToolsOnEntry = false;
 let hintStage = 0, lastProgress = 0;
+const stills = document.querySelectorAll<HTMLElement>(".arrival-still");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let galleryIndex = 0, exhibits: Exhibit[] = [], pendingGallery = 0, barkTimer = 0, lastBark = -Infinity, lastBarkLine = "";
 const seed = seedParam === null ? 1 : Number(seedParam) >>> 0;
@@ -74,8 +76,14 @@ const inputWords = new Int32Array(inputBuffer), statsWords = new Float32Array(st
 const crowd = find<HTMLInputElement>("crowd");
 inputWords[IN.CROWD] = crowd.valueAsNumber;
 
-function sendRender(message: ToRender, transfer?: Transferable[]): void { render?.postMessage(message, transfer ?? []); }
-function sendSim(message: ToSim, transfer?: Transferable[]): void { sim?.postMessage(message, transfer ?? []); }
+function sendRender(message: ToRender, transfer?: Transferable[]): void {
+  if (transfer) render?.postMessage(message, transfer);
+  else render?.postMessage(message);
+}
+function sendSim(message: ToSim, transfer?: Transferable[]): void {
+  if (transfer) sim?.postMessage(message, transfer);
+  else sim?.postMessage(message);
+}
 function sendStream(message: ToStream): void { stream?.postMessage(message); }
 function active(): boolean { return ready && arrival === "live" && !paused && !failed && !document.hidden && sandbox.hidden === true && !reviewing; }
 
@@ -86,13 +94,13 @@ function syncControls(): void {
 }
 
 function syncPause(): void {
-  sendSim({ type: "pause", paused: paused || reviewing || arrival !== "live" || document.hidden });
+  sendSim({ type: "pause", paused: paused || reviewing || document.hidden });
   const nextRenderPause = paused || document.hidden;
   if (nextRenderPause !== renderPaused) {
     renderPaused = nextRenderPause;
     sendRender({ type: "pause", paused: nextRenderPause });
   }
-  audio.setPlaying(ready && !paused && !document.hidden && !failed);
+  audio.setPlaying((ready || arrivalSound) && !paused && !document.hidden && !failed);
   if (!active()) {
     controls.clear();
     if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -119,11 +127,6 @@ function setSandbox(value: boolean): void {
 
 function shortcut(code: string): boolean {
   if (!ready || failed) return false;
-  if (arrival === "opening" && (code === "Escape" || code === "Space" || code === "pause")) {
-    finishOpening();
-    return true;
-  }
-  if (arrival === "door" && (code === "Enter" || code === "Space")) { beginOpening(); return true; }
   switch (code) {
     case "Escape": case "pause":
       if (reviewing) endReview();
@@ -205,7 +208,7 @@ function endReview(): void {
 
 async function shot(index: number): Promise<NonNullable<ReturnType<typeof snapshot>>> {
   if (!ready || !spawn || failed) throw new Error("The district is still loading.");
-  if (arrival !== "live") finishOpening();
+  if (arrival !== "live") completeHandoff(false);
   if (mode !== "city") {
     await Promise.race([Promise.all([packWork, clipWork]), new Promise<void>((resolve) => window.setTimeout(resolve, 5500))]);
     const { hour, rain, ...pose } = blockReviewPose(index);
@@ -277,8 +280,26 @@ find("close-sandbox").onclick = () => { setSandbox(false); controls.capture(); }
 find("resume").onclick = () => { setPaused(false); controls.capture(); };
 switchEra.onclick = () => controls.press("switch");
 find("retry").onclick = () => location.reload();
-walkIn.onclick = beginOpening;
-find("skip-opening").onclick = () => { finishOpening(); controls.capture(); };
+walkIn.onclick = () => chooseEntry(false);
+find("menu-sandbox").onclick = () => chooseEntry(true);
+find("menu-settings").onclick = () => { armSound(); setPaused(true); };
+for (const [index, id] of [[0, "walk-in"], [1, "menu-sandbox"], [2, "menu-settings"]] as const) {
+  const item = find(id);
+  item.addEventListener("pointerenter", () => previewMenu(index));
+  item.addEventListener("focus", () => previewMenu(index));
+}
+document.addEventListener("keydown", (e) => {
+  if (mode !== "block" || arrival === "live" || paused || failed || e.repeat || ["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+  if ((e.key === "Enter" || e.key === " ") && e.target instanceof HTMLButtonElement) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  e.stopPropagation();
+  chooseEntry(false);
+}, { capture: true });
+document.addEventListener("pointerdown", (e) => {
+  if (mode !== "block" || arrival === "live" || paused || failed || e.target instanceof Element && e.target.closest("button,select,a,input")) return;
+  chooseEntry(false);
+}, { capture: true });
 const credits = find("credits");
 find("bill-credits").append(credits.cloneNode(true));
 (find("bill-credits").firstElementChild as HTMLElement).removeAttribute("id");
@@ -390,11 +411,10 @@ qualitySelect.onchange = () => {
   sendRender({ type: "quality", quality });
   resize();
 };
-document.addEventListener("pointerdown", audio.start, { once: true });
+if (mode !== "block") document.addEventListener("pointerdown", audio.start, { once: true });
 document.addEventListener("visibilitychange", () => {
   syncPause();
   if (!document.hidden && ready) {
-    if (arrival === "opening") finishOpening();
     showNotice("Picked up where you left off.");
     if (!clipsLoaded) void loadClips();
   }
@@ -422,13 +442,14 @@ function resize(): void {
 
 function fatal(message: string): void {
   failed = true;
+  window.clearInterval(loadAside);
   packDone?.();
   syncPause();
   render?.terminate();
   sim?.terminate();
   stream?.terminate();
   arrival = "loading";
-  loading.hidden = opening.hidden = hud.hidden = true;
+  loading.hidden = opening.hidden = menu.hidden = openingSubtitle.hidden = hud.hidden = true;
   document.body.classList.remove("in-opening", "live", "reviewing");
   find("fatal").hidden = false;
   const gpu = /webgpu|device|gpu|shader|pipeline/i.test(message);
@@ -449,11 +470,14 @@ function error(message: string, isFatal: boolean): void {
 function paintProgress(fraction: number): void {
   lastProgress = Math.max(lastProgress, Math.min(1, fraction));
   progress.setAttribute("aria-valuenow", String(Math.round(lastProgress * 100)));
-  for (let i = 0; i < titleStrokes.length; i++) {
-    const drawn = Math.max(0, Math.min(1, lastProgress * titleStrokes.length - i));
-    const brush = titleStrokes[i];
-    brush.mask.setAttribute("width", String(brush.width * drawn));
-  }
+  progress.style.setProperty("--loaded", String(lastProgress));
+}
+function showStill(index: number): void {
+  for (let i = 0; i < stills.length; i++) stills[i].classList.toggle("shown", i === index);
+}
+function subtitleLine(text: string): void {
+  openingSubtitle.textContent = text;
+  openingSubtitle.hidden = !text;
 }
 
 function advance(): void {
@@ -462,7 +486,7 @@ function advance(): void {
   if (!renderReady || !simReady || !spawn) return;
   starting = true;
   sendSim({ type: "start", x: spawn[0], y: spawn[1], z: spawn[2], yaw: spawn[3] });
-  if (mode !== "block") startPresenting();
+  startPresenting();
   requestAnimationFrame(frame);
 }
 
@@ -474,52 +498,107 @@ function startPresenting(): void {
   clipWork = loadClips();
 }
 
-function cameraOpening(now: number): void {
-  if (arrival !== "opening") return;
-  if (now - openingStart >= 12_000) { finishOpening(); return; }
-  if (now - lastCamera < 42) return;
-  lastCamera = now;
-  const t = Math.max(0, Math.min(1, (now - openingStart) / 12_000));
-  const eased = t * t * (3 - 2 * t);
-  openingPose.x = 26.05 + 7.9 * eased;
-  openingPose.y = 2.22 - .60 * eased;
-  openingPose.z = 17.6 - .43 * eased;
-  openingPose.yaw = Math.atan2(openingPose.x - 28.4, openingPose.z - 31);
-  openingPose.pitch = Math.atan2(2.02 - openingPose.y, Math.hypot(openingPose.x - 28.4, openingPose.z - 31));
-  sendSim(openingPose);
-}
-
-function dismissWall(): void {
-  document.body.classList.add("arrival-exit");
-  window.setTimeout(() => { loading.hidden = true; }, 720);
-}
-
-function beginOpening(): void {
-  if (arrival !== "door") return;
+function armSound(): void {
   audio.start();
-  startPresenting();
-  dismissWall();
-  if (reduceMotion.matches) { finishOpening(); controls.capture(); return; }
-  arrival = "opening";
-  openingStart = performance.now();
-  opening.hidden = false;
-  document.body.classList.add("in-opening");
-  cameraOpening(openingStart);
-  syncPause();
+  if (arrivalSound) return;
+  arrivalSound = true;
+  audio.setPlaying(!paused && !document.hidden);
+  // The first image is a wet memory. The block opens in dry afternoon light.
+  audio.setRain(1);
+  audio.beginOpening(OPENING_LINES, subtitleLine);
 }
 
-function finishOpening(): void {
+function putCinema(pose: CinemaCamera): void {
+  Object.assign(cinema, pose);
+  sendSim(cinemaMessage);
+}
+function startCameraMove(pose: CinemaCamera, duration: number): void {
+  blendFrom = { ...cinema };
+  blendTo = pose;
+  blendDuration = reduceMotion.matches ? 1 : duration;
+  blendAt = performance.now();
+}
+
+function cameraOpening(now: number, offset: number): void {
+  if (mode !== "block" || arrival === "live" || paused) return;
+  if (arrival === "matching") {
+    const age = now - arrivalStart;
+    if (enterWhenReady || age >= 4200) showStill(2);
+    const settled = now - arrivalAt >= 370 && statsWords[S.FPS] > 0 && cameraMatches(offset, cinema);
+    if ((enterWhenReady || age >= 5150) && (settled || now - arrivalAt > 2700)) {
+      window.clearInterval(loadAside);
+      arrival = "title";
+      arrivalAt = now;
+      opening.hidden = false;
+      document.body.classList.add("in-opening", "arrival-exit");
+      window.setTimeout(() => { loading.hidden = true; }, 650);
+      audio.setRain(tune.rain);
+      if (enterWhenReady) beginEntering();
+    }
+  } else if (arrival === "title" && now - arrivalAt >= 4000) {
+    arrival = "menu";
+    opening.hidden = true;
+    menu.hidden = false;
+  }
+  if (blendFrom && blendTo) {
+    const k = Math.max(0, Math.min(1, (now - blendAt) / blendDuration));
+    const t = k * k * k * (10 + k * (-15 + 6 * k));
+    cinema.x = blendFrom.x + (blendTo.x - blendFrom.x) * t;
+    cinema.y = blendFrom.y + (blendTo.y - blendFrom.y) * t;
+    cinema.z = blendFrom.z + (blendTo.z - blendFrom.z) * t;
+    const delta = blendTo.yaw - blendFrom.yaw;
+    cinema.yaw = blendFrom.yaw + Math.atan2(Math.sin(delta), Math.cos(delta)) * t;
+    cinema.pitch = blendFrom.pitch + (blendTo.pitch - blendFrom.pitch) * t;
+    cinema.fov = blendFrom.fov + (blendTo.fov - blendFrom.fov) * t;
+    sendSim(cinemaMessage);
+    if (k >= 1 && (arrival !== "entering" || cameraMatches(offset, blendTo))) {
+      blendFrom = blendTo = undefined;
+      if (arrival === "entering") completeHandoff(true);
+    }
+  }
+}
+
+function cameraMatches(o: number, pose: CinemaCamera): boolean {
+  return Math.hypot(snapF[o + H.CAM_POS] - pose.x, snapF[o + H.CAM_POS + 1] - pose.y, snapF[o + H.CAM_POS + 2] - pose.z) < .01
+    && Math.abs(snapF[o + H.CAM_PITCH] - pose.pitch) < .00349
+    && Math.cos(snapF[o + H.CAM_YAW] - pose.yaw) > .9999939;
+}
+
+function previewMenu(index: number): void {
+  if (arrival !== "menu" || paused || reduceMotion.matches) return;
+  const p = MENU_POSES[index];
+  startCameraMove({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? .87266 }, 980);
+}
+
+function chooseEntry(tools: boolean): void {
+  if (mode !== "block" || arrival === "live" || arrival === "entering") return;
+  armSound();
+  openToolsOnEntry = tools;
+  if (arrival === "loading" || arrival === "matching") enterWhenReady = true;
+  else beginEntering();
+}
+function beginEntering(): void {
+  if (!playerCamera) return;
+  arrival = "entering";
+  opening.hidden = menu.hidden = true;
+  startCameraMove(playerCamera, 1950);
+}
+function completeHandoff(capture: boolean): void {
   if (arrival === "live") return;
-  if (arrival === "door") dismissWall();
-  startPresenting();
   arrival = "live";
+  blendFrom = blendTo = undefined;
   document.body.classList.remove("in-opening");
   document.body.classList.add("live");
-  opening.hidden = true;
-  if (mode === "block") sendSim({ type: "endReview" });
+  opening.hidden = loading.hidden = menu.hidden = true;
+  if (mode === "block") sendSim({ type: "cinemaCamera", pose: null });
+  audio.endOpening(!capture);
+  audio.setRain(tune.rain);
   hud.hidden = mode === "gallery";
   canvas.focus({ preventScroll: true });
+  window.clearInterval(loadAside);
   syncPause();
+  if (openToolsOnEntry) setSandbox(true);
+  else if (capture) controls.capture();
 }
 
 async function loadPacks(): Promise<void> {
@@ -570,17 +649,20 @@ async function loadClips(): Promise<void> {
 
 function finishLoading(): void {
   ready = true;
-  window.clearInterval(loadAside);
+  if (mode !== "block") window.clearInterval(loadAside);
   paintProgress(1);
   if (mode === "block") {
-    arrival = "door";
-    status.textContent = "";
-    walkIn.hidden = false;
-    walkIn.textContent = touchPreferred() ? "Tap to walk in" : "Click to walk in";
-    syncPause();
+    const current = snapshot();
+    playerCamera = current?.camera;
+    if (!playerCamera) return;
+    arrival = "matching";
+    arrivalAt = performance.now();
+    if (enterWhenReady || performance.now() - arrivalStart >= 4200) showStill(2);
+    const p = OPENING_STILL;
+    putCinema({ x:p.x, y:p.y, z:p.z, yaw:p.yaw, pitch:p.pitch, fov:p.fov ?? .87266 });
   } else {
     loading.hidden = true;
-    finishOpening();
+    completeHandoff(false);
   }
   if (mode === "gallery") {
     galleryPanel.hidden = false;
@@ -598,7 +680,8 @@ function frame(now: number): void {
   const seq = Atomics.load(snapControl, SNAP_CONTROL.SEQ);
   if (!seq) return;
   if (!ready) finishLoading();
-  cameraOpening(now);
+  const o = latestOffset();
+  cameraOpening(now, o);
   const aim = controls.tick();
   crosshair.hidden = !aim;
   if (active() && mode === "block") {
@@ -609,7 +692,6 @@ function frame(now: number): void {
     if (hint.textContent !== text) hint.textContent = text;
     hint.hidden = !text || touchPreferred();
   }
-  const o = latestOffset();
   const nextEra = snapU[o + H.ERA];
   if (nextEra !== era && (nextEra === ERA.PRESENT || nextEra === ERA.FUTURE)) {
     era = nextEra;
@@ -634,7 +716,7 @@ function frame(now: number): void {
         const kind = snapU[event], value = snapF[event + 4];
         if (kind === EVENT.BARK) {
           const px = snapF[header + H.PLAYER_POS], pz = snapF[header + H.PLAYER_POS + 2];
-          if (active() && now - lastBark > 1900 && Math.hypot(snapF[event + 1] - px, snapF[event + 3] - pz) <= 8) {
+          if (active() && openingSubtitle.hidden && now - lastBark > 1900 && Math.hypot(snapF[event + 1] - px, snapF[event + 3] - pz) <= 8) {
             const variation = tick * 31 + i * 29;
             let line = bark(value, variation);
             if (line && line === lastBarkLine) line = bark(value, variation + 1);
@@ -736,11 +818,12 @@ function boot(): void {
     advance();
   } catch (cause) { fatal(cause instanceof Error ? cause.message : String(cause)); }
 }
-let lineIndex = 0;
-loadAside = window.setInterval(() => {
-  if (failed || ready) { window.clearInterval(loadAside); return; }
-  lineIndex++;
-  const percent = Math.round(lastProgress * 100);
-  status.textContent = loadingLines[lineIndex % loadingLines.length] + (lineIndex > 1 ? ` ${percent}% painted.` : "");
-}, 4100);
+if (mode === "block") {
+  subtitleLine(OPENING_LINES[0]?.text ?? "");
+  loadAside = window.setInterval(() => {
+    const age = performance.now() - arrivalStart;
+    if (age < 840) return;
+    showStill(enterWhenReady || age >= 4200 ? 2 : Math.floor((age - 840) / 1680));
+  }, 180);
+} else openingSubtitle.hidden = true;
 boot();

@@ -9,6 +9,7 @@ import sys
 
 from PIL import Image
 from ispc_texcomp import BC7EncSettings, RGBASurface, compress_blocks_bc7
+from mips import ColourMips, MaterialMips, decode_bc7
 
 VERT = struct.Struct('<3f8b2f4B')
 SKIN = struct.Struct('<8B')
@@ -32,6 +33,39 @@ def mip_sizes(size):
         size //= 2
 
 
+
+def alpha_mip(mip, regions, size):
+    if not regions:
+        return mip
+    alpha=mip.getchannel('A')
+    scale=mip.width/size
+    for (x,y,w,h),coverage in regions:
+        box=(round(x*scale),round(y*scale),round((x+w)*scale),round((y+h)*scale))
+        if box[2]-box[0]<2 or box[3]-box[1]<2 or not 0<coverage<1:
+            continue
+        crop=alpha.crop(box)
+        hist=crop.histogram()
+        total=sum(hist)
+        cumulative=0
+        difference=1
+        gain=1
+        for threshold in range(255,31,-1):
+            cumulative+=hist[threshold]
+            delta=abs(cumulative/total-coverage)
+            if delta<difference:
+                difference,gain=delta,128/threshold
+        if gain!=1:
+            before=sum(i*n for i,n in enumerate(hist))/total
+            proposed=crop.point(lambda v: min(255,round(v*gain)))
+            after=sum(i*n for i,n in enumerate(proposed.histogram()))/total
+            # Preserve coverage where it fits without changing average
+            # translucency. A tiny mip has too few samples for both exactly.
+            fraction=min(1,17/max(1,abs(after-before)))
+            alpha.paste(Image.blend(crop,proposed,fraction),(box[0],box[1]))
+    mip.putalpha(alpha)
+    return mip
+
+
 class Pack:
     def __init__(self):
         self.blob = bytearray()
@@ -43,18 +77,26 @@ class Pack:
         self.blob.extend(data)
         return offset
 
-    def surface(self, sid, name, metres, a, b):
+    def surface(self, sid, name, metres, a, b, cutouts=(), existing_base=None):
         size = a.width
         require(size in (1024, 2048) and a.size == b.size == (size, size), name)
         surface = dict(id=sid, name=name, size=size, metres=metres)
         settings = BC7EncSettings.from_profile('alpha_fast')
-        for key, image in (('a', a), ('b', b)):
+        profiles=[]
+        for x,y,w,h in cutouts:
+            require(x>=0 and y>=0 and x+w<=size and y+h<=size and w>0 and h>0, 'alpha cutout region')
+            hist=a.getchannel('A').crop((x,y,x+w,y+h)).histogram()
+            profiles.append(((x,y,w,h),sum(hist[128:])/(w*h)))
+        for key, filtered in (('a', ColourMips(a,cutouts)), ('b', MaterialMips(b))):
             surface[key] = []
             for w in mip_sizes(size):
-                mip = image.resize((w, w), Image.Resampling.BOX)
+                mip = filtered.at(w)
+                if key=='a' and w<size:
+                    mip=alpha_mip(mip,profiles,size)
                 if w < 4:
                     mip = mip.resize((4, 4), Image.Resampling.NEAREST)
-                data = compress_blocks_bc7(RGBASurface(mip.tobytes(), mip.width, mip.height), settings)
+                data = (existing_base[key] if existing_base and w==size else
+                        compress_blocks_bc7(RGBASurface(mip.tobytes(), mip.width, mip.height), settings))
                 surface[key].append(dict(offset=self.add(data, 256), bytes=len(data)))
         self.index['surfaces'].append(surface)
 

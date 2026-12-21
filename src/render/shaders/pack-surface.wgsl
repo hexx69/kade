@@ -44,7 +44,7 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   if (m.side < 1.0) { return s0; }
   let kind = m.flags >> 8u;
   var s = s0;
-  if (kind == 3u) { s.sss = .9; s.clear = .12; }
+  if(kind==3u){s.sss=.78;s.clear=0.0;s.skin=1.0;}
   if (kind == 6u) { s.clear = .85; }
   if ((m.flags & 1u)==0u) { return s; }
   let pf = planar(i.ns,i.wp);
@@ -63,8 +63,8 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   let tint = unpack4x8unorm(i.inst.tint).rgb;
   let tintMask=select(v.assetAux.z,1.0,m.world>.5)*max(m.tintable,v.kit.w);
   let rainCloth=select(0.0,precipitationExposure(i.wp,i.ns)*F.weather.x*.21,kind==3u||kind==5u);
-  let clothWet=sat(v.kit.y+rainCloth);
-  let wet=mix(1.0,.63,max(s.wet,clothWet))*mix(1.0,.48,s.puddle);
+  let clothWet=select(sat(v.kit.y+rainCloth),0.0,kind==4u);
+  let wet=select(mix(1.0,.63,max(s.wet,clothWet))*mix(1.0,.48,s.puddle),1.0,kind==4u);
   // Dielectric scans keep their measured base color. Mild anti-aliasing of
   // texture contrast with distance leaves the scan's macro tone intact.
   let porous = id==MATERIAL_CONCRETE || id==MATERIAL_BRICK || id==MATERIAL_ASPHALT || id==MATERIAL_PAVEMENT;
@@ -101,31 +101,33 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     s.albedo=mix(s.albedo,room,.19);
     s.emis+=room*mix(.11,.033,F.daylight);
   }
-  if (kind == 4u) {
-    let strand = normalize(v.assetTangent.xyz+.00001)*.6;
-    let specularNormal = normalize(s.n-dot(s.n,strand)*strand);
-    s.n=normalize(mix(s.n,specularNormal,.32));
-    s.clear=.18;
-    s.sss=.72;
-    s.fiber=.72;
-    s.fiberAxis=normalize(v.assetTangent.xyz+vec3f(.00001));
-    let roots=mix(.59,1.0,smoothstep(.0,.85,v.assetAux.w));
-    let strandLight=.83+.17*vnoise(uv*vec2f(940.0,56.0));
-    s.albedo*=mix(1.0,roots,v.assetAux.w)*strandLight;
-    let fringe=1.0-smoothstep(.53,.87,a.a);
-    s.albedo*=1.0-fringe*.30;
-    s.clear*=1.0-fringe*.64;
-    s.rough=max(.24,s.rough*.69);
+  if(kind==4u) {
+    let axis=normalize(cross(i.n,v.assetTangent.xyz)+vec3f(.00001));
+    s.fiberAxis=axis;
+    s.fiber=.9;
+    s.edge=1.0-smoothstep(.44,.92,a.a);
+    s.sss=0.0;
+    s.clear=0.0;
+    s.f0=.018;
+    s.rough=max(.54,s.rough);
+    let roots=mix(.65,1.0,smoothstep(0.0,.8,v.assetAux.w));
+    let strandTexture=1.0+(vnoise(uv*vec2f(1140.0,55.0))-.5)*.22*
+      (1.0-smoothstep(.001,.008,uvFootprint));
+    s.albedo*=mix(1.0,roots,v.assetAux.w)*strandTexture*(1.0-.28*s.edge);
   }
   if (kind == 5u) {
     let weave=sin(uv.x*2300.0)*sin(uv.y*2300.0)*(1.0-smoothstep(.0005,.003,i.fp));
     s.albedo*=.97+weave*.07;
     s.albedo+=s.albedo*pow(1.0-sat(dot(i.V,s.n)),3.0)*.24;
-    s.rough=max(.62,s.rough);
+    s.rough=max(.65,s.rough);
+    s.f0=.031;
+    s.skin=v.skinZone.y;
+    s.sss=max(s.sss,s.skin*.58);
+    s.rough=mix(s.rough,.62,s.skin);
   }
   let t = select(v.assetTangent.xyz,pf.T,m.world>.5);
   let bt = select(cross(i.n,t)*v.assetTangent.w,pf.B,m.world>.5);
-  let mapWeight=select(.78,.32,porous)*mix(1.0,.16,s.puddle);
+  let mapWeight=select(select(.72,.32,porous),.43,kind==4u||kind==3u)*mix(1.0,.16,s.puddle);
   let mapped=(b.rg*2.0-1.0)*mapWeight;
   if (porous) { s.n=normalize(mix(i.n,s.n,.12+s.puddle*.65)); }
   if (kind==3u) {
@@ -133,8 +135,12 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     let pore=vnoise(uv*382.0)*2.0-1.0;
     let fade=1.0-smoothstep(.00045,.004,i.fp);
     s.albedo*=vec3f(1.0+pore*fade*.035+heat*.055,1.0-heat*.035,1.0-heat*.052);
-    s.clear*=.42+.58*sat(1.0-heat*1.7);
-    s.sss*=.58+heat*.40;
+    s.f0=mix(.028,.039,1.0-heat*.73);
+    s.rough=max(.46,s.rough);
+    let scalp=v.skinZone.x*.91;
+    s.albedo=mix(s.albedo,vec3f(.025,.013,.0075)*(.90+.1*pore),scalp);
+    s.sss*=mix(.51+heat*.28+v.skinZone.z*.19,.05,scalp);
+    s.rough=mix(s.rough,.84,scalp);
   }
   let detailWeight = 1.0-smoothstep(.001,.006,i.fp);
   let detail = vec2f(vnoise(uv*240.0),vnoise(uv*240.0+19.1))-.5;

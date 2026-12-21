@@ -392,6 +392,26 @@ Source files are licensed per item. Poly Haven asset pages link to the CC0 licen
 | sources/polyhaven/weed_plant_02/textures/weed_plant_02_arm_1k.jpg | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
 | sources/polyhaven/weed_plant_02/weed_plant_02.bin | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
 
+| sources/rocketbox/Female_Adult_13/Export/Female_Adult_13.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13/Export/Female_Adult_13.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_13/Textures/f019_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13/Textures/f019_body_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_13/Textures/f019_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13/Textures/f019_body_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_13/Textures/f019_head_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13/Textures/f019_head_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_13/Textures/f019_head_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13/Textures/f019_head_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_13/Textures/f019_opacity_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Female_Adult_13/Textures/f019_opacity_color.tga | Microsoft | MIT | 2026-12-22 |
+
+| sources/rocketbox/motion/xy/m_run_fast_02.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_run_fast_02.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xyz/m_turn_left_60_to_walk.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xyz/m_turn_left_60_to_walk.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xyz/m_turn_right_60_to_walk.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xyz/m_turn_right_60_to_walk.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xy/m_walk_start.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_walk_start.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xy/m_walk_stop.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_walk_stop.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/f_sit_chair_gestic_shrug_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_sit_chair_gestic_shrug_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_work_mid.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_work_mid.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_idle_look_around_02.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_idle_look_around_02.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/f_idle_look_around_03.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_idle_look_around_03.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xyz/m_gestic_talk_angry_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xyz/m_gestic_talk_angry_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_wave_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_wave_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/f_drink_drinking.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_drink_drinking.max.fbx | Microsoft | MIT | 2026-12-22 |
+
 ### Approval-block placement
 
 The stable placement inventory is `public/packs/planned.json`. Its minimum and maximum are

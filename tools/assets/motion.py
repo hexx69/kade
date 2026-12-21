@@ -12,7 +12,7 @@ from mathutils import Matrix, Quaternion, Vector
 from convert import BONE, CONTRACT, registered
 from motion_sources import EXTRA, FIRST, local
 from pack import require
-from rest import FOOT, HIP
+from rest import FOOT, HIP, HX, KNEE, PELVIS
 
 FPS=30
 BASIS=Matrix(((-1,0,0),(0,0,1),(0,1,0)))
@@ -38,6 +38,41 @@ def basis_from(hips,neck,left,right):
     back=right.cross(up).normalized()
     return Matrix((right,up,back)).transposed().to_quaternion()
 
+
+
+def sitting_contact(offset, rotations):
+    """Keep the observed feet at floor height with hips at a 46 cm seat."""
+    upper=HIP-KNEE
+    lower=KNEE-FOOT
+    seated=Vector((offset.x,offset.y*.18-.425,offset.z))
+    old_root=Vector((offset.x,PELVIS+offset.y,offset.z))
+    new_root=Vector((seated.x,PELVIS+seated.y,seated.z))
+    pose=rotations.copy()
+    for side,sign in (('L',-1),('R',1)):
+        thigh,shin=f'ULEG_{side}',f'LLEG_{side}'
+        relative=rotations['PELVIS']@Vector((sign*HX,HIP-PELVIS,0))
+        old_hip=old_root+relative
+        new_hip=new_root+relative
+        first=rotations[thigh]@DOWN
+        second=rotations[shin]@DOWN
+        old_knee=old_hip+first*upper
+        ankle=old_knee+second*lower
+        ankle.y=FOOT
+        route=ankle-new_hip
+        span=max(.05,min(upper+lower-.008,route.length))
+        along=route.normalized()
+        bend=old_knee-old_hip
+        bend-=along*along.dot(bend)
+        if bend.length<.001:
+            bend=FORWARD-along*along.dot(FORWARD)
+        bend.normalize()
+        t=(upper**2-lower**2+span**2)/(2*span)
+        knee=new_hip+along*t+bend*math.sqrt(max(0,upper**2-t**2))
+        new_first=(knee-new_hip).normalized()
+        new_second=(new_hip+along*span-knee).normalized()
+        pose[thigh]=(first.rotation_difference(new_first)@rotations[thigh]).normalized()
+        pose[shin]=(second.rotation_difference(new_second)@rotations[shin]).normalized()
+    return seated,pose
 
 def clip(clip_name, folder, source_name, cycle):
     src=local(folder,source_name)
@@ -147,6 +182,8 @@ def clip(clip_name, folder, source_name, cycle):
             blend=blend*blend*(3-2*blend)
             offset.y=(1-blend)*offset.y+blend*(start_root.y-baseline)*factor
             rotations={name:q.slerp(frames[0][1][name],blend) for name,q in rotations.items()}
+        if clip_name in ('SIT','SIT_TALK'):
+            offset,rotations=sitting_contact(offset,rotations)
         row=list(offset)
         for key in BONE_NAMES:
             q=rotations[key]

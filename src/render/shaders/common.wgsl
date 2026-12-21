@@ -163,6 +163,7 @@ fn cloudSun(p: vec3f, sun: vec3f) -> f32 {
 }
 
 fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
+  if(F.portrait>.5) { return vec3f(.18+.10*max(dir.y,0.0)); }
   let zen = lookv(2u, m);
   let hor = lookv(3u, m);
   let up = clamp(dir.y, -1.0, 1.0);

@@ -20738,7 +20738,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "2 m wide \u00d7 2 m high. From a 2 m Poly Haven cracked_concrete scan"
   },
   {
@@ -20759,7 +20759,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "0.8 m wide \u00d7 1.2 m high. Placement scale for ambientCG Leaking001"
   },
   {
@@ -20780,7 +20780,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "1.1 m wide \u00d7 0.8 m high. Placement scale for ambientCG SurfaceImperfections001"
   },
   {
@@ -20801,7 +20801,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "0.9 m wide \u00d7 0.6 m high. Placement scale for a cropped leaf-scatter scan"
   },
   {
@@ -20822,7 +20822,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "0.42 m wide \u00d7 0.59 m high. Original A2 paper artwork with invented text"
   }
 ]

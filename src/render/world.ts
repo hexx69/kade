@@ -28,6 +28,7 @@ export class WorldPasses {
   private fogPass: GPUComputePassDescriptor;
   private prep!: GPUComputePipeline; private assign!: GPUComputePipeline;
   private shadowPipe!: GPURenderPipeline; private prepassPipe!: GPURenderPipeline;
+  private preCards?: GPURenderPipeline; private mainCards?: GPURenderPipeline;
   private decalPipe!: GPURenderPipeline; private rainPipe?: GPURenderPipeline; private mainPipe!: GPURenderPipeline; private skyPipe!: GPURenderPipeline;
   private cullBGL: GPUBindGroupLayout; private lightBGL: GPUBindGroupLayout; readonly shadeBGL: GPUBindGroupLayout;
   private cullBG!: GPUBindGroup; private lightBG!: GPUBindGroup; private shadeBG!: GPUBindGroup; private drawBG!: GPUBindGroup;
@@ -89,6 +90,13 @@ export class WorldPasses {
       primitive: prim,
       depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
     }), (v) => (w.prepassPipe = v));
+    run("two-sided prepass",d.createRenderPipelineAsync({
+      label:"hair and leaf prepass",layout:preLayout,
+      vertex:{module:mPre,entryPoint:"vs_main",buffers:[VERTEX_LAYOUT]},
+      fragment:{module:mPre,entryPoint:"fs_prepass",targets:[{format:"rgba16float"},{format:"rg16float"}]},
+      primitive:{...prim,cullMode:"none"},
+      depthStencil:{format:"depth32float",depthWriteEnabled:true,depthCompare:"greater"},
+    }).catch(e=>{c.report("Two-sided prepass disabled: "+String(e),false);return undefined;}),v=>w.preCards=v);
     run("main", d.createRenderPipelineAsync({
       label: "main", layout: mainLayout,
       vertex: { module: mMain, entryPoint: "vs_main", buffers: [VERTEX_LAYOUT] },
@@ -96,6 +104,13 @@ export class WorldPasses {
       primitive: prim,
       depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
     }), (v) => (w.mainPipe = v));
+    run("two-sided hair and leaf lighting",d.createRenderPipelineAsync({
+      label:"hair and leaf lighting",layout:mainLayout,
+      vertex:{module:mMain,entryPoint:"vs_main",buffers:[VERTEX_LAYOUT]},
+      fragment:{module:mMain,entryPoint:"fs_main",targets:[{format:HDR_FORMAT}]},
+      primitive:{...prim,cullMode:"none"},
+      depthStencil:{format:"depth32float",depthWriteEnabled:false,depthCompare:"greater-equal"},
+    }).catch(e=>{c.report("Two-sided hair and leaf lighting disabled: "+String(e),false);return undefined;}),v=>w.mainCards=v);
     run("decals",d.createRenderPipelineAsync({
       label:"surface decals",layout:mainLayout,
       vertex:{module:mMain,entryPoint:"vs_main",buffers:[VERTEX_LAYOUT]},
@@ -198,10 +213,10 @@ export class WorldPasses {
     p.end();
   }
 
-  private drawView(p: GPURenderPassEncoder, view: number, decal = 0): void {
+  private drawView(p: GPURenderPassEncoder, view: number, decal=0, cards=-1): void {
     const c = this.c;
     for (let m = 0; m < c.drawCount; m++) {
-      if (c.decals[m] !== decal) continue;
+      if(c.decals[m]!==decal || (cards>=0 && c.cards[m]!==cards)) continue;
       const k = view * DRAW_BUCKETS + m;
       p.setBindGroup(1, this.drawBG, c.drawOffsets, k, 1);
       p.drawIndexedIndirect(c.b.args, k * 20);
@@ -249,7 +264,12 @@ export class WorldPasses {
     p.setViewport(0, 0, c.rw, c.rh, 0, 1);
     p.setScissorRect(0, 0, c.rw, c.rh);
     p.setBindGroup(3,this.packs.group);
-    this.drawView(p, 0);
+    const cards=this.preCards&&this.mainCards?1:0;
+    this.drawView(p,0,0,cards?0:-1);
+    if(cards && this.preCards) {
+      p.setPipeline(this.preCards);
+      this.drawView(p,0,0,1);
+    }
     p.end();
   }
 
@@ -264,7 +284,12 @@ export class WorldPasses {
     p.setPipeline(this.mainPipe);
     p.setVertexBuffer(0, c.b.vertex);
     p.setIndexBuffer(c.b.index, "uint32");
-    this.drawView(p, 0);
+    const cards=this.preCards&&this.mainCards?1:0;
+    this.drawView(p,0,0,cards?0:-1);
+    if(cards && this.mainCards) {
+      p.setPipeline(this.mainCards);
+      this.drawView(p,0,0,1);
+    }
     p.setPipeline(this.skyPipe);
     p.setBindGroup(1, this.drawBG, c.drawOffsets, 0, 1);
     p.draw(3);
