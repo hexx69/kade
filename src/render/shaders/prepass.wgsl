@@ -1,0 +1,34 @@
+// Depth + normal/roughness + velocity. Roughness comes from the same wetness function as the main pass so that
+// screen-space reflections are driven by what the viewer will actually see (puddles mirror, dry asphalt does not).
+struct PO { @location(0) nr: vec4f, @location(1) vel: vec2f }
+
+@fragment
+fn fs_prepass(in: VOut) -> PO {
+  let dpx = dpdx(in.wpos);
+  let dpy = dpdy(in.wpos);
+  let fp = max(length(dpx), length(dpy));
+  let inst = instances[in.inst];
+  let mat = min(inst.material, MATERIAL_COUNT - 1u);
+  let em = eraMixAt(in.wpos);
+  let n = normalize(in.nrm);
+  if (mat == MATERIAL_HOLOGRAM) {
+    let h = matHologram(makeSIn(in, fp, inst, em), Surf());
+    if (h.alpha < 0.5) { discard; }
+  }
+  var rough = materials[mat].a.x;
+  if (mat == MATERIAL_FACADE_FUTURE) { rough = 0.28; }
+  if (mat == MATERIAL_FACADE_OLD) { rough = 0.7; }
+  if (mat == MATERIAL_CAR_PAINT) { rough = select(0.3, select(0.4, 0.03, in.part == 1u), in.part < 2u); }
+  let ns = snapNormal(inst, n);
+  let wf = wetness(mat, in.wpos, ns, fp, em);
+  rough = mix(rough, rough * 0.42, wf.y);
+  rough = mix(rough, 0.025, wf.x);
+  var o: PO;
+  o.nr = vec4f(n, rough);
+  var v = vec2f(0.0);
+  if (in.prev.w > 0.01 && in.cur.w > 0.01) {
+    v = (in.cur.xy / in.cur.w - in.prev.xy / in.prev.w) * vec2f(0.5, -0.5);
+  }
+  o.vel = v;
+  return o;
+}

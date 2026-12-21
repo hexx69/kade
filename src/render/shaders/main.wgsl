@@ -1,0 +1,185 @@
+// Main HDR pass: uber PBR with clustered lights, cascaded shadows, AO, SSR and a procedural environment.
+@group(2) @binding(0) var<storage, read> clusterCount: array<u32>;
+@group(2) @binding(1) var<storage, read> clusterIdx: array<u32>;
+@group(2) @binding(2) var shadowMap: texture_depth_2d_array;
+@group(2) @binding(3) var aoTex: texture_2d<f32>;
+@group(2) @binding(4) var ssrTex: texture_2d<f32>;
+
+fn cascadeVis(ci: u32, wp: vec3f, n: vec3f, NoL: f32, rot: f32) -> f32 {
+  let info = F.cascadeInfo[ci];
+  let texel = info.x;
+  let off = n * texel * (1.2 + 2.2 * (1.0 - NoL));
+  let c = F.cascadeVP[ci] * vec4f(wp + off, 1.0);
+  let uv = vec2f(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
+  let ref = c.z + texel * 1.4 * info.w;
+  let size = f32(textureDimensions(shadowMap).x);
+  var vis = 0.0;
+  for (var k = 0u; k < 8u; k++) {
+    let a = f32(k) * 2.39996 + rot;
+    let r = sqrt((f32(k) + 0.5) / 8.0) * 1.7 / size;
+    vis += textureSampleCompareLevel(shadowMap, smpCmp, uv + vec2f(cos(a), sin(a)) * r, ci, ref);
+  }
+  return vis / 8.0;
+}
+fn shadowAt(wp: vec3f, n: vec3f, viewZ: f32, NoL: f32, rot: f32) -> f32 {
+  let cc = F.cascadeCount;
+  if (cc == 0u) { return 1.0; }
+  var ci = cc;
+  for (var k = 0u; k < cc; k++) { if (viewZ < F.cascadeInfo[k].z) { ci = k; break; } }
+  if (ci >= cc) { return 1.0; }
+  var s = cascadeVis(ci, wp, n, NoL, rot);
+  let edge = F.cascadeInfo[ci].z;
+  let bl = smoothstep(edge * 0.86, edge, viewZ);
+  if (bl > 0.0) {
+    if (ci + 1u < cc) { s = mix(s, cascadeVis(ci + 1u, wp, n, NoL, rot), bl); }
+    else { s = mix(s, 1.0, bl); }
+  }
+  return s;
+}
+
+fn sampleHalf(frag: vec2f, viewZ: f32, tex: texture_2d<f32>) -> vec4f {
+  let h = frag * 0.5 - 0.5;
+  let base = vec2i(floor(h));
+  let fr = fract(h);
+  let hi = vec2i(F.halfSize) - 1;
+  var sum = vec4f(0.0);
+  var ws = 0.0;
+  for (var j = 0; j < 2; j++) {
+    for (var i = 0; i < 2; i++) {
+      let p = clamp(base + vec2i(i, j), vec2i(0), hi);
+      let t = textureLoad(tex, p, 0);
+      let z = textureLoad(aoTex, p, 0).g;
+      let bw = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
+      let w = bw / (1.0 + 60.0 * abs(z - viewZ) / max(viewZ, 0.3)) + 1e-4;
+      sum += t * w; ws += w;
+    }
+  }
+  return sum / ws;
+}
+
+fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f, rough: f32, clear: f32, sss: f32, rad: vec3f) -> vec3f {
+  let H = normalize(V + L);
+  let ndl = dot(N, L);
+  let NoL = sat(ndl);
+  let wrap = select(NoL, sat((ndl + 0.5) / 1.5), sss > 0.0);
+  if (wrap <= 0.0) { return vec3f(0.0); }
+  let NoH = sat(dot(N, H));
+  let VoH = sat(dot(V, H));
+  let a = max(rough * rough, 0.006);
+  let D = D_GGX(NoH, a);
+  let Vis = V_Smith(NoV, max(NoL, 0.02), a);
+  let Fr = F_Schlick(f0, VoH);
+  var spec = D * Vis * Fr * NoL;
+  if (clear > 0.0) {
+    let ac = 0.045 * 0.045 * 4.0;
+    let Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
+    spec += vec3f(D_GGX(NoH, ac) * V_Smith(NoV, max(NoL, 0.02), ac) * Fc * NoL * clear);
+  }
+  let diff = diffC / PI * (vec3f(1.0) - Fr) * wrap;
+  return (diff + spec) * rad;
+}
+
+@fragment
+fn fs_main(in: VOut) -> @location(0) vec4f {
+  let dpx = dpdx(in.wpos);
+  let dpy = dpdy(in.wpos);
+  let fp = max(length(dpx), length(dpy));
+  let inst = instances[in.inst];
+  let em = eraMixAt(in.wpos);
+  let si = makeSIn(in, fp, inst, em);
+  let S = evalSurface(si);
+  if (S.alpha < 0.5) { discard; }
+
+  let N = normalize(S.n);
+  let V = normalize(F.camPos - in.wpos);
+  let NoV = max(dot(N, V), 1e-3);
+  let rough = clamp(S.rough, 0.03, 1.0);
+  let f0 = mix(vec3f(S.f0), S.albedo, S.metal);
+  let diffC = S.albedo * (1.0 - S.metal);
+  let frag = in.pos.xy;
+  let uv = frag / F.renderSize;
+  let viewZ = linZ(in.pos.z);
+  let rot = ign(frag, F.frame) * TAU;
+
+  // key light (moon / dominant light) with cascaded shadows
+  let sd = lookv(0u, em);
+  let Lk = normalize(sd.xyz);
+  let keyRad = lookv(1u, em).rgb * sd.w;
+  var col = vec3f(0.0);
+  let NoLk = sat(dot(si.n, Lk));
+  if (NoLk > 0.0 || S.sss > 0.0) {
+    let sh = shadowAt(in.wpos, si.n, viewZ, NoLk, rot);
+    col += lightContrib(N, V, Lk, NoV, diffC, f0, rough, S.clear, S.sss, keyRad * sh);
+  }
+
+  // clustered lights
+  let ci = clusterOf(uv, viewZ);
+  let cnt = clusterCount[ci];
+  for (var k = 0u; k < cnt; k++) {
+    let li = clusterIdx[ci * CL_MAXL + k];
+    let l = lights[li];
+    let toL = l.pos - in.wpos;
+    let d2 = dot(toL, toL);
+    let d = sqrt(d2);
+    if (d >= l.range) { continue; }
+    let Lv = toL / max(d, 1e-4);
+    let x = d / l.range;
+    let win = sat(1.0 - x * x * x * x);
+    var att = win * win / (d2 + 0.3);
+    if (l.cosOuter > -0.99) {
+      let cd = dot(-Lv, normalize(l.dir));
+      let sp = smoothstep(l.cosOuter, mix(l.cosOuter, 1.0, 0.35), cd);
+      att *= sp * sp;
+    }
+    let rad = l.color * (l.intensity * lightFlicker(li, l.flicker) * att);
+    col += lightContrib(N, V, normalize(toL), NoV, diffC, f0, max(rough, 0.08), S.clear, S.sss, rad);
+  }
+
+  // ambient + screen-space AO
+  let aoS = textureLoad(aoTex, clamp(vec2i(frag * 0.5), vec2i(0), vec2i(F.halfSize) - 1), 0);
+  var ao = 1.0;
+  if (F.frame > 1u) { ao = sampleHalf(frag, viewZ, aoTex).r; }
+  let ambTop = lookv(5u, em).rgb;
+  let ambBot = lookv(4u, em).rgb * 0.35 + ambTop * 0.15;
+  let amb = mix(ambBot, ambTop, N.y * 0.5 + 0.5);
+  let aoT = ao * S.ao;
+  col += diffC * amb * aoT;
+
+  // reflections: screen-space where it hit, procedural sky elsewhere
+  let R = reflect(-V, N);
+  var rr = R;
+  let envS = skyColor(vec3f(rr.x, max(rr.y, -0.05), rr.z), em, false);
+  var ssr = vec4f(0.0);
+  if (F.ssrSteps > 0u && F.frame > 1u && rough < 0.75) {
+    // ripples on puddles distort the lookup a little
+    ssr = sampleHalf(frag + (N.xz - si.n.xz) * 600.0 * S.puddle, viewZ, ssrTex);
+  }
+  let specOcc = sat(pow(NoV + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
+  let spec = (ssr.rgb + envS * (1.0 - ssr.a) * mix(0.35, 1.0, sat(R.y * 4.0))) * envBRDF(f0, rough, NoV) * specOcc;
+  col += spec;
+  if (S.clear > 0.0) {
+    col += (ssr.rgb + envS * (1.0 - ssr.a)) * envBRDF(vec3f(0.04), 0.06, NoV) * S.clear * 0.6 * specOcc * (1.0 - S.metal);
+  }
+  col += S.emis;
+  col += aoS.rgb * 0.0;
+  return vec4f(min(col, vec3f(6e4)), 1.0);
+}
+
+// ---- sky ------------------------------------------------------------------------------------------------------------------
+struct SkyOut { @builtin(position) pos: vec4f }
+@vertex
+fn vs_sky(@builtin(vertex_index) vi: u32) -> SkyOut {
+  let p = vec2f(f32((vi << 1u) & 2u), f32(vi & 2u));
+  var o: SkyOut;
+  o.pos = vec4f(p * 2.0 - 1.0, 0.0, 1.0);
+  return o;
+}
+@fragment
+fn fs_sky(in: SkyOut) -> @location(0) vec4f {
+  let uv = in.pos.xy / F.renderSize;
+  let P = worldFromDepth(uv, 0.02);
+  let dir = normalize(P - F.camPos);
+  let m = eraMixAt(F.camPos + vec3f(dir.x, 0.0, dir.z) * 300.0);
+  return vec4f(skyColor(dir, m, true), 1.0);
+}

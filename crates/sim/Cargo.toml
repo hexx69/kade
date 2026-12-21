@@ -1,0 +1,25 @@
+[package]
+name = "sim"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[lib]
+name = "sim"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# rapier re-exports glam (through glamx) and uses it for every math type, so no separate glam dependency (it would be a second copy).
+rapier3d = { version = "0.36", default-features = true }
+
+[[test]]
+name = "sim_tests"
+path = "tests/sim_tests.rs"
+harness = false
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+debug = false

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KADE world test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0c0f; color: #cfd3da; font: 12px/1.45 ui-monospace, Menlo, monospace; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+  #panel { position: fixed; top: 8px; left: 8px; background: #000a; padding: 8px 10px; border: 1px solid #333; max-width: 330px; user-select: none; }
+  #panel label { display: inline-block; margin-right: 8px; }
+  #panel input[type=number] { width: 80px; background: #111; color: inherit; border: 1px solid #444; }
+  #info { white-space: pre; margin-top: 6px; color: #8fa; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <div><b>KADE world test</b> (top-down, no renderer)</div>
+  <div>
+    <label>seed <input id="seed" type="number" value="1"></label>
+    <label><input id="era" type="checkbox"> 2226</label>
+  </div>
+  <div>
+    <label><input id="lInst" type="checkbox" checked> instances</label>
+    <label><input id="lCol" type="checkbox" checked> colliders</label>
+    <label><input id="lGraph" type="checkbox" checked> walk graph</label>
+    <label><input id="lLight" type="checkbox" checked> lights</label>
+  </div>
+  <div>drag = pan, wheel = zoom, E = switch era</div>
+  <div id="info"></div>
+</div>
+<script type="module" src="/src/stream/debug/view.ts"></script>
+</body>
+</html>

@@ -1,0 +1,217 @@
+// The single definition of everything that crosses a thread or language boundary. See AGENTS.md rule 1.
+// `pnpm gen` turns the *numeric* exports (and flat numeric objects) below into Rust constants.
+// Keep this file free of imports and of TypeScript syntax that needs a compiler (Node strips the types to read it).
+
+export const CONTRACT_VERSION = 2;
+
+// ---- time and world -------------------------------------------------------------------------------------------------
+export const TICK_HZ = 60;
+export const CHUNK_SIZE = 64;
+
+/** Era bit masks. An object with both bits exists in both eras. */
+export const ERA = { PRESENT: 1, FUTURE: 2, BOTH: 3 } as const;
+
+// ---- instances ------------------------------------------------------------------------------------------------------
+// One layout for static and dynamic objects, 64 bytes = 16 words, matching the WGSL struct:
+//   vec3f pos; u32 mesh; vec4f rot(xyzw); vec3f scale; u32 flags; u32 entity; u32 tint(rgba8 unorm); f32 emissive; u32 material
+export const INSTANCE_WORDS = 16;
+export const I = {
+  POS: 0, MESH: 3, ROT: 4, SCALE: 8, FLAGS: 11, ENTITY: 12, TINT: 13, EMISSIVE: 14, MATERIAL: 15,
+} as const;
+
+/** FLAGS word. Bits 0-1 are the era mask. */
+export const FLAG = {
+  ERA_MASK: 3, CAST_SHADOW: 4, NO_INTERPOLATE: 8, FIRST_PERSON_HIDDEN: 16,
+  /** Part of a person. The 15 parts are consecutive, in BONE order, optionally followed by one accessory. */
+  PERSON: 32,
+} as const;
+/** FLAGS bits 8-15 of a person's PELVIS: look number 1..255, picked by the sim. The renderer maps it onto the loaded characters. */
+export const LOOK_SHIFT = 8;
+
+/**
+ * Bones of a person. Each part instance doubles as the bone transform of a skinned character: position is the part's centre,
+ * rotation the bone's, scale the part's size. Rest pose: standing, arms hanging, all rotations identity, 1.75 m tall,
+ * build 1.0 (`Dims::new(1.75, 1.0)` in crates/sim/src/rig.rs). A skinned vertex moves by
+ *   T(pos) R(rot) S(scale / restScale) T(-restPos).
+ * While no character is loaded the renderer draws the parts themselves.
+ */
+export const BONE = {
+  PELVIS: 0, TORSO: 1, HEAD: 2, UARM_L: 3, UARM_R: 4, LARM_L: 5, LARM_R: 6, HAND_L: 7, HAND_R: 8,
+  ULEG_L: 9, ULEG_R: 10, LLEG_L: 11, LLEG_R: 12, FOOT_L: 13, FOOT_R: 14, COUNT: 15,
+} as const;
+
+/** Unit meshes, centred on the origin and 1 m in each dimension unless noted. The scale does the rest. */
+export const MESH = {
+  BOX: 0,
+  BEVEL_BOX: 1,
+  CYLINDER: 2, // along Y
+  SPHERE: 3,
+  CAPSULE: 4, // along Y, radius 0.25, total height 1; use for limbs
+  WEDGE: 5, // ramp rising towards -Z
+  PLANE: 6, // XZ, facing +Y
+  TORSO: 7, // tapered rounded chest
+  HEAD: 8,
+  CAR_BODY: 9, // sedan shell, -Z is the front
+  COUNT: 10,
+} as const;
+/** Ids from here up belong to streamed asset packs. */
+export const MESH_ASSET_BASE = 256;
+/** Material ids from here up come from asset packs. */
+export const MATERIAL_ASSET_BASE = 64;
+
+export const MATERIAL = {
+  CONCRETE: 0, ASPHALT: 1, BRICK: 2, FACADE_OLD: 3, FACADE_FUTURE: 4, GLASS: 5, METAL: 6, PAINTED_METAL: 7,
+  NEON: 8, SKIN: 9, CLOTH: 10, LEATHER: 11, RUBBER: 12, PAVEMENT: 13, SIGN: 14, HOLOGRAM: 15, FOLIAGE: 16, CAR_PAINT: 17,
+  COUNT: 18,
+} as const;
+
+// ---- lights (static, delivered with chunks) ---------------------------------------------------------------------------
+//   vec3f pos; f32 range; vec3f color(linear, unit-ish); f32 intensity; vec3f dir; f32 cosOuter(-1 = point); u32 eraMask; f32 flicker(0..1); 2 pad
+export const LIGHT_WORDS = 16;
+export const L = { POS: 0, RANGE: 3, COLOR: 4, INTENSITY: 7, DIR: 8, COS_OUTER: 11, ERA: 12, FLICKER: 13 } as const;
+
+// ---- colliders (static, delivered with chunks) ------------------------------------------------------------------------
+//   vec3f centre; u32 shape; vec4f rot; vec3f halfExtents(cylinder: radius, halfHeight, -); u32 eraMask
+export const COLLIDER_WORDS = 12;
+export const C = { POS: 0, SHAPE: 3, ROT: 4, HALF: 8, ERA: 11 } as const;
+export const SHAPE = { BOX: 0, CYLINDER: 1 } as const;
+
+// ---- walk graph (people) ----------------------------------------------------------------------------------------------
+// Pavement nodes: vec3f pos; u32 eraMask. Edges: pairs of u32 indices local to the chunk's node list. Nodes of adjacent
+// chunks that are closer than 0.5 m are the same place and get joined by the sim.
+export const NODE_WORDS = 4;
+
+// ---- snapshot (sim -> render), four slots in a SharedArrayBuffer ---------------------------------------------------
+// Control words (Int32): [LATEST] index 0..3 of the newest complete slot, [SEQ] increments on every publish.
+// The writer never writes the LATEST slot or the one before it, so a reader may use both to interpolate.
+export const MAX_DYNAMIC = 8192;
+export const SNAP_SLOTS = 4;
+export const SNAP_CONTROL_WORDS = 16;
+export const SNAP_CONTROL = { LATEST: 0, SEQ: 1 } as const;
+export const SNAP_HEADER_WORDS = 64;
+export const SNAP_WORDS = SNAP_HEADER_WORDS + MAX_DYNAMIC * INSTANCE_WORDS;
+export const SNAP_BYTES = (SNAP_CONTROL_WORDS + SNAP_SLOTS * SNAP_WORDS) * 4;
+
+/** Snapshot header. Words are f32 unless marked u32. */
+export const H = {
+  TICK: 0, // u32
+  COUNT: 1, // u32 dynamic instances
+  TIME: 2, // sim seconds
+  ERA: 3, // u32 ERA.PRESENT or ERA.FUTURE: where the player is now
+  ERA_BLEND: 4, // 0 = fully present, 1 = fully future; eased by the sim over the switch
+  PLAYER_POS: 5, // 3: feet
+  PLAYER_YAW: 8,
+  CAM_POS: 9, // 3: final eye position, already collision-tested
+  CAM_YAW: 12,
+  CAM_PITCH: 13,
+  CAM_FOV: 14, // vertical, radians
+  STEP_MS: 15, // written by the sim worker, not by Rust
+  PEOPLE: 16, // u32
+  RAGDOLLS: 17, // u32 active
+  BODIES: 18, // u32 rigid bodies
+  EVENT_COUNT: 19, // u32
+  EVENTS: 20, // up to 8 events of 5 words: u32 type, f32 x, y, z, strength
+} as const;
+export const MAX_EVENTS = 8;
+export const EVENT_WORDS = 5;
+export const EVENT = { NONE: 0, IMPACT: 1, SHOVE: 2, SHOT: 3, FOOTSTEP: 4, ERA_SWITCH: 5, SCREAM: 6 } as const;
+
+// ---- input (main -> sim) ----------------------------------------------------------------------------------------------
+// Int32 words. Buttons are held state, PRESSED counters increase on each press so no press is lost between ticks.
+export const INPUT_WORDS = 32;
+export const IN = {
+  BUTTONS: 0,
+  LOOK_X: 1, // accumulated, micro-radians, wraps; the sim uses differences. Positive = turn left
+  LOOK_Y: 2, // positive = look up
+  MOVE_X: 3, // -1000..1000, right positive
+  MOVE_Y: 4, // -1000..1000, forward positive
+  PRESSED_SHOVE: 8,
+  PRESSED_SHOOT: 9,
+  PRESSED_SWITCH: 10,
+  PRESSED_RAGDOLL: 11,
+  PRESSED_JUMP: 12,
+  PRESSED_FLY: 13, // sandbox: free camera on/off. Flying uses MOVE_X/Y, look, JUMP held = up, CROUCH = down, SPRINT = fast
+  CROWD: 16, // sandbox: wanted people near the player, 0..300
+} as const;
+export const BUTTON = { SPRINT: 1, AIM: 2, CROUCH: 4, JUMP: 8 } as const;
+
+// ---- stats (render -> main), Float32 ------------------------------------------------------------------------------------
+export const STATS_WORDS = 16;
+export const S = {
+  FPS: 0, CPU_MS: 1, GPU_MS: 2, RENDER_SCALE: 3, INSTANCES: 4, VISIBLE: 5, LIGHTS: 6, SIM_MS: 7, PEOPLE: 8, FRAME_P99: 9,
+} as const;
+
+// ---- wasm exports the sim must provide (plain C ABI, no wasm-bindgen) -----------------------------------------------------
+export interface SimExports {
+  memory: WebAssembly.Memory;
+  sim_contract_version(): number;
+  sim_init(seed: number): void;
+  sim_alloc(bytes: number): number;
+  sim_free(ptr: number, bytes: number): void;
+  /** Copies chunk data: colliders, walk nodes and edges. Counts are records, not words. */
+  sim_add_chunk(cx: number, cz: number, colliders: number, colliderCount: number, nodes: number, nodeCount: number, edges: number, edgeCount: number): void;
+  sim_remove_chunk(cx: number, cz: number): void;
+  /** Places the player; call once after the first chunks are in. */
+  sim_spawn(x: number, y: number, z: number, yaw: number): void;
+  /** Address of INPUT_WORDS i32 that the worker fills before each step. */
+  sim_input(): number;
+  /** Advances exactly 1 / TICK_HZ seconds. */
+  sim_step(): void;
+  /** Address of the snapshot (SNAP_WORDS layout); valid until the next call into the module. */
+  sim_snapshot(): number;
+}
+
+// ---- messages -----------------------------------------------------------------------------------------------------------
+export interface WorldChunk {
+  cx: number;
+  cz: number;
+  instances: ArrayBuffer; // INSTANCE_WORDS records, world space
+  lights: ArrayBuffer; // LIGHT_WORDS records
+  colliders: ArrayBuffer; // COLLIDER_WORDS records
+  nodes: ArrayBuffer; // NODE_WORDS records
+  edges: ArrayBuffer; // u32 pairs
+}
+
+export type Quality = "low" | "medium" | "high";
+
+/** Sandbox controls. Multipliers are 1 by default. */
+export interface Tune {
+  rain: number; // 0..1
+  fog: number;
+  bounce: number; // indirect light
+  exposure: number;
+  view: "final" | "albedo" | "normal" | "roughness" | "direct" | "bounce" | "ao" | "reflections" | "overdraw";
+}
+
+export type ToRender =
+  | { type: "init"; canvas: OffscreenCanvas; width: number; height: number; snapshot: SharedArrayBuffer; stats: SharedArrayBuffer; quality: Quality }
+  | { type: "resize"; width: number; height: number } // physical pixels
+  | { type: "quality"; quality: Quality }
+  | { type: "tune"; tune: Partial<Tune> }
+  | { type: "assets"; pack: ArrayBuffer } // one .kpk file, see assets.ts; may arrive before or after "start"
+  | { type: "chunk"; cx: number; cz: number; instances: ArrayBuffer; lights: ArrayBuffer }
+  | { type: "dropChunk"; cx: number; cz: number }
+  | { type: "start" }; // everything for the first view is in; begin presenting
+export type FromRender =
+  | { type: "progress"; done: number; total: number; label: string }
+  | { type: "ready" } // pipelines are warm
+  | { type: "error"; message: string; fatal: boolean };
+
+export type ToSim =
+  | { type: "init"; snapshot: SharedArrayBuffer; input: SharedArrayBuffer; wasmUrl: string; seed: number }
+  | { type: "chunk"; cx: number; cz: number; colliders: ArrayBuffer; nodes: ArrayBuffer; edges: ArrayBuffer }
+  | { type: "dropChunk"; cx: number; cz: number }
+  | { type: "start"; x: number; y: number; z: number; yaw: number }
+  | { type: "pause"; paused: boolean };
+export type FromSim =
+  | { type: "ready" }
+  | { type: "error"; message: string; fatal: boolean };
+
+export type ToStream =
+  | { type: "init"; seed: number; radius: number } // chunks
+  | { type: "focus"; x: number; z: number };
+export type FromStream =
+  | { type: "chunk"; chunk: WorldChunk }
+  | { type: "dropChunk"; cx: number; cz: number }
+  | { type: "ready"; spawn: [number, number, number, number] } // first ring delivered; x, y, z, yaw
+  | { type: "error"; message: string; fatal: boolean };

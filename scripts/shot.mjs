@@ -1,0 +1,66 @@
+// Opens a page in a throwaway headless Chrome (real GPU), prints its console and errors, and saves screenshots.
+//   node scripts/shot.mjs <url> <out.png> [--wait ms] [--size 1920x1080] [--do "js;;js"] [--eval js]
+// --do runs each snippet (separated by ;;) after the wait, 600 ms apart. --eval prints a value just before the screenshot.
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const [url, out, ...rest] = process.argv.slice(2);
+const opt = (name, fallback) => { const i = rest.indexOf(`--${name}`); return i < 0 ? fallback : rest[i + 1]; };
+const [w, h] = opt("size", "1920x1080").split("x").map(Number);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const profile = mkdtempSync(join(tmpdir(), "kade-chrome-"));
+const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
+  "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, `--window-size=${w},${h}`,
+  "--enable-unsafe-webgpu", "--no-first-run", "--no-default-browser-check", "--mute-audio", "--disable-extensions", "about:blank",
+], { stdio: ["ignore", "ignore", "pipe"] });
+
+let failed = false;
+try {
+  const browserWs = await new Promise((resolve, reject) => {
+    let text = "";
+    chrome.stderr.on("data", (d) => { text += d; const m = text.match(/DevTools listening on (ws:\S+)/); if (m) resolve(m[1]); });
+    chrome.on("exit", () => reject(new Error("Chrome exited early:\n" + text)));
+    setTimeout(() => reject(new Error("Chrome did not start")), 20000);
+  });
+  const ws = new WebSocket(browserWs);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  let id = 0; const pending = new Map();
+  const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+    pending.set(++id, { resolve, reject }); ws.send(JSON.stringify({ id, method, params, sessionId }));
+  });
+  ws.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.id) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result); return; }
+    if (m.method === "Runtime.consoleAPICalled") console.log(`[${m.params.type}]`, ...m.params.args.map((a) => a.value ?? a.description ?? a.type));
+    if (m.method === "Runtime.exceptionThrown") { failed = true; const e = m.params.exceptionDetails; console.log("[EXCEPTION]", e.exception?.description ?? e.text); }
+    if (m.method === "Log.entryAdded" && m.params.entry.level !== "verbose") console.log(`[${m.params.entry.level}]`, m.params.entry.text, m.params.entry.url ?? "");
+    // workers attach as their own sessions, so their consoles are covered too
+    if (m.method === "Target.attachedToTarget") {
+      const s = m.params.sessionId;
+      for (const d of ["Runtime.enable", "Log.enable"]) send(d, {}, s).catch(() => {});
+      send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, s).catch(() => {});
+    }
+  };
+  const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId);
+  await send("Page.navigate", { url }, sessionId);
+  await sleep(Number(opt("wait", "8000")));
+  const run = async (expression) => {
+    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId);
+    if (r.exceptionDetails) { failed = true; return "threw: " + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); }
+    return r.result.value;
+  };
+  for (const step of (opt("do", "") || "").split(";;").filter(Boolean)) { await run(step); await sleep(600); }
+  if (opt("eval")) console.log("eval:", JSON.stringify(await run(opt("eval"))));
+  const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
+  writeFileSync(out, Buffer.from(data, "base64"));
+  console.log("saved", out);
+  await send("Browser.close").catch(() => {});
+} catch (e) { failed = true; console.error(String(e)); } finally {
+  chrome.kill(); await sleep(500);
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+}
+process.exit(failed ? 1 : 0);

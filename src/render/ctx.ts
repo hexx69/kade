@@ -1,0 +1,173 @@
+// Shared renderer context: persistent buffers, bind group layouts, samplers and small helpers for building pipelines.
+import { MESH } from "../shared/contract.ts";
+import type { Quality } from "../shared/contract.ts";
+import { FRAME, MATERIAL_SLOTS, MAX_LIGHTS, NUM_VIEWS, TOTAL_INSTANCES, CLUSTER, wgslHeader } from "./consts.ts";
+import { compile, type Gpu } from "./gpu.ts";
+import type { QualityPreset } from "./looks.ts";
+import type { Timing } from "./timing.ts";
+import type { Targets } from "./targets.ts";
+import type { MeshSet } from "./meshes.ts";
+import commonWgsl from "./shaders/common.wgsl?raw";
+
+const S_V = GPUShaderStage.VERTEX, S_F = GPUShaderStage.FRAGMENT, S_C = GPUShaderStage.COMPUTE;
+export const STAGE = { V: S_V, F: S_F, C: S_C, VF: S_V | S_F, FC: S_F | S_C, VFC: S_V | S_F | S_C, VC: S_V | S_C };
+
+// Compact bind group layout entry: [binding, stages, kind]
+export type BglEntry = [number, number, string];
+export function makeBgl(device: GPUDevice, label: string, entries: BglEntry[]): GPUBindGroupLayout {
+  const list: GPUBindGroupLayoutEntry[] = entries.map(([binding, visibility, kind]) => {
+    const e: GPUBindGroupLayoutEntry = { binding, visibility };
+    switch (kind) {
+      case "ub": e.buffer = { type: "uniform" }; break;
+      case "ubd": e.buffer = { type: "uniform", hasDynamicOffset: true }; break;
+      case "sr": e.buffer = { type: "read-only-storage" }; break;
+      case "sw": e.buffer = { type: "storage" }; break;
+      case "t2": e.texture = { sampleType: "float" }; break;
+      case "t2u": e.texture = { sampleType: "unfilterable-float" }; break;
+      case "t2d": e.texture = { sampleType: "depth" }; break;
+      case "t2da": e.texture = { sampleType: "depth", viewDimension: "2d-array" }; break;
+      case "t3": e.texture = { sampleType: "float", viewDimension: "3d" }; break;
+      case "s": e.sampler = { type: "filtering" }; break;
+      case "sc": e.sampler = { type: "comparison" }; break;
+      case "sn": e.sampler = { type: "non-filtering" }; break;
+      default:
+        if (kind.startsWith("st2:")) e.storageTexture = { access: "write-only", format: kind.slice(4) as GPUTextureFormat };
+        else if (kind.startsWith("st3:")) e.storageTexture = { access: "write-only", format: kind.slice(4) as GPUTextureFormat, viewDimension: "3d" };
+        else throw new Error("bad bgl kind " + kind);
+    }
+    return e;
+  });
+  return device.createBindGroupLayout({ label, entries: list });
+}
+
+export interface Buffers {
+  frame: GPUBuffer; materials: GPUBuffer; instances: GPUBuffer; dynPrev: GPUBuffer; meshInfo: GPUBuffer; lights: GPUBuffer;
+  vertex: GPUBuffer; index: GPUBuffer; visible: GPUBuffer; args: GPUBuffer; drawParams: GPUBuffer;
+  clusterCount: GPUBuffer; clusterIdx: GPUBuffer; lightsView: GPUBuffer; exposure: GPUBuffer;
+}
+
+export interface Ctx {
+  gpu: Gpu;
+  device: GPUDevice;
+  header: string;
+  quality: Quality;
+  q: QualityPreset;
+  outW: number; outH: number;
+  rw: number; rh: number;
+  scale: number;
+  b: Buffers;
+  meshes: MeshSet;
+  samplers: { linear: GPUSampler; cmp: GPUSampler; repeat: GPUSampler };
+  bgl: { frame: GPUBindGroupLayout; draw: GPUBindGroupLayout };
+  frameBG: GPUBindGroup;
+  t: Targets;
+  ts: Timing;
+  parity: number;
+  frameNo: number;
+  drawOffsets: Uint32Array;
+  report: (message: string, fatal: boolean) => void;
+}
+
+export function shaderSource(ctx: { header: string }, ...parts: string[]): string {
+  return ctx.header + "\n" + commonWgsl + "\n" + parts.join("\n");
+}
+
+export async function module(ctx: { device: GPUDevice; header: string }, label: string, ...parts: string[]): Promise<GPUShaderModule> {
+  return compile(ctx.device, label, shaderSource(ctx, ...parts));
+}
+
+export function computePipeline(ctx: Ctx, label: string, mod: GPUShaderModule, entry: string, layouts: GPUBindGroupLayout[]): Promise<GPUComputePipeline> {
+  return ctx.device.createComputePipelineAsync({
+    label, layout: ctx.device.createPipelineLayout({ label, bindGroupLayouts: layouts }), compute: { module: mod, entryPoint: entry },
+  });
+}
+
+export const VERTEX_LAYOUT: GPUVertexBufferLayout = {
+  arrayStride: 20,
+  attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "snorm16x4" }],
+};
+
+export function createBuffers(device: GPUDevice, meshes: MeshSet): Buffers {
+  const mk = (label: string, size: number, usage: number) => device.createBuffer({ label, size: Math.max(16, size), usage });
+  const S = GPUBufferUsage;
+  const b: Buffers = {
+    frame: mk("frame", FRAME.bytes, S.UNIFORM | S.COPY_DST),
+    materials: mk("materials", MATERIAL_SLOTS * 32, S.UNIFORM | S.COPY_DST),
+    instances: mk("instances", TOTAL_INSTANCES * 64, S.STORAGE | S.COPY_DST),
+    dynPrev: mk("dynPrev", (TOTAL_INSTANCES - 100000) * 64, S.STORAGE | S.COPY_DST),
+    meshInfo: mk("meshInfo", MESH.COUNT * 32, S.STORAGE | S.COPY_DST),
+    lights: mk("lights", MAX_LIGHTS * 64, S.STORAGE | S.COPY_DST),
+    vertex: mk("vertex", meshes.vertices.byteLength, S.VERTEX | S.COPY_DST),
+    index: mk("index", meshes.indices.byteLength, S.INDEX | S.COPY_DST),
+    visible: mk("visible", NUM_VIEWS * MESH.COUNT * TOTAL_INSTANCES * 4, S.STORAGE),
+    args: mk("args", NUM_VIEWS * MESH.COUNT * 20, S.STORAGE | S.INDIRECT | S.COPY_SRC | S.COPY_DST),
+    drawParams: mk("drawParams", NUM_VIEWS * MESH.COUNT * 256, S.UNIFORM | S.COPY_DST),
+    clusterCount: mk("clusterCount", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * 4, S.STORAGE),
+    clusterIdx: mk("clusterIdx", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * CLUSTER.MAX_LIGHTS_PER * 4, S.STORAGE),
+    lightsView: mk("lightsView", MAX_LIGHTS * 16, S.STORAGE),
+    exposure: mk("exposure", 32, S.STORAGE | S.COPY_DST),
+  };
+  device.queue.writeBuffer(b.vertex, 0, meshes.vertices);
+  device.queue.writeBuffer(b.index, 0, meshes.indices as Uint32Array<ArrayBuffer>);
+  const info = new ArrayBuffer(MESH.COUNT * 32);
+  const f = new Float32Array(info), u = new Uint32Array(info), i = new Int32Array(info);
+  meshes.infos.forEach((m, k) => {
+    u[k * 8] = m.indexCount; u[k * 8 + 1] = m.firstIndex; i[k * 8 + 2] = m.baseVertex; f[k * 8 + 3] = m.radius;
+    f[k * 8 + 4] = m.center[0]; f[k * 8 + 5] = m.center[1]; f[k * 8 + 6] = m.center[2];
+  });
+  device.queue.writeBuffer(b.meshInfo, 0, info);
+  device.queue.writeBuffer(b.exposure, 0, new Float32Array([1, 1, 0, 0, 0, 0, 0, 0]));
+  return b;
+}
+
+/** Fills the indirect arguments and the per-draw parameters once; the GPU only ever rewrites instanceCount. */
+export function initDraws(ctx: Ctx): void {
+  const n = NUM_VIEWS * MESH.COUNT;
+  const args = new Uint32Array(n * 5);
+  const argsI = new Int32Array(args.buffer);
+  const params = new Uint32Array(n * 64); // 256 bytes each
+  for (let v = 0; v < NUM_VIEWS; v++) for (let m = 0; m < MESH.COUNT; m++) {
+    const k = v * MESH.COUNT + m;
+    const info = ctx.meshes.infos[m];
+    const region = k * TOTAL_INSTANCES;
+    args[k * 5] = info.indexCount; args[k * 5 + 1] = 0; args[k * 5 + 2] = info.firstIndex; argsI[k * 5 + 3] = info.baseVertex;
+    args[k * 5 + 4] = ctx.gpu.indirectFirstInstance ? region : 0;
+    params[k * 64] = ctx.gpu.indirectFirstInstance ? 0 : region;
+    params[k * 64 + 1] = v;
+    ctx.drawOffsets[k] = k * 256;
+  }
+  ctx.device.queue.writeBuffer(ctx.b.args, 0, args);
+  ctx.device.queue.writeBuffer(ctx.b.drawParams, 0, params);
+}
+
+export function createLayouts(device: GPUDevice, b: Buffers, samplers: Ctx["samplers"]) {
+  const frame = makeBgl(device, "frame", [
+    [0, STAGE.VFC, "ub"], [1, STAGE.VFC, "ub"], [2, STAGE.VC, "sr"], [3, STAGE.VC, "sr"], [4, STAGE.C, "sr"], [5, STAGE.FC, "sr"],
+    [6, STAGE.VFC, "s"], [7, STAGE.FC, "sc"], [8, STAGE.FC, "s"],
+  ]);
+  const draw = makeBgl(device, "draw", [[0, STAGE.V, "sr"], [1, STAGE.VF, "ubd"]]);
+  const frameBG = device.createBindGroup({
+    label: "frame", layout: frame, entries: [
+      { binding: 0, resource: { buffer: b.frame } },
+      { binding: 1, resource: { buffer: b.materials } },
+      { binding: 2, resource: { buffer: b.instances } },
+      { binding: 3, resource: { buffer: b.dynPrev } },
+      { binding: 4, resource: { buffer: b.meshInfo } },
+      { binding: 5, resource: { buffer: b.lights } },
+      { binding: 6, resource: samplers.linear },
+      { binding: 7, resource: samplers.cmp },
+      { binding: 8, resource: samplers.repeat },
+    ],
+  });
+  return { frame, draw, frameBG };
+}
+
+export function createSamplers(device: GPUDevice): Ctx["samplers"] {
+  return {
+    linear: device.createSampler({ label: "linear", magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge", addressModeW: "clamp-to-edge" }),
+    cmp: device.createSampler({ label: "cmp", magFilter: "linear", minFilter: "linear", compare: "greater-equal", addressModeU: "clamp-to-edge", addressModeV: "clamp-to-edge" }),
+    repeat: device.createSampler({ label: "repeat", magFilter: "linear", minFilter: "linear", mipmapFilter: "linear", addressModeU: "repeat", addressModeV: "repeat" }),
+  };
+}
+
+export function headerFor(): string { return wgslHeader(); }
