@@ -76,6 +76,10 @@ The game must run without any pack, and improve as packs arrive.
 
 A feature that breaks a budget ships behind a quality level or does not ship.
 
+**Only sustained speed counts (measured 2026-12-22).** The target Mac has no fan. After five minutes the block held 59 presented frames/s at 50% internal scale
+but only 20 at 75%, although a cold run measured 12 ms and page callbacks claimed 39/s. So: measure presented frames after five warm minutes, log
+memory pressure, and aim for a cold GPU frame of 7-8 ms. Sharpness comes from reconstruction at 55-67% scale, not from brute force.
+
 ## Content rules
 - **Chunks** are 64 m squares, addressed by `cx,cz`, loaded around the player and dropped with hysteresis.
 - **Both eras live in the same chunk.** Every instance, light and collider has an era mask. The switch changes a uniform
