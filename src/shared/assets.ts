@@ -4,7 +4,7 @@
 // All offsets are bytes from the start of the blob and are 256-aligned for textures, 4-aligned for geometry.
 // A pack stands alone. Files stay under about 8 MB; larger sets are split, and textures come after the meshes that use them.
 
-/** Vertex, 32 bytes: f32x3 position | snorm8x4 normal | snorm8x4 tangent (w = bitangent sign) | f32x2 uv | unorm8x4 (ao, wear, tint mask, 0). */
+/** Vertex, 32 bytes: f32x3 position | snorm8x4 normal | snorm8x4 tangent (w = bitangent sign) | f32x2 uv | unorm8x4 (ao, wear, tint mask, sway weight: hair tips, hems, leaves, cables). */
 export const VERTEX_BYTES = 32;
 /** Second stream for skinned meshes, 8 bytes: uint8x4 BONE indices | unorm8x4 weights (sum 255). */
 export const SKIN_BYTES = 8;

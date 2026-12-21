@@ -50,3 +50,16 @@ floor with each asset, its name and a person for scale, under both lightings.
 5. The alley at night in rain with the red lamp.
 6. Shot 1 at night in rain.
 Put each next to the reference bar. If a stranger would call it a cartoon, it fails, whatever the technique behind it.
+
+## Look targets from the user's second set of references (quality only; never the characters, clothes, cars or scenes)
+- **Colour:** warm low sun (about 3,500-4,000 K) against clearly blue shade; rich but natural saturation; sky brighter than
+  the street, not white; faces may sit half in shadow. Contrast comes from light, not from a filter.
+- **Hair:** layered cards with a strand texture, broken silhouette, stray hairs, darker roots, light passing through at the
+  edges, two offset highlights. It must move (see sway).
+- **Skin:** pores and small colour shifts, redder ears, nose and knuckles, stubble as geometry-free detail, soft red at
+  shadow edges, oil on the forehead and nose, a wet line in the eyes.
+- **Cloth:** weave visible at 1 m, folds at elbows and waist, seams, worn collars and hems, fuzz against the light.
+- **Car paint:** deep clear coat reflecting the real street and sky, flakes, orange peel, chrome that mirrors, thin dust, real
+  thickness on glass, rubber seals, a full interior.
+- **Sway:** the fourth vertex colour is a 0-1 sway weight (hair tips, jacket hems, leaves, cables, awnings). The renderer moves
+  them with damped springs driven by bone motion and wind, on the GPU, with correct motion vectors.

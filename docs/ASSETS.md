@@ -128,3 +128,20 @@ Source maps are registered individually. All Poly Haven material pages link to i
 | sources/polyhaven/potted_plant_02/potted_plant_02_1k.gltf | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
 | sources/polyhaven/weed_plant_02/weed_plant_02_1k.gltf | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
 | sources/polyhaven/covered_car/covered_car_1k.gltf | https://polyhaven.com/a/covered_car | MP | CC0 | 2026-12-22 |
+
+### Approval-block placement
+
+The stable placement inventory is `public/packs/planned.json`. Its minimum and maximum are
+relative to each placement origin. The pivot records that origin in the rotated source scene,
+in metres, with +Y up and the street-facing side at -Z. Place a piece using its local bounds and
+the indicated join faces. The layout-scene pivot is useful for reconstructing groups of loose source parts.
+
+- Standard apartment and factory bays have 3 m horizontal and 3 m vertical joins. For example,
+  `wall-window-centered-large-01` and the corresponding `window-centered-large-01` share a bay
+  datum. Place the frame at the wall piece's local origin to populate the aperture.
+- Use the listed join edges on straight modules. Match the left edge to the prior right edge,
+  align the local wall planes, and stack matching top and bottom edges. Cornice, corner, and
+  separate window and door inserts retain their own offsets and do not set storey height.
+- Fire-escape platforms, railing, stairs, and ladder retain their authored relative pivots.
+  For an assembled object use the `main` entry or the indicated variant, such as
+  `prop/metal-trash-can/main@dirty`.
