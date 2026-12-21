@@ -34,7 +34,7 @@ pub mod c {
 }
 pub const CHUNK_SIZE: usize = 64;
 pub const COLLIDER_WORDS: usize = 12;
-pub const CONTRACT_VERSION: usize = 2;
+pub const CONTRACT_VERSION: usize = 3;
 pub mod era {
     pub const PRESENT: usize = 1;
     pub const FUTURE: usize = 2;

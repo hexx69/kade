@@ -2,7 +2,7 @@
 // `pnpm gen` turns the *numeric* exports (and flat numeric objects) below into Rust constants.
 // Keep this file free of imports and of TypeScript syntax that needs a compiler (Node strips the types to read it).
 
-export const CONTRACT_VERSION = 2;
+export const CONTRACT_VERSION = 3;
 
 // ---- time and world -------------------------------------------------------------------------------------------------
 export const TICK_HZ = 60;
@@ -153,6 +153,13 @@ export interface SimExports {
   sim_remove_chunk(cx: number, cz: number): void;
   /** Places the player; call once after the first chunks are in. */
   sim_spawn(x: number, y: number, z: number, yaw: number): void;
+  /**
+   * Review camera for reproducible pictures. active = 1: from the next snapshot on, the camera is exactly this pose (no
+   * smoothing, collision, sway or input), the era is `era` with ERA_BLEND at its end value, and camera and people carry
+   * NO_INTERPOLATE for that tick. subject = 1 also stands one idle person 1.5 m in front of the camera, facing it, feet on
+   * the ground. The player stays where they are. active = 0 returns to the player camera and removes the subject.
+   */
+  sim_review(active: number, x: number, y: number, z: number, yaw: number, pitch: number, era: number, subject: number): void;
   /** Address of INPUT_WORDS i32 that the worker fills before each step. */
   sim_input(): number;
   /** Advances exactly 1 / TICK_HZ seconds. */
@@ -195,6 +202,8 @@ export type ToRender =
 export type FromRender =
   | { type: "progress"; done: number; total: number; label: string }
   | { type: "ready" } // pipelines are warm
+  // Mesh ids of a pack that are now on the GPU and drawable (sent once per pack, never before they can be drawn).
+  | { type: "assetMeshes"; ids: number[] }
   | { type: "error"; message: string; fatal: boolean };
 
 export type ToSim =
@@ -202,14 +211,30 @@ export type ToSim =
   | { type: "chunk"; cx: number; cz: number; colliders: ArrayBuffer; nodes: ArrayBuffer; edges: ArrayBuffer }
   | { type: "dropChunk"; cx: number; cz: number }
   | { type: "start"; x: number; y: number; z: number; yaw: number }
-  | { type: "pause"; paused: boolean };
+  | { type: "pause"; paused: boolean }
+  // Applied even while paused: the worker calls sim_review, steps once and publishes, so a fresh snapshot always follows.
+  | { type: "reviewShot"; x: number; y: number; z: number; yaw: number; pitch: number; era: number; subject?: boolean }
+  | { type: "endReview" };
 export type FromSim =
   | { type: "ready" }
   | { type: "error"; message: string; fatal: boolean };
 
+/** One placeable model. Same shape as PackManifest["catalog"] entries in assets.ts (this file cannot import). */
+export interface CatalogMesh {
+  id: number;
+  name: string;
+  category: "prop" | "vehicle" | "character" | "building";
+  min: number[];
+  max: number[];
+  eraMask?: number;
+}
+
 export type ToStream =
   | { type: "init"; seed: number; radius: number } // chunks
-  | { type: "focus"; x: number; z: number };
+  | { type: "focus"; x: number; z: number }
+  // Models that may now be used, cumulative across messages. Loaded chunks are rebuilt nearest first and re-sent as ordinary
+  // "chunk" messages; receiving a chunk that is already loaded replaces it (render and sim must both support that).
+  | { type: "assetCatalog"; meshes: CatalogMesh[] };
 export type FromStream =
   | { type: "chunk"; chunk: WorldChunk }
   | { type: "dropChunk"; cx: number; cz: number }

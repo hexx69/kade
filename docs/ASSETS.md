@@ -26,3 +26,7 @@ It needs from the engine: mesh ids from `MESH_ASSET_BASE`, textured materials, s
 
 ## Register
 Every third-party entry needs: file, source URL, author, licence, date. None yet.
+
+| File | Source URL or project source | Author | Licence | Verified |
+| --- | --- | --- | --- | --- |
+| tools/assets/build.py | In-house converter sample generator | KADE | Original | 2026-12-22 |
