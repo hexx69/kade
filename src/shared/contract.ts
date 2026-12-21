@@ -226,6 +226,9 @@ export type ToRender =
   | { type: "assets"; pack: ArrayBuffer } // one .kpk file, see assets.ts; may arrive before or after "start"
   | { type: "chunk"; cx: number; cz: number; instances: ArrayBuffer; lights: ArrayBuffer }
   | { type: "dropChunk"; cx: number; cz: number }
+  // Lens blur for title, menu and scenes. focus: metres to the sharp plane; strength 0 = off (play), 1 = long-lens title look;
+  // ease: seconds to get there. Stays until the next lens message.
+  | { type: "lens"; focus: number; strength: number; ease: number }
   | { type: "pause"; paused: boolean } // freeze every time-driven effect (rain, wind, cloth, clouds, flicker); keep presenting
   | { type: "start" }; // everything for the first view is in; begin presenting
 export type FromRender =
