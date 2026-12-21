@@ -2,7 +2,7 @@
 // `pnpm gen` turns the *numeric* exports (and flat numeric objects) below into Rust constants.
 // Keep this file free of imports and of TypeScript syntax that needs a compiler (Node strips the types to read it).
 
-export const CONTRACT_VERSION = 3;
+export const CONTRACT_VERSION = 4;
 
 // ---- time and world -------------------------------------------------------------------------------------------------
 export const TICK_HZ = 60;
@@ -64,6 +64,24 @@ export const MATERIAL = {
   NEON: 8, SKIN: 9, CLOTH: 10, LEATHER: 11, RUBBER: 12, PAVEMENT: 13, SIGN: 14, HOLOGRAM: 15, FOLIAGE: 16, CAR_PAINT: 17,
   COUNT: 18,
 } as const;
+
+// ---- animation clips (public/anim.kan, converted from motion capture) ------------------------------------------------------
+// u32 magic "KAN1", u32 clipCount, then per clip CLIP_HEADER_WORDS: u32 clip id, u32 frames, f32 fps, u32 loops (0/1),
+// f32 metres travelled per loop, u32 word offset of its frames from the file start, 2 spare. Several clips may share an id
+// (variants). Frame = CLIP_FRAME_WORDS f32: pelvis offset from rest (x, y, z; horizontal travel removed), then one xyzw
+// rotation per BONE in the character's own space. Rest pose and scale are those of BONE; the character faces -Z.
+export const CLIP_HEADER_WORDS = 8;
+export const CLIP_FRAME_WORDS = 63;
+export const CLIP = {
+  IDLE: 0, WALK: 1, RUN: 2, SPRINT: 3, TURN_LEFT: 4, TURN_RIGHT: 5, START: 6, STOP: 7, TALK: 8, LISTEN: 9, PHONE: 10,
+  SMOKE: 11, LEAN: 12, SIT: 13, SIT_TALK: 14, WORK: 15, LOOK_AROUND: 16, SCARED: 17, FLEE: 18, GET_UP_FRONT: 19,
+  GET_UP_BACK: 20, ANGRY: 21, WAVE: 22, DRINK: 23, COUNT: 24,
+} as const;
+
+// ---- placed people (delivered with chunks) -----------------------------------------------------------------------------------
+//   vec3f pos; f32 yaw; u32 clip id; u32 look number; u32 eraMask; u32 seed. They play that activity in place until
+//   disturbed (bump, shot, body falling), react like anyone else, and later return to it.
+export const ACTOR_WORDS = 8;
 
 // ---- lights (static, delivered with chunks) ---------------------------------------------------------------------------
 //   vec3f pos; f32 range; vec3f color(linear, unit-ish); f32 intensity; vec3f dir; f32 cosOuter(-1 = point); u32 eraMask; f32 flicker(0..1); 2 pad
@@ -150,6 +168,10 @@ export interface SimExports {
   sim_free(ptr: number, bytes: number): void;
   /** Copies chunk data: colliders, walk nodes and edges. Counts are records, not words. */
   sim_add_chunk(cx: number, cz: number, colliders: number, colliderCount: number, nodes: number, nodeCount: number, edges: number, edgeCount: number): void;
+  /** Replaces the activities placed in a loaded chunk (ACTOR_WORDS records). */
+  sim_set_actors(cx: number, cz: number, actors: number, actorCount: number): void;
+  /** Copies and validates an anim.kan file; 1 = accepted. Procedural motion stays as the fallback. */
+  sim_load_clips(ptr: number, bytes: number): number;
   sim_remove_chunk(cx: number, cz: number): void;
   /** Places the player; call once after the first chunks are in. */
   sim_spawn(x: number, y: number, z: number, yaw: number): void;
@@ -177,12 +199,14 @@ export interface WorldChunk {
   colliders: ArrayBuffer; // COLLIDER_WORDS records
   nodes: ArrayBuffer; // NODE_WORDS records
   edges: ArrayBuffer; // u32 pairs
+  actors?: ArrayBuffer; // ACTOR_WORDS records
 }
 
 export type Quality = "low" | "medium" | "high";
 
 /** Sandbox controls. Multipliers are 1 by default. */
 export interface Tune {
+  hour: number; // 0..24; sun, sky, lamps and exposure follow. 17.5 = late sun (default), 22 = night
   rain: number; // 0..1
   fog: number;
   bounce: number; // indirect light
@@ -208,7 +232,8 @@ export type FromRender =
 
 export type ToSim =
   | { type: "init"; snapshot: SharedArrayBuffer; input: SharedArrayBuffer; wasmUrl: string; seed: number }
-  | { type: "chunk"; cx: number; cz: number; colliders: ArrayBuffer; nodes: ArrayBuffer; edges: ArrayBuffer }
+  | { type: "chunk"; cx: number; cz: number; colliders: ArrayBuffer; nodes: ArrayBuffer; edges: ArrayBuffer; actors?: ArrayBuffer }
+  | { type: "clips"; data: ArrayBuffer } // anim.kan
   | { type: "dropChunk"; cx: number; cz: number }
   | { type: "start"; x: number; y: number; z: number; yaw: number }
   | { type: "pause"; paused: boolean }
