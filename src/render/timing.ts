@@ -2,12 +2,13 @@
 import { DRAW_BUCKETS, NUM_VIEWS } from "./consts.ts";
 
 export const PASS = {
-  cull: 0, lights: 1, shadow: 2, prepass: 3, hiz: 4, ao: 5, ssr: 6, fog: 7, main: 8, atmos: 9, taa: 10, bloom: 11, exposure: 12, composite: 13, cloth: 14, COUNT: 15,
+  cull: 0, lights: 1, shadow: 2, prepass: 3, hiz: 4, ao: 5, ssr: 6, fog: 7, main: 8, atmos: 9, taa: 10, bloom: 11, exposure: 12, composite: 13, cloth: 14, irradiance: 15, springs: 16, COUNT: 17,
 } as const;
 export const PASS_NAMES = Object.keys(PASS).filter((k) => k !== "COUNT");
 
 const RING = 4;
-const VIS_BYTES = DRAW_BUCKETS * 20; // camera view indirect arguments, for the VISIBLE statistic
+const VIEW_BYTES=DRAW_BUCKETS*20;
+const VIS_BYTES=VIEW_BYTES*NUM_VIEWS;
 const QUERY_BYTES = PASS.COUNT * 2 * 8;
 const SLOT_BYTES = Math.ceil((QUERY_BYTES + VIS_BYTES) / 256) * 256;
 
@@ -29,10 +30,16 @@ export class Timing {
   gpuMs = 0;
   readonly passMs = new Float32Array(PASS.COUNT);
   visible = 0;
+  readonly triangles=new Float64Array(NUM_VIEWS);
+  readonly maskedTriangles=new Float64Array(NUM_VIEWS);
+  private readonly profile: boolean;
+  private readonly decals: Uint8Array;
+  private readonly cards: Uint8Array;
   /** Set true when a new measurement arrived since the last controller step. */
   fresh = false;
 
-  constructor(device: GPUDevice, enabled: boolean) {
+  constructor(device:GPUDevice,enabled:boolean,profile:boolean,decals:Uint8Array,cards:Uint8Array) {
+    this.profile=profile;this.decals=decals;this.cards=cards;
     this.enabled = enabled;
     for (let i = 0; i < PASS.COUNT; i++) { this.begin.push(undefined); this.end.push(undefined); this.both.push(undefined); }
     if (enabled) {
@@ -62,7 +69,7 @@ export class Timing {
       enc.resolveQuerySet(this.querySet, 0, PASS.COUNT * 2, this.resolveBuf, 0);
       enc.copyBufferToBuffer(this.resolveBuf, 0, this.ring[slot], 0, QUERY_BYTES);
     }
-    enc.copyBufferToBuffer(args, 0, this.ring[slot], QUERY_BYTES, VIS_BYTES);
+    enc.copyBufferToBuffer(args,0,this.ring[slot],QUERY_BYTES,this.profile?VIS_BYTES:VIEW_BYTES);
     this.busy[slot] = true;
     this.pendingSlot = slot;
   }
@@ -92,10 +99,22 @@ export class Timing {
       const tot = total1 > total0 && total0 > 0 ? (total1 - total0) / 1e6 : 0;
       if (tot > 0 && tot < 500) { this.gpuMs = this.gpuMs === 0 ? tot : this.gpuMs + (tot - this.gpuMs) * 0.15; this.fresh = true; }
     }
-    const a = new Uint32Array(ab, QUERY_BYTES, DRAW_BUCKETS * 5);
+    const a=new Uint32Array(ab,QUERY_BYTES,DRAW_BUCKETS*5*(this.profile?NUM_VIEWS:1));
     let vis = 0;
     for (let m = 0; m < DRAW_BUCKETS; m++) vis += a[m * 5 + 1];
     this.visible = vis;
+    if(this.profile) for(let view=0;view<NUM_VIEWS;view++) {
+      let tri=0,masked=0;
+      for(let m=0;m<DRAW_BUCKETS;m++) {
+        if(this.decals[m]) continue;
+        const i=(view*DRAW_BUCKETS+m)*5;
+        const count=a[i]*a[i+1]/3;
+        tri+=count;
+        if(this.cards[m]) masked+=count;
+      }
+      this.triangles[view]+=(tri-this.triangles[view])*.12;
+      this.maskedTriangles[view]+=(masked-this.maskedTriangles[view])*.12;
+    }
     buf.unmap();
     this.busy[slot] = false;
   }

@@ -1,4 +1,5 @@
 import { computePipeline, makeBgl, module, STAGE, type Ctx } from "./ctx.ts";
+import { PASS } from "./timing.ts";
 import grid from "./shaders/voxel-grid.wgsl?raw";
 import build from "./shaders/voxel-build.wgsl?raw";
 import shelterSource from "./shaders/shelter.wgsl?raw";
@@ -14,8 +15,8 @@ export class Voxels {
   private readonly trace?: GPUComputePipeline;
   private readonly gridBG?: GPUBindGroup;
   private readonly traceBG: GPUBindGroup[]=[];
-  private readonly buildPass = { label: "voxelize" };
-  private readonly tracePass = { label: "trace irradiance" };
+  private readonly buildPass: GPUComputePassDescriptor = { label: "voxelize" };
+  private readonly tracePass: GPUComputePassDescriptor = { label: "trace irradiance" };
 
   private constructor(c: Ctx, buffer: GPUBuffer, probes: GPUBuffer[], builder?: GPUComputePipeline, tracer?: GPUComputePipeline, shelter?: GPUComputePipeline) {
     this.c = c; this.grid = buffer; this.probes = probes; this.build = builder; this.trace = tracer;
@@ -56,6 +57,8 @@ export class Voxels {
   encode(enc: GPUCommandEncoder, count: number, reset: boolean): void {
     if(!this.build || !this.trace || !this.shelter) return;
     const c = this.c;
+    this.buildPass.timestampWrites=c.ts.begin[PASS.irradiance];
+    this.tracePass.timestampWrites=reset?c.ts.end[PASS.irradiance]:c.ts.both[PASS.irradiance];
     if (reset) {
       enc.clearBuffer(this.grid);
       enc.clearBuffer(this.probes[0]);

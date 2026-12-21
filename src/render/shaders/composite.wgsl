@@ -20,6 +20,35 @@ fn oetf(c: vec3f) -> vec3f {
   return select(hi, lo, c <= vec3f(0.0031308));
 }
 
+fn circleOfConfusion(depth:f32) -> f32 {
+  let z=linZ(depth);
+  let relative=abs(z-F.lensFocus)/max(z,.08);
+  return min(28.0,relative*F.lensStrength*26.0);
+}
+
+fn lensBlur(sharp:vec3f, pos:vec2f) -> vec3f {
+  let rp=pos/F.outSize*F.renderSize;
+  let hi=vec2i(F.renderSize)-1;
+  let center=textureLoad(depthTex,clamp(vec2i(rp),vec2i(0),hi),0);
+  let coc=circleOfConfusion(center);
+  if(coc<.85){return sharp;}
+  let depth=linZ(center);
+  let dims=vec2f(textureDimensions(curTex));
+  var sum=sharp*.82;var weights=.82;
+  for(var i=0u;i<10u;i++) {
+    let angle=f32(i)*2.399963;
+    let radius=sqrt((f32(i)+.48)/10.0)*coc;
+    let shift=vec2f(cos(angle),sin(angle))*radius*F.renderSize/F.outSize;
+    let q=clamp(rp+shift,vec2f(.5),F.renderSize-.5);
+    let sampleDepth=textureLoad(depthTex,vec2i(q),0);
+    let tapCoc=circleOfConfusion(sampleDepth);
+    let reject=select(.11,1.0,linZ(sampleDepth)>=depth*.91 || tapCoc>radius*.55);
+    let weight=reject*smoothstep(0.0,2.0,tapCoc+1.0);
+    sum+=textureSampleLevel(curTex,smpLinear,q/dims,0.0).rgb*weight;weights+=weight;
+  }
+  return mix(sharp,sum/weights,smoothstep(.85,3.3,coc));
+}
+
 @fragment
 fn fs_composite(@builtin(position) pos: vec4f) -> Presented {
   let taa=resolveTemporal(pos);
@@ -63,6 +92,7 @@ fn fs_composite(@builtin(position) pos: vec4f) -> Presented {
   let cvec=(uv-.5)*vec2f(ar,1);
   let uvd=uv+duv;
   var col=taa.rgb;
+  if(F.lensStrength>.001){ col=lensBlur(col,pos.xy); }
   if (split>0.00001) {
     let dir=normalize(cvec+vec2f(1e-4,0));
     let offset=dir*split*vec2f(1.0/ar,1.0);

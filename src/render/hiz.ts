@@ -1,17 +1,19 @@
 import { computePipeline, makeBgl, module, STAGE, type Ctx } from "./ctx.ts";
+import { PASS } from "./timing.ts";
 import source from "./shaders/hiz.wgsl?raw";
 
 export class HiZ {
   private readonly c: Ctx;
   private readonly init: GPUComputePipeline;
   private readonly reduce: GPUComputePipeline;
-  private readonly desc = {label:"hierarchical Z"};
+  private readonly desc:GPUComputePassDescriptor;
   private first!: GPUBindGroup;
   private groups: GPUBindGroup[] = [];
   written = false;
 
   private constructor(c: Ctx, init: GPUComputePipeline, reduce: GPUComputePipeline) {
     this.c=c; this.init=init; this.reduce=reduce;
+    this.desc={label:"hierarchical Z",timestampWrites:c.ts.both[PASS.hiz]};
     this.rebuild();
   }
   static async create(c: Ctx, progress: (label:string)=>void): Promise<HiZ> {

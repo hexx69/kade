@@ -220,6 +220,7 @@ export class Packs {
       const bucket = drawAt++;
       u[i]=bucket; meta[4+i]=lod.screen;
       this.c.decals[bucket]=+decal;
+      this.c.glazing[bucket]=+lod.parts.some(p=>this.materialKinds.get(p.material)==="glass");
       this.c.cards[bucket]=+lod.parts.some(part=>{
         const kind=this.materialKinds.get(part.material);
         return kind==="hair" || kind==="masked";

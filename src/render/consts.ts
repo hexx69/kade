@@ -87,6 +87,10 @@ export const FRAME = makeStruct("Frame", [
   { name: "splash", type: "vec4f", count: 4 }, // x, y, z, event time
   { name: "daylight", type: "f32" },
   { name: "hour", type: "f32" },
+  { name: "probeMode", type: "u32" },
+  { name: "transmission", type: "f32" },
+  { name: "lensFocus", type: "f32" },
+  { name: "lensStrength", type: "f32" },
   { name: "portrait", type: "f32" },
   { name: "screenEnabled", type: "f32" },
   { name: "bloomEnabled", type: "f32" },

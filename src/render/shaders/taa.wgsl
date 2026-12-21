@@ -46,6 +46,10 @@ fn resolveUpscaled(pos:vec4f) -> vec4f {
 
 fn resolveTemporal(pos: vec4f) -> vec4f {
   if(F.portrait>.5) { return textureLoad(curTex,vec2i(pos.xy),0); }
+  if(F.probeMode==5u) {
+    let uv=pos.xy/F.outSize*F.renderSize/vec2f(textureDimensions(curTex));
+    return textureSampleLevel(curTex,smpLinear,uv,0.0);
+  }
   if(F.renderSize.x<F.outSize.x*.67){ return resolveUpscaled(pos); }
   let uv = pos.xy / F.outSize;
   let rs = F.renderSize;

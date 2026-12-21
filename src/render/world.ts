@@ -13,6 +13,10 @@ import lightsWgsl from "./shaders/lights.wgsl?raw";
 import geomWgsl from "./shaders/geom.wgsl?raw";
 import surfaceWgsl from "./shaders/surface.wgsl?raw";
 import prepassWgsl from "./shaders/prepass.wgsl?raw";
+import type { Voxels } from "./voxel.ts";
+import voxelGrid from "./shaders/voxel-grid.wgsl?raw";
+import voxelReflection from "./shaders/voxel-reflection.wgsl?raw";
+import glazing from "./shaders/glazing.wgsl?raw";
 import type { Packs } from "./packs.ts";
 import packBindings from "./shaders/pack-bindings.wgsl?raw";
 import shadowWgsl from "./shaders/shadow.wgsl?raw";
@@ -40,21 +44,24 @@ export class WorldPasses {
 
   private c: Ctx;
   private packs: Packs;
-  private constructor(c: Ctx, packs: Packs) { this.c = c; this.packs = packs;
+  private voxels: Voxels;
+  private glassPipe?: GPURenderPipeline;
+  get hasGlass(): boolean { return this.glassPipe!==undefined; }
+  private constructor(c:Ctx,packs:Packs,voxels:Voxels) { this.c=c;this.packs=packs;this.voxels=voxels;
     const d = c.device;
     this.rainLayout=makeBgl(d,"rain exposure",[[0,STAGE.V,"sr"]]);
     this.rainBG=d.createBindGroup({layout:this.rainLayout,entries:[{binding:0,resource:{buffer:c.b.shelter}}]});
     this.cullBGL = makeBgl(d, "cull", [[0, STAGE.C, "sw"], [1, STAGE.C, "sw"], [2, STAGE.C, "t2u"], [3, STAGE.C, "sw"]]);
     this.lightBGL = makeBgl(d, "lights", [[0, STAGE.C, "sw"], [1, STAGE.C, "sw"], [2, STAGE.C, "sw"]]);
-    this.shadeBGL = makeBgl(d, "shade", [[0, STAGE.F, "sr"], [1, STAGE.F, "sr"], [2, STAGE.F, "t2da"], [3, STAGE.F, "t2u"], [4, STAGE.F, "t2u"], [5, STAGE.F, "t2u"],[6,STAGE.F,"t3"]]);
+    this.shadeBGL = makeBgl(d, "shade", [[0, STAGE.F, "sr"], [1, STAGE.F, "sr"], [2, STAGE.F, "t2da"], [3, STAGE.F, "t2u"], [4, STAGE.F, "t2u"], [5, STAGE.F, "t2u"],[6,STAGE.F,"t3"],[7,STAGE.F,"sr"]]);
     this.fogLayout=makeBgl(d,"integrated fog",[[0,STAGE.C,"sr"],[1,STAGE.C,"sr"],[2,STAGE.C,"st3:rgba16float"]]);
     this.fogPass={label:"volumetric fog",timestampWrites:c.ts.both[PASS.fog]};
     this.dCull = { label: "cull" };
     this.dLights = { label: "lights" };
   }
 
-  static async create(c: Ctx, packs: Packs, step: (label: string) => void): Promise<WorldPasses> {
-    const w = new WorldPasses(c,packs);
+  static async create(c: Ctx, packs: Packs, voxels:Voxels, step: (label: string) => void): Promise<WorldPasses> {
+    const w = new WorldPasses(c,packs,voxels);
     const d = c.device;
     const [mCull, mLights, mGeomShadow, mPre, mMain] = await Promise.all([
       module(c, "cull", cullWgsl), module(c, "lights", lightsWgsl),
@@ -111,6 +118,18 @@ export class WorldPasses {
       primitive:{...prim,cullMode:"none"},
       depthStencil:{format:"depth32float",depthWriteEnabled:false,depthCompare:"greater-equal"},
     }).catch(e=>{c.report("Two-sided hair and leaf lighting disabled: "+String(e),false);return undefined;}),v=>w.mainCards=v);
+    run("transmissive glass",module(c,"transmissive glass",rigRest,swayState,geomWgsl,surfaceWgsl,
+      packBindings,shelterSample,packSurface,voxelGrid,voxelReflection,glazing)
+      .then(m=>d.createRenderPipelineAsync({
+        label:"transmissive glass",layout:mainLayout,
+        vertex:{module:m,entryPoint:"vs_main",buffers:[VERTEX_LAYOUT]},
+        fragment:{module:m,entryPoint:"fs_glass",targets:[{format:HDR_FORMAT,blend:{
+          color:{srcFactor:"one",dstFactor:"one-minus-src-alpha"},
+          alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha"},
+        }}]},
+        primitive:{...prim,cullMode:"none"},
+        depthStencil:{format:"depth32float",depthWriteEnabled:false,depthCompare:"greater-equal"},
+      })).catch(e=>{c.report("Transmissive glass disabled: "+String(e),false);return undefined;}),v=>w.glassPipe=v);
     run("decals",d.createRenderPipelineAsync({
       label:"surface decals",layout:mainLayout,
       vertex:{module:mMain,entryPoint:"vs_main",buffers:[VERTEX_LAYOUT]},
@@ -150,7 +169,7 @@ export class WorldPasses {
     ] });
     this.shadeBG = d.createBindGroup({ label: "shade", layout: this.shadeBGL, entries: [
       { binding: 0, resource: { buffer: b.clusterCount } }, { binding: 1, resource: { buffer: b.clusterIdx } },
-      { binding: 2, resource: t.shadowAll }, { binding: 3, resource: t.aoView }, { binding: 4, resource: t.ssrView }, { binding: 5, resource: t.bounceView }, {binding:6,resource:t.fogAccView},
+      { binding: 2, resource: t.shadowAll }, { binding: 3, resource: t.aoView }, { binding: 4, resource: t.ssrView }, { binding: 5, resource: t.bounceView }, {binding:6,resource:t.fogAccView}, {binding:7,resource:{buffer:this.voxels.grid}},
     ] });
     this.fogBG=d.createBindGroup({layout:this.fogLayout,entries:[
       {binding:0,resource:{buffer:b.clusterCount}},{binding:1,resource:{buffer:b.clusterIdx}},{binding:2,resource:t.fogAccView},
@@ -213,10 +232,10 @@ export class WorldPasses {
     p.end();
   }
 
-  private drawView(p: GPURenderPassEncoder, view: number, decal=0, cards=-1): void {
+  private drawView(p: GPURenderPassEncoder, view: number, decal=0, cards=-1, glass=false): void {
     const c = this.c;
     for (let m = 0; m < c.drawCount; m++) {
-      if(c.decals[m]!==decal || (cards>=0 && c.cards[m]!==cards)) continue;
+      if(c.decals[m]!==decal || (cards>=0&&c.cards[m]!==cards) || (c.diagnostic===6&&c.cards[m]) || (glass&&!c.glazing[m])) continue;
       const k = view * DRAW_BUCKETS + m;
       p.setBindGroup(1, this.drawBG, c.drawOffsets, k, 1);
       p.drawIndexedIndirect(c.b.args, k * 20);
@@ -295,6 +314,10 @@ export class WorldPasses {
     p.draw(3);
     p.setPipeline(this.decalPipe);
     this.drawView(p,0,1);
+    if(this.glassPipe){
+      p.setPipeline(this.glassPipe);
+      this.drawView(p,0,0,-1,true);
+    }
     if (rain>0 && this.rainPipe) {
       p.setPipeline(this.rainPipe);
       p.setBindGroup(0,c.frameBG);

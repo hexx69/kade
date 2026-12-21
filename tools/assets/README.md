@@ -14,6 +14,7 @@ one Blender thread.
 | Apartment, street and yard | `kit.py yard` |
 | Added street and yard dressing | `dressing.py` |
 | Rocketbox heads, outfits and looks | `build.py people-kit` |
+| Match the Rocketbox source against decoded KPK | `build.py match kade`, `build.py match mira`, `build.py match lineup` |
 | Cracks, leaks and litter | `decals.py` |
 | Rocketbox Shepherd | `dog.py` |
 | KAN1 motion bank | `motion.py work/anim.kan` |
@@ -34,6 +35,13 @@ bounds, indices and weight sums. It also checks look recipes against the parts
 present in the manifest. A complete 2048 BC7 A/B surface with mipmaps is
 11,184,864 bytes before pack alignment and mesh data. The published packs use
 1024 surfaces to fit the 8 MB cap. The server retains the original maps.
+
+For a people release, stage the pack files and index outside `public/packs`.
+Run `check_mips.py out` on the server and the independent
+`scripts/check-packs.html` gate against the staged index in Chrome. The match
+commands place the original FBX maps and decoded KPK under the same camera and
+lighting, with both models in the shared rest pose. Verify the comparisons in
+`review/`, copy the versioned pack files, then replace the live index last.
 
 The dog uses its source standing pose. Animation needs a separate quadruped rig
 contract, locomotion clips and four-foot contact handling. The 15-bone human

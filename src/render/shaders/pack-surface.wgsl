@@ -44,7 +44,7 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   if (m.side < 1.0) { return s0; }
   let kind = m.flags >> 8u;
   var s = s0;
-  if(kind==3u){s.sss=.78;s.clear=0.0;s.skin=1.0;}
+  if(kind==3u){s.sss=.76;s.clear=0.0;s.skin=1.0;s.fill=.82;}
   if (kind == 6u) { s.clear = .85; }
   if ((m.flags & 1u)==0u) { return s; }
   let pf = planar(i.ns,i.wp);
@@ -105,7 +105,8 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     let axis=normalize(cross(i.n,v.assetTangent.xyz)+vec3f(.00001));
     s.fiberAxis=axis;
     s.fiber=.9;
-    s.edge=1.0-smoothstep(.44,.92,a.a);
+    s.edge=(1.0-smoothstep(.44,.92,a.a))*(1.0-v.skinZone.w);
+    s.fill=.65;
     s.sss=0.0;
     s.clear=0.0;
     s.f0=.018;
@@ -116,9 +117,8 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     s.albedo*=mix(1.0,roots,v.assetAux.w)*strandTexture*(1.0-.28*s.edge);
   }
   if (kind == 5u) {
-    let weave=sin(uv.x*2300.0)*sin(uv.y*2300.0)*(1.0-smoothstep(.0005,.003,i.fp));
-    s.albedo*=.97+weave*.07;
-    s.albedo+=s.albedo*pow(1.0-sat(dot(i.V,s.n)),3.0)*.24;
+    s.albedo+=s.albedo*pow(1.0-sat(dot(i.V,s.n)),3.0)*.08;
+    s.fill=.69;
     s.rough=max(.65,s.rough);
     s.f0=.031;
     s.skin=v.skinZone.y;
@@ -132,19 +132,16 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   if (porous) { s.n=normalize(mix(i.n,s.n,.12+s.puddle*.65)); }
   if (kind==3u) {
     let heat=sat((a.r-a.g)*1.4);
-    let pore=vnoise(uv*382.0)*2.0-1.0;
-    let fade=1.0-smoothstep(.00045,.004,i.fp);
-    s.albedo*=vec3f(1.0+pore*fade*.035+heat*.055,1.0-heat*.035,1.0-heat*.052);
+    s.albedo=mix(s.albedo,vec3f(luma(s.albedo)),.038);
     s.f0=mix(.028,.039,1.0-heat*.73);
     s.rough=max(.46,s.rough);
     let scalp=v.skinZone.x*.91;
-    s.albedo=mix(s.albedo,vec3f(.025,.013,.0075)*(.90+.1*pore),scalp);
+    s.albedo=mix(s.albedo,vec3f(.027,.016,.010),scalp);
     s.sss*=mix(.51+heat*.28+v.skinZone.z*.19,.05,scalp);
     s.rough=mix(s.rough,.84,scalp);
   }
-  let detailWeight = 1.0-smoothstep(.001,.006,i.fp);
-  let detail = vec2f(vnoise(uv*240.0),vnoise(uv*240.0+19.1))-.5;
-  let strength = select(.09,.038,kind==3u);
-  s.n = normalize(s.n+t*(mapped.x+detail.x*detailWeight*strength)+bt*(mapped.y+detail.y*detailWeight*strength));
+  // Atlas detail already contains the fabric weave and skin normals. Its mip
+  // footprint sets the cutoff, so a second procedural pattern would alias.
+  s.n=normalize(s.n+t*mapped.x+bt*mapped.y);
   return s;
 }

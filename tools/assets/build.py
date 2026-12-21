@@ -23,7 +23,7 @@ elif stage == 'review':
     view(*args)
 elif stage == 'match':
     from review import matched_faces
-    matched_faces()
+    matched_faces(*args)
 elif stage == 'look-review':
     from review import lineup
     lineup(*args)

@@ -74,7 +74,17 @@ function car(x: number, z: number): void {
   }
 }
 box(0,-.27,-27,110,.5,115,M.ASPHALT,0x999898,MESH.BOX);
-if(portrait) {
+if(params.has("glass")) {
+  box(0,1.40,-4.2,3.8,2.65,.016,M.GLASS,0x969b9b,MESH.BOX);
+  box(0,2.74,-4.25,4.1,.16,.23,M.PAINTED_METAL,0x313339);
+  for(const side of [-1,1]) box(side*1.92,1.42,-4.25,.16,2.80,.23,M.PAINTED_METAL,0x313339);
+  box(0,1.43,-8.2,5,3.1,.19,M.BRICK,0xb98a77,MESH.BOX);
+  box(-.72,.51,-6.2,1.15,1.02,.72,M.LEATHER,0xa95c36);
+  box(.92,.52,-6.9,.68,1.04,.65,M.CLOTH,0x739f90);
+  box(0,1.86,-7.75,.69,.15,.16,M.NEON,0xffb57a,MESH.BEVEL_BOX,ERA.BOTH,3);
+  light(0,2.5,-6.35,5.5,1,.53,.29,11);
+  light(-1.8,2.7,-3.8,5,1,.86,.58,7);
+} else if(portrait) {
   // A neutral stage keeps background and accent lighting identical between subjects.
   light(1.8,2.6,-.6,4.5,1,1,1,1.6);
 } else if (shot === 2) {
@@ -135,7 +145,7 @@ function tick(): void {
   const sx = portrait ? Number(params.get("x")??0) : shot === 2 ? .15 : shot === 4 ? 3.4 : .48;
   const sy = portrait ? Number(params.get("y")??1.58) : shot === 4 ? 1.55 : 1.65;
   const sz = portrait ? 1.5 : shot === 2 ? 2.0 : shot === 4 ? -.4 : 2;
-  sf[h+H.CAM_POS] = sx + (teleport?4:0) + (moving ? Math.sin(t*.9)*.8 : 0); sf[h+H.CAM_POS+1]=sy; sf[h+H.CAM_POS+2]=sz;
+  sf[h+H.CAM_POS] = sx + (teleport?4:0) + (moving && !portrait ? Math.sin(t*.9)*.8 : 0); sf[h+H.CAM_POS+1]=sy; sf[h+H.CAM_POS+2]=sz;
   sf[h+H.CAM_YAW] = portrait ? 0 : shot === 4 ? .65 : shot === 2 ? -.015 : .105; sf[h+H.CAM_PITCH] = portrait ? Number(params.get("pitch")??0) : shot === 4 ? -.15 : -.065;
   sf[h+H.CAM_FOV]=Number(params.get("fov")??(portrait?37:50))*Math.PI/180;
   sf[h+H.PLAYER_POS] = sx; sf[h+H.PLAYER_POS+2] = sz-2.6;
@@ -223,6 +233,7 @@ Object.assign(window, {
   reviewStats: () => ({error: errors, assets: loadedAssets, ...Object.fromEntries(Object.entries(S).map(([k,v]) => [k,readings[v]]))}),
   reviewTune: (value:Partial<Tune>) => post({type:"tune",tune:value}),
   reviewEra: (target:number, amount:number) => { era = target; blend = amount; },
+  reviewLens: (focus:number,strength:number,ease=0) => post({type:"lens",focus,strength,ease}),
   reviewPause: (value:boolean) => post({type:"pause",paused:value}),
   reviewHoldPose: () => { heldPortrait=frame/sampleRate; moving=false; },
   reviewJump: (value:boolean) => { teleport=value; },

@@ -16,6 +16,7 @@ fn cascadeVis(ci: u32, wp: vec3f, n: vec3f, NoL: f32, rot: f32) -> f32 {
   let uv = vec2f(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
   let depthReference = c.z + .00008;
+  if(F.probeMode==4u) { return textureSampleCompareLevel(shadowMap,smpCmp,uv,ci,depthReference); }
   let sc = clamp(vec2i(uv*vec2f(textureDimensions(shadowMap))),vec2i(0),vec2i(textureDimensions(shadowMap))-1);
   let occluder = textureLoad(shadowMap,sc,ci,0);
   let separation = max(0.0,occluder-depthReference)*info.y*5.0;
@@ -92,7 +93,7 @@ fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f,
   let ndl = dot(N, L);
   let NoL = sat(ndl);
   let wrapped=vec3f(
-    sat((ndl+.26)/1.26),sat((ndl+.16)/1.16),sat((ndl+.10)/1.10)
+    sat((ndl+.20)/1.20),sat((ndl+.155)/1.155),sat((ndl+.119)/1.119)
   );
   let wrap=mix(vec3f(NoL),wrapped,clamp(sss,0.0,1.0));
   if (wrap.r <= 0.0 && sss <= .001 && surface.fiber < .1) { return vec3f(0.0); }
@@ -108,7 +109,7 @@ fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f,
     let Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
     spec += vec3f(D_GGX(NoH, ac) * V_Smith(NoV, max(NoL, 0.02), ac) * Fc * NoL * clear);
   }
-  let backscatter = select(vec3f(0),vec3f(1,.29,.17)*pow(sat(-ndl+.16),2.7)*sss*.075,sss>0.0);
+  let backscatter = select(vec3f(0),vec3f(1,.44,.31)*pow(sat(-ndl+.16),2.7)*sss*.042,sss>0.0);
   let diff=diffC/PI*(vec3f(1.0)-Fr)*(wrap+backscatter);
   var fiberSpec=vec3f(0);
   if(surface.fiber>.1) {
@@ -135,12 +136,17 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   if(!front) { si.n=-si.n; si.ns=-si.ns; }
   let uvFootprint=max(length(dpdx(in.assetUV)),length(dpdy(in.assetUV)));
   let id=materialId(inst,in);
+  if(F.transmission>.5 && paneMaterial(id)){discard;}
+  if(F.probeMode==1u) {
+    if(cutout(id,in.assetUV,uvFootprint)<.5) { discard; }
+    return vec4f(.20,.15,.12,1.0);
+  }
   var base: Surf;
   if (textureReady(id) && id!=MATERIAL_FACADE_OLD && id!=MATERIAL_FACADE_FUTURE) { base=packBase(si,id); }
   else { base=evalSurface(si); }
   let S=applyPack(base,si,in,uvFootprint);
   if(S.fiber>.8) {
-    if(!hairCoverage(S.alpha,in.pos.xy,uvFootprint)) { discard; }
+    if(!hairCoverage(S.alpha,in.pos.xy,uvFootprint,in.skinZone.w)) { discard; }
   } else if(S.alpha<select(.50,.008,in.decal!=0u)){discard;}
 
   let N = normalize(S.n);
@@ -171,7 +177,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
 
   // clustered lights
   let ci = clusterOf(uv, viewZ);
-  let cnt = clusterCount[ci];
+  let cnt=select(clusterCount[ci],0u,F.probeMode==3u);
   for (var k = 0u; k < cnt; k++) {
     let li = clusterIdx[ci * CL_MAXL + k];
     let l = lights[li];
@@ -202,8 +208,14 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let ambBot = lookv(4u, em).rgb * 0.35 + ambTop * 0.15;
   let hemisphere=mix(ambBot,ambTop,N.y*.5+.5)*mix(1.0,.66,F.daylight);
   let amb=select(hemisphere,vec3f(.18),F.portrait>.5);
-  let aoT = ao * S.ao;
-  col += diffC * amb * aoT;
+  let aoT=ao*S.ao;
+  let personFill=mix(aoT,max(aoT,.78),S.fill);
+  let stableAmbient=amb*mix(1.0,1.36,S.fill);
+  col+=diffC*stableAmbient*personFill;
+  if(S.fiber>.8) {
+    let grazing=pow(1.0-NoV,2.0)*.30+.11;
+    col+=stableAmbient*sqrt(max(diffC,vec3f(.0002)))*grazing*personFill*.29;
+  }
 
   // reflections: screen-space where it hit, procedural sky elsewhere
   let R = reflect(-V, N);
@@ -215,7 +227,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     ssr = sampleHalf(frag + (N.xz - si.n.xz) * 600.0 * S.puddle, viewZ, ssrTex);
   }
   let specOcc = sat(pow(NoV + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
-  let environmentWeight=select(1.0,mix(.065,.21,aoT),S.fiber>.8);
+  let environmentWeight=select(1.0,mix(.105,.24,aoT),S.fiber>.8);
   let spec=(ssr.rgb+envS*(1.0-ssr.a)*mix(.35,1.0,sat(R.y*4.0)))*envBRDF(f0,rough,NoV)*specOcc*environmentWeight;
   col += spec;
   if (S.clear > 0.0) {

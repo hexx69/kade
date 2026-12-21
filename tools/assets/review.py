@@ -26,16 +26,19 @@ def texture(data, size, srgb, name):
     dest = REVIEW / (name + '.png')
     img.save(dest)
     result = bpy.data.images.load(str(dest), check_existing=True)
+    result.alpha_mode='CHANNEL_PACKED'
     if not srgb:
         result.colorspace_settings.name = 'Non-Color'
     return result
 
 
-def preview_material(entry, maps, name):
+def preview_material(entry, maps, name, parity=False):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nodes, links = m.node_tree.nodes, m.node_tree.links
     bsdf = nodes.get('Principled BSDF')
+    if parity:
+        bsdf.inputs['Specular IOR Level'].default_value=0
     a, b = [nodes.new('ShaderNodeTexImage') for _ in range(2)]
     a.image, b.image = maps
     a.interpolation = b.interpolation = 'Linear'
@@ -74,7 +77,7 @@ def preview_material(entry, maps, name):
     rescale.inputs[2].default_value=(.5,.5,.5)
     links.new(xyz.outputs['Vector'],rescale.inputs[0])
     normal=nodes.new('ShaderNodeNormalMap')
-    normal.inputs['Strength'].default_value=.65
+    normal.inputs['Strength'].default_value=1 if parity else .65
     links.new(rescale.outputs['Vector'],normal.inputs['Color'])
     links.new(normal.outputs['Normal'],bsdf.inputs['Normal'])
     if entry['kind'] in ('masked','hair'):
@@ -82,7 +85,7 @@ def preview_material(entry, maps, name):
     if entry['kind'] == 'glass':
         bsdf.inputs['Transmission Weight'].default_value = .9
         bsdf.inputs['IOR'].default_value = 1.46
-    if entry['kind'] == 'skin':
+    if entry['kind'] == 'skin' and not parity:
         bsdf.inputs['Subsurface Weight'].default_value = .09
         bsdf.inputs['Subsurface Radius'].default_value = (1,.36,.22)
         bsdf.inputs['Subsurface Scale'].default_value = .009
@@ -236,7 +239,7 @@ def street(target, location, lens, outfile, night=True, width=780, height=530, s
     bpy.ops.render.render(write_still=True)
 
 
-def load_stage(stage):
+def load_stage(stage, names=None, parity=False):
     manifest = json.loads(Path('out/index.json').read_text())
     assets = {}
     for entry in manifest['packs']:
@@ -244,14 +247,20 @@ def load_stage(stage):
         if not file.name.startswith(stage + '-'):
             continue
         index, blob = read(file.read_bytes(), CONTRACT)
+        meshes=[item for item in index['meshes'] if names is None or item['name'] in names]
+        used={p['material'] for m in meshes for l in m['lods'] for p in l['parts']}
+        entries=[m for m in index['materials'] if m['id'] in used]
+        needed={m['surface'] for m in entries}
         surfaces = {}
         for surface in index['surfaces']:
+            if surface['id'] not in needed:
+                continue
             sid, size = surface['id'], surface['size']
             surfaces[sid] = [texture(blob[m['offset']:m['offset']+m['bytes']], size, key=='a',
                                      f'{stage}-{sid}-{key}') for key in ('a','b') if (m := surface[key][0])]
-        materials = {m['id']:preview_material(m,surfaces[m['surface']],f'{stage}/{m["id"]}')
-                     for m in index['materials']}
-        for asset in index['meshes']:
+        materials = {m['id']:preview_material(m,surfaces[m['surface']],f'{stage}/{m["id"]}',parity)
+                     for m in entries}
+        for asset in meshes:
             assets[asset['name']] = (asset, blob, materials)
     return assets
 
@@ -354,22 +363,42 @@ def captured_pose(frame):
 def motion_strip(path='work/anim.kan'):
     from motion import BY_ID, load
     REVIEW.mkdir(exist_ok=True)
-    asset=load_stage('rocketbox-people')['character/kade']
+    names={'character/kade','character/kade/head','character/kade/hair'}
+    assets=load_stage('rocketbox-kit',names)
     clips=load(Path(path).read_bytes())
-    wanted=('IDLE','WALK','RUN','TALK','LISTEN','PHONE','SIT')
-    sheet=Image.new('RGB',(780,212*len(wanted)),(22,20,19))
+    available={BY_ID[c[0]] for c in clips}
+    wanted=('IDLE','WALK','RUN','SPRINT','START','STOP','TURN_LEFT','TURN_RIGHT',
+            'TALK','LISTEN','PHONE','SIT','SIT_TALK')
+    shots=[kind for kind in wanted if kind in available]
+    width,height=282,205
+    sheet=Image.new('RGB',(width*3,(height+22)*len(shots)),(34,34,34))
     draw=ImageDraw.Draw(sheet)
-    for i,kind in enumerate(wanted):
+    for i,kind in enumerate(shots):
         _,_,_,_,frames=next(c for c in clips if BY_ID[c[0]]==kind)
-        for j,phase in enumerate((.18,.45,.72)):
+        seated=kind in ('SIT','SIT_TALK')
+        for j,phase in enumerate((.15,.48,.82)):
             clear()
-            reconstruct(*asset,pose=captured_pose(frames[int(phase*len(frames))]))
-            file=f'motion-{kind.lower()}-{j}.png'
-            street((0,.84,0),(.86,1.16,-3.15),36,file,night=False,width=260,height=190,samples=6)
-            sheet.paste(Image.open(REVIEW/file),(j*260,i*212))
-        draw.text((8,i*212+193),kind,fill=(240,236,226))
+            pose=captured_pose(frames[int(phase*len(frames))])
+            for asset in assets.values():
+                reconstruct(*asset,pose=pose)
+            scene,camera=comparison_setup()
+            if seated:
+                pad=bpy.data.materials.new('46 cm seat')
+                pad.diffuse_color=(.23,.24,.28,1)
+                box((0,.23,.12),(.68,.46,.53),pad,0)
+            target=(0,.73 if seated else .91,0)
+            camera.location=blender((1.30 if seated else .84,1.34,-2.74))
+            camera.data.angle_y=math.radians(37)
+            aim(camera,target)
+            scene.cycles.samples=8
+            scene.render.resolution_x,scene.render.resolution_y=width,height
+            file=REVIEW/f'motion-{kind.lower()}-{j}.png'
+            scene.render.filepath=str(file)
+            bpy.ops.render.render(write_still=True)
+            with Image.open(file) as img:
+                sheet.paste(img,(j*width,i*(height+22)))
+        draw.text((8,i*(height+22)+height+4),kind,fill=(240,236,226))
     sheet.save(REVIEW/'kade-assets-motion.png')
-
 
 
 def lineup(focus=None):
@@ -430,31 +459,138 @@ def yard_review():
 
 
 
-def matched_faces():
+def parity_materials(obj,directory,prefix):
+    from rocketbox import ROUGHNESS
+    from convert import registered
+    for material in obj.data.materials:
+        label=material.name.rsplit('_',1)[-1]
+        material.use_nodes=True
+        nodes,links=material.node_tree.nodes,material.node_tree.links
+        nodes.clear()
+        output=nodes.new('ShaderNodeOutputMaterial')
+        bsdf=nodes.new('ShaderNodeBsdfPrincipled')
+        links.new(bsdf.outputs['BSDF'],output.inputs['Surface'])
+        bsdf.inputs['Roughness'].default_value=ROUGHNESS[label]/255
+        bsdf.inputs['Specular IOR Level'].default_value=0
+        colour=nodes.new('ShaderNodeTexImage')
+        path=directory/f'{prefix}_{label}_color.tga'
+        registered(str(path))
+        colour.image=bpy.data.images.load(str(path.resolve()),check_existing=True)
+        colour.image.alpha_mode='CHANNEL_PACKED'
+        links.new(colour.outputs['Color'],bsdf.inputs['Base Color'])
+        if label=='opacity':
+            links.new(colour.outputs['Alpha'],bsdf.inputs['Alpha'])
+        else:
+            image=nodes.new('ShaderNodeTexImage')
+            path=directory/f'{prefix}_{label}_normal.tga'
+            registered(str(path))
+            image.image=bpy.data.images.load(str(path.resolve()),check_existing=True)
+            image.image.colorspace_settings.name='Non-Color'
+            normal=nodes.new('ShaderNodeNormalMap')
+            links.new(image.outputs['Color'],normal.inputs['Color'])
+            links.new(normal.outputs['Normal'],bsdf.inputs['Normal'])
+
+
+def comparison_setup():
+    scene=bpy.context.scene
+    floor=bpy.data.materials.new('Plain mid-grey floor')
+    floor.use_nodes=True
+    shader=floor.node_tree.nodes.get('Principled BSDF')
+    shader.inputs['Base Color'].default_value=(.24,.24,.24,1)
+    shader.inputs['Roughness'].default_value=.88
+    box((0,-.053,0),(60,.1,60),floor,0)
+    scene.world=bpy.data.worlds.new('Neutral ambient')
+    scene.world.use_nodes=True
+    sky=scene.world.node_tree.nodes['Background']
+    sky.inputs['Color'].default_value=(.27,.27,.27,1)
+    sky.inputs['Strength'].default_value=.52
+    lamp('Soft key',(-1.4,2.45,-2.1),(0,1.25,0),205,(1,.98,.96),2.1)
+    lamp('Fill',(1.45,1.62,-1.65),(0,1.25,0),112,(.96,.98,1),2.4)
+    camera=bpy.data.cameras.new('Shared comparison camera')
+    camera.sensor_fit='VERTICAL'
+    camera.sensor_height=24
+    obj=bpy.data.objects.new('Shared comparison camera',camera)
+    bpy.context.collection.objects.link(obj)
+    scene.camera=obj
+    scene.render.engine='CYCLES'
+    scene.cycles.samples=20
+    scene.cycles.transparent_max_bounces=24
+    scene.cycles.use_denoising=True
+    scene.render.threads_mode='FIXED'
+    scene.render.threads=1
+    scene.render.resolution_percentage=100
+    scene.view_settings.view_transform='AgX'
+    scene.view_settings.exposure=.55
+    return scene,obj
+
+
+def comparison(shots,descriptor):
+    from people_kit import source_actor
+    source_name,prefix,short=descriptor
+    source,directory=source_actor(source_name)
+    for obj in bpy.context.scene.objects:
+        obj.hide_render=obj!=source
+    parity_materials(source,directory,prefix)
+    name=f'character/{short}'
+    assets=load_stage('rocketbox-kit',{name,name+'/head',name+'/hair'},parity=True)
+    packed=[reconstruct(*entry) for entry in assets.values()]
+    scene,camera=comparison_setup()
+    result=[]
+    for view,target,location,fov,width,height in shots:
+        camera.location=blender(location)
+        camera.data.angle_y=math.radians(fov)
+        aim(camera,target)
+        scene.render.resolution_x,scene.render.resolution_y=width,height
+        renders=[]
+        for is_source in (True,False):
+            source.hide_render=not is_source
+            for obj in packed:
+                obj.hide_render=is_source
+            side='source' if is_source else 'packed'
+            file=REVIEW/f'parity-{short}-{view}-{side}.png'
+            scene.render.filepath=str(file)
+            bpy.ops.render.render(write_still=True)
+            with Image.open(file) as img:
+                renders.append(img.convert('RGB'))
+        result.append(renders)
+    return result
+
+
+def matched_faces(focus='all'):
+    from rocketbox import AVATARS,CROWD
     REVIEW.mkdir(exist_ok=True)
-    manifest=json.loads(Path('out/index.json').read_text())
-    assets=load_stage('rocketbox-kit')
-    by_id={entry[0]['id']:entry for entry in assets.values()}
-    for key,look_id,source_name in [('kade',1,'Male_Adult_04'),('mira',2,'Female_Adult_07')]:
-        recipe=next(row for row in manifest['looks'] if row['look']==look_id)
-        clear()
-        for part in recipe['parts']:
-            reconstruct(*by_id[part['mesh']],tint=part['tint'])
-        front=f'kade-match-{key}-face.png'
-        hands=f'kade-match-{key}-hands.png'
-        street((0,1.58,0),(0,1.58,-1.5),37,front,night=False,width=660,height=590,samples=24,match='neutral')
-        clear()
-        for part in recipe['parts']:
-            reconstruct(*by_id[part['mesh']],tint=part['tint'])
-        street((0,1.03,0),(0,1.03,-1.5),39,hands,night=False,width=660,height=590,samples=23,match='neutral')
-        source=Image.open(REVIEW/(source_name+'.png')).convert('RGB')
-        source.thumbnail((482,590),Image.Resampling.LANCZOS)
-        sheet=Image.new('RGB',(1830,626),(24,21,19))
-        sheet.paste(source,((510-source.width)//2,(590-source.height)//2))
-        sheet.paste(Image.open(REVIEW/front),(510,0))
-        sheet.paste(Image.open(REVIEW/hands),(1170,0))
+    label_colour=(237,237,237)
+    if focus in ('kade','mira','all'):
+        for descriptor in AVATARS:
+            short=descriptor[2]
+            if focus not in (short,'all'):
+                continue
+            width,height=620,510
+            shots=[
+                ('face',(0,1.625,0),(0,1.625,-1.50),24,width,height),
+                ('torso',(0,1.10,0),(0,1.10,-1.50),40,width,height),
+            ]
+            sheet=Image.new('RGB',(width*2,(height+35)*len(shots)),(34,34,34))
+            draw=ImageDraw.Draw(sheet)
+            for row,images in enumerate(comparison(shots,descriptor)):
+                for col,img in enumerate(images):
+                    y=row*(height+35)
+                    sheet.paste(img,(col*width,y))
+                    label='Rocketbox FBX, shared rest pose' if col==0 else 'KPK LOD0, same pose'
+                    draw.text((col*width+10,y+height+9),label,fill=label_colour)
+            sheet.save(REVIEW/f'kade-match-{short}.png')
+    if focus in ('lineup','all'):
+        width,height=266,300
+        shots=[('head',(0,1.591,0),(0,1.591,-1.5),25,width,height)]
+        columns=3
+        descriptors=AVATARS+CROWD
+        sheet=Image.new('RGB',(columns*width*2,math.ceil(len(descriptors)/columns)*(height+29)),(34,34,34))
         draw=ImageDraw.Draw(sheet)
-        draw.text((10,600),'Rocketbox published source preview',fill=(243,227,213))
-        draw.text((521,600),'KPK in Blender / face and hair',fill=(243,227,213))
-        draw.text((1181,600),'KPK in Blender / hands and jacket',fill=(243,227,213))
-        sheet.save(REVIEW/f'kade-match-{key}.png')
+        for i,descriptor in enumerate(descriptors):
+            source,packed=comparison(shots,descriptor)[0]
+            x,y=(i%columns)*width*2,(i//columns)*(height+29)
+            sheet.paste(source,(x,y))
+            sheet.paste(packed,(x+width,y))
+            draw.text((x+8,y+height+7),descriptor[2].title()+' / Rocketbox FBX',fill=label_colour)
+            draw.text((x+width+8,y+height+7),descriptor[2].title()+' / KPK LOD0',fill=label_colour)
+        sheet.save(REVIEW/'kade-match-lineup.png')

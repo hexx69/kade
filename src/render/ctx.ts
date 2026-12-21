@@ -70,8 +70,10 @@ export interface Ctx {
   parity: number;
   frameNo: number;
   drawCount: number;
+  diagnostic: number;
   decals: Uint8Array;
   cards: Uint8Array;
+  glazing: Uint8Array;
   drawOffsets: Uint32Array;
   report: (message: string, fatal: boolean) => void;
 }

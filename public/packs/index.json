@@ -1,799 +1,151 @@
 {
   "packs": [
     {
-      "url": "/packs/surfaces-bf9075815f5fe733.kpk",
-      "bytes": 5597712
+      "url": "/packs/rocketbox-kit-93e71dec5845748c.kpk",
+      "bytes": 6131728
     },
     {
-      "url": "/packs/surfaces-9c0873dbb61f9ee1.kpk",
-      "bytes": 5597712
+      "url": "/packs/rocketbox-kit-3d98a3cb25bbfc34.kpk",
+      "bytes": 2914064
     },
     {
-      "url": "/packs/surfaces-aa5d7cc9343092c6.kpk",
-      "bytes": 2798864
+      "url": "/packs/rocketbox-kit-5259482100e78605.kpk",
+      "bytes": 6665488
     },
     {
-      "url": "/packs/people-accessories-d97d175a915e2926.kpk",
+      "url": "/packs/rocketbox-kit-fa5cbd6f9dc059a8.kpk",
+      "bytes": 2871056
+    },
+    {
+      "url": "/packs/people-accessories-028327ff71e3c135.kpk",
       "bytes": 3423884
     },
     {
-      "url": "/packs/people-accessories-81ec7faa109f2a29.kpk",
+      "url": "/packs/people-accessories-47abc0c954fc0113.kpk",
       "bytes": 3827748
     },
     {
-      "url": "/packs/rocketbox-kit-9d1495f8217bfd00.kpk",
-      "bytes": 6213648
+      "url": "/packs/rocketbox-kit-2a90080a1e451b15.kpk",
+      "bytes": 3870992
     },
     {
-      "url": "/packs/rocketbox-kit-3b109e1c3c217809.kpk",
-      "bytes": 4012816
+      "url": "/packs/rocketbox-kit-d2e9bbb794146e87.kpk",
+      "bytes": 3917328
     },
     {
-      "url": "/packs/rocketbox-kit-714ff8a8a3031c5e.kpk",
-      "bytes": 3980304
+      "url": "/packs/rocketbox-kit-7d1efc6d6c516e62.kpk",
+      "bytes": 3685392
     },
     {
-      "url": "/packs/rocketbox-kit-28b63e4f46af2e75.kpk",
-      "bytes": 4045072
+      "url": "/packs/rocketbox-kit-eba646a7e01ad45f.kpk",
+      "bytes": 3719440
     },
     {
-      "url": "/packs/rocketbox-kit-e67c4529a3a72408.kpk",
-      "bytes": 3779856
+      "url": "/packs/rocketbox-kit-3ba826a83aa16e87.kpk",
+      "bytes": 3773712
     },
     {
-      "url": "/packs/rocketbox-kit-c2c4ed9c5f9b16b6.kpk",
-      "bytes": 3783696
+      "url": "/packs/rocketbox-kit-694850948bc3f811.kpk",
+      "bytes": 3238160
     },
     {
-      "url": "/packs/rocketbox-kit-111e5a73573898b0.kpk",
-      "bytes": 3240976
+      "url": "/packs/rocketbox-kit-b2ebd0a2c08d865f.kpk",
+      "bytes": 3131664
     },
     {
-      "url": "/packs/rocketbox-dog-852c51fc72053ed2.kpk",
-      "bytes": 2924216
+      "url": "/packs/rocketbox-kit-99066c697183577d.kpk",
+      "bytes": 2945040
     },
     {
-      "url": "/packs/polyhaven-block-fbf0f8e83a53f053.kpk",
-      "bytes": 5945120
+      "url": "/packs/polyhaven-block-395b3feb495bf92a.kpk",
+      "bytes": 5945360
     },
     {
-      "url": "/packs/polyhaven-block-7ef1cecf673b362d.kpk",
-      "bytes": 3947940
+      "url": "/packs/polyhaven-block-ee6e9ed5c2a5415a.kpk",
+      "bytes": 3948048
     },
     {
-      "url": "/packs/polyhaven-block-87d943324384ed79.kpk",
-      "bytes": 4510332
+      "url": "/packs/polyhaven-block-a0e53b1d01201a61.kpk",
+      "bytes": 4081424
     },
     {
-      "url": "/packs/polyhaven-block-ccbee8323a1a5db3.kpk",
-      "bytes": 7875288
+      "url": "/packs/polyhaven-block-6f83e0823e05c531.kpk",
+      "bytes": 2856976
     },
     {
-      "url": "/packs/polyhaven-block-db0e0db45433b791.kpk",
-      "bytes": 4081176
+      "url": "/packs/polyhaven-block-26598d331e6ddadc.kpk",
+      "bytes": 3700240
     },
     {
-      "url": "/packs/polyhaven-block-e9a9024f44d77edb.kpk",
-      "bytes": 3682380
+      "url": "/packs/surfaces-430cdefe7350eaf2.kpk",
+      "bytes": 5597712
     },
     {
-      "url": "/packs/polyhaven-block-1502a9faf383d05a.kpk",
-      "bytes": 2856860
+      "url": "/packs/surfaces-dcbde50184550dd6.kpk",
+      "bytes": 5597712
     },
     {
-      "url": "/packs/polyhaven-block-2621bb73665ff4c9.kpk",
-      "bytes": 3148024
+      "url": "/packs/surfaces-19d6142dee6a2ca4.kpk",
+      "bytes": 2798864
     },
     {
-      "url": "/packs/polyhaven-block-28d11324865b276a.kpk",
-      "bytes": 3040184
+      "url": "/packs/rocketbox-dog-321be7fc7f2e8011.kpk",
+      "bytes": 2924304
     },
     {
-      "url": "/packs/polyhaven-block-178aebfb0dc3e34a.kpk",
-      "bytes": 2969284
+      "url": "/packs/polyhaven-block-46f1614da0c9a2e5.kpk",
+      "bytes": 4510480
     },
     {
-      "url": "/packs/polyhaven-block-7a79ed1108a52141.kpk",
+      "url": "/packs/polyhaven-block-db6b3b1ddf40543f.kpk",
+      "bytes": 7875344
+    },
+    {
+      "url": "/packs/polyhaven-block-ec7df077f09efc56.kpk",
+      "bytes": 3682576
+    },
+    {
+      "url": "/packs/polyhaven-block-f58efac16e3a6bd5.kpk",
+      "bytes": 3148048
+    },
+    {
+      "url": "/packs/polyhaven-block-0a0434e017d5639a.kpk",
+      "bytes": 3040272
+    },
+    {
+      "url": "/packs/polyhaven-block-da7a789507556391.kpk",
+      "bytes": 2969360
+    },
+    {
+      "url": "/packs/polyhaven-block-f102ef85079879fc.kpk",
       "bytes": 3076112
     },
     {
-      "url": "/packs/polyhaven-block-2919fa3e3a890eb7.kpk",
-      "bytes": 6702264
+      "url": "/packs/polyhaven-block-c24fbaa5b9646dc2.kpk",
+      "bytes": 6702352
     },
     {
-      "url": "/packs/polyhaven-block-755d6b45723dab2a.kpk",
-      "bytes": 3355532
+      "url": "/packs/polyhaven-block-3f63b8dd2c247f56.kpk",
+      "bytes": 3355664
     },
     {
-      "url": "/packs/polyhaven-block-31b2fd31fdea7e38.kpk",
-      "bytes": 7353776
+      "url": "/packs/polyhaven-block-9acfc9b43966bd0d.kpk",
+      "bytes": 7353872
     },
     {
-      "url": "/packs/polyhaven-block-50dd0974708a92f7.kpk",
-      "bytes": 3745900
+      "url": "/packs/polyhaven-block-afe203a16b958c3f.kpk",
+      "bytes": 3746064
     },
     {
-      "url": "/packs/polyhaven-block-f100405ad1990ada.kpk",
-      "bytes": 3700096
+      "url": "/packs/polyhaven-block-0b865863bd652a4b.kpk",
+      "bytes": 3755536
     },
     {
-      "url": "/packs/polyhaven-block-83cbe81f68faf57f.kpk",
-      "bytes": 3755660
-    },
-    {
-      "url": "/packs/block-decals-6c9cc1c4cbcf87f5.kpk",
+      "url": "/packs/block-decals-8267949b145695c6.kpk",
       "bytes": 2803728
     }
   ],
   "catalog": [
-    {
-      "id": 586,
-      "name": "character/accessory/hat",
-      "category": "character",
-      "min": [
-        -0.1550000011920929,
-        0.04184616729617119,
-        -0.1556345671415329
-      ],
-      "max": [
-        0.1551130712032318,
-        0.1609824299812317,
-        0.17963457107543945
-      ],
-      "eraMask": 1,
-      "slot": "accessory",
-      "bodyType": "universal",
-      "bone": 2
-    },
-    {
-      "id": 587,
-      "name": "character/accessory/watch",
-      "category": "character",
-      "min": [
-        -0.04450000077486038,
-        0.04362639784812927,
-        -0.15216107666492462
-      ],
-      "max": [
-        0.0025000032037496567,
-        0.054746113717556,
-        0.12792162597179413
-      ],
-      "eraMask": 1,
-      "slot": "accessory",
-      "bodyType": "universal",
-      "bone": 7
-    },
-    {
-      "id": 320,
-      "name": "character/kade",
-      "category": "character",
-      "min": [
-        -0.2837161421775818,
-        -0.00020300422329455614,
-        -0.20603996515274048
-      ],
-      "max": [
-        0.2832495868206024,
-        1.5911188125610352,
-        0.15258735418319702
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 516,
-      "name": "character/kade/head",
-      "category": "character",
-      "min": [
-        -0.12618285417556763,
-        1.5048847198486328,
-        -0.1641698032617569
-      ],
-      "max": [
-        0.12618274986743927,
-        1.7597984075546265,
-        0.09502677619457245
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 517,
-      "name": "character/kade/hair",
-      "category": "character",
-      "min": [
-        -0.14817069470882416,
-        1.5772048234939575,
-        -0.18015079200267792
-      ],
-      "max": [
-        0.1332160383462906,
-        1.7761638164520264,
-        0.11366971582174301
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 321,
-      "name": "character/mira",
-      "category": "character",
-      "min": [
-        -0.27860745787620544,
-        0.0,
-        -0.1887342482805252
-      ],
-      "max": [
-        0.2790081202983856,
-        1.5878231525421143,
-        0.1543867141008377
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 518,
-      "name": "character/mira/head",
-      "category": "character",
-      "min": [
-        -0.0858488529920578,
-        1.5049446821212769,
-        -0.14827550947666168
-      ],
-      "max": [
-        0.08584889024496078,
-        1.7750000953674316,
-        0.14670608937740326
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 519,
-      "name": "character/mira/hair",
-      "category": "character",
-      "min": [
-        -0.055475328117609024,
-        1.5641276836395264,
-        -0.12316548824310303
-      ],
-      "max": [
-        0.06085958704352379,
-        1.743579387664795,
-        0.16121648252010345
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 322,
-      "name": "character/ada",
-      "category": "character",
-      "min": [
-        -0.2756459712982178,
-        -0.0018327315337955952,
-        -0.1883106380701065
-      ],
-      "max": [
-        0.2770744860172272,
-        1.6258771419525146,
-        0.22319261729717255
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 520,
-      "name": "character/ada/head",
-      "category": "character",
-      "min": [
-        -0.08023297041654587,
-        1.5049843788146973,
-        -0.1493178755044937
-      ],
-      "max": [
-        0.08129293471574783,
-        1.7580716609954834,
-        0.12064112722873688
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 521,
-      "name": "character/ada/hair",
-      "category": "character",
-      "min": [
-        -0.06812338531017303,
-        1.5830589532852173,
-        -0.12228377908468246
-      ],
-      "max": [
-        0.07613449543714523,
-        1.7750000953674316,
-        0.16104884445667267
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 323,
-      "name": "character/bea",
-      "category": "character",
-      "min": [
-        -0.27676406502723694,
-        0.0,
-        -0.22051915526390076
-      ],
-      "max": [
-        0.2767639756202698,
-        1.5394107103347778,
-        0.14879769086837769
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 522,
-      "name": "character/bea/head",
-      "category": "character",
-      "min": [
-        -0.12504775822162628,
-        1.5040695667266846,
-        -0.14666365087032318
-      ],
-      "max": [
-        0.10156593471765518,
-        1.7750722169876099,
-        0.12815459072589874
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 523,
-      "name": "character/bea/hair",
-      "category": "character",
-      "min": [
-        -0.13513028621673584,
-        1.3335366249084473,
-        -0.14024226367473602
-      ],
-      "max": [
-        0.13528594374656677,
-        1.7724453210830688,
-        0.20296423137187958
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 324,
-      "name": "character/cleo",
-      "category": "character",
-      "min": [
-        -0.2760016918182373,
-        -9.536744619254023e-05,
-        -0.182176411151886
-      ],
-      "max": [
-        0.27615463733673096,
-        1.58559250831604,
-        0.16260333359241486
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 524,
-      "name": "character/cleo/head",
-      "category": "character",
-      "min": [
-        -0.08478803932666779,
-        1.5049580335617065,
-        -0.14966697990894318
-      ],
-      "max": [
-        0.08403709530830383,
-        1.7727546691894531,
-        0.1191389411687851
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 525,
-      "name": "character/cleo/hair",
-      "category": "character",
-      "min": [
-        -0.08502629399299622,
-        1.5591795444488525,
-        -0.12267834693193436
-      ],
-      "max": [
-        0.08759783953428268,
-        1.7811654806137085,
-        0.11913323402404785
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 325,
-      "name": "character/dara",
-      "category": "character",
-      "min": [
-        -0.27682018280029297,
-        -0.00027436105301603675,
-        -0.19162462651729584
-      ],
-      "max": [
-        0.27682042121887207,
-        1.5347213745117188,
-        0.15784090757369995
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 526,
-      "name": "character/dara/head",
-      "category": "character",
-      "min": [
-        -0.08596700429916382,
-        1.5047744512557983,
-        -0.1410009264945984
-      ],
-      "max": [
-        0.0876300036907196,
-        1.7750000953674316,
-        0.15899373590946198
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 527,
-      "name": "character/dara/hair",
-      "category": "character",
-      "min": [
-        -0.08578269928693771,
-        1.6071306467056274,
-        -0.12421846389770508
-      ],
-      "max": [
-        0.10544286668300629,
-        1.7632441520690918,
-        0.17537464201450348
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 326,
-      "name": "character/edy",
-      "category": "character",
-      "min": [
-        -0.2787133455276489,
-        0.0,
-        -0.19372594356536865
-      ],
-      "max": [
-        0.2787134051322937,
-        1.5990800857543945,
-        0.16600249707698822
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 528,
-      "name": "character/edy/head",
-      "category": "character",
-      "min": [
-        -0.10140695422887802,
-        1.5045055150985718,
-        -0.15140831470489502
-      ],
-      "max": [
-        0.09568566828966141,
-        1.7757651805877686,
-        0.10086564719676971
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 529,
-      "name": "character/edy/hair",
-      "category": "character",
-      "min": [
-        -0.10380318760871887,
-        1.547229290008545,
-        -0.14752806723117828
-      ],
-      "max": [
-        0.09527746587991714,
-        1.7747210264205933,
-        0.10856423527002335
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "f-average"
-    },
-    {
-      "id": 327,
-      "name": "character/finn",
-      "category": "character",
-      "min": [
-        -0.27699801325798035,
-        0.0,
-        -0.21819822490215302
-      ],
-      "max": [
-        0.27396079897880554,
-        1.5591706037521362,
-        0.13702313601970673
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 530,
-      "name": "character/finn/head",
-      "category": "character",
-      "min": [
-        -0.09870722144842148,
-        1.504644751548767,
-        -0.1638638973236084
-      ],
-      "max": [
-        0.09800071269273758,
-        1.7654324769973755,
-        0.08979672193527222
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 531,
-      "name": "character/finn/hair",
-      "category": "character",
-      "min": [
-        -0.10940852016210556,
-        1.5557690858840942,
-        -0.12886478006839752
-      ],
-      "max": [
-        0.10905499756336212,
-        1.777611494064331,
-        0.0996641293168068
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 328,
-      "name": "character/gus",
-      "category": "character",
-      "min": [
-        -0.2732533812522888,
-        -6.431446672650054e-05,
-        -0.21815159916877747
-      ],
-      "max": [
-        0.2740280330181122,
-        1.5830321311950684,
-        0.1411556601524353
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 532,
-      "name": "character/gus/head",
-      "category": "character",
-      "min": [
-        -0.09380512684583664,
-        1.5049155950546265,
-        -0.16106782853603363
-      ],
-      "max": [
-        0.09380503743886948,
-        1.7753288745880127,
-        0.0772685706615448
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 533,
-      "name": "character/gus/hair",
-      "category": "character",
-      "min": [
-        -0.09808725118637085,
-        1.6693241596221924,
-        -0.08859411627054214
-      ],
-      "max": [
-        0.09399452060461044,
-        1.7676470279693604,
-        0.07487544417381287
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 329,
-      "name": "character/hugo",
-      "category": "character",
-      "min": [
-        -0.2780105471611023,
-        -0.00017806809046305716,
-        -0.21873943507671356
-      ],
-      "max": [
-        0.27362075448036194,
-        1.5830482244491577,
-        0.1636473387479782
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 534,
-      "name": "character/hugo/head",
-      "category": "character",
-      "min": [
-        -0.09612830728292465,
-        1.5047292709350586,
-        -0.15971846878528595
-      ],
-      "max": [
-        0.09605562686920166,
-        1.7617847919464111,
-        0.07778345048427582
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 535,
-      "name": "character/hugo/hair",
-      "category": "character",
-      "min": [
-        -0.09504856914281845,
-        1.6863844394683838,
-        -0.12411320209503174
-      ],
-      "max": [
-        0.09830468147993088,
-        1.7761445045471191,
-        0.07643993198871613
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 330,
-      "name": "character/ivo",
-      "category": "character",
-      "min": [
-        -0.27448225021362305,
-        -0.0010773016838356853,
-        -0.21325848996639252
-      ],
-      "max": [
-        0.2756962478160858,
-        1.597022294998169,
-        0.14192542433738708
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 536,
-      "name": "character/ivo/head",
-      "category": "character",
-      "min": [
-        -0.10182204097509384,
-        1.504842758178711,
-        -0.15307307243347168
-      ],
-      "max": [
-        0.10560794919729233,
-        1.771091103553772,
-        0.10591808706521988
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 537,
-      "name": "character/ivo/hair",
-      "category": "character",
-      "min": [
-        -0.10744898021221161,
-        1.5678027868270874,
-        -0.12038733810186386
-      ],
-      "max": [
-        0.07459604740142822,
-        1.7757312059402466,
-        0.10983742028474808
-      ],
-      "eraMask": 1,
-      "slot": "hair",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 331,
-      "name": "character/jon",
-      "category": "character",
-      "min": [
-        -0.27265840768814087,
-        -1.1967769751208834e-05,
-        -0.21695110201835632
-      ],
-      "max": [
-        0.2694350481033325,
-        1.5838651657104492,
-        0.15648359060287476
-      ],
-      "eraMask": 1,
-      "slot": "outfit",
-      "bodyType": "m-average"
-    },
-    {
-      "id": 538,
-      "name": "character/jon/head",
-      "category": "character",
-      "min": [
-        -0.08736391365528107,
-        1.5049123764038086,
-        -0.15563639998435974
-      ],
-      "max": [
-        0.08735603839159012,
-        1.7750000953674316,
-        0.08668329566717148
-      ],
-      "eraMask": 1,
-      "slot": "head",
-      "bodyType": "m-average"
-    },
     {
       "id": 598,
       "name": "animal/dog-german-shepard/main",
@@ -815,7 +167,7 @@
       "category": "building",
       "min": [
         0.4599952697753906,
-        0.0,
+        0,
         -0.20000004768371582
       ],
       "max": [
@@ -830,7 +182,7 @@
       "category": "building",
       "min": [
         0.9400005340576172,
-        9.5367431640625e-07,
+        9.5367431640625e-7,
         -0.029999949038028717
       ],
       "max": [
@@ -845,13 +197,13 @@
       "category": "building",
       "min": [
         -1.2122042363750227e-17,
-        -3.8146972647368216e-07,
+        -3.8146972647368216e-7,
         -0.03999999910593033
       ],
       "max": [
-        3.0,
+        3,
         0.19999966621398935,
-        -0.0
+        0
       ]
     },
     {
@@ -859,14 +211,14 @@
       "name": "facade/modular-urban-apartments-facade/cornice-standard-corner-large-01",
       "category": "building",
       "min": [
-        -2.384185791015625e-07,
-        -1.4305114737211966e-07,
+        -2.384185791015625e-7,
+        -1.4305114737211966e-7,
         -0.04000008478760719
       ],
       "max": [
         3.0399999618530273,
         0.20000038146972665,
-        3.0
+        3
       ]
     },
     {
@@ -874,8 +226,8 @@
       "name": "facade/modular-urban-apartments-facade/crown-standard-standard-01",
       "category": "building",
       "min": [
-        -1.0051384379039519e-05,
-        0.0,
+        -0.000010051384379039519,
+        0,
         -0.33000001311302185
       ],
       "max": [
@@ -889,8 +241,8 @@
       "name": "facade/modular-urban-apartments-facade/dado-door-centered-large-01",
       "category": "building",
       "min": [
-        -1.9073486328125e-06,
-        0.0,
+        -0.0000019073486328125,
+        0,
         -0.0400003120303154
       ],
       "max": [
@@ -904,14 +256,14 @@
       "name": "facade/modular-urban-apartments-facade/dado-standard-standard-01",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
+        0,
+        0,
         -0.040000032633543015
       ],
       "max": [
-        3.0,
+        3,
         0.5,
-        -0.0
+        0
       ]
     },
     {
@@ -919,14 +271,14 @@
       "name": "facade/modular-urban-apartments-facade/wall-door-centered-large-01",
       "category": "building",
       "min": [
-        -9.5367431640625e-07,
-        0.0,
-        -4.3711395392165286e-08
+        -9.5367431640625e-7,
+        0,
+        -4.3711395392165286e-8
       ],
       "max": [
         2.999997138977051,
         3.000000476837158,
-        -4.371138828673793e-08
+        -4.371138828673793e-8
       ]
     },
     {
@@ -934,14 +286,14 @@
       "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
-        -0.0
+        0,
+        0,
+        0
       ],
       "max": [
         3.000000476837158,
         3.000000476837158,
-        -0.0
+        0
       ]
     },
     {
@@ -949,13 +301,13 @@
       "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-03",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
+        0,
+        0,
         -7.890565978385666e-11
       ],
       "max": [
         3.000000476837158,
-        3.0,
+        3,
         0.18000012636184692
       ]
     },
@@ -964,13 +316,13 @@
       "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-03",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
-        -1.6798660240624486e-08
+        0,
+        0,
+        -1.6798660240624486e-8
       ],
       "max": [
-        3.0,
-        3.0,
+        3,
+        3,
         0.1800001561641693
       ]
     },
@@ -979,14 +331,14 @@
       "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-01",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
-        -0.0
+        0,
+        0,
+        0
       ],
       "max": [
-        3.0,
+        3,
         3.000000476837158,
-        -0.0
+        0
       ]
     },
     {
@@ -994,14 +346,14 @@
       "name": "facade/modular-urban-apartments-facade/wall-door-centered-small-02",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
-        -0.0
+        0,
+        0,
+        0
       ],
       "max": [
-        3.0,
+        3,
         3.000000476837158,
-        -0.0
+        0
       ]
     },
     {
@@ -1009,14 +361,14 @@
       "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
-        -0.0
+        0,
+        0,
+        0
       ],
       "max": [
-        3.0,
+        3,
         3.000000476837158,
-        -0.0
+        0
       ]
     },
     {
@@ -1024,14 +376,14 @@
       "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
-        -0.0
+        0,
+        0,
+        0
       ],
       "max": [
         3.000000476837158,
         3.000000476837158,
-        -0.0
+        0
       ]
     },
     {
@@ -1039,9 +391,9 @@
       "name": "facade/modular-urban-apartments-facade/wall-standard-corner-large-01",
       "category": "building",
       "min": [
-        0.0,
+        0,
         -4.645196097962506e-19,
-        -1.3113418617649586e-07
+        -1.3113418617649586e-7
       ],
       "max": [
         3.0000009536743164,
@@ -1055,13 +407,13 @@
       "category": "building",
       "min": [
         -0.1263866424560547,
-        0.0,
+        0,
         -0.051388274878263474
       ],
       "max": [
         0.125,
-        3.0,
-        -0.0
+        3,
+        0
       ]
     },
     {
@@ -1069,14 +421,14 @@
       "name": "facade/modular-urban-apartments-facade/base-standard-01",
       "category": "building",
       "min": [
-        0.0,
-        0.0,
+        0,
+        0,
         -0.20000000298023224
       ],
       "max": [
-        3.0,
+        3,
         0.75,
-        -0.0
+        0
       ]
     },
     {
@@ -1085,7 +437,7 @@
       "category": "building",
       "min": [
         0.4399909973144531,
-        -2.384185791015625e-07,
+        -2.384185791015625e-7,
         -0.1500074714422226
       ],
       "max": [
@@ -1115,7 +467,7 @@
       "category": "building",
       "min": [
         0.18999099731445312,
-        -2.384185791015625e-07,
+        -2.384185791015625e-7,
         -0.1500074714422226
       ],
       "max": [
@@ -1145,7 +497,7 @@
       "category": "building",
       "min": [
         0.9399900436401367,
-        -2.384185791015625e-07,
+        -2.384185791015625e-7,
         -0.1500074714422226
       ],
       "max": [
@@ -1265,7 +617,7 @@
       "category": "prop",
       "min": [
         -0.35217753052711487,
-        -1.0667448577805771e-06,
+        -0.0000010667448577805771,
         -0.19328635931015015
       ],
       "max": [
@@ -1355,7 +707,7 @@
       "category": "prop",
       "min": [
         -0.32057811319828033,
-        3.1424213375430554e-05,
+        0.000031424213375430554,
         -0.27890920639038086
       ],
       "max": [
@@ -1370,7 +722,7 @@
       "category": "building",
       "min": [
         -0.5400000214576721,
-        2.2873277885082643e-06,
+        0.0000022873277885082643,
         -0.29908570647239685
       ],
       "max": [
@@ -1385,7 +737,7 @@
       "category": "prop",
       "min": [
         -0.2600001096725464,
-        -8.590762263338547e-06,
+        -0.000008590762263338547,
         -0.21600000286102294
       ],
       "max": [
@@ -1460,12 +812,12 @@
       "category": "prop",
       "min": [
         -0.07711915969848615,
-        0.0,
+        0,
         -0.07914576679468155
       ],
       "max": [
         0.0762707710266115,
-        6.0,
+        6,
         0.07627079635858536
       ]
     },
@@ -1475,12 +827,12 @@
       "category": "prop",
       "min": [
         -0.07484083175659162,
-        0.0,
+        0,
         -0.07392486184835434
       ],
       "max": [
         0.07906026840209979,
-        7.0,
+        7,
         0.08150143921375275
       ]
     },
@@ -1490,12 +842,12 @@
       "category": "prop",
       "min": [
         -0.0699999809265135,
-        0.0,
+        0,
         -0.08911047875881195
       ],
       "max": [
         0.08441514968872088,
-        5.0,
+        5,
         0.07251203060150146
       ]
     },
@@ -1520,7 +872,7 @@
       "category": "prop",
       "min": [
         -0.5999999046325684,
-        -3.6694109439849854e-07,
+        -3.6694109439849854e-7,
         -0.4261208772659302
       ],
       "max": [
@@ -1584,7 +936,7 @@
         -0.025735892355442047
       ],
       "max": [
-        -1.7881393421514957e-08,
+        -1.7881393421514957e-8,
         0.2097662091255188,
         0.00021443607693072408
       ]
@@ -1595,7 +947,7 @@
       "category": "prop",
       "min": [
         -0.02258416712284088,
-        -6.604194641102179e-06,
+        -0.000006604194641102179,
         -0.045611005276441574
       ],
       "max": [
@@ -1631,7 +983,7 @@
       "max": [
         0.04896733760833749,
         0.6148392558097839,
-        1.1793996890219205e-08
+        1.1793996890219205e-8
       ]
     },
     {
@@ -1670,7 +1022,7 @@
       "category": "building",
       "min": [
         -0.08477824398040772,
-        -1.1031609773622109e-06,
+        -0.0000011031609773622109,
         -0.2768349071884155
       ],
       "max": [
@@ -1730,7 +1082,7 @@
       "category": "prop",
       "min": [
         -0.07620453834533691,
-        0.0,
+        0,
         -0.08181238174438477
       ],
       "max": [
@@ -1744,14 +1096,14 @@
       "name": "decal/concrete-crack",
       "category": "prop",
       "min": [
-        -1.0,
-        0.0,
-        -0.0
+        -1,
+        0,
+        0
       ],
       "max": [
-        1.0,
-        2.0,
-        -0.0
+        1,
+        2,
+        0
       ]
     },
     {
@@ -1760,13 +1112,13 @@
       "category": "prop",
       "min": [
         -0.4000000059604645,
-        0.0,
-        -0.0
+        0,
+        0
       ],
       "max": [
         0.4000000059604645,
         1.2000000476837158,
-        -0.0
+        0
       ]
     },
     {
@@ -1775,13 +1127,13 @@
       "category": "prop",
       "min": [
         -0.550000011920929,
-        0.0,
-        -0.0
+        0,
+        0
       ],
       "max": [
         0.550000011920929,
         0.800000011920929,
-        -0.0
+        0
       ]
     },
     {
@@ -1790,13 +1142,13 @@
       "category": "prop",
       "min": [
         -0.44999998807907104,
-        0.0,
-        -0.0
+        0,
+        0
       ],
       "max": [
         0.44999998807907104,
         0.6000000238418579,
-        -0.0
+        0
       ]
     },
     {
@@ -1805,20 +1157,742 @@
       "category": "prop",
       "min": [
         -0.20999999344348907,
-        0.0,
-        -0.0
+        0,
+        0
       ],
       "max": [
         0.20999999344348907,
         0.5899999737739563,
-        -0.0
+        0
       ]
+    },
+    {
+      "id": 586,
+      "name": "character/accessory/hat",
+      "category": "character",
+      "min": [
+        -0.1550000011920929,
+        0.04184616729617119,
+        -0.1556345671415329
+      ],
+      "max": [
+        0.1551130712032318,
+        0.1609824299812317,
+        0.17963457107543945
+      ],
+      "eraMask": 1,
+      "slot": "accessory",
+      "bodyType": "universal",
+      "bone": 2
+    },
+    {
+      "id": 587,
+      "name": "character/accessory/watch",
+      "category": "character",
+      "min": [
+        -0.04450000077486038,
+        0.04362639784812927,
+        -0.15216107666492462
+      ],
+      "max": [
+        0.0025000032037496567,
+        0.054746113717556,
+        0.12792162597179413
+      ],
+      "eraMask": 1,
+      "slot": "accessory",
+      "bodyType": "universal",
+      "bone": 7
+    },
+    {
+      "id": 320,
+      "name": "character/kade",
+      "category": "character",
+      "min": [
+        -0.2837161421775818,
+        -0.00020300422329455614,
+        -0.20603996515274048
+      ],
+      "max": [
+        0.2832495868206024,
+        1.5911188125610352,
+        0.15258735418319702
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 516,
+      "name": "character/kade/head",
+      "category": "character",
+      "min": [
+        -0.12618285417556763,
+        1.4803237915039062,
+        -0.1641698032617569
+      ],
+      "max": [
+        0.12618274986743927,
+        1.7597984075546265,
+        0.09502677619457245
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 321,
+      "name": "character/mira",
+      "category": "character",
+      "min": [
+        -0.27860745787620544,
+        0,
+        -0.1887342482805252
+      ],
+      "max": [
+        0.2790081202983856,
+        1.5878231525421143,
+        0.1543867141008377
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 518,
+      "name": "character/mira/head",
+      "category": "character",
+      "min": [
+        -0.09590111672878265,
+        1.4205931425094604,
+        -0.14827550947666168
+      ],
+      "max": [
+        0.09590105712413788,
+        1.7750000953674316,
+        0.14670608937740326
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 322,
+      "name": "character/ada",
+      "category": "character",
+      "min": [
+        -0.2756459712982178,
+        -0.0018327315337955952,
+        -0.1883106380701065
+      ],
+      "max": [
+        0.2770744860172272,
+        1.6258771419525146,
+        0.22319261729717255
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 520,
+      "name": "character/ada/head",
+      "category": "character",
+      "min": [
+        -0.09907031804323196,
+        1.420593023300171,
+        -0.1493178755044937
+      ],
+      "max": [
+        0.0989733636379242,
+        1.7580716609954834,
+        0.12064112722873688
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 323,
+      "name": "character/bea",
+      "category": "character",
+      "min": [
+        -0.27676406502723694,
+        0,
+        -0.22051915526390076
+      ],
+      "max": [
+        0.2767639756202698,
+        1.5394107103347778,
+        0.14879769086837769
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 522,
+      "name": "character/bea/head",
+      "category": "character",
+      "min": [
+        -0.12637844681739807,
+        1.394912600517273,
+        -0.14666365087032318
+      ],
+      "max": [
+        0.10935907810926437,
+        1.7750722169876099,
+        0.1846521943807602
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 324,
+      "name": "character/cleo",
+      "category": "character",
+      "min": [
+        -0.2760016918182373,
+        -0.00009536744619254023,
+        -0.182176411151886
+      ],
+      "max": [
+        0.27615463733673096,
+        1.58559250831604,
+        0.16260333359241486
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 524,
+      "name": "character/cleo/head",
+      "category": "character",
+      "min": [
+        -0.08478803932666779,
+        1.4204785823822021,
+        -0.14966697990894318
+      ],
+      "max": [
+        0.08403709530830383,
+        1.7727546691894531,
+        0.1191389411687851
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 325,
+      "name": "character/dara",
+      "category": "character",
+      "min": [
+        -0.27682018280029297,
+        -0.00027436105301603675,
+        -0.19162462651729584
+      ],
+      "max": [
+        0.27682042121887207,
+        1.5347213745117188,
+        0.15784090757369995
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 526,
+      "name": "character/dara/head",
+      "category": "character",
+      "min": [
+        -0.08596700429916382,
+        1.4205931425094604,
+        -0.1410009264945984
+      ],
+      "max": [
+        0.0876300036907196,
+        1.7750000953674316,
+        0.15899373590946198
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 326,
+      "name": "character/edy",
+      "category": "character",
+      "min": [
+        -0.2787133455276489,
+        0,
+        -0.19372594356536865
+      ],
+      "max": [
+        0.2787134051322937,
+        1.5990800857543945,
+        0.16600249707698822
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 528,
+      "name": "character/edy/head",
+      "category": "character",
+      "min": [
+        -0.10140695422887802,
+        1.4205927848815918,
+        -0.15140831470489502
+      ],
+      "max": [
+        0.09568566828966141,
+        1.7757651805877686,
+        0.11100872606039047
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 327,
+      "name": "character/finn",
+      "category": "character",
+      "min": [
+        -0.27699801325798035,
+        0,
+        -0.21819822490215302
+      ],
+      "max": [
+        0.27396079897880554,
+        1.5591706037521362,
+        0.13702313601970673
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 530,
+      "name": "character/finn/head",
+      "category": "character",
+      "min": [
+        -0.09870722144842148,
+        1.4770902395248413,
+        -0.1638638973236084
+      ],
+      "max": [
+        0.09816110879182816,
+        1.7654324769973755,
+        0.08979672193527222
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 328,
+      "name": "character/gus",
+      "category": "character",
+      "min": [
+        -0.2732533812522888,
+        -0.00006431446672650054,
+        -0.21815159916877747
+      ],
+      "max": [
+        0.2740280330181122,
+        1.5830321311950684,
+        0.1411556601524353
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 532,
+      "name": "character/gus/head",
+      "category": "character",
+      "min": [
+        -0.09380512684583664,
+        1.4880377054214478,
+        -0.16106782853603363
+      ],
+      "max": [
+        0.09380503743886948,
+        1.7753288745880127,
+        0.0772685706615448
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 329,
+      "name": "character/hugo",
+      "category": "character",
+      "min": [
+        -0.2780105471611023,
+        -0.00017806809046305716,
+        -0.21873943507671356
+      ],
+      "max": [
+        0.27362075448036194,
+        1.5830482244491577,
+        0.1636473387479782
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 534,
+      "name": "character/hugo/head",
+      "category": "character",
+      "min": [
+        -0.09612830728292465,
+        1.492954969406128,
+        -0.15971846878528595
+      ],
+      "max": [
+        0.09605562686920166,
+        1.7617847919464111,
+        0.07778345048427582
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 330,
+      "name": "character/ivo",
+      "category": "character",
+      "min": [
+        -0.27448225021362305,
+        -0.0010773016838356853,
+        -0.21325848996639252
+      ],
+      "max": [
+        0.2756962478160858,
+        1.597022294998169,
+        0.14192542433738708
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 536,
+      "name": "character/ivo/head",
+      "category": "character",
+      "min": [
+        -0.10182204097509384,
+        1.5027332305908203,
+        -0.15307307243347168
+      ],
+      "max": [
+        0.10560794919729233,
+        1.771091103553772,
+        0.10591808706521988
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 331,
+      "name": "character/jon",
+      "category": "character",
+      "min": [
+        -0.27265840768814087,
+        -0.000011967769751208834,
+        -0.21695110201835632
+      ],
+      "max": [
+        0.2694350481033325,
+        1.5838651657104492,
+        0.15648359060287476
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 538,
+      "name": "character/jon/head",
+      "category": "character",
+      "min": [
+        -0.08736391365528107,
+        1.4944850206375122,
+        -0.15563639998435974
+      ],
+      "max": [
+        0.08735603839159012,
+        1.7750000953674316,
+        0.08668329566717148
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 332,
+      "name": "character/eve",
+      "category": "character",
+      "min": [
+        -0.2767637073993683,
+        -0.00039211384137161076,
+        -0.19272318482398987
+      ],
+      "max": [
+        0.2767636775970459,
+        1.5724631547927856,
+        0.14816969633102417
+      ],
+      "eraMask": 1,
+      "slot": "outfit",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 540,
+      "name": "character/eve/head",
+      "category": "character",
+      "min": [
+        -0.09047997742891312,
+        1.420593023300171,
+        -0.14523610472679138
+      ],
+      "max": [
+        0.0958022028207779,
+        1.7676643133163452,
+        0.10979277640581131
+      ],
+      "eraMask": 1,
+      "slot": "head",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 517,
+      "name": "character/kade/hair",
+      "category": "character",
+      "min": [
+        -0.13703083992004395,
+        1.5772048234939575,
+        -0.17215225100517273
+      ],
+      "max": [
+        0.1332160383462906,
+        1.7750000953674316,
+        0.11150331050157547
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 519,
+      "name": "character/mira/hair",
+      "category": "character",
+      "min": [
+        -0.055475328117609024,
+        1.5641276836395264,
+        -0.12284962832927704
+      ],
+      "max": [
+        0.05857081711292267,
+        1.7430845499038696,
+        0.16095024347305298
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 521,
+      "name": "character/ada/hair",
+      "category": "character",
+      "min": [
+        -0.06812338531017303,
+        1.5830589532852173,
+        -0.12219037115573883
+      ],
+      "max": [
+        0.07613449543714523,
+        1.7750000953674316,
+        0.16104884445667267
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 523,
+      "name": "character/bea/hair",
+      "category": "character",
+      "min": [
+        -0.13513028621673584,
+        1.3335366249084473,
+        -0.13995179533958435
+      ],
+      "max": [
+        0.13528594374656677,
+        1.7673852443695068,
+        0.2020295262336731
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 525,
+      "name": "character/cleo/hair",
+      "category": "character",
+      "min": [
+        -0.08491314202547073,
+        1.561826229095459,
+        -0.1222013533115387
+      ],
+      "max": [
+        0.08366475999355316,
+        1.7750000953674316,
+        0.11489026248455048
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 527,
+      "name": "character/dara/hair",
+      "category": "character",
+      "min": [
+        -0.08578269928693771,
+        1.6118167638778687,
+        -0.12170019000768661
+      ],
+      "max": [
+        0.1039116233587265,
+        1.7632441520690918,
+        0.17537464201450348
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 529,
+      "name": "character/edy/hair",
+      "category": "character",
+      "min": [
+        -0.1010996624827385,
+        1.547229290008545,
+        -0.1411132514476776
+      ],
+      "max": [
+        0.09460180997848511,
+        1.7721843719482422,
+        0.10856423527002335
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "f-average"
+    },
+    {
+      "id": 531,
+      "name": "character/finn/hair",
+      "category": "character",
+      "min": [
+        -0.10848759114742279,
+        1.5588263273239136,
+        -0.12092132121324539
+      ],
+      "max": [
+        0.1074502095580101,
+        1.7750000953674316,
+        0.09753234684467316
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 533,
+      "name": "character/gus/hair",
+      "category": "character",
+      "min": [
+        -0.09357475489377975,
+        1.6702107191085815,
+        -0.08859411627054214
+      ],
+      "max": [
+        0.09196532517671585,
+        1.7601678371429443,
+        0.06368107348680496
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 535,
+      "name": "character/hugo/hair",
+      "category": "character",
+      "min": [
+        -0.08755194395780563,
+        1.6863844394683838,
+        -0.12411320209503174
+      ],
+      "max": [
+        0.08663938194513321,
+        1.7750000953674316,
+        0.07166128605604172
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 537,
+      "name": "character/ivo/hair",
+      "category": "character",
+      "min": [
+        -0.1015830785036087,
+        1.5678027868270874,
+        -0.11897262185811996
+      ],
+      "max": [
+        0.07216895371675491,
+        1.7750000953674316,
+        0.10983742028474808
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "m-average"
+    },
+    {
+      "id": 541,
+      "name": "character/eve/hair",
+      "category": "character",
+      "min": [
+        -0.09334982186555862,
+        1.5944147109985352,
+        -0.13888847827911377
+      ],
+      "max": [
+        0.10044967383146286,
+        1.7750000953674316,
+        0.09055674821138382
+      ],
+      "eraMask": 1,
+      "slot": "hair",
+      "bodyType": "f-average"
     }
   ],
   "looks": [
     {
       "look": 1,
-      "name": "Kade \u2022 worn zip jacket",
+      "name": "Kade • worn zip jacket",
       "eraMask": 1,
       "parts": [
         {
@@ -1831,7 +1905,7 @@
         },
         {
           "mesh": 320,
-          "tint": 4292339167
+          "tint": 4294967295
         }
       ],
       "dirt": 0.37,
@@ -1855,7 +1929,7 @@
         },
         {
           "mesh": 321,
-          "tint": 4292075254
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -1878,7 +1952,7 @@
         },
         {
           "mesh": 322,
-          "tint": 4290960114
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -1901,7 +1975,7 @@
         },
         {
           "mesh": 323,
-          "tint": 4291812323
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -1924,7 +1998,7 @@
         },
         {
           "mesh": 324,
-          "tint": 4292339167
+          "tint": 4294967295
         }
       ],
       "dirt": 0.12,
@@ -1947,7 +2021,7 @@
         },
         {
           "mesh": 325,
-          "tint": 4292075254
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -1970,7 +2044,7 @@
         },
         {
           "mesh": 326,
-          "tint": 4290960114
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -1993,7 +2067,7 @@
         },
         {
           "mesh": 327,
-          "tint": 4291812323
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -2016,7 +2090,7 @@
         },
         {
           "mesh": 328,
-          "tint": 4292339167
+          "tint": 4294967295
         }
       ],
       "dirt": 0.12,
@@ -2039,7 +2113,7 @@
         },
         {
           "mesh": 329,
-          "tint": 4292075254
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -2062,7 +2136,7 @@
         },
         {
           "mesh": 330,
-          "tint": 4290960114
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -2081,7 +2155,7 @@
         },
         {
           "mesh": 331,
-          "tint": 4291812323
+          "tint": 4294967295
         }
       ],
       "dirt": 0.26,
@@ -2090,8 +2164,31 @@
       ]
     },
     {
+      "look": 14,
+      "name": "Eve",
+      "eraMask": 1,
+      "parts": [
+        {
+          "mesh": 540,
+          "tint": 4294967295
+        },
+        {
+          "mesh": 541,
+          "tint": 4294967295
+        },
+        {
+          "mesh": 332,
+          "tint": 4294967295
+        }
+      ],
+      "dirt": 0.12,
+      "tags": [
+        "resident"
+      ]
+    },
+    {
       "look": 13,
-      "name": "Kade \u2022 street",
+      "name": "Kade • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2113,8 +2210,8 @@
       ]
     },
     {
-      "look": 14,
-      "name": "Mira \u2022 street",
+      "look": 15,
+      "name": "Mira • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2136,8 +2233,8 @@
       ]
     },
     {
-      "look": 15,
-      "name": "Ada \u2022 street",
+      "look": 16,
+      "name": "Ada • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2163,8 +2260,8 @@
       ]
     },
     {
-      "look": 16,
-      "name": "Bea \u2022 street",
+      "look": 17,
+      "name": "Bea • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2186,8 +2283,8 @@
       ]
     },
     {
-      "look": 17,
-      "name": "Cleo \u2022 street",
+      "look": 18,
+      "name": "Cleo • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2209,8 +2306,8 @@
       ]
     },
     {
-      "look": 18,
-      "name": "Dara \u2022 street",
+      "look": 19,
+      "name": "Dara • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2232,8 +2329,8 @@
       ]
     },
     {
-      "look": 19,
-      "name": "Edy \u2022 street",
+      "look": 20,
+      "name": "Edy • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2245,8 +2342,8 @@
           "tint": 4294967295
         },
         {
-          "mesh": 321,
-          "tint": 4291284955
+          "mesh": 332,
+          "tint": 4291414971
         },
         {
           "mesh": 587,
@@ -2259,8 +2356,8 @@
       ]
     },
     {
-      "look": 20,
-      "name": "Finn \u2022 street",
+      "look": 21,
+      "name": "Finn • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2282,8 +2379,8 @@
       ]
     },
     {
-      "look": 21,
-      "name": "Gus \u2022 street",
+      "look": 22,
+      "name": "Gus • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2305,8 +2402,8 @@
       ]
     },
     {
-      "look": 22,
-      "name": "Hugo \u2022 street",
+      "look": 23,
+      "name": "Hugo • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2328,8 +2425,8 @@
       ]
     },
     {
-      "look": 23,
-      "name": "Ivo \u2022 street",
+      "look": 24,
+      "name": "Ivo • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2355,8 +2452,8 @@
       ]
     },
     {
-      "look": 24,
-      "name": "Jon \u2022 street",
+      "look": 25,
+      "name": "Jon • street",
       "eraMask": 1,
       "parts": [
         {
@@ -2374,8 +2471,31 @@
       ]
     },
     {
-      "look": 25,
-      "name": "Kade \u2022 errands",
+      "look": 26,
+      "name": "Eve • street",
+      "eraMask": 1,
+      "parts": [
+        {
+          "mesh": 540,
+          "tint": 4294967295
+        },
+        {
+          "mesh": 541,
+          "tint": 4294967295
+        },
+        {
+          "mesh": 321,
+          "tint": 4292009939
+        }
+      ],
+      "dirt": 0.32,
+      "tags": [
+        "street"
+      ]
+    },
+    {
+      "look": 27,
+      "name": "Kade • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2397,8 +2517,8 @@
       ]
     },
     {
-      "look": 26,
-      "name": "Mira \u2022 errands",
+      "look": 28,
+      "name": "Mira • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2420,8 +2540,8 @@
       ]
     },
     {
-      "look": 27,
-      "name": "Ada \u2022 errands",
+      "look": 29,
+      "name": "Ada • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2443,8 +2563,8 @@
       ]
     },
     {
-      "look": 28,
-      "name": "Bea \u2022 errands",
+      "look": 30,
+      "name": "Bea • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2466,8 +2586,8 @@
       ]
     },
     {
-      "look": 29,
-      "name": "Cleo \u2022 errands",
+      "look": 31,
+      "name": "Cleo • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2479,8 +2599,8 @@
           "tint": 4294967295
         },
         {
-          "mesh": 321,
-          "tint": 4290561985
+          "mesh": 332,
+          "tint": 4290101951
         }
       ],
       "dirt": 0.18,
@@ -2489,8 +2609,8 @@
       ]
     },
     {
-      "look": 30,
-      "name": "Dara \u2022 errands",
+      "look": 32,
+      "name": "Dara • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2498,8 +2618,8 @@
           "tint": 4294967295
         },
         {
-          "mesh": 322,
-          "tint": 4292206051
+          "mesh": 321,
+          "tint": 4291284955
         },
         {
           "mesh": 586,
@@ -2512,8 +2632,8 @@
       ]
     },
     {
-      "look": 31,
-      "name": "Edy \u2022 errands",
+      "look": 33,
+      "name": "Edy • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2525,8 +2645,8 @@
           "tint": 4294967295
         },
         {
-          "mesh": 323,
-          "tint": 4290301671
+          "mesh": 322,
+          "tint": 4292858079
         }
       ],
       "dirt": 0.18,
@@ -2535,8 +2655,8 @@
       ]
     },
     {
-      "look": 32,
-      "name": "Finn \u2022 errands",
+      "look": 34,
+      "name": "Finn • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2558,8 +2678,8 @@
       ]
     },
     {
-      "look": 33,
-      "name": "Gus \u2022 errands",
+      "look": 35,
+      "name": "Gus • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2581,8 +2701,8 @@
       ]
     },
     {
-      "look": 34,
-      "name": "Hugo \u2022 errands",
+      "look": 36,
+      "name": "Hugo • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2604,8 +2724,8 @@
       ]
     },
     {
-      "look": 35,
-      "name": "Ivo \u2022 errands",
+      "look": 37,
+      "name": "Ivo • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2627,8 +2747,8 @@
       ]
     },
     {
-      "look": 36,
-      "name": "Jon \u2022 errands",
+      "look": 38,
+      "name": "Jon • errands",
       "eraMask": 1,
       "parts": [
         {
@@ -2646,8 +2766,31 @@
       ]
     },
     {
-      "look": 37,
-      "name": "Kade \u2022 overshirt",
+      "look": 39,
+      "name": "Eve • errands",
+      "eraMask": 1,
+      "parts": [
+        {
+          "mesh": 540,
+          "tint": 4294967295
+        },
+        {
+          "mesh": 541,
+          "tint": 4294967295
+        },
+        {
+          "mesh": 323,
+          "tint": 4292924379
+        }
+      ],
+      "dirt": 0.18,
+      "tags": [
+        "resident"
+      ]
+    },
+    {
+      "look": 40,
+      "name": "Kade • overshirt",
       "eraMask": 1,
       "parts": [
         {
@@ -2670,8 +2813,8 @@
       ]
     },
     {
-      "look": 38,
-      "name": "Kade \u2022 checked shirt",
+      "look": 41,
+      "name": "Kade • checked shirt",
       "eraMask": 1,
       "parts": [
         {
@@ -2694,8 +2837,8 @@
       ]
     },
     {
-      "look": 39,
-      "name": "Mira \u2022 late shift",
+      "look": 42,
+      "name": "Mira • late shift",
       "eraMask": 1,
       "parts": [
         {
@@ -2721,8 +2864,8 @@
       ]
     },
     {
-      "look": 40,
-      "name": "Hugo \u2022 off duty",
+      "look": 43,
+      "name": "Hugo • off duty",
       "eraMask": 1,
       "parts": [
         {

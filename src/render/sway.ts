@@ -1,4 +1,5 @@
 import { computePipeline, makeBgl, module, STAGE, type Ctx } from "./ctx.ts";
+import { PASS } from "./timing.ts";
 import state from "./shaders/sway-state.wgsl?raw";
 import source from "./shaders/sway.wgsl?raw";
 
@@ -6,10 +7,11 @@ export class Sway {
   private readonly c: Ctx;
   private readonly pipe: GPUComputePipeline;
   private readonly group: GPUBindGroup;
-  private readonly descriptor: GPUComputePassDescriptor = {label:"sway springs"};
+  private readonly descriptor: GPUComputePassDescriptor;
 
   private constructor(c: Ctx, pipe: GPUComputePipeline) {
     this.c=c; this.pipe=pipe;
+    this.descriptor={label:"sway springs",timestampWrites:c.ts.both[PASS.springs]};
     this.group=c.device.createBindGroup({
       layout:pipe.getBindGroupLayout(1),entries:[{binding:0,resource:{buffer:c.b.sway}}],
     });

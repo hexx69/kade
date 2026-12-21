@@ -25,10 +25,12 @@ fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
   rough = mix(rough, rough * 0.42, wf.y);
   rough = mix(rough, 0.025, wf.x);
   let id = select(inst.material,in.assetMaterial-1u,in.assetMaterial>0u);
+  if(F.transmission>.5 && paneMaterial(id)){discard;}
   if (textureReady(id)) {
     let alpha=cutout(id,in.assetUV,uvFootprint);
     let hair=(packMaterials[id].flags>>8u)==4u;
-    if(!select(alpha>=.50,hairCoverage(alpha,in.pos.xy,uvFootprint),hair)){discard;}
+    if(hair) { if(!hairCoverage(alpha,in.pos.xy,uvFootprint,in.skinZone.w)){discard;} }
+    else if(alpha<.50){discard;}
     rough=samplePackRoughness(id,in,makeSIn(in,fp,inst,em),uvFootprint,wf);
   }
   var o: PO;

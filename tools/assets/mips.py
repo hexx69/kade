@@ -67,7 +67,7 @@ class ColourMips:
             # apparent value as the coarse filter mixes very dissimilar texels.
             maximum=self.mean_encoded+12/255
             if np.any(color.mean((0,1))>maximum):
-                low,high=.65,1.
+                low,high=.15,1.
                 for _ in range(9):
                     gain=(low+high)*.5
                     if np.any(srgb(filtered*gain).mean((0,1))>maximum):

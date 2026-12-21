@@ -1,15 +1,13 @@
 """Build reusable neck-compatible Rocketbox heads, clothing and hair."""
 import math
 from pathlib import Path
-import random
-import sys
 
 import bmesh
 import bpy
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+from PIL import Image
 from convert import BASE, BONE, CONTRACT, ERA, convert, registered
 from pack import Pack, publish, require
-from rocketbox import AVATARS, CROWD, SOURCE, extra_strands, retarget, tile
+from rocketbox import AVATARS, CROWD, SOURCE, retarget, source_tile
 
 WHITE=0xffffffff
 COLOURS=[
@@ -41,65 +39,13 @@ def source_actor(source_name):
     return obj,path.parent.parent/'Textures'
 
 
-def semantic_masks(obj, size):
-    """Paint continuous skin masks in the existing UV chart using facial geometry."""
-    blush=Image.new('L',size)
-    beard=Image.new('L',size)
-    grease=Image.new('L',size)
-    da,db,dg=ImageDraw.Draw(blush),ImageDraw.Draw(beard),ImageDraw.Draw(grease)
-    uv=obj.data.uv_layers.active.data
-    for f in obj.data.polygons:
-        if not obj.data.materials[f.material_index].name.endswith('_head'):
-            continue
-        x=sum(obj.data.vertices[j].co.x for j in f.vertices)/len(f.vertices)
-        y=sum(obj.data.vertices[j].co.z for j in f.vertices)/len(f.vertices)
-        z=sum(obj.data.vertices[j].co.y for j in f.vertices)/len(f.vertices)
-        xy=[(uv[j].uv.x*size[0],(1-uv[j].uv.y)*size[1]) for j in f.loop_indices]
-        if (abs(x)>.058 and 1.602<y<1.69) or (abs(x)<.019 and 1.625<y<1.662 and z>.068):
-            da.polygon(xy,fill=76)
-        if abs(x)<.067 and 1.546<y<1.626 and z>.03:
-            db.polygon(xy,fill=108)
-        if abs(x)<.044 and 1.64<y<1.737 and z>.041:
-            dg.polygon(xy,fill=88)
-    return tuple(im.filter(ImageFilter.GaussianBlur(7)) for im in (blush,beard,grease))
-
-
-def detail(a,b,label,is_kade,obj):
-    w,h=a.size
-    nx,ny,rough,metal=b.split()
-    if label=='body':
-        # A shared woven height signal is baked into each outfit's real normal map.
-        step=4
-        along=bytes(128+round(5*math.cos(math.tau*j/step)) for j in range(w))
-        cross=bytes(v for j in range(h) for v in [128+round(4*math.sin(math.tau*j/step))]*w)
-        padx=Image.frombytes('L',a.size,along*h)
-        pady=Image.frombytes('L',a.size,cross)
-        nx=ImageChops.add(nx,padx,offset=-128)
-        ny=ImageChops.add(ny,pady,offset=-128)
-        # Leave room for the five instance palettes to darken and colour the fabric.
-        a=a.point([min(255,round(v*1.1)) for v in range(256)]*3+list(range(256)))
-    elif label=='head':
-        blush,beard,grease=semantic_masks(obj,a.size)
-        tint=Image.new('RGBA',a.size,(161,77,55,255))
-        a=Image.composite(tint,a,blush.point(lambda v:round(v*.21)))
-        rough=ImageChops.subtract(rough,grease.point(lambda v:round(v*.27)))
-        if is_kade:
-            rng=random.Random(4317)
-            pores=Image.frombytes('L',a.size,rng.randbytes(w*h))
-            stubble=ImageChops.multiply(beard,pores.point(lambda v:65 if v<39 else 0))
-            a=Image.composite(Image.new('RGBA',a.size,(55,41,33,255)),a,stubble)
-            rough=ImageChops.add(rough,stubble.point(lambda v:min(21,v)))
-    return a,Image.merge('RGBA',(nx,ny,rough,metal))
-
-
 def cut(obj,label,frame):
     result=obj.copy()
     result.data=obj.data.copy()
     bpy.context.collection.objects.link(result)
     bm=bmesh.new()
     bm.from_mesh(result.data)
-    reject=[f for f in bm.faces if obj.data.materials[f.material_index].name.rsplit('_',1)[-1] not in
-            ({label,'scalp'} if label=='head' else {label})]
+    reject=[f for f in bm.faces if obj.data.materials[f.material_index].name.rsplit('_',1)[-1] != label]
     bmesh.ops.delete(bm,geom=reject,context='FACES')
     if label=='head':
         # Preserve the actual clavicle/neck overlap in the outfit while cutting
@@ -151,77 +97,51 @@ def cut(obj,label,frame):
     return result
 
 
-def actor(pack,index,descriptor,atlas,region,main_surface,head_surface=None,cutouts=None):
+def actor(pack,index,descriptor,atlas,region,main_surface,head_surface,hair):
     source,prefix,short=descriptor
     frame='f-average' if source.startswith('Female') else 'm-average'
     obj,texture_directory=source_actor(source)
     palette_id=BASE+32+index*4 if index<12 else BASE+168
     positions={}
-    objects={}
-    from mathutils.kdtree import KDTree
-    hair_vertices={k for f in obj.data.polygons if obj.data.materials[f.material_index].name.endswith('_opacity') for k in f.vertices}
-    tree=KDTree(max(1,len(hair_vertices)))
-    for idx in hair_vertices:
-        tree.insert(obj.data.vertices[idx].co,idx)
-    tree.balance()
+    hair_pack,hair_maps,hair_region,hair_surface,hair_cutouts=hair
     for j,label in enumerate(('body','head','opacity')):
         slot={'body':'outfit','head':'head','opacity':'hair'}[label]
         matching=[m for m in obj.data.materials if m.name.rsplit('_',1)[-1]==label]
         if not matching and label=='opacity':
             continue
         require(len(matching)==1,f'{source}: missing {label} material')
-        x,y,w,h=region[label]
-        a,b=tile(texture_directory,prefix,label,(w,h),index==0)
-        a,b=detail(a,b,label,index==0,obj)
-        dedicated=head_surface is not None and label=='head'
-        sid=head_surface if dedicated else main_surface
+        target=hair_pack if label=='opacity' else pack
+        x,y,w,h=hair_region if label=='opacity' else region[label]
+        a,b=source_tile(texture_directory,prefix,label,(w,h))
+        dedicated=(head_surface if label=='head' else BASE+209 if label=='body' and index==1 else None)
+        sid=hair_surface if label=='opacity' else dedicated or main_surface
         if dedicated:
-            pack.surface(sid,short+' face',1,a,b)
+            target.surface(sid,short+' '+slot,1,a,b)
         else:
-            atlas[0].paste(a,(x,y))
-            atlas[1].paste(b,(x,y))
+            maps=hair_maps if label=='opacity' else atlas
+            maps[0].paste(a,(x,y))
+            maps[1].paste(b,(x,y))
         mid=palette_id+j
-        pack.material(mid,sid,kind={'body':'cloth','head':'skin','opacity':'hair'}[label],tintable=label=='body')
+        target.material(mid,sid,kind={'body':'cloth','head':'skin','opacity':'hair'}[label],tintable=label=='body')
         matching[0]['kpk_id']=mid
-        if label=='head' and hair_vertices:
-            # Shade scalp skin directly under the cards with a different,
-            # matte head-surface material. Face and skin highlights survive.
-            scalp=matching[0].copy()
-            scalp.name=short+'_scalp'
-            scalp['kpk_id']=palette_id+3
-            pack.material(palette_id+3,sid,kind='opaque')
-            pack.index['materials'][-1]['roughnessScale']=1.54
-            obj.data.materials.append(scalp)
-            scalp_slot=len(obj.data.materials)-1
-            for face in obj.data.polygons:
-                if obj.data.materials[face.material_index]!=matching[0]:
-                    continue
-                coordinate=face.center
-                if coordinate.z<1.645 or coordinate.y>.045 and coordinate.z<1.718:
-                    continue
-                if tree.find(coordinate)[2]<.017:
-                    face.material_index=scalp_slot
-        if label=='opacity' and cutouts is not None:
-            cutouts.append((x,y,w,h))
         part=cut(obj,label,frame)
         require(part,f'{source}: empty {slot}')
+        if label=='opacity':
+            hair_cutouts.append((x,y,w,h))
+            part['keep_lod']=True
         active=part.data.uv_layers.active.data
-        for li in range(len(active)):
-            u,v=active[li].uv
-            active[li].uv=(x+max(0,min(1,u))*w)/1024,(y+(1-max(0,min(1,v)))*h)/1024
-        objects[slot]=part
-    x,y,w,h=region['opacity']
-    strand_box=(904,791,116,174) if index==0 else (x+w+2,y,78,h)
-    wisps=extra_strands(obj,*atlas,609+index,strand_box) if 'hair' in objects else None
-    if wisps is not None and cutouts is not None:
-        cutouts.append(strand_box)
-    bpy.context.view_layer.update()
-    for slot,part in objects.items():
+        for loop in active:
+            u,v=loop.uv
+            # Dedicated hair surfaces can retain the FBX's repeat UVs.
+            # Shared atlas charts clamp them at their local edge.
+            if (w,h)!=(1024,1024):
+                u,v=max(0,min(1,u)),max(0,min(1,v))
+            loop.uv=(x+u*w)/1024,(y+(1-v)*h)/1024
         mesh_number={'outfit':64+index,'head':260+index*2,'hair':261+index*2}[slot]
         mid=CONTRACT['MESH_ASSET_BASE']+mesh_number
         name=f'character/{short}'+('' if slot=='outfit' else '/'+slot)
-        group=[[part,wisps],[part]] if slot=='hair' and wisps else [[part]]
-        convert(pack,name,mid,group,ERA['PRESENT'],origin=(0,0,0),metadata=dict(slot=slot,bodyType=frame))
+        bpy.context.view_layer.update()
+        convert(target,name,mid,[[part]],ERA['PRESENT'],origin=(0,0,0),metadata=dict(slot=slot,bodyType=frame))
         positions[slot]=mid
     return positions
 
@@ -239,7 +159,7 @@ def parts_of(avatar, outfit, palette, accessory=None, show_hair=True):
 def recipes(catalog, accessories=None):
     looks=[]
     def push(name, i,j,v,dirt,tags,accessory=None):
-        palette=rgba(COLOURS[j%len(COLOURS)][v])
+        palette=WHITE if i==j and v==0 else rgba(COLOURS[j%len(COLOURS)][v])
         looks.append(dict(look=len(looks)+1,name=name,eraMask=ERA['PRESENT'],
                           parts=parts_of(catalog[i],catalog[j],palette,accessory,show_hair=accessory is None or accessory!=(accessories or {}).get('hat')),dirt=dirt,tags=tags))
     push('Kade • worn zip jacket',0,0,0,.37,['kade','resident'])
@@ -268,29 +188,44 @@ def recipes(catalog, accessories=None):
     return looks
 
 
+def atlas_layers():
+    return (Image.new('RGBA',(1024,1024),(27,25,23,0)),
+            Image.new('RGBA',(1024,1024),(128,128,166,0)))
+
+
 def build(out, accessories=None):
     packs=[]
     catalog=[]
     all_actors=AVATARS+CROWD
+    hair_groups=[(Pack(),atlas_layers(),BASE+210+i,[]) for i in range(5)]
     for i in (0,*range(1,len(all_actors),2)):
         pack=Pack()
-        layers=(Image.new('RGBA',(1024,1024),(27,25,23,0)),Image.new('RGBA',(1024,1024),(128,128,166,0)))
+        layers=atlas_layers()
         sid=BASE+32+i*4
-        if i==0:
-            actors=[(i,all_actors[i])]
-        else:
-            actors=list(enumerate(all_actors[i:i+2],i))
-        masks=[]
+        actors=list(enumerate(all_actors[i:i+(1 if i==0 else 2)],i))
         for j,descriptor in actors:
             if i==0:
-                coords={'body':(2,2,1020,762),'head':(0,0,1024,1024),'opacity':(2,770,893,250)}
+                coords={'body':(0,0,1024,1024),'head':(0,0,1024,1024)}
                 unique_head=sid+1
             else:
                 x=2+(j-i)*512
-                coords={'body':(x,2,508,391),'head':(x,397,508,508),'opacity':(x,909,426,112)}
+                coords={'body':(0,0,1024,1024) if j==1 else (x,2,508,508),
+                        'head':(x,514,508,508)}
                 unique_head=None
-            catalog.append(actor(pack,j,descriptor,layers,coords,sid,unique_head,masks))
-        pack.surface(sid,'Rocketbox street clothing, skin and hair',1,*layers,cutouts=masks)
+            group=j if j<2 else 2+(j-2)//4
+            hair_pack,hair_maps,hair_sid,masks=hair_groups[group]
+            if j<2:
+                rect=(0,0,1024,1024)
+            else:
+                cell=(j-2)%4
+                rect=(cell%2*512+2,cell//2*512+2,508,508)
+            catalog.append(actor(pack,j,descriptor,layers,coords,sid,unique_head,
+                                 (hair_pack,hair_maps,rect,hair_sid,masks)))
+        pack.surface(sid,'Rocketbox source clothing and skin',1,*layers)
         packs.append(pack)
+    for hair_pack, maps, sid, masks in hair_groups:
+        if masks:
+            hair_pack.surface(sid,'Rocketbox source hair',1,*maps,cutouts=masks,coverage_cutoff=.43)
+            packs.append(hair_pack)
     looks=recipes(catalog,accessories)
     publish(packs,out,'rocketbox-kit',CONTRACT,replace=('rocketbox-people','rocketbox-crowd'),looks=looks)

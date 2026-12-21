@@ -7,6 +7,7 @@ import exposureCode from "./shaders/exposure.wgsl?raw";
 import compositeCode from "./shaders/composite.wgsl?raw";
 import type { Voxels } from "./voxel.ts";
 import voxelGrid from "./shaders/voxel-grid.wgsl?raw";
+import voxelReflection from "./shaders/voxel-reflection.wgsl?raw";
 import probeSample from "./shaders/probe-sample.wgsl?raw";
 import screenCode from "./shaders/screen.wgsl?raw";
 
@@ -64,7 +65,7 @@ export class Post {
     const bloomShader = module(c, "bloom", bloomCode);
     const bloomEntries: BglEntry[] = [[0,F,"t2"],[1,F,"sr"]];
     [p.screen, p.bloom, p.down, p.up, p.exposure, p.composite] = await Promise.all([
-      compute("screen", voxelGrid + "\n" + screenCode + "\n" + probeSample, [[0,C,"t2d"],[1,C,"t2"],[2,C,"t2"],[3,C,"t2"],[4,C,"st2:rgba16float"],[5,C,"st2:rgba16float"],[6,C,"st2:rgba16float"],[7,C,"sr"],[8,C,"sr"],[9,C,"sr"],[10,C,"sr"]]).catch(e=>{c.report("Ambient occlusion and reflections disabled: "+String(e),false);return undefined;}),
+      compute("screen", voxelGrid + "\n" + screenCode + "\n" + probeSample + "\n" + voxelReflection, [[0,C,"t2d"],[1,C,"t2"],[2,C,"t2"],[3,C,"t2"],[4,C,"st2:rgba16float"],[5,C,"st2:rgba16float"],[6,C,"st2:rgba16float"],[7,C,"sr"],[8,C,"sr"],[9,C,"sr"],[10,C,"sr"]]).catch(e=>{c.report("Ambient occlusion and reflections disabled: "+String(e),false);return undefined;}),
       raster("fs_down0", bloomShader, bloomEntries),
       raster("fs_down", bloomShader, bloomEntries),
       raster("fs_up", bloomShader, bloomEntries, HDR_FORMAT, true),

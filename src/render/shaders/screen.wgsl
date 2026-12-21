@@ -94,7 +94,7 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
       indirect += min(historyAt(coord, q), vec3f(5)) * facing * emit * close;
     }
     indirect *= 2.0 / max(f32(F.aoSteps * 2u), 1.0);
-    indirect += probeLight(wp, n) * .86;
+    if(F.probeMode!=2u) { indirect+=probeLight(wp,n)*.86; }
     if (nr.w < .72 && F.historyValid > .5) {
       let r = reflect(normalize(wp - F.camPos), n);
       let origin = wp + n * .04;

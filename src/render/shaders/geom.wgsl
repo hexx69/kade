@@ -42,7 +42,7 @@ struct VOut {
   @location(9) assetAux: vec4f,
   @location(10) @interpolate(flat) decal: u32,
   @location(11) @interpolate(flat) kit: vec4f,
-  @location(12) skinZone: vec3f,
+  @location(12) skinZone: vec4f,
 }
 
 fn xformP(q: vec4f, s: vec3f, t: vec3f, p: vec3f) -> vec3f { return qrot(q, p * s) + t; }
@@ -125,14 +125,15 @@ fn vs_main(v: VIn) -> VOut {
   o.nrm = normalize(normal);
   o.assetUV = v.uv;
   o.kit=vec4f(0);
-  o.skinZone=vec3f(0);
+  o.skinZone=vec4f(0);
   if(idx>=DYN_BASE) {
     let rig=rigs[idx-DYN_BASE];
     o.kit=vec4f(rig.dirt,rig.wet,rig.blood,rig.tint);
     let hand=dot(v.weights,select(vec4f(0),vec4f(1),v.bones==vec4u(BONE_HAND_L))+select(vec4f(0),vec4f(1),v.bones==vec4u(BONE_HAND_R)));
     let scalp=smoothstep(1.65,1.75,v.pos.y)*smoothstep(-.085,-.022,v.pos.z)*f32(rig.hair);
     let thin=smoothstep(.056,.091,abs(v.pos.x))*smoothstep(1.56,1.67,v.pos.y);
-    o.skinZone=vec3f(scalp,smoothstep(.62,.92,hand)*(1.0-smoothstep(.85,.92,v.pos.y)),thin);
+    let eye=(1.0-smoothstep(-.088,-.053,v.pos.z))*smoothstep(1.584,1.609,v.pos.y)*(1.0-smoothstep(1.655,1.68,v.pos.y));
+    o.skinZone=vec4f(scalp,smoothstep(.62,.92,hand)*(1.0-smoothstep(.85,.92,v.pos.y)),thin,eye);
   }
   o.assetMaterial = v.material & 511u;
   o.decal = (v.material>>9u)&1u;

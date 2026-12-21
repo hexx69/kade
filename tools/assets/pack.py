@@ -34,7 +34,7 @@ def mip_sizes(size):
 
 
 
-def alpha_mip(mip, regions, size):
+def alpha_mip(mip, regions, size, cutoff):
     if not regions:
         return mip
     alpha=mip.getchannel('A')
@@ -53,7 +53,7 @@ def alpha_mip(mip, regions, size):
             cumulative+=hist[threshold]
             delta=abs(cumulative/total-coverage)
             if delta<difference:
-                difference,gain=delta,128/threshold
+                difference,gain=delta,cutoff/threshold
         if gain!=1:
             before=sum(i*n for i,n in enumerate(hist))/total
             proposed=crop.point(lambda v: min(255,round(v*gain)))
@@ -77,22 +77,23 @@ class Pack:
         self.blob.extend(data)
         return offset
 
-    def surface(self, sid, name, metres, a, b, cutouts=(), existing_base=None):
+    def surface(self, sid, name, metres, a, b, cutouts=(), existing_base=None, coverage_cutoff=.50):
         size = a.width
         require(size in (1024, 2048) and a.size == b.size == (size, size), name)
         surface = dict(id=sid, name=name, size=size, metres=metres)
         settings = BC7EncSettings.from_profile('alpha_fast')
+        cutoff=round(coverage_cutoff*255)
         profiles=[]
         for x,y,w,h in cutouts:
             require(x>=0 and y>=0 and x+w<=size and y+h<=size and w>0 and h>0, 'alpha cutout region')
             hist=a.getchannel('A').crop((x,y,x+w,y+h)).histogram()
-            profiles.append(((x,y,w,h),sum(hist[128:])/(w*h)))
+            profiles.append(((x,y,w,h),sum(hist[cutoff:])/(w*h)))
         for key, filtered in (('a', ColourMips(a,cutouts)), ('b', MaterialMips(b))):
             surface[key] = []
             for w in mip_sizes(size):
                 mip = filtered.at(w)
                 if key=='a' and w<size:
-                    mip=alpha_mip(mip,profiles,size)
+                    mip=alpha_mip(mip,profiles,size,cutoff)
                 if w < 4:
                     mip = mip.resize((4, 4), Image.Resampling.NEAREST)
                 data = (existing_base[key] if existing_base and w==size else

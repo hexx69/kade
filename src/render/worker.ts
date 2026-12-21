@@ -63,9 +63,15 @@ let ready = false;
 let running = false;
 let paused=false;
 let visualTime=0;
+let lensFocus=5,lensStrength=0;
+let lensFromFocus=5,lensFromStrength=0,lensGoalFocus=5,lensGoalStrength=0;
+let lensElapsed=0,lensDuration=0;
 let dead = false;
 let reviewPost = true;
-let profileReview = false;
+let profileReview=import.meta.env.DEV && import.meta.env.VITE_KADE_PROFILE==="1";
+const perfFlags=["normal","flat","noProbes","noLights","noFiltering","rawPresent","noCards"];
+const perfParams=profileReview?new URL(scope.location.href).searchParams:undefined;
+const diagnostic=Math.max(0,perfFlags.indexOf(perfParams?.get("kadeprobe")??"normal"));
 let reviewLook: PackLook|undefined;
 let portrait=false;
 export function configureReview(postEffects: boolean, profile: boolean, look?: PackLook, nativePortrait=false): void {
@@ -91,7 +97,7 @@ async function optional<T>(label: string, build: ()=>Promise<T>): Promise<T|unde
 
 async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   let done = 0;
-  function progress(label: string): void { send({ type: "progress", done: ++done, total: 26, label }); }
+  function progress(label: string): void { send({ type: "progress", done: ++done, total: 27, label }); }
   canvas = m.canvas;
   canvas.width = Math.max(1, m.width);
   canvas.height = Math.max(1, m.height);
@@ -103,11 +109,15 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   const q = QUALITY[m.quality];
   scaler = new ScaleController(q.minScale, q.maxScale, q.startScale, 12.25);
   if(portrait) scaler.fixed=1;
-  c = {
+  const benchScale=Number(perfParams?.get("kadescale"));
+  if(benchScale>=.5 && benchScale<=1) scaler.fixed=benchScale;
+  const decals=new Uint8Array(DRAW_BUCKETS),cards=new Uint8Array(DRAW_BUCKETS),glazing=new Uint8Array(DRAW_BUCKETS);
+  glazing[MESH.BOX]=1;glazing[MESH.BEVEL_BOX]=1;glazing[MESH.PLANE]=1;
+  c={
     gpu, device: d, header: headerFor(), quality: m.quality, q, outW: canvas.width, outH: canvas.height,
     rw: 1, rh: 1, scale: scaler.scale, b, meshes, samplers, bgl: layouts, frameBG: layouts.frameBG,
-    t: new Targets(d, canvas.width, canvas.height, q), ts: new Timing(d, gpu.timestamps),
-    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * DRAW_BUCKETS), drawCount: MESH.COUNT, decals: new Uint8Array(DRAW_BUCKETS), cards: new Uint8Array(DRAW_BUCKETS), report,
+    t: new Targets(d, canvas.width, canvas.height, q), ts: new Timing(d,gpu.timestamps,profileReview,decals,cards),
+    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * DRAW_BUCKETS), drawCount: MESH.COUNT, diagnostic,decals,cards,glazing,report,
   };
   initDraws(c);
   const mats = new Float32Array(MATERIAL_SLOTS * 8);
@@ -126,7 +136,7 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   else void packs.loadLooks().then(()=>{history=false;}).catch(e=>report("Could not read character recipes: "+String(e),false));
   voxels = await Voxels.create(c, progress);
   [world,post,hiz,sway]=await Promise.all([
-    WorldPasses.create(c,packs,progress),Post.create(c,voxels,progress),
+    WorldPasses.create(c,packs,voxels,progress),Post.create(c,voxels,progress),
     optional("Hierarchical depth",()=>HiZ.create(c,progress)),
     optional("Sway springs",()=>Sway.create(c,progress)),
   ]);
@@ -155,6 +165,13 @@ function handle(m: ToRender): void {
       }
       break;
     case "pause": paused=m.paused; break;
+    case "lens":
+      lensFromFocus=lensFocus;lensFromStrength=lensStrength;
+      lensGoalFocus=Number.isFinite(m.focus)?Math.max(.24,Math.min(240,m.focus)):5;
+      lensGoalStrength=Number.isFinite(m.strength)?Math.max(0,Math.min(1,m.strength)):0;
+      lensDuration=Number.isFinite(m.ease)?Math.max(0,Math.min(10,m.ease)):0;
+      lensElapsed=0;
+      break;
     case "tune": Object.assign(tune, m.tune); history = false; break;
     case "chunk": statics.add(m.cx, m.cz, m.instances); lights.add(m.cx, m.cz, m.lights); chunksChanged = true; break;
     case "dropChunk": statics.drop(m.cx, m.cz); lights.drop(m.cx, m.cz); chunksChanged = true; break;
@@ -245,7 +262,15 @@ function draw(now: number): void {
   const effectDt=paused?0:Math.min(.1,dt/1000);
   visualTime+=effectDt;
   weather.update(tune,effectDt,visualTime);
+  lensElapsed+=dt/1000;
+  const lh=lensDuration>0?Math.min(1,lensElapsed/lensDuration):1;
+  const ease=lh*lh*(3-2*lh);
+  lensFocus=lensFromFocus+(lensGoalFocus-lensFromFocus)*ease;
+  lensStrength=lensFromStrength+(lensGoalStrength-lensFromStrength)*ease;
+  f[O.transmission]=+world.hasGlass;
+  f[O.lensFocus]=lensFocus;f[O.lensStrength]=lensStrength;
   f[O.portrait]=+portrait;
+  u[O.probeMode]=diagnostic;
   const hour=weather.hour;
   f[O.weather]=weather.wetness; f[O.weather+1]=weather.puddles;
   f[O.weather+2]=weather.gutter; f[O.weather+3]=weather.cloud;
@@ -369,7 +394,11 @@ function draw(now: number): void {
   if (c.frameNo % frameTimes.length === frameTimes.length - 1) {
     frameSorted.set(frameTimes); frameSorted.sort(); stats[S.FRAME_P99] = frameSorted[118];
   }
-  if (profileReview && c.frameNo%120===119) console.info("render pass ms",JSON.stringify(Object.fromEntries(PASS_NAMES.map((name,i)=>[name,c.ts.passMs[i]]))));
+  if(profileReview && c.frameNo%120===119) console.info("render profile",JSON.stringify({
+    mode:perfFlags[diagnostic],scale:c.scale,internal:[c.rw,c.rh],gpu:c.ts.gpuMs,cpu:stats[S.CPU_MS],
+    triangles:Array.from(c.ts.triangles),maskedTriangles:Array.from(c.ts.maskedTriangles),
+    pass:Object.fromEntries(PASS_NAMES.map((name,i)=>[name,c.ts.passMs[i]])),
+  }));
   c.frameNo++;
   c.parity ^= 1;
 }
