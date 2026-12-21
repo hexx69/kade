@@ -21,6 +21,8 @@ both are required.
 7. **Few dependencies.** Runtime npm dependencies: none. Rust: `rapier3d`, `glam` and tiny helpers only.
 8. **Original work only.** No Rockstar code, assets, names or data, and nothing from leaked or decompiled sources.
    No third-party asset without a licence allowing commercial use, recorded in `docs/ASSETS.md`.
+10. **Never leave the shared checkout broken.** Others run it all the time. Build new things beside the working path and connect them only
+    when `pnpm check` passes and "/" still starts. Optional parts that fail are skipped with a warning.
 9. **Report honestly.** Say what you ran and what it printed. "Typechecks" is not "works". List what is unfinished.
 
 ## Commands
