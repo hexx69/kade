@@ -1,7 +1,7 @@
 # Project Kade (working title): rules for every agent
 
 **Current goal: `docs/BLOCK.md`. It overrides everything else. Read it first.**
-Then read this file, `docs/VISION.md` (the target, and how work is judged), `docs/ENGINE.md` and `docs/ART.md`, before writing code. Read `docs/PLAN.md` for the game itself.
+Then read this file, `docs/VISION.md` (the target, and how work is judged), `docs/ENGINE.md` and `docs/ART.md`, before writing code. Read `docs/PLAN.md` for the game itself. `docs/SYSTEMS.md` maps every system and its phase; only phase A may be built now.
 
 **What this is:** an original, cinematic open-world action game that runs in a browser tab, on our own engine. One city,
 two eras (2026 and 2226), one story. The bar is "runs smoothly on a 16 GB M4 Mac" first, "looks stunning" second, and
