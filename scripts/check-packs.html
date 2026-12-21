@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>pack check</title><script type="module">
+// Lead's independent asset gate: decodes every mip of every packed texture on the GPU and compares channel means with mip 0.
+// Deliberately shares no code with the converter or the renderer, so that one mistake cannot hide in both.
+globalThis.result = (async () => {
+  const adapter = await navigator.gpu.requestAdapter();
+  const device = await adapter.requestDevice({ requiredFeatures: ["texture-compression-bc"] });
+  const pipeline = device.createComputePipeline({ layout: "auto", compute: { module: device.createShaderModule({ code: `
+    @group(0) @binding(0) var t: texture_2d<f32>; @group(0) @binding(1) var<storage, read_write> o: array<atomic<u32>, 6>;
+    @compute @workgroup_size(8, 8) fn main(@builtin(global_invocation_id) g: vec3u) {
+      let d = textureDimensions(t); let n = min(d, vec2u(256)); if (any(g.xy >= n)) { return; }
+      let c = textureLoad(t, g.xy * d / n, 0);
+      for (var i = 0u; i < 4u; i++) { atomicAdd(&o[i], u32(c[i] * 255.0 + 0.5)); }
+      atomicAdd(&o[4], 1u); if (c.b < 0.02 && c.a < 0.5) { atomicAdd(&o[5], 1u); } }` }) } });
+  const manifest = await (await fetch("/packs/index.json", { cache: "no-store" })).json();
+  const bad = []; let surfaces = 0, mips = 0; const ids = new Map();
+  for (const p of manifest.packs) {
+    const url = p.url.startsWith("/") ? p.url : "/packs/" + p.url.replace(/^(\.\/)?(packs\/)?/, "");
+    const buf = await (await fetch(url)).arrayBuffer();
+    if (new TextDecoder().decode(new Uint8Array(buf, 0, 4)) !== "KPK1") { bad.push([p.url, "not a pack"]); continue; }
+    const len = new DataView(buf).getUint32(4, true), index = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, len)));
+    const blob = Math.ceil((8 + len) / 256) * 256;
+    for (const m of index.meshes) { if (ids.has(m.id)) bad.push([m.name, "mesh id also used by " + ids.get(m.id)]); ids.set(m.id, m.name); }
+    for (const s of index.surfaces) { surfaces++;
+      for (const which of ["a", "b"]) { let base;
+        for (let level = 0; level < s[which].length; level++) { const size = Math.max(1, s.size >> level), { offset, bytes } = s[which][level];
+          if (size < 8) break; mips++;
+          const tex = device.createTexture({ size: [size, size], format: "bc7-rgba-unorm", usage: 6 });
+          device.queue.writeTexture({ texture: tex }, new Uint8Array(buf, blob + offset, bytes), { bytesPerRow: size * 4 }, [size, size]);
+          const out = device.createBuffer({ size: 24, usage: 132 }), read = device.createBuffer({ size: 24, usage: 9 });
+          const e = device.createCommandEncoder(), c = e.beginComputePass(); c.setPipeline(pipeline);
+          c.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: tex.createView() }, { binding: 1, resource: { buffer: out } }] }));
+          c.dispatchWorkgroups(32, 32); c.end(); e.copyBufferToBuffer(out, 0, read, 0, 24); device.queue.submit([e.finish()]);
+          await read.mapAsync(1); const v = [...new Uint32Array(read.getMappedRange())]; tex.destroy(); out.destroy(); read.destroy();
+          const mean = [0, 1, 2, 3].map((i) => v[i] / v[4]); if (!level) base = mean;
+          const drift = mean.map((x, i) => Math.round(x - base[i]));
+          // Roughness may rise with distance (that is correct); nothing may collapse.
+          const limit = which === "b" ? [14, 14, 60, 14] : [16, 16, 16, 24];
+          if (drift.some((d, i) => Math.abs(d) > limit[i]) || (which === "b" && drift[2] < -14)) { bad.push([s.name, which, "mip " + level, "mip0 " + base.map(Math.round), "now " + mean.map(Math.round)]); break; }
+          if (which === "b" && !level && v[5] / v[4] > 0.3) bad.push([s.name, "b", "zero roughness on non-metal", Math.round(100 * v[5] / v[4]) + "%"]);
+        } } } }
+  for (const c of manifest.catalog) if (!ids.has(c.id)) bad.push([c.name, "in the catalogue but in no pack"]);
+  return { packs: manifest.packs.length, surfaces, mips, meshes: ids.size, failed: bad.length, bad: bad.slice(0, 40) };
+})();
+</script>

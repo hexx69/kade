@@ -26,3 +26,14 @@ Judge pictures and motion before reading the builder's claims. Rank the top thre
 **Pass, fail or unverified, separately** for appearance, movement, physics and performance. Needs 30 uncut seconds in daylight and the same route on a rainy
 night, a close conversation, ordinary camera turns. Log browser and build, output and **real internal resolution**, frame time p50/p95/p99, hitches, GPU ms against 13,
 memory, cold and warm load. No picked stills and no averages as proof. The lead plays the integrated build before calling it ready.
+
+## Gates run by the lead, with the lead's own tools
+Added after 32 texture faults passed through because the lead treated "shiny hair" and "blotchy walls" as taste instead of testing the data.
+A builder's own tests never replace these. **A visible oddity is a bug with a cause: find the cause before asking for polish.**
+1. **Assets:** `scripts/check-packs.html` (open through any dev server; result in `globalThis.result`). It shares no code with converter or
+   renderer. `failed` must be 0. Exceptions are named here with a reason, never waved through.
+2. **Source against game:** every new person, car and facade piece is seen beside its source picture before it is placed.
+3. **Build:** type check, production build, real start with real mouse input, no errors, walk, shove, shoot, fall, get up.
+4. **Speed:** p50/p95/p99, GPU ms and real internal resolution on the user's Mac, day and rain.
+5. **Review pictures:** looked at by the lead at full size, before reading the report.
+A task is finished when the gates pass, not when its report says so.
