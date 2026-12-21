@@ -1,5 +1,8 @@
 # The Director: an AI that keeps the story going (later milestone, designed for now)
 
+**Decision (user, 2026-12-22):** switched on once our written story is finished; it opens with our story, then branches. It may be
+tested earlier in the sandbox behind a flag.
+
 **Idea (the user's):** the written story has a fixed spine and endings. Around and after it, an AI continues the world for each
 player according to how they play, so no two players live the same story.
 

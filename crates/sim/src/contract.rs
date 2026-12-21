@@ -2,6 +2,19 @@
 #![allow(dead_code)]
 
 pub const ACTOR_WORDS: usize = 8;
+pub mod bark {
+    pub const GREET: usize = 0;
+    pub const BUMPED: usize = 1;
+    pub const HURT: usize = 2;
+    pub const ANGRY: usize = 3;
+    pub const SCARED: usize = 4;
+    pub const STARED_AT: usize = 5;
+    pub const CURIOUS: usize = 6;
+    pub const WARN_OTHERS: usize = 7;
+    pub const CALM_DOWN: usize = 8;
+    pub const CHAT: usize = 9;
+    pub const COUNT: usize = 10;
+}
 pub mod bone {
     pub const PELVIS: usize = 0;
     pub const TORSO: usize = 1;
@@ -78,6 +91,7 @@ pub mod event {
     pub const FOOTSTEP: usize = 4;
     pub const ERA_SWITCH: usize = 5;
     pub const SCREAM: usize = 6;
+    pub const BARK: usize = 7;
 }
 pub const EVENT_WORDS: usize = 5;
 pub mod flag {

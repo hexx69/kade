@@ -1,8 +1,8 @@
 # The city: real New York, renamed
 
 The map follows a real place so that streets feel true. Start: Lower East Side / Alphabet City, Manhattan, around
-40.7237 N, 73.9800 W. Real plots, heights, street widths and trees; invented name, shops, signs and people. No real business
-names, logos, artworks or recognisable private interiors.
+40.7237 N, 73.9800 W. Real plots, heights, street widths and trees; invented name, shops, signs and people. Shops use satirical near-miss names
+(see ALIVE.md, "Brand names"). No real business names, logos, artworks or recognisable private interiors.
 
 Sources, checked by the lead 2026-12-22 (public city data; record terms and attribution in `docs/ASSETS.md`):
 - Building outlines, roof height (feet), construction year: data.cityofnewyork.us dataset `5zhs-2jue` (`within_circle` works)

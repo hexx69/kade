@@ -69,3 +69,62 @@ Source maps are registered individually. All Poly Haven material pages link to i
 | tools/assets/characters.py | In-house garment, hair and rig generator | KADE | Original | 2026-12-22 |
 | sources/makehuman/base.obj | https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj | Data Collection AB, Joel Palmius and Jonas Hauquier | CC0 | 2026-12-22 |
 | tools/assets/cars.py | In-house 2026 automotive generator | KADE | Original | 2026-12-22 |
+
+| sources/rocketbox/Male_Adult_04/Export/Male_Adult_04.fbx | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Male_Adult_04 | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_07/Export/Female_Adult_07.fbx | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_07 | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_04/Textures/m006_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_04/Textures/m006_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_body_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_04/Textures/m006_head_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_04/Textures/m006_head_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_head_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_04/Textures/m006_opacity_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Male_Adult_04/Textures/m006_opacity_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_07/Textures/f007_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Female_Adult_07/Textures/f007_body_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_07/Textures/f007_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Female_Adult_07/Textures/f007_body_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_07/Textures/f007_head_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_07/Textures/f007_head_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Female_Adult_07/Textures/f007_head_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Female_Adult_07/Textures/f007_opacity_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/master/Assets/Avatars/Adults/Female_Adult_07/Textures/f007_opacity_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Dog_GermanShepard_01/Export/Dog_GermanShepard_01.fbx | https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Animals/Dog_GermanShepard_01 | Microsoft | MIT | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_1k.gltf | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_factory_facade/modular_factory_facade_1k.gltf | https://polyhaven.com/a/modular_factory_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/modular_fire_escape_1k.gltf | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_metal_gutter/modular_metal_gutter_1k.gltf | https://polyhaven.com/a/modular_metal_gutter | Maxim Domnin | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes/modular_pipes_1k.gltf | https://polyhaven.com/a/modular_pipes | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_pipes_plastic_01/modular_pipes_plastic_01_1k.gltf | https://polyhaven.com/a/modular_pipes_plastic_01 | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_industrial_pipes_01/modular_industrial_pipes_01_1k.gltf | https://polyhaven.com/a/modular_industrial_pipes_01 | Jorge Camacho | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_door/rollershutter_door_1k.gltf | https://polyhaven.com/a/rollershutter_door | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_window_01/rollershutter_window_01_1k.gltf | https://polyhaven.com/a/rollershutter_window_01 | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_window_02/rollershutter_window_02_1k.gltf | https://polyhaven.com/a/rollershutter_window_02 | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_window_03/rollershutter_window_03_1k.gltf | https://polyhaven.com/a/rollershutter_window_03 | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/exterior_aircon_unit_1k.gltf | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/security_camera_01/security_camera_01_1k.gltf | https://polyhaven.com/a/security_camera_01 | Alexander Otterbeck, Yann Kervran | CC0 | 2026-12-22 |
+| sources/polyhaven/security_camera_02/security_camera_02_1k.gltf | https://polyhaven.com/a/security_camera_02 | Garrison Gager, Yann Kervran | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_electricity_poles/modular_electricity_poles_1k.gltf | https://polyhaven.com/a/modular_electricity_poles | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_electric_cables/modular_electric_cables_1k.gltf | https://polyhaven.com/a/modular_electric_cables | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/street_lamp_01/street_lamp_01_1k.gltf | https://polyhaven.com/a/street_lamp_01 | Josh Dean | CC0 | 2026-12-22 |
+| sources/polyhaven/street_lamp_02/street_lamp_02_1k.gltf | https://polyhaven.com/a/street_lamp_02 | Josh Dean | CC0 | 2026-12-22 |
+| sources/polyhaven/utility_box_01/utility_box_01_1k.gltf | https://polyhaven.com/a/utility_box_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/utility_box_02/utility_box_02_1k.gltf | https://polyhaven.com/a/utility_box_02 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/fire_hydrant_1k.gltf | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier/concrete_road_barrier_1k.gltf | https://polyhaven.com/a/concrete_road_barrier | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/concrete_road_barrier_02/concrete_road_barrier_02_1k.gltf | https://polyhaven.com/a/concrete_road_barrier_02 | Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/water_manhole_cover/water_manhole_cover_1k.gltf | https://polyhaven.com/a/water_manhole_cover | Raunox | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_chainlink_fence/modular_chainlink_fence_1k.gltf | https://polyhaven.com/a/modular_chainlink_fence | James Ray Cock, Amal Kumar | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_street_seating/modular_street_seating_1k.gltf | https://polyhaven.com/a/modular_street_seating | Stuart Attenborrow | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/metal_trash_can_1k.gltf | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/old_tyre/old_tyre_1k.gltf | https://polyhaven.com/a/old_tyre | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/boombox/boombox_1k.gltf | https://polyhaven.com/a/boombox | Thomas Paul Mouilleron | CC0 | 2026-12-22 |
+| sources/polyhaven/sofa_02/sofa_02_1k.gltf | https://polyhaven.com/a/sofa_02 | Kirill Sannikov | CC0 | 2026-12-22 |
+| sources/polyhaven/sofa_03/sofa_03_1k.gltf | https://polyhaven.com/a/sofa_03 | Fran Calvente | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_monobloc_chair_01/plastic_monobloc_chair_01_1k.gltf | https://polyhaven.com/a/plastic_monobloc_chair_01 | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/dining_chair_02/dining_chair_02_1k.gltf | https://polyhaven.com/a/dining_chair_02 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/painted_wooden_chair_01/painted_wooden_chair_01_1k.gltf | https://polyhaven.com/a/painted_wooden_chair_01 | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/industrial_pastic_container/industrial_pastic_container_1k.gltf | https://polyhaven.com/a/industrial_pastic_container | Galo Benivegna | CC0 | 2026-12-22 |
+| sources/polyhaven/trashbag/trashbag_1k.gltf | https://polyhaven.com/a/trashbag | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/island_tree_01/island_tree_01_1k.gltf | https://polyhaven.com/a/island_tree_01 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/island_tree_02/island_tree_02_1k.gltf | https://polyhaven.com/a/island_tree_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/island_tree_03/island_tree_03_1k.gltf | https://polyhaven.com/a/island_tree_03 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/jacaranda_tree/jacaranda_tree_1k.gltf | https://polyhaven.com/a/jacaranda_tree | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/tree_small_02/tree_small_02_1k.gltf | https://polyhaven.com/a/tree_small_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_01/potted_plant_01_1k.gltf | https://polyhaven.com/a/potted_plant_01 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/potted_plant_02/potted_plant_02_1k.gltf | https://polyhaven.com/a/potted_plant_02 | Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/weed_plant_02/weed_plant_02_1k.gltf | https://polyhaven.com/a/weed_plant_02 | Rob Tuytel, Rico Cilliers | CC0 | 2026-12-22 |
+| sources/polyhaven/covered_car/covered_car_1k.gltf | https://polyhaven.com/a/covered_car | MP | CC0 | 2026-12-22 |

@@ -132,7 +132,11 @@ export const H = {
 } as const;
 export const MAX_EVENTS = 8;
 export const EVENT_WORDS = 5;
-export const EVENT = { NONE: 0, IMPACT: 1, SHOVE: 2, SHOT: 3, FOOTSTEP: 4, ERA_SWITCH: 5, SCREAM: 6 } as const;
+/** A person says something. The event's strength holds a BARK value; the shell picks a line for it and shows or speaks it. */
+export const BARK = {
+  GREET: 0, BUMPED: 1, HURT: 2, ANGRY: 3, SCARED: 4, STARED_AT: 5, CURIOUS: 6, WARN_OTHERS: 7, CALM_DOWN: 8, CHAT: 9, COUNT: 10,
+} as const;
+export const EVENT = { NONE: 0, IMPACT: 1, SHOVE: 2, SHOT: 3, FOOTSTEP: 4, ERA_SWITCH: 5, SCREAM: 6, BARK: 7 } as const;
 
 // ---- input (main -> sim) ----------------------------------------------------------------------------------------------
 // Int32 words. Buttons are held state, PRESSED counters increase on each press so no press is lost between ticks.
