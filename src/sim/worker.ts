@@ -85,9 +85,13 @@ function step(): void {
   const words = SNAP_HEADER_WORDS + count * INSTANCE_WORDS;
   for (let i = 0; i < words; i++) snapshots[offset + i] = wasmSnapshot[i];
   snapshotFloats[offset + H.STEP_MS] = elapsed;
+  if (reviewFov > 0) snapshotFloats[offset + H.CAM_FOV] = reviewFov;
   Atomics.store(controls, SNAP_CONTROL.LATEST, slot);
   Atomics.add(controls, SNAP_CONTROL.SEQ, 1);
 }
+
+// Review pictures may ask for a longer lens than the player camera; 0 leaves the sim's own field of view.
+let reviewFov = 0;
 
 function tick(): void {
   timer = undefined;
@@ -197,11 +201,13 @@ async function receive(message: ToSim): Promise<void> {
       break;
     case "reviewShot":
       copyInput();
+      reviewFov = message.fov ?? 0;
       sim.sim_review(1, message.x, message.y, message.z, message.yaw, message.pitch, message.era, Number(message.subject ?? false));
       step();
       break;
     case "endReview":
       copyInput();
+      reviewFov = 0;
       sim.sim_review(0, 0, 0, 0, 0, 0, 0, 0);
       step();
       break;
