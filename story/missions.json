@@ -1,0 +1,270 @@
+[
+  {
+    "id": "m01",
+    "era": 2026,
+    "title": "Keep It Running",
+    "outline": "Cross the corner, settle the booth, take the keys and wait. The opening's missed ignition becomes a deliberate wait for Mara's extra passenger.",
+    "requires": []
+  },
+  {
+    "id": "m02",
+    "era": 2226,
+    "title": "Grace Period",
+    "outline": "Get a temporary body licence and walk to the shrine. The receipt from 1 is the address the clerk has been using as Kade's place of manufacture.",
+    "requires": [
+      "m01"
+    ]
+  },
+  {
+    "id": "m03",
+    "era": 2026,
+    "title": "Side Door",
+    "outline": "Bring Iona a cup and use the service entrance she props open. The delay in 1 was her checking whether the copy could ask for water.",
+    "requires": [
+      "m02"
+    ]
+  },
+  {
+    "id": "m04",
+    "era": 2226,
+    "title": "Feet First",
+    "outline": "Follow the body cart and claim its tagged belongings. The machine-made address from 2 is written in the victim's hand inside a shoe.",
+    "requires": [
+      "m03"
+    ]
+  },
+  {
+    "id": "m05",
+    "era": 2026,
+    "title": "One for the Road",
+    "outline": "Carry the drive to the car while Mara stalls a product launch. The whispered hour in the opening comes from Iona's fork. It wants to know whether it missed lunch.",
+    "requires": [
+      "m04"
+    ]
+  },
+  {
+    "id": "m06",
+    "era": 2226,
+    "title": "Same Patient",
+    "outline": "Take the tagged cup and shoe to the case scanner. What looked like a landlord's mark in 4 clears the dead tenant as Kade.",
+    "requires": [
+      "m05"
+    ]
+  },
+  {
+    "id": "m07",
+    "era": 2026,
+    "title": "Idle Hands",
+    "outline": "Hold the motor quiet when a stranger crosses the beam, then start it when Mara knocks. The passenger's frantic tap in 5 was a request to turn the whole car around.",
+    "requires": [
+      "m06"
+    ]
+  },
+  {
+    "id": "m08",
+    "era": 2226,
+    "title": "Comfort Fee",
+    "outline": "Bargain with a body tenant to view the last occupancy inspection. The dead Kade in 6 signed a release of the body. The inspection billed the murder as a return in good condition.",
+    "requires": [
+      "m07"
+    ]
+  },
+  {
+    "id": "m09",
+    "era": 2026,
+    "title": "Spare Change",
+    "outline": "Follow June to the garage after the shot. Put a folded receipt under its bent door. The red light in 7 was June warning the other car away.",
+    "requires": [
+      "m08"
+    ]
+  },
+  {
+    "id": "m10",
+    "era": 2226,
+    "title": "Duplicate",
+    "outline": "Take the shoe paper to a shop printer and match its torn edge against an independent ticket. The pink pane in 1 belongs to another recording. The car sound over it hides an exit.",
+    "requires": [
+      "m09"
+    ]
+  },
+  {
+    "id": "m11",
+    "era": 2026,
+    "title": "The Back Way",
+    "outline": "Re-enter 3 from the alley, open the excluded door and escort the living Iona out. Voss's launch crowd in 5 were paid to look the other way. Iona did the same for the crew.",
+    "requires": [
+      "m10"
+    ]
+  },
+  {
+    "id": "m12",
+    "era": 2226,
+    "title": "Play It Again",
+    "outline": "Request the source recordings by their two times. The repetition in 10 is a splice. Unlock evidence view on 2026 scenes and keep both versions.",
+    "requires": [
+      "m11"
+    ]
+  },
+  {
+    "id": "m13",
+    "era": 2026,
+    "title": "Cold Key",
+    "outline": "In the corrected garage scene, carry Iona's fork clear while June starts the scan. The receipt from 9 is a custody receipt with two carbon leaves.",
+    "requires": [
+      "m12"
+    ]
+  },
+  {
+    "id": "m14",
+    "era": 2226,
+    "title": "Your Turn",
+    "outline": "Sit through one test run with the operator's microphone open. The person playing in 13 can hear the operator and answer. The replay has a live witness.",
+    "requires": [
+      "m13"
+    ]
+  },
+  {
+    "id": "m15",
+    "era": 2026,
+    "title": "Last Table",
+    "outline": "Pull the spare chair to the kitchen for Mara. The escape in 11 ends with Iona going back into the garage to open the door for wounded Kade.",
+    "requires": [
+      "m14"
+    ]
+  },
+  {
+    "id": "m16",
+    "era": 2226,
+    "title": "The Spare Room",
+    "outline": "Inspect the estate's preserved chair printout with a former clerk. Two lines show two successful wakes in 13. A single person's repeat scan would have one line and a retry mark.",
+    "requires": [
+      "m15"
+    ]
+  },
+  {
+    "id": "m17",
+    "era": 2026,
+    "title": "Call Your Mother",
+    "outline": "Carry Mara's message to the pay phone and listen through the other handset. In 15 she sat nearest the door to take calls about her mother. The second-car promise was for the crew.",
+    "requires": [
+      "m16"
+    ]
+  },
+  {
+    "id": "m18",
+    "era": 2226,
+    "title": "Left Hand",
+    "outline": "Ask Pell to set two tables and repeat the booth exchange. The cold key in 13 was used by B. A knows the room by testimony and reaches for the wrong pocket.",
+    "requires": [
+      "m17"
+    ]
+  },
+  {
+    "id": "m19",
+    "era": 2026,
+    "title": "Door Wedge",
+    "outline": "Hold the interior door while Mara puts June out through the kitchen. From inside, hear the crew's street address repeated by the men outside. In 17, Mara had said it only into the garage intercom.",
+    "requires": [
+      "m18"
+    ]
+  },
+  {
+    "id": "m20",
+    "era": 2226,
+    "title": "Forwarding Address",
+    "outline": "Put June's carbon duplicate together with the dispatch ticket. A's signature and the timed intercom transcript identify A as the caller. The cold pocket in 18 belonged to somebody being questioned in another room.",
+    "requires": [
+      "m19"
+    ]
+  },
+  {
+    "id": "m21",
+    "era": 2026,
+    "title": "Emergency Contact",
+    "outline": "Play B's awake interval while June leaves the receipt. Hear A ask Voss for B's safekeeping. The bargain in 20 included B as collateral, an arrangement A brought to the table.",
+    "requires": [
+      "m20"
+    ]
+  },
+  {
+    "id": "m22",
+    "era": 2226,
+    "title": "Plate for Two",
+    "outline": "Deliver a meal to Edda's wife and find the reserve-power invoice. The damage waiver in 8 gave Edda a financial reason to keep a murder quiet.",
+    "requires": [
+      "m21"
+    ]
+  },
+  {
+    "id": "m23",
+    "era": 2026,
+    "title": "Arrears",
+    "outline": "Walk the booth after the raid and choose which personal item June takes out. The cream left in 15 was for Mara's mother. Holding the door killed Mara and saved a living witness.",
+    "requires": [
+      "m22"
+    ]
+  },
+  {
+    "id": "m24",
+    "era": 2226,
+    "title": "House Copy",
+    "outline": "Find the victim's exit appointment in the shrine ledger and ask the clerk for the cancelled visit. The folded paper in 4 is support for B's waiver, carried in a shoe because the cuffs had already been searched.",
+    "requires": [
+      "m23"
+    ]
+  },
+  {
+    "id": "m25",
+    "era": 2026,
+    "title": "First Installment",
+    "outline": "Stay present during B's storage intake and sign or withhold acknowledgement. The dirty page from 21 includes a working rate table already written in A's hand. A turned a one-night bargain into the business model.",
+    "requires": [
+      "m24"
+    ]
+  },
+  {
+    "id": "m26",
+    "era": 2226,
+    "title": "Good Condition",
+    "outline": "Play the clinic's cancelled visit audio in the room it came from. Nomi identifies the chair bell and Edda's reply. The person's last request from 24 was to file the waiver before disconnecting. Edda disconnected first.",
+    "requires": [
+      "m25"
+    ]
+  },
+  {
+    "id": "m27",
+    "era": 2026,
+    "title": "Keep the Change",
+    "outline": "Follow June's last handoff through the kitchen. The hidden drive in 5 is packed into a boombox speaker housing. The ‘down payment’ recorded at intake in 25 paid for Iona's fork to leave town.",
+    "requires": [
+      "m26"
+    ]
+  },
+  {
+    "id": "m28",
+    "era": 2226,
+    "title": "Late Fee",
+    "outline": "Confront Edda with the billing copy and Nomi's testimony. The reserve power from 22 was already paid by the shrine. Edda chose indefinite coverage and believed the paperwork because it promised forever.",
+    "requires": [
+      "m27"
+    ]
+  },
+  {
+    "id": "m29",
+    "era": 2026,
+    "title": "Before You Sign",
+    "outline": "As B, return to the empty first booth, turn off the recorded rain and record a name for the hearing. The player can finally hear the entire request under the ignition in 1. The fork was asking ‘Is she out?’ Kade waited for Iona, too.",
+    "requires": [
+      "m28"
+    ]
+  },
+  {
+    "id": "m30",
+    "era": 2226,
+    "title": "Pay at the Counter",
+    "outline": "Choose testimony and who gets standing. The temporary single-seat licence in 2 can become the estate precedent, be awarded to B, or pay for a shared exit from the system. Return to the booth to see who can sit there.",
+    "requires": [
+      "m29"
+    ]
+  }
+]

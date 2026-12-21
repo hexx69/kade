@@ -1,9 +1,9 @@
 // Final pass: era-switch wave (distortion, glitch, ring), chromatic aberration, bloom, exposure, per-pixel era grade,
 // filmic tonemap, vignette, grain, dither.
-@group(1) @binding(0) var sceneTex: texture_2d<f32>;
-@group(1) @binding(1) var bloomTex: texture_2d<f32>;
-@group(1) @binding(2) var<storage, read> expo: array<f32>;
-@group(1) @binding(3) var depthTex: texture_depth_2d;
+@group(1) @binding(4) var bloomTex: texture_2d<f32>;
+@group(1) @binding(5) var<storage, read> expo: array<f32>;
+
+struct Presented { @location(0) history: vec4f, @location(1) canvas: vec4f }
 
 fn aces(x: vec3f) -> vec3f {
   // Hill's fit of the ACES RRT+ODT, with the input/output matrices
@@ -21,14 +21,10 @@ fn oetf(c: vec3f) -> vec3f {
 }
 
 @fragment
-fn fs_composite(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+fn fs_composite(@builtin(position) pos: vec4f) -> Presented {
+  let taa=resolveTemporal(pos);
   let uv = pos.xy / F.outSize;
-  let rpix = vec2i(clamp(uv * F.renderSize, vec2f(0.0), F.renderSize - 1.0));
-  let dep = textureLoad(depthTex, rpix, 0);
-  var wp = worldFromDepth(uv, dep);
-  var rayDir = normalize(wp - F.camPos);
-  if (dep <= 0.0) { wp = F.camPos + vec3f(rayDir.x, 0.0, rayDir.z) * 900.0; }
-  let em = eraMixAt(wp);
+  var em=F.eraBlend;
   let ar = F.outSize.x / F.outSize.y;
 
   // era switch wave
@@ -36,7 +32,12 @@ fn fs_composite(@builtin(position) pos: vec4f) -> @location(0) vec4f {
   var ringGlow = vec3f(0.0);
   var split = 0.0;
   var scan = 1.0;
-  if (F.transition > 0.5) {
+  if (F.transition > .5) {
+    let rpix=vec2i(clamp(uv*F.renderSize,vec2f(0),F.renderSize-1.0));
+    let dep=textureLoad(depthTex,rpix,0);
+    var wp=worldFromDepth(uv,max(dep,1e-5));
+    if (dep<=0.0) { wp=F.camPos+normalize(wp-F.camPos)*900.0; }
+    em=eraMixAt(wp);
     let dist = distance(wp.xz, F.playerPos.xz);
     let rr = dist - F.waveRadius;
     let sig = 3.0 + 0.045 * F.waveRadius;
@@ -59,37 +60,38 @@ fn fs_composite(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     scan = 1.0 - 0.28 * behind * step(0.5, fract(pos.y * 0.5));
   }
 
-  // chromatic aberration (a little always, a lot at the wave)
-  let cvec = (uv - 0.5) * vec2f(ar, 1.0);
-  let ca = 0.0007 + 0.0016 * dot(cvec, cvec) + split;
-  let uvd = uv + duv;
-  let dir = normalize(cvec + vec2f(1e-4, 0.0));
-  var col = vec3f(
-    textureSampleLevel(sceneTex, smpLinear, uvd + dir * ca * vec2f(1.0 / ar, 1.0), 0.0).r,
-    textureSampleLevel(sceneTex, smpLinear, uvd, 0.0).g,
-    textureSampleLevel(sceneTex, smpLinear, uvd - dir * ca * vec2f(1.0 / ar, 1.0), 0.0).b);
-  let bl = textureSampleLevel(bloomTex, smpLinear, uvd, 0.0).rgb;
-  let look7 = lookv(7u, em);
-  col += bl * look7.x * 0.55;
+  let cvec=(uv-.5)*vec2f(ar,1);
+  let uvd=uv+duv;
+  var col=taa.rgb;
+  if (split>0.00001) {
+    let dir=normalize(cvec+vec2f(1e-4,0));
+    let offset=dir*split*vec2f(1.0/ar,1.0);
+    col.r=textureSampleLevel(histTex,smpLinear,uvd+offset,0.0).r;
+    col.b=textureSampleLevel(histTex,smpLinear,uvd-offset,0.0).b;
+  }
+  if (F.bloomEnabled>.5) {
+    let bl=textureSampleLevel(bloomTex,smpLinear,uvd,0.0).rgb;
+    col+=bl*lookv(7u,em).x*.105*(1.0-F.daylight*.85);
+  }
   col += ringGlow / max(expo[0], 1e-3) * 0.35;
   col *= scan;
-  col *= expo[0];
+  col *= expo[0] * F.exposureBias;
 
   // per-pixel era grade
   let g = lookv(6u, em);
   let l0 = luma(col);
-  col = mix(col, col * g.rgb, 1.0 - smoothstep(0.0, 0.5, l0));
+  col = mix(col,col*g.rgb,(1.0-smoothstep(0.0,.5,l0))*.18*(1.0-F.daylight));
   col = vec3f(l0) + (col - vec3f(l0)) * g.w;
   col = aces(col * 1.0);
   // mild contrast curve
-  col = mix(col, col * col * (3.0 - 2.0 * col), 0.35);
+  col = mix(col,col*col*(3.0-2.0*col),.10*(1.0-F.daylight));
 
   // vignette, grain, dither
-  let vr = dot(cvec, cvec);
-  col *= 1.0 - 0.55 * smoothstep(0.18, 0.95, vr);
-  let gr = hash12(pos.xy + vec2f(f32(F.frame & 255u) * 17.0, 3.0)) - 0.5;
-  col += gr * 0.022 * (1.0 - 0.6 * luma(col));
+  if (F.postEffects>.5 && F.daylight<.5) {
+    let gr=hash12(pos.xy+vec2f(f32(F.frame&255u)*17.0,3.0))-.5;
+    col+=gr*.004*(1.0-.6*luma(col));
+  }
   var o = oetf(col);
   o += (hash12(pos.xy * 1.37 + 11.0 + f32(F.frame & 63u)) - 0.5) / 255.0;
-  return vec4f(o, 1.0);
+  return Presented(taa,vec4f(o,1.0));
 }

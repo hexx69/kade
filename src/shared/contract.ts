@@ -226,6 +226,7 @@ export type ToRender =
   | { type: "assets"; pack: ArrayBuffer } // one .kpk file, see assets.ts; may arrive before or after "start"
   | { type: "chunk"; cx: number; cz: number; instances: ArrayBuffer; lights: ArrayBuffer }
   | { type: "dropChunk"; cx: number; cz: number }
+  | { type: "pause"; paused: boolean } // freeze every time-driven effect (rain, wind, cloth, clouds, flicker); keep presenting
   | { type: "start" }; // everything for the first view is in; begin presenting
 export type FromRender =
   | { type: "progress"; done: number; total: number; label: string }
@@ -242,7 +243,7 @@ export type ToSim =
   | { type: "start"; x: number; y: number; z: number; yaw: number }
   | { type: "pause"; paused: boolean }
   // Applied even while paused: the worker calls sim_review, steps once and publishes, so a fresh snapshot always follows.
-  | { type: "reviewShot"; x: number; y: number; z: number; yaw: number; pitch: number; era: number; subject?: boolean }
+  | { type: "reviewShot"; x: number; y: number; z: number; yaw: number; pitch: number; era: number; subject?: boolean; fov?: number } // fov: vertical radians; the worker writes it into the snapshot
   | { type: "endReview" };
 export type FromSim =
   | { type: "ready" }

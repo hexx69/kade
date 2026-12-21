@@ -3,7 +3,7 @@
 import {
   COLLIDER_WORDS, C, ERA, FLAG, I, INSTANCE_WORDS, L, LIGHT_WORDS, MATERIAL as M, MESH, NODE_WORDS, SHAPE,
 } from "../../shared/contract.ts";
-import type { WorldChunk } from "../../shared/contract.ts";
+import type { CatalogMesh, WorldChunk } from "../../shared/contract.ts";
 
 export const rgb = (r: number, g: number, b: number, a = 255): number => (((a << 24) | (b << 16) | (g << 8) | r) >>> 0);
 export const WHITE = 0xffffffff;
@@ -94,7 +94,11 @@ export class ChunkBuilder {
   private nodeIndex = new Map<string, number>();
   private edgeList: number[] = [];
 
-  constructor(cx: number, cz: number) {
+  private optional: { first: number; end: number; priority: number }[] = [];
+  private catalog: ReadonlyMap<string, CatalogMesh> | undefined;
+
+  constructor(cx: number, cz: number, catalog?: ReadonlyMap<string, CatalogMesh>) {
+    this.catalog = catalog;
     this.cx = cx;
     this.cz = cz;
     const ib = new ArrayBuffer(4096 * INSTANCE_WORDS * 4);
@@ -108,6 +112,22 @@ export class ChunkBuilder {
   }
 
   // ---- instances ----------------------------------------------------------------------------------------------------
+  /** Fit a base-origin model to the fallback's footprint and preserve the same collision envelope. */
+  model(name: string, material: number, x: number, base: number, z: number,
+    width: number, height: number, depth: number, yaw: number, tint = WHITE): boolean {
+    const mesh = this.catalog?.get(name);
+    if (!mesh || (this.era & (mesh.eraMask ?? BOTH)) !== this.era) return false;
+    const sx = width / (mesh.max[0] - mesh.min[0]);
+    const sy = height / (mesh.max[1] - mesh.min[1]);
+    const sz = depth / (mesh.max[2] - mesh.min[2]);
+    const offX = -(mesh.max[0] + mesh.min[0]) * sx / 2;
+    const offZ = -(mesh.max[2] + mesh.min[2]) * sz / 2;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    this.put(mesh.id, material, x + offX * c + offZ * s, base - mesh.min[1] * sy,
+      z - offX * s + offZ * c, sx, sy, sz, tint, 0, yaw, 0, 0, 1);
+    return true;
+  }
+
   /** The one place instances are written. Position is the centre of the unit mesh. */
   put(mesh: number, mat: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, tint = WHITE, em = 0, yaw = 0, pitch = 0, roll = 0, shadow = -1): void {
     if (this.n * INSTANCE_WORDS >= this.f32.length) {
@@ -276,6 +296,44 @@ export class ChunkBuilder {
   }
   edge(a: number, b: number): void {
     if (a !== b) this.edgeList.push(a, b);
+  }
+
+  optionalSince(first: number, priority: number): void {
+    if (first < this.n) this.optional.push({ first, end: this.n, priority });
+  }
+
+  trimDetails(limit: number): void {
+    if (this.n <= limit) return;
+    const keep = new Uint8Array(this.n);
+    keep.fill(1);
+    const counts = this.counts();
+    let present = counts.present, future = counts.future, remaining = this.n;
+    this.optional.sort((a, b) => a.priority - b.priority);
+    for (const { first, end } of this.optional) {
+      if (remaining <= limit) break;
+      let p = 0, f = 0, n = 0;
+      for (let i = first; i < end; i++) {
+        if (!keep[i]) continue;
+        const era = this.u32[i * INSTANCE_WORDS + I.FLAGS];
+        if (era & P) p++;
+        if (era & F) f++;
+        n++;
+      }
+      if (present - p < 600 || future - f < 600) continue;
+      keep.fill(0, first, end);
+      present -= p;
+      future -= f;
+      remaining -= n;
+    }
+    if (remaining === this.n) return;
+    let write = 0;
+    for (let i = 0; i < this.n; i++) {
+      if (!keep[i]) continue;
+      const o = i * INSTANCE_WORDS;
+      if (write !== o) this.u32.copyWithin(write, o, o + INSTANCE_WORDS);
+      write += INSTANCE_WORDS;
+    }
+    this.n = remaining;
   }
 
   counts(): Counts {

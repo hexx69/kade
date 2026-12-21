@@ -1,6 +1,6 @@
 // Builds one chunk: the ground, the roads and crossings, the walk graph, and calls the era dressing for buildings and streets.
-import { MATERIAL as M } from "../../shared/contract.ts";
-import type { WorldChunk } from "../../shared/contract.ts";
+import { MATERIAL as M, MESH } from "../../shared/contract.ts";
+import type { CatalogMesh, WorldChunk } from "../../shared/contract.ts";
 import { BOTH, ChunkBuilder, F, Frame, P, rgb } from "./builder.ts";
 import type { Counts } from "./builder.ts";
 import { KERB, PAVE, SLAB_T, planBlock, roadX, roadZ } from "./layout.ts";
@@ -19,8 +19,8 @@ const KERB_TINT = rgb(110, 110, 112);
 const PAINT_W = rgb(200, 200, 190);
 const PAINT_Y = rgb(214, 170, 40);
 
-export function generateChunk(seed: number, cx: number, cz: number): GeneratedChunk {
-  const b = new ChunkBuilder(cx, cz);
+export function generateChunk(seed: number, cx: number, cz: number, catalog?: ReadonlyMap<string, CatalogMesh>): GeneratedChunk {
+  const b = new ChunkBuilder(cx, cz, catalog);
   const plan = planBlock(seed, cx, cz);
   const rx0 = roadX(seed, cx), rx1 = roadX(seed, cx + 1), rz0 = roadZ(seed, cz), rz1 = roadZ(seed, cz + 1);
   const X0 = rx0.c, Z0 = rz0.c, hx = rx0.hw, hz = rz0.hw;
@@ -54,10 +54,11 @@ export function generateChunk(seed: number, cx: number, cz: number): GeneratedCh
 
   // ---- the block ---------------------------------------------------------------------------------------------------------
   for (const plot of plan.plots) {
-    b.era = BOTH;
-    const era = plot.kind === "lot" ? F : BOTH;
-    if (plot.kind !== "lot") b.colExt(plot.x0, -SLAB_T, plot.z0, plot.x1, plot.kind === "diner" ? 4.6 : 32, plot.z1, era);
-    else b.colExt(plot.x0, -SLAB_T, plot.z0, plot.x1, 32, plot.z1, F);
+    if (plot.kind === "diner") b.colExt(plot.x0, -SLAB_T, plot.z0, plot.x1, 4.2, plot.z1, BOTH);
+    else {
+      if (plot.kind !== "lot") b.colExt(plot.x0, -SLAB_T, plot.z0, plot.x1, plot.h + .9, plot.z1, P);
+      for (const t of plot.tiers) b.colExt(t.x0, t.y0, t.z0, t.x1, t.y1, t.z1, F);
+    }
     b.era = P; dressPlotPresent(b, plot, plan, new Rng(plot.seed));
     b.era = F; dressPlotFuture(b, plot, plan, new Rng(plot.seed ^ 0x9e3779b1));
   }
@@ -66,6 +67,7 @@ export function generateChunk(seed: number, cx: number, cz: number): GeneratedCh
   b.era = F; bridgesFuture(b, seed, cx, cz);
   b.era = BOTH;
 
+  b.trimDetails(2000);
   return { chunk: b.finish(), counts: b.counts() };
 }
 
@@ -133,7 +135,7 @@ function crossing(b: ChunkBuilder, seed: number, cx: number, cz: number, X0: num
     const green = (i === 0 || i === 3) === (sg === 0);
     b.era = P;
     const hx2 = px + Math.sin(yaw) * 0.25, hz2 = pz + Math.cos(yaw) * 0.25;
-    b.put(1, M.PAINTED_METAL, hx2, 3.55, hz2, 0.38, 1.1, 0.3, rgb(20, 20, 22), 0, yaw);
+    b.put(MESH.BEVEL_BOX, M.PAINTED_METAL, hx2, 3.55, hz2, 0.38, 1.1, 0.3, rgb(20, 20, 22), 0, yaw);
     for (let l = 0; l < 3; l++) {
       const lit = (l === 0 && !green) || (l === 2 && green);
       const col = l === 0 ? rgb(255, 40, 30) : l === 1 ? rgb(255, 190, 30) : rgb(40, 255, 120);

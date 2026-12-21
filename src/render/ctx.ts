@@ -1,7 +1,7 @@
 // Shared renderer context: persistent buffers, bind group layouts, samplers and small helpers for building pipelines.
-import { MESH } from "../shared/contract.ts";
+import { INSTANCE_WORDS, LIGHT_WORDS } from "../shared/contract.ts";
 import type { Quality } from "../shared/contract.ts";
-import { FRAME, MATERIAL_SLOTS, MAX_LIGHTS, NUM_VIEWS, TOTAL_INSTANCES, CLUSTER, wgslHeader } from "./consts.ts";
+import { FRAME, MATERIAL_SLOTS, MAX_LIGHTS, NUM_VIEWS, TOTAL_INSTANCES, CLUSTER, wgslHeader, DRAW_BUCKETS, VIEW_VISIBLE, GEOMETRY_STRIDE, VERTEX_CAPACITY, INDEX_CAPACITY, ASSET_MESH_SLOTS, RENDER_DYNAMIC, CLOTH_JOBS, CLOTH_JOB_SIZE } from "./consts.ts";
 import { compile, type Gpu } from "./gpu.ts";
 import type { QualityPreset } from "./looks.ts";
 import type { Timing } from "./timing.ts";
@@ -43,6 +43,11 @@ export function makeBgl(device: GPUDevice, label: string, entries: BglEntry[]): 
 export interface Buffers {
   frame: GPUBuffer; materials: GPUBuffer; instances: GPUBuffer; dynPrev: GPUBuffer; meshInfo: GPUBuffer; lights: GPUBuffer;
   vertex: GPUBuffer; index: GPUBuffer; visible: GPUBuffer; args: GPUBuffer; drawParams: GPUBuffer;
+  cullScratch: GPUBuffer;
+  sway: GPUBuffer;
+  rigs: GPUBuffer;
+  cloth: GPUBuffer;
+  shelter: GPUBuffer;
   clusterCount: GPUBuffer; clusterIdx: GPUBuffer; lightsView: GPUBuffer; exposure: GPUBuffer;
 }
 
@@ -64,6 +69,8 @@ export interface Ctx {
   ts: Timing;
   parity: number;
   frameNo: number;
+  drawCount: number;
+  decals: Uint8Array;
   drawOffsets: Uint32Array;
   report: (message: string, fatal: boolean) => void;
 }
@@ -83,8 +90,17 @@ export function computePipeline(ctx: Ctx, label: string, mod: GPUShaderModule, e
 }
 
 export const VERTEX_LAYOUT: GPUVertexBufferLayout = {
-  arrayStride: 20,
-  attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }, { shaderLocation: 1, offset: 12, format: "snorm16x4" }],
+  arrayStride: GEOMETRY_STRIDE,
+  attributes: [
+    { shaderLocation: 0, offset: 0, format: "float32x3" },
+    { shaderLocation: 1, offset: 12, format: "snorm16x4" },
+    { shaderLocation: 2, offset: 20, format: "float32x2" },
+    { shaderLocation: 3, offset: 28, format: "uint32" },
+    { shaderLocation: 4, offset: 32, format: "snorm8x4" },
+    { shaderLocation: 5, offset: 36, format: "unorm8x4" },
+    { shaderLocation: 6, offset: 40, format: "uint8x4" },
+    { shaderLocation: 7, offset: 44, format: "unorm8x4" },
+  ],
 };
 
 export function createBuffers(device: GPUDevice, meshes: MeshSet): Buffers {
@@ -93,27 +109,35 @@ export function createBuffers(device: GPUDevice, meshes: MeshSet): Buffers {
   const b: Buffers = {
     frame: mk("frame", FRAME.bytes, S.UNIFORM | S.COPY_DST),
     materials: mk("materials", MATERIAL_SLOTS * 32, S.UNIFORM | S.COPY_DST),
-    instances: mk("instances", TOTAL_INSTANCES * 64, S.STORAGE | S.COPY_DST),
-    dynPrev: mk("dynPrev", (TOTAL_INSTANCES - 100000) * 64, S.STORAGE | S.COPY_DST),
-    meshInfo: mk("meshInfo", MESH.COUNT * 32, S.STORAGE | S.COPY_DST),
-    lights: mk("lights", MAX_LIGHTS * 64, S.STORAGE | S.COPY_DST),
-    vertex: mk("vertex", meshes.vertices.byteLength, S.VERTEX | S.COPY_DST),
-    index: mk("index", meshes.indices.byteLength, S.INDEX | S.COPY_DST),
-    visible: mk("visible", NUM_VIEWS * MESH.COUNT * TOTAL_INSTANCES * 4, S.STORAGE),
-    args: mk("args", NUM_VIEWS * MESH.COUNT * 20, S.STORAGE | S.INDIRECT | S.COPY_SRC | S.COPY_DST),
-    drawParams: mk("drawParams", NUM_VIEWS * MESH.COUNT * 256, S.UNIFORM | S.COPY_DST),
+    instances: mk("instances", TOTAL_INSTANCES * INSTANCE_WORDS * 4, S.STORAGE | S.COPY_DST),
+    dynPrev: mk("dynPrev", RENDER_DYNAMIC * INSTANCE_WORDS * 4, S.STORAGE | S.COPY_DST),
+    meshInfo: mk("meshInfo", DRAW_BUCKETS * 48 + ASSET_MESH_SLOTS * 48, S.STORAGE | S.COPY_DST),
+    lights: mk("lights", MAX_LIGHTS * LIGHT_WORDS * 4, S.STORAGE | S.COPY_DST),
+    vertex: mk("vertex", VERTEX_CAPACITY * GEOMETRY_STRIDE, S.VERTEX | S.COPY_DST),
+    index: mk("index", INDEX_CAPACITY * 4, S.INDEX | S.COPY_DST),
+    visible: mk("visible", NUM_VIEWS * VIEW_VISIBLE * 4, S.STORAGE),
+    args: mk("args", NUM_VIEWS * DRAW_BUCKETS * 20, S.STORAGE | S.INDIRECT | S.COPY_SRC | S.COPY_DST),
+    drawParams: mk("drawParams", NUM_VIEWS * DRAW_BUCKETS * 256, S.UNIFORM | S.COPY_DST),
+    shelter: mk("rain shelter heights",2*64*64*4,S.STORAGE),
+    cloth: mk("loose cloth vertex offsets",CLOTH_JOBS*CLOTH_JOB_SIZE*32,S.STORAGE),
+    rigs: mk("renderer rig references",RENDER_DYNAMIC*32,S.STORAGE|S.COPY_DST),
+    sway: mk("dynamic sway springs",RENDER_DYNAMIC*80,S.STORAGE),
+    cullScratch: mk("cull offsets and bucket assignments", NUM_VIEWS * (DRAW_BUCKETS + TOTAL_INSTANCES) * 4, S.STORAGE),
     clusterCount: mk("clusterCount", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * 4, S.STORAGE),
     clusterIdx: mk("clusterIdx", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * CLUSTER.MAX_LIGHTS_PER * 4, S.STORAGE),
     lightsView: mk("lightsView", MAX_LIGHTS * 16, S.STORAGE),
     exposure: mk("exposure", 32, S.STORAGE | S.COPY_DST),
   };
-  device.queue.writeBuffer(b.vertex, 0, meshes.vertices);
+  const source = new Uint8Array(meshes.vertices);
+  const vertices = new Uint8Array((source.byteLength / 20) * GEOMETRY_STRIDE);
+  for (let i = 0; i < source.byteLength / 20; i++) vertices.set(source.subarray(i*20, (i+1)*20), i*GEOMETRY_STRIDE);
+  device.queue.writeBuffer(b.vertex, 0, vertices);
   device.queue.writeBuffer(b.index, 0, meshes.indices as Uint32Array<ArrayBuffer>);
-  const info = new ArrayBuffer(MESH.COUNT * 32);
+  const info = new ArrayBuffer(DRAW_BUCKETS * 48);
   const f = new Float32Array(info), u = new Uint32Array(info), i = new Int32Array(info);
   meshes.infos.forEach((m, k) => {
-    u[k * 8] = m.indexCount; u[k * 8 + 1] = m.firstIndex; i[k * 8 + 2] = m.baseVertex; f[k * 8 + 3] = m.radius;
-    f[k * 8 + 4] = m.center[0]; f[k * 8 + 5] = m.center[1]; f[k * 8 + 6] = m.center[2];
+    u[k * 12] = m.indexCount; u[k * 12 + 1] = m.firstIndex; i[k * 12 + 2] = m.baseVertex; f[k * 12 + 3] = m.radius;
+    f[k * 12 + 4] = m.center[0]; f[k * 12 + 5] = m.center[1]; f[k * 12 + 6] = m.center[2];
   });
   device.queue.writeBuffer(b.meshInfo, 0, info);
   device.queue.writeBuffer(b.exposure, 0, new Float32Array([1, 1, 0, 0, 0, 0, 0, 0]));
@@ -122,17 +146,16 @@ export function createBuffers(device: GPUDevice, meshes: MeshSet): Buffers {
 
 /** Fills the indirect arguments and the per-draw parameters once; the GPU only ever rewrites instanceCount. */
 export function initDraws(ctx: Ctx): void {
-  const n = NUM_VIEWS * MESH.COUNT;
+  const n = NUM_VIEWS * DRAW_BUCKETS;
   const args = new Uint32Array(n * 5);
   const argsI = new Int32Array(args.buffer);
   const params = new Uint32Array(n * 64); // 256 bytes each
-  for (let v = 0; v < NUM_VIEWS; v++) for (let m = 0; m < MESH.COUNT; m++) {
-    const k = v * MESH.COUNT + m;
+  for (let v = 0; v < NUM_VIEWS; v++) for (let m = 0; m < DRAW_BUCKETS; m++) {
+    const k = v * DRAW_BUCKETS + m;
     const info = ctx.meshes.infos[m];
-    const region = k * TOTAL_INSTANCES;
-    args[k * 5] = info.indexCount; args[k * 5 + 1] = 0; args[k * 5 + 2] = info.firstIndex; argsI[k * 5 + 3] = info.baseVertex;
-    args[k * 5 + 4] = ctx.gpu.indirectFirstInstance ? region : 0;
-    params[k * 64] = ctx.gpu.indirectFirstInstance ? 0 : region;
+    args[k * 5] = info?.indexCount ?? 0; args[k * 5 + 1] = 0; args[k * 5 + 2] = info?.firstIndex ?? 0; argsI[k * 5 + 3] = info?.baseVertex ?? 0;
+    args[k * 5 + 4] = 0;
+    params[k * 64] = k;
     params[k * 64 + 1] = v;
     ctx.drawOffsets[k] = k * 256;
   }
@@ -142,10 +165,10 @@ export function initDraws(ctx: Ctx): void {
 
 export function createLayouts(device: GPUDevice, b: Buffers, samplers: Ctx["samplers"]) {
   const frame = makeBgl(device, "frame", [
-    [0, STAGE.VFC, "ub"], [1, STAGE.VFC, "ub"], [2, STAGE.VC, "sr"], [3, STAGE.VC, "sr"], [4, STAGE.C, "sr"], [5, STAGE.FC, "sr"],
+    [0, STAGE.VFC, "ub"], [1, STAGE.VFC, "ub"], [2, STAGE.VFC, "sr"], [3, STAGE.VC, "sr"], [4, STAGE.C, "sr"], [5, STAGE.FC, "sr"],
     [6, STAGE.VFC, "s"], [7, STAGE.FC, "sc"], [8, STAGE.FC, "s"],
   ]);
-  const draw = makeBgl(device, "draw", [[0, STAGE.V, "sr"], [1, STAGE.VF, "ubd"]]);
+  const draw = makeBgl(device, "draw", [[0, STAGE.V, "sr"], [1, STAGE.VF, "ubd"], [2,STAGE.V,"sr"],[3,STAGE.V,"sr"],[4,STAGE.V,"sr"],[5,STAGE.V,"sr"]]);
   const frameBG = device.createBindGroup({
     label: "frame", layout: frame, entries: [
       { binding: 0, resource: { buffer: b.frame } },

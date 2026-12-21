@@ -1,7 +1,7 @@
 // 2226: the same footprints grown into megatowers. Podiums sit on the 2026 plots; upper tiers step back asymmetrically.
 // Skybridges, pipes, holograms and hovering traffic fill the air; the diner survives as a shrine. Added with b.era = FUTURE.
 import { MATERIAL as M, MESH } from "../../shared/contract.ts";
-import { ChunkBuilder, F, Frame, rgb } from "./builder.ts";
+import { ChunkBuilder, F, Frame, FACE_NX, FACE_NZ, FACE_YAW, rgb } from "./builder.ts";
 import { dinerFuture } from "./diner.ts";
 import { KERB, planBlock, roadX, roadZ, sideKind } from "./layout.ts";
 import type { Arm, BlockPlan, Plot, Tier } from "./layout.ts";
@@ -9,12 +9,58 @@ import { DARK, FUTURE_NAMES, NEON, NEON_RGB, STEEL, dim, faceFrame } from "./pal
 import { Rng, hashN } from "./rng.ts";
 
 const LIGHT_CAP = 24;
-const TOWER_TINTS = [rgb(34, 42, 54), rgb(28, 36, 42), rgb(50, 54, 64), rgb(42, 50, 52), rgb(58, 52, 60)];
+const TOWER_TINTS = [rgb(44, 46, 51), rgb(54, 57, 55), rgb(59, 54, 50), rgb(42, 46, 47), rgb(52, 49, 54)];
+const ALLOY = [rgb(159, 155, 144), rgb(119, 121, 121), rgb(100, 97, 89)];
+const AMBER = rgb(246, 157, 72), EMBER = rgb(251, 76, 56);
 const HOVER_COLOURS = [rgb(30, 34, 44), rgb(80, 20, 40), rgb(200, 200, 210), rgb(20, 70, 90), rgb(60, 60, 70)];
 
 function tierAt(p: Plot, y: number): Tier | null {
   for (const t of p.tiers) if (y >= t.y0 && y < t.y1) return t;
   return null;
+}
+
+/** Repeated openings are gaps between the plates, over a recessed backing. */
+function vent(b: ChunkBuilder, f: Frame, u: number, y: number, width: number, v: number, phase: number): void {
+  b.fbox(f, M.METAL, u, y, v, width, 1.15, .16, rgb(27, 27, 29));
+  const n = Math.max(5, Math.ceil(width / .7));
+  for (let i = 0; i < n; i++) {
+    const x = u + width * ((i + .5) / n - .5);
+    b.fbox(f, M.METAL, x, y, v + .095, width * .64 / n, 1.1, .09, ALLOY[(i + phase) % ALLOY.length]);
+  }
+  for (const side of [-1, 1]) {
+    b.fbox(f, M.METAL, u, y + side * .56, v + .14, width + .12, .095, .12, ALLOY[1]);
+    for (const edge of [-1, 1]) b.fsph(f, M.METAL, u + edge * (width / 2 - .1), y + side * .56, v + .22, .12, ALLOY[0]);
+  }
+}
+
+function diodePanel(b: ChunkBuilder, f: Frame, x: number, y: number, v: number, w: number, columns: number, rows: number, phase: number): void {
+  b.fbox(f, M.METAL, x, y, v, w, rows * .16 + .13, .12, rgb(24, 23, 22));
+  for (let i = 0; i < columns; i++) for (let j = 0; j < rows; j++) {
+    const signal = (i + j * 2 + phase) % 13;
+    b.fbox(f, M.NEON, x + w * ((i + .5) / columns - .5), y + (j - (rows - 1) / 2) * .16,
+      v + .075, Math.min(.092, w / columns * .55), .082, .027, signal > 7 ? AMBER : EMBER, signal === 0 ? .15 : 2.75);
+  }
+}
+
+function tierRibs(b: ChunkBuilder, t: Tier, face: number, phase: number): void {
+  const height = t.y1 - t.y0;
+  if (height < 3) return;
+  const nx = FACE_NX[face], nz = FACE_NZ[face];
+  const w = face % 2 === 0 ? t.x1 - t.x0 : t.z1 - t.z0;
+  const d = face % 2 === 0 ? t.z1 - t.z0 : t.x1 - t.x0;
+  const f = new Frame((t.x0 + t.x1 + nx * d) / 2, (t.z0 + t.z1 + nz * d) / 2, FACE_YAW[face]);
+  const plenum = (phase % 3 + 1) / 5;
+  const bay = Math.min(w * .40, 1.9 + w * .065);
+  const x = (w - bay - .85) * (plenum - .5);
+  b.fbox(f, M.METAL, x, (t.y0 + t.y1) / 2, .055, bay + .32, height - .34, .13, rgb(44, 42, 40));
+  const n = Math.min(7, Math.max(4, Math.round(bay / .65)));
+  for (let k = 0; k < n; k++) {
+    const u = x + bay * ((k + .5) / n - .5);
+    const trim = (k + phase) % 4;
+    b.fbox(f, M.METAL, u, (t.y0 + t.y1) / 2 - trim * .28, .24 + trim * .045,
+      .11 + trim * .032, height - .6 - trim * .68, .39 + trim * .09, ALLOY[(k + phase) % ALLOY.length]);
+  }
+  b.fbox(f, M.METAL, x, t.y1 - .35, .17, bay + .65, .24, .48, ALLOY[1]);
 }
 
 /** Glass tube between two towers. Axis is the direction it runs in; c the fixed coordinate across it. */
@@ -39,17 +85,30 @@ function tube(b: ChunkBuilder, alongX: boolean, a: number, e: number, c: number,
   }
 }
 
-function towerFace(b: ChunkBuilder, p: Plot, face: number, rng: Rng, ci: number): void {
+function towerFace(b: ChunkBuilder, p: Plot, face: number, rng: Rng, hero: boolean): void {
   const { f, wd } = faceFrame(p, face);
   const side = face === 1 || face === 3, tw = side ? wd - 1.0 : wd;
   const ph = p.tiers[0].y1;
-  const col = NEON[ci];
+
   // Ground floor: lit glass between columns, a canopy over the pavement edge with a light line beneath it.
   b.fbox(f, M.GLASS, 0, 2.3, 0.07, tw - 1.0, 3.4, 0.06, rng.chance(0.5) ? rgb(120, 220, 255) : rgb(255, 150, 220), rng.range(1.4, 2.2));
+  if (hero && face === p.face) {
+    const side = (p.alleyW ? 1 : -1) * tw * .31;
+    for (let i = 0; i < 9; i++) {
+      const u = side + (i - 4) * .225;
+      b.fbox(f, M.METAL, u, 6.75 + (i % 3) * .25, .41, .12, 7.4 + i * .21, .69 + (i % 3) * .13, ALLOY[i % 3]);
+    }
+  }
   const nc = Math.max(2, Math.round(tw / 5));
   for (let i = 0; i <= nc; i++) b.fbox(f, M.METAL, -tw / 2 + 0.3 + (i * (tw - 0.6)) / nc, 2.4, 0.2, 0.4, 4.8, 0.4, DARK);
   b.fbox(f, M.FACADE_FUTURE, 0, 4.9, 0.9, tw, 0.2, 1.8, rgb(36, 40, 48), 0.2);
-  b.fbox(f, M.NEON, 0, 4.78, 1.7, tw - 0.4, 0.04, 0.06, col, 3.2);
+  if (hero || face === p.face && (p.seed % 3 === 0)) {
+    b.fbox(f, M.METAL, 0, 4.72, 1.72, tw - .35, .21, .14, rgb(31, 30, 29));
+    for (let i = 0; i < Math.min(12, Math.floor(tw)); i++) {
+      const u = (i / Math.max(1, Math.min(12, Math.floor(tw)) - 1) - .5) * (tw - .7);
+      b.fbox(f, M.NEON, u, 4.72, 1.805, .12, .086, .025, i % 4 === 0 ? EMBER : AMBER, 2.2);
+    }
+  }
   // Fins above the canopy: rhythm and long shadows.
   const nf = Math.max(2, Math.floor(tw / 3.4));
   for (let i = 0; i < nf; i++) b.fbox(f, M.FACADE_FUTURE, -tw / 2 + 1.0 + (i * (tw - 2)) / Math.max(1, nf - 1), (5.2 + ph) / 2, 0.3, 0.25, ph - 5.2, 0.6, rgb(24, 28, 34), 0.1);
@@ -60,7 +119,7 @@ function towerFace(b: ChunkBuilder, p: Plot, face: number, rng: Rng, ci: number)
   for (let i = 0; i < 3; i++) b.fbox(f, M.METAL, -tw / 3 + (i * tw * 2) / 6, py + 0.3, 0.45, 0.1, 1.4, 0.5, DARK);
   b.fcyl(f, M.METAL, tw / 2 - 0.5, ph / 2, 0.5, 0.35, ph, rgb(64, 66, 72));
   // Vertical sign blade.
-  if (face === p.face && rng.chance(0.4)) {
+  if (hero && face === p.face) {
     const word = rng.pick(FUTURE_NAMES), cj = rng.int(0, NEON.length), su = rng.chance(0.5) ? tw / 2 - 0.9 : -tw / 2 + 0.9;
     const y0 = rng.range(6.5, 11), len = word.length, lh = 1.0;
     b.fbox(f, M.SIGN, su, y0 + (len * lh) / 2, 1.1, 0.16, len * lh + 0.5, 1.5, rgb(14, 14, 20));
@@ -69,8 +128,19 @@ function towerFace(b: ChunkBuilder, p: Plot, face: number, rng: Rng, ci: number)
     }
     if (b.lightsFor(F) < LIGHT_CAP - 3) b.light(f.x(su, 2), y0 + 2, f.z(su, 2), 12, NEON_RGB[cj][0], NEON_RGB[cj][1], NEON_RGB[cj][2], 22, 0.1);
   }
+  if (face === p.face) {
+    const x = tw * .23, w = Math.min(3.8, tw * .44), phase = p.seed % 7;
+    if (hero) {
+      vent(b, f, x, 5.84, w, .75, phase);
+      diodePanel(b, f, -x, 3.92, 1.01, Math.min(2.5, w), 11, 3, phase);
+      b.light(f.x(-x, 1.45), 3.8, f.z(-x, 1.45), 8, 1, .42, .17, 14, .02);
+    } else {
+      b.fbox(f, M.BRICK, x, .52, .09, Math.min(3.4, tw * .37), 1.01, .18, rgb(113, 60, 47));
+      b.fbox(f, M.METAL, x, 1.08, .2, Math.min(3.5, tw * .37), .11, .21, ALLOY[1]);
+    }
+  }
   // Hologram ad hanging in front of the podium, tilted a little towards the street.
-  if (face === p.face && rng.chance(0.4)) {
+  if (hero && face === p.face && rng.chance(.42)) {
     const hu = rng.range(-tw / 4, tw / 4), hy = rng.range(10, 16);
     b.fbox(f, M.HOLOGRAM, hu, hy, 2.6, 5.0, 7.0, 0.04, rng.chance(0.5) ? rgb(80, 220, 255) : rgb(255, 90, 200), 2.4, 0, -0.08);
     b.fcyl(f, M.METAL, hu - 2.0, (hy - 3.5) / 2 + 2.5, 1.5, 0.2, hy - 3.5, DARK);
@@ -85,17 +155,22 @@ export function dressPlotFuture(b: ChunkBuilder, p: Plot, plan: BlockPlan, rng: 
     diner2226Bridge(b, p, plan, rng);
     return;
   }
-  const ci = rng.int(0, NEON.length);
   const base = TOWER_TINTS[rng.int(0, TOWER_TINTS.length)];
+  const nearDiner = plan.diner !== null && p.face === plan.diner.face;
+  const hero = nearDiner ? p.alleyW : plan.plots.find((plot) => plot.face === (plan.seed % 4) && plot.kind === "shop") === p;
   p.tiers.forEach((t, i) => {
-    b.ext(M.FACADE_FUTURE, t.x0, t.y0, t.z0, t.x1, t.y1, t.z1, i % 2 ? dim(base, 1.25) : base, 0.9);
-    // A lit band round the top of each tier, and two corner strips: from far away this is what you see of a tower.
-    b.ext(M.NEON, t.x0 - 0.06, t.y1 - 0.5, t.z0 - 0.06, t.x1 + 0.06, t.y1 - 0.36, t.z1 + 0.06, NEON[(ci + i) % NEON.length], 2.4);
-    const cx = rng.chance(0.5) ? t.x0 : t.x1, cz = rng.chance(0.5) ? t.z0 : t.z1;
-    b.ext(M.NEON, cx - 0.09, t.y0 + 0.5, cz - 0.09, cx + 0.09, t.y1 - 0.6, cz + 0.09, NEON[ci], 3);
+    const top = t.y1 - (i + 1 < p.tiers.length ? .014 : 0);
+    b.ext(M.FACADE_FUTURE, t.x0, t.y0, t.z0, t.x1, top, t.z1, i % 2 ? dim(base, 1.18) : base, .30);
+    if (i > 0 && p.face >= 0 && (i === 1 || hero)) {
+      const ribs = b.n;
+      tierRibs(b, t, p.face, p.seed % 5 + i);
+      if (!hero) b.optionalSince(ribs, 3);
+      if (hero && i <= 2) tierRibs(b, t, (p.face + (p.alleyW ? 3 : 1)) % 4, i + 1);
+    }
   });
-  for (let face = 0; face < 4; face++) if (sideKind(plan, p, face) === "street") towerFace(b, p, face, rng, ci);
+  for (let face = 0; face < 4; face++) if (sideKind(plan, p, face) === "street") towerFace(b, p, face, rng, hero);
   // Crown: spire with a beacon, a landing pad if there is room, vents.
+  const roof = b.n;
   const top = p.tiers[p.tiers.length - 1], H = top.y1;
   const tcx = (top.x0 + top.x1) / 2, tcz = (top.z0 + top.z1) / 2, tw = top.x1 - top.x0, td = top.z1 - top.z0;
   const sh = rng.range(8, 28);
@@ -108,6 +183,7 @@ export function dressPlotFuture(b: ChunkBuilder, p: Plot, plan: BlockPlan, rng: 
     b.cyl(M.METAL, tcx + 1.5, H + 0.5, tcz + 1.5, d * 0.5, 0.03, rgb(40, 44, 50));
   }
   for (let i = 0; i < 3; i++) b.box(M.METAL, rng.range(top.x0 + 1.5, top.x1 - 1.5), H + 0.8, rng.range(top.z0 + 1.5, top.z1 - 1.5), rng.range(1.5, 3), 1.6, rng.range(1.5, 3), rgb(60, 64, 72));
+  if (!hero) b.optionalSince(roof, 0);
   // Planters on the podium roof terrace.
   const pt = p.tiers[0];
   for (let i = 0; i < 3; i++) {
@@ -173,17 +249,33 @@ function hoverCar(b: ChunkBuilder, f: Frame, u: number, v: number, dyaw: number,
   const colour = HOVER_COLOURS[rng.int(0, HOVER_COLOURS.length)], glow = NEON[rng.int(0, NEON.length)];
   const at = (lx: number, lz: number): [number, number] => [cf.x(lx, lz), cf.z(lx, lz)];
   const [bx, bz] = at(0, 0);
-  b.put(MESH.BEVEL_BOX, M.CAR_PAINT, bx, y + 0.45, bz, 1.9, 0.7, 4.7, colour, 0, cf.yaw);
-  const [gx, gz] = at(0, 0.3);
-  b.put(MESH.BEVEL_BOX, M.GLASS, gx, y + 0.95, gz, 1.5, 0.45, 2.3, rgb(30, 50, 70), 0.2, cf.yaw);
-  b.put(MESH.BOX, M.NEON, bx, y + 0.06, bz, 1.5, 0.04, 4.0, glow, 4, cf.yaw);
-  for (const lx of [-0.8, 0.8]) for (const lz of [-1.6, 1.6]) {
-    const [tx, tz] = at(lx, lz);
-    b.put(MESH.CYLINDER, M.NEON, tx, y + 0.18, tz, 0.38, 0.1, 0.38, rgb(180, 230, 255), 3.5, cf.yaw);
+  if (b.model("vehicle/hover-2226", M.CAR_PAINT, bx, y, bz, 1.90, 1.21, 4.7, cf.yaw, colour)) {
+    if (collide) b.colBox(bx, y + .60, bz, .95, .6, 2.35, cf.yaw);
+    return;
   }
-  const [hx, hz] = at(0, -2.36), [rx, rz] = at(0, 2.36);
-  b.put(MESH.BOX, M.NEON, hx, y + 0.5, hz, 1.5, 0.06, 0.06, rgb(230, 245, 255), 6, cf.yaw);
-  b.put(MESH.BOX, M.NEON, rx, y + 0.5, rz, 1.5, 0.06, 0.06, rgb(255, 40, 40), 4, cf.yaw);
+  b.put(MESH.CAR_BODY, M.CAR_PAINT, bx, y + .62, bz, 1.9, .96, 4.7, colour, 0, cf.yaw);
+  for (const lx of [-.88, .88]) {
+    const [sx, sz] = at(lx, .65);
+    b.put(MESH.BEVEL_BOX, M.METAL, sx, y + .43, sz, .23, .28, 2.6, ALLOY[0], 0, cf.yaw);
+  }
+  for (let i = 0; i < 5; i++) {
+    const [rx, rz] = at(0, 1.28 + i * .2);
+    b.put(MESH.BEVEL_BOX, M.METAL, rx, y + .64 - i * .029, rz, 1.77, .105, .10, ALLOY[i % 3], 0, cf.yaw);
+  }
+  const [rx, rz] = at(0, 2.34), [hx, hz] = at(0, -2.36);
+  b.put(MESH.BEVEL_BOX, M.METAL, rx, y + .62, rz, 1.74, .29, .12, rgb(41, 33, 30), 0, cf.yaw);
+  const lamps = b.n;
+  const columns = collide && b.cx === 0 && b.cz === 0 ? 8 : 5;
+  for (let i = 0; i < columns; i++) for (let j = 0; j < 2; j++) {
+    const [lx, lz] = at(((i + .5) / columns - .5) * 1.50, 2.41);
+    b.put(MESH.BEVEL_BOX, M.NEON, lx, y + .57 + j * .106, lz, .073, .067, .025, j ? EMBER : AMBER, 2.85, cf.yaw);
+  }
+  if (!collide) b.optionalSince(lamps, 2);
+  for (const lx of [-.68, .68]) {
+    const [tx, tz] = at(lx, .53);
+    b.put(MESH.CYLINDER, M.NEON, tx, y + .16, tz, .43, .08, .43, glow, 1.8, cf.yaw);
+  }
+  b.put(MESH.BEVEL_BOX, M.NEON, hx, y + .54, hz, 1.22, .071, .05, rgb(226, 222, 206), 3, cf.yaw);
   if (collide) b.colBox(bx, y + 0.6, bz, 0.95, 0.6, 2.35, cf.yaw);
 }
 
@@ -192,6 +284,7 @@ export function armFuture(b: ChunkBuilder, arm: Arm, rng: Rng): void {
   const L = u1 - u0;
   if (L < 14) return;
   const gy = -KERB;
+  const arrival = b.cx === 0 && b.cz === 0 && arm.axis === 0;
   // Lamps: slim poles with a ring of cool light.
   for (const s of [1, -1]) {
     for (let u = u0 + 8 + (s > 0 ? 0 : 11) + rng.range(-1.5, 1.5); u < u1 - 7; u += 22) {
@@ -203,26 +296,35 @@ export function armFuture(b: ChunkBuilder, arm: Arm, rng: Rng): void {
       b.spot(f.x(u, v - s * 0.4), 8.7, f.z(u, v - s * 0.4), 19, 0.62, 0.84, 1, 60, 0.5);
     }
     // Light bollards along the kerb.
+    const bollards = b.n;
     for (let u = u0 + 6; u < u1 - 5; u += 6.5) {
-      b.fcyl(f, M.NEON, u, 0.35, s * (hw + 0.4), 0.16, 0.7, rgb(150, 210, 255), 1.6);
+      if (arrival && u > 31 && u < 51) continue;
+      b.fcyl(f, M.METAL, u, .31, s * (hw + .4), .16, .62, rgb(68, 65, 59));
+      b.fcyl(f, M.NEON, u, .63, s * (hw + .4), .13, .044, AMBER, 1.2);
     }
+    b.optionalSince(bollards, 2);
   }
   // Hover cars at the kerb and a few frozen mid-air in the lanes above.
   for (const s of [1, -1]) {
     if (hw < 4 && s < 0) continue;
     for (let u = u0 + 8; u + 6 < u1 - 6; u += 6.4) {
-      if (!rng.chance(0.38)) continue;
+      if (!rng.chance(.22)) continue;
+      if (b.cx === 0 && b.cz === 0 && arm.axis === 0 && u > 27 && u < 47) continue;
       hoverCar(b, f, u + 2.7, s * (hw - 1.2), (s > 0 ? -Math.PI / 2 : Math.PI / 2), gy + 0.55, rng, true);
     }
   }
-  for (let i = 0; i < rng.int(1, 3); i++) {
-    hoverCar(b, f, rng.range(u0 + 6, u1 - 6), rng.range(-hw * 0.5, hw * 0.5) + 0, rng.chance(0.5) ? -Math.PI / 2 : Math.PI / 2, rng.range(5.5, 9), rng, false);
+  const count = rng.int(1, 2);
+  for (let i = 0; i < count; i++) {
+    const u = rng.range(u0 + 6, u1 - 6);
+    if (b.cx === 0 && b.cz === 0 && arm.axis === 0 && u > 29 && u < 48) continue;
+    hoverCar(b, f, u, rng.range(-hw * 0.5, hw * 0.5) + 0, rng.chance(0.5) ? -Math.PI / 2 : Math.PI / 2, rng.range(5.5, 9), rng, false);
   }
   // Kiosk, advert pillar, glowing tree: the street furniture of a city that sells things to your face.
   for (const s of [1, -1]) {
     const at = (): number => rng.range(u0 + 6, u1 - 6), v = (d: number): number => s * (hw + d);
     if (rng.chance(0.4)) {
       const u = at(), vv = v(2.9), ci = rng.int(0, NEON.length);
+      if (arrival && s < 0 && u > 30 && u < 52) continue;
       b.fbox(f, M.METAL, u, 1.2, vv, 1.3, 2.4, 0.8, rgb(30, 34, 40));
       b.fbox(f, M.GLASS, u, 1.3, vv - s * 0.42, 1.0, 1.4, 0.03, NEON[ci], 1.8);
       b.fbox(f, M.NEON, u, 2.45, vv - s * 0.3, 1.3, 0.06, 0.06, NEON[ci], 4);
@@ -231,6 +333,7 @@ export function armFuture(b: ChunkBuilder, arm: Arm, rng: Rng): void {
     }
     if (rng.chance(0.25)) {
       const u = at(), vv = v(2.7), ci = rng.int(0, NEON.length);
+      if (arrival && s < 0 && u > 30 && u < 52) continue;
       b.fcyl(f, M.METAL, u, 0.25, vv, 1.0, 0.5, rgb(34, 38, 44));
       b.fcyl(f, M.HOLOGRAM, u, 3.2, vv, 1.4, 5.0, NEON[ci], 1.5);
       b.fcyl(f, M.NEON, u, 0.55, vv, 1.1, 0.05, NEON[ci], 4);

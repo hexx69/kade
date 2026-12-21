@@ -9,7 +9,7 @@ import type { Frame } from "./builder.ts";
 import { Rng, hashN, hf, valueNoise } from "./rng.ts";
 
 export const PAVE = 3.5; // pavement width
-export const KERB = 0.12; // pavement top is y = 0, road surface is y = -KERB
+export const KERB = 0.15; // pavement top is y = 0, road surface is y = -KERB
 export const SLAB_T = 0.5;
 export const GROUND_H = 4.2;
 export const STOREY = 3.2;
@@ -160,7 +160,7 @@ function makePlan(seed: number, cx: number, cz: number): BlockPlan {
     let hF = Math.min(150, 40 + dens * 70 + prng.range(0, 45));
     if (kind === "warehouse") hF = prng.range(40, 60);
     if (kind === "core") hF = Math.min(150, hF + 25);
-    if (home) hF = Math.min(hF, 95);
+    if (home) hF = r.z0 === lot.z0 && kind !== "diner" ? Math.max(hF, alleyW ? 126 : 106) : Math.min(hF, 95);
     const flat = kind === "diner";
     const plot: Plot = {
       id: id++, ...r, face, kind, storeys, h, seed: prng.s, alleyW, alleyE,
@@ -183,7 +183,7 @@ function makePlan(seed: number, cx: number, cz: number): BlockPlan {
   const aMin = lot.x0 + dw + 3.5, aMax = lot.x1 - de - 3.5;
   if (home || (aMax > aMin && rng.chance(0.45))) {
     const ax = home ? Math.min(aMax, lot.x0 + 26.5) : rng.range(aMin, aMax);
-    alley = { x: ax, w: 6, z0: lot.z0, z1: lot.z1 };
+    alley = { x: ax, w: home ? 3.8 : 6, z0: lot.z0, z1: lot.z1 };
   }
   const rowSegs = (z0: number, z1: number, face: number, diner: boolean): void => {
     const segs: [number, number][] = alley ? [[lot.x0, alley.x - alley.w / 2], [alley.x + alley.w / 2, lot.x1]] : [[lot.x0, lot.x1]];

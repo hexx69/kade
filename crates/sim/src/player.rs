@@ -10,10 +10,21 @@ use crate::sim::Sim;
 use crate::util::*;
 use rapier3d::control::{CharacterAutostep, CharacterLength, KinematicCharacterController};
 use rapier3d::prelude::*;
+use rapier3d::parry::query::ShapeCastOptions;
 
 pub const WALK: f32 = 1.8;
 pub const SPRINT: f32 = 5.5;
 pub const CROUCH_SPEED: f32 = 1.1;
+const CAMERA_DISTANCE: f32 = 2.6;
+const CAMERA_SHOULDER: f32 = 0.45;
+const CAMERA_HEIGHT: f32 = 1.55;
+const CAMERA_FOV: f32 = 50.0;
+const AIM_DISTANCE: f32 = 1.3;
+const AIM_FOV: f32 = 38.0;
+const CAMERA_FOLLOW_RATE: f32 = 10.0;
+const AIM_SECONDS: f32 = 0.18;
+const MAX_STEP: f32 = 0.36;
+pub const RECOIL_SECONDS: f32 = 0.20;
 const RADIUS: f32 = 0.3;
 const STAND_H: f32 = 1.78;
 const CROUCH_H: f32 = 1.25;
@@ -45,6 +56,7 @@ pub struct PlayerCtl {
     pub last_safe: V3,
     pub shove_cd: f32,
     pub shoot_cd: f32,
+    pub recoil_left: f32,
     pub look_x_prev: i32,
     pub look_y_prev: i32,
     pub look_at: Option<V3>,
@@ -64,6 +76,7 @@ impl PlayerCtl {
             last_safe: V3::ZERO,
             shove_cd: 0.0,
             shoot_cd: 0.0,
+            recoil_left: 0.0,
             look_x_prev: 0,
             look_y_prev: 0,
             look_at: None,
@@ -84,10 +97,11 @@ pub struct Camera {
     pub shoulder: f32,
     pub head_y: f32,
     pub focus: V3,
+    pub flying: bool,
 }
 impl Camera {
     pub fn new() -> Camera {
-        Camera { yaw: 0.0, pitch: -0.15, fov: 1.15, eye: V3::ZERO, aim_t: 0.0, dist: 3.4, shoulder: 0.55, head_y: 1.55, focus: V3::ZERO }
+        Camera { yaw: 0.0, pitch: -0.15, fov: CAMERA_FOV.to_radians(), eye: V3::ZERO, aim_t: 0.0, dist: CAMERA_DISTANCE, shoulder: CAMERA_SHOULDER, head_y: CAMERA_HEIGHT, focus: V3::ZERO, flying: false }
     }
     pub fn forward(&self) -> V3 {
         let cp = self.pitch.cos();
@@ -102,6 +116,8 @@ pub struct InputFrame {
     pub aim: bool,
     pub crouch: bool,
     pub jump: bool,
+    pub jump_held: bool,
+    pub fly: bool,
     pub shove: bool,
     pub shoot: bool,
     pub switch: bool,
@@ -124,6 +140,7 @@ impl Sim {
         let switch = edge(&mut seen[2], self.input[i::PRESSED_SWITCH]);
         let ragdoll = edge(&mut seen[3], self.input[i::PRESSED_RAGDOLL]);
         let jump = edge(&mut seen[4], self.input[i::PRESSED_JUMP]);
+        let fly = edge(&mut seen[5], self.input[i::PRESSED_FLY]);
         self.seen = seen;
         let b = self.input[i::BUTTONS];
         let dx = self.input[i::LOOK_X].wrapping_sub(self.pl.look_x_prev) as f32 * 1.0e-6;
@@ -144,6 +161,8 @@ impl Sim {
             aim: b & ct::button::AIM as i32 != 0,
             crouch: b & ct::button::CROUCH as i32 != 0,
             jump,
+            jump_held: b & ct::button::JUMP as i32 != 0,
+            fly,
             shove,
             shoot,
             switch,
@@ -161,16 +180,17 @@ impl Sim {
         p.active = true;
         p.is_player = true;
         p.era = self.era as u8;
-        p.pos = pos;
+        p.pos = pos + V3::Y * 0.02;
         p.yaw = yaw;
         p.no_interp = 1;
-        p.anim = AnimState::new(0.0);
+        p.anim = AnimState::new(0.5);
         self.pl = PlayerCtl::new();
         self.pl.last_safe = pos;
+        self.cam = Camera::new();
         self.cam.yaw = yaw;
         self.cam.pitch = -0.15;
         self.cam.eye = pos + V3::new(0.0, 1.6, 0.0);
-        self.cam.dist = 3.4;
+        self.cam.dist = CAMERA_DISTANCE;
         self.cam.focus = pos;
         // ground the player and make sure the start is not inside something
         self.unstick_player();
@@ -178,7 +198,7 @@ impl Sim {
         let g = self.phys.ground_below(pos + V3::new(0.0, 1.0, 0.0), 6.0, query_groups(static_bit(self.era)));
         if let Some(g) = g {
             if g > pos.y - 0.5 {
-                self.people[0].pos.y = g;
+                self.people[0].pos.y = g + 0.02;
             }
         }
         self.pl.last_safe = self.people[0].pos;
@@ -233,7 +253,7 @@ impl Sim {
         };
         // drop onto whatever is below
         if let Some(g) = self.phys.ground_below(dest + V3::new(0.0, 0.3, 0.0), 30.0, query_groups(static_bit(self.era))) {
-            let cand = V3::new(dest.x, g.max(0.0), dest.z);
+            let cand = V3::new(dest.x, g.max(0.0) + 0.02, dest.z);
             if self.player_free(cand, crouched) {
                 dest = cand;
             }
@@ -241,6 +261,18 @@ impl Sim {
         let p = &mut self.people[0];
         p.pos = dest;
         p.no_interp = 1;
+        if p.mode == Mode::Ragdoll && p.rag != NO_RAG {
+            let slot = p.rag;
+            let displacement = dest - p0;
+            let rag = &mut self.rags[slot];
+            rag.ground_y += displacement.y;
+            for &bone in &BODY_BONES {
+                if let Some(body) = self.phys.bodies.get_mut(rag.handles[bone]) {
+                    body.set_translation(body.translation() + displacement, true);
+                }
+            }
+            self.sync_ragdoll_parts(slot);
+        }
         self.pl.vel = V3::ZERO;
         self.pl.vy = 0.0;
         self.camera_snap();
@@ -253,7 +285,25 @@ impl Sim {
         self.cam.pitch = (self.cam.pitch + inp.dy).clamp(-1.25, 1.2);
         self.pl.shove_cd = (self.pl.shove_cd - dt).max(0.0);
         self.pl.shoot_cd = (self.pl.shoot_cd - dt).max(0.0);
+        self.pl.recoil_left = (self.pl.recoil_left - dt).max(0.0);
         self.pl.look_at = None;
+
+        if inp.fly {
+            self.cam.flying = !self.cam.flying;
+            if self.cam.flying {
+                self.pl.vel = V3::ZERO;
+                self.pl.vy = 0.0;
+                self.people[0].speed = 0.0;
+                self.people[0].yaw_rate = 0.0;
+                self.pl.aim = false;
+                self.pl.sprinting = false;
+            } else {
+                self.camera_snap();
+            }
+        }
+        if self.cam.flying {
+            return;
+        }
 
         if inp.ragdoll {
             if self.people[0].mode == Mode::Ragdoll {
@@ -326,9 +376,14 @@ impl Sim {
         } else {
             WALK
         };
-        let target = dir * (max_speed * mag);
+        let capacity = self.people[0].wound.map_or(1.0, |w| w.walking_speed());
+        let target = dir * (max_speed * mag * capacity);
         let cur = self.pl.vel;
-        let accel = if target.length() > cur.length() { if sprint { 12.0 } else { 15.0 } } else { 18.0 };
+        let accel = if target.length() > cur.length() {
+            if sprint { SPRINT / 0.45 } else { WALK / 0.25 }
+        } else {
+            SPRINT / 0.30
+        };
         let delta = target - cur;
         let dl = delta.length();
         self.pl.vel = if dl <= accel * dt { target } else { cur + delta / dl * accel * dt };
@@ -347,14 +402,27 @@ impl Sim {
         let pos = self.people[0].pos;
         let crouched = self.pl.crouched;
         let shape = if crouched { &self.shapes.crouch } else { &self.shapes.stand };
-        let desired = V3::new(self.pl.vel.x * dt, self.pl.vy * dt, self.pl.vel.z * dt);
+        let horizontal = flat(self.pl.vel) * dt;
+        let groups = query_groups(static_bit(self.era));
+        let mut desired = horizontal + V3::Y * (self.pl.vy * dt);
+        if self.pl.grounded && self.pl.vy <= 0.0 && horizontal.length_squared() > 1e-7 {
+            let probe = pos + horizontal.normalize_or_zero() * (RADIUS + 0.06) + V3::Y * MAX_STEP;
+            if let Some((_, _, normal)) = self.phys.ray(probe, -V3::Y, MAX_STEP + 0.08, groups) {
+                if (50.0f32.to_radians().cos()..0.999).contains(&normal.y) {
+                    let slope_lift = -horizontal.dot(normal) / normal.y;
+                    if slope_lift > 0.0 {
+                        desired.y = slope_lift + 0.001;
+                    }
+                }
+            }
+        }
         let ctl = KinematicCharacterController {
             up: V3::Y,
             offset: CharacterLength::Absolute(0.02),
             slide: true,
             autostep: Some(CharacterAutostep {
-                max_height: CharacterLength::Absolute(0.36),
-                min_width: CharacterLength::Absolute(0.18),
+                max_height: CharacterLength::Absolute(MAX_STEP),
+                min_width: CharacterLength::Absolute(0.35),
                 include_dynamic_bodies: false,
             }),
             max_slope_climb_angle: 50.0f32.to_radians(),
@@ -376,17 +444,47 @@ impl Sim {
         if !finite3(t) {
             t = V3::ZERO;
         }
-        let newpos = pos + t;
-        self.pl.grounded = res.grounded;
-        if res.grounded && self.pl.vy < 0.0 {
-            self.pl.vy = -1.0;
+        let intent = flat(desired);
+        let mut grounded = res.grounded;
+        if self.pl.grounded && self.pl.vy <= 0.0 && intent.dot(t) < intent.length_squared() * 0.90 {
+            // At a curb the rounded capsule can hit the edge normal before Rapier
+            // classifies the face as a wall. A raised capsule sweep can clear that edge.
+            let center = Sim::capsule_center(pos, crouched);
+            let groups = query_groups(static_bit(self.era));
+            let rise = self.phys.sweep_ball(center, V3::Y, shape.as_ref(), MAX_STEP, groups);
+            if rise > 0.05 {
+                let raised = center + V3::Y * (rise - 0.005);
+                let horizontal = intent.length();
+                let free = self.phys.sweep_ball(raised, intent / horizontal, shape.as_ref(), horizontal, groups);
+                if free >= horizontal {
+                    let landing = Pose::from_translation(raised + intent);
+                    let opts = ShapeCastOptions {
+                        max_time_of_impact: rise,
+                        target_distance: 0.02,
+                        stop_at_penetration: false,
+                        compute_impact_geometry_on_penetration: true,
+                    };
+                    if let Some((_, hit)) = qp.cast_shape(&landing, -V3::Y, shape.as_ref(), opts) {
+                        let elevation = rise - 0.005 - hit.time_of_impact;
+                        if elevation > 0.015 && hit.normal1.y > 0.30 {
+                            t = intent + V3::Y * elevation;
+                            grounded = true;
+                        }
+                    }
+                }
+            }
         }
-        if !res.grounded && self.pl.vy > 0.0 && t.y < desired.y - 0.02 {
+        let newpos = pos + t;
+        self.pl.grounded = grounded;
+        if grounded && self.pl.vy < 0.0 {
+            self.pl.vy = 0.0;
+        }
+        if !grounded && self.pl.vy > 0.0 && t.y < desired.y - 0.02 {
             self.pl.vy = 0.0; // bumped the head
         }
         // never keep speed the walls refused to give
         let eff = V3::new(t.x / dt, 0.0, t.z / dt);
-        if eff.length() < self.pl.vel.length() {
+        if eff.length_squared() < self.pl.vel.length_squared() * 0.45 {
             self.pl.vel = eff;
         }
         {
@@ -394,7 +492,7 @@ impl Sim {
             p.pos = newpos;
             let spd = flat(self.pl.vel).length();
             p.speed = spd;
-            let target_yaw = if aim {
+            let target_yaw = if aim || (spd < 0.25 && inp.dx.abs() > 0.005) {
                 cam_yaw
             } else if spd > 0.25 {
                 yaw_of_dir(self.pl.vel)
@@ -416,7 +514,8 @@ impl Sim {
         }
 
         // footsteps: a foot plants
-        let planted = self.people[0].anim.planted;
+        let p = &self.people[0];
+        let planted = p.mocap.footfalls.unwrap_or(p.anim.planted);
         if self.pl.grounded && self.people[0].speed > 0.6 {
             for f in 0..2 {
                 if planted[f] {
@@ -429,9 +528,6 @@ impl Sim {
 
         if inp.shove && self.pl.shove_cd <= 0.0 {
             self.do_shove(sprint);
-        }
-        if inp.shoot && self.pl.shoot_cd <= 0.0 {
-            self.do_shoot();
         }
     }
 
@@ -483,7 +579,7 @@ impl Sim {
         }
         let at = origin + dir * 1.0 + V3::new(0.0, 1.0, 0.0);
         self.emit(ct::event::SHOVE as u32, at, dv);
-        self.alarm(at, 8.0, false);
+        self.street_signal(at, 8.0, (dv / 4.5).clamp(0.38, 1.0), crate::street::SignalKind::Shove);
     }
 
     /// Shoves one person: starts the ragdoll if needed and gives the whole body a velocity change of `dv` m/s along `dir`.
@@ -513,17 +609,24 @@ impl Sim {
     }
 
     /// Ray from the camera along its view direction.
-    fn do_shoot(&mut self) {
+    pub(crate) fn do_shoot(&mut self) {
         self.pl.shoot_cd = 0.12;
+        self.pl.recoil_left = RECOIL_SECONDS;
         let o = self.cam.eye;
         let d = self.cam.forward();
         let max = 90.0;
         let era = self.era;
         let muzzle = self.people[0].pos + V3::new(0.0, 1.4, 0.0) + flat(d).normalize_or_zero() * 0.5;
         self.emit(ct::event::SHOT as u32, muzzle, 1.0);
-        self.alarm(muzzle, 30.0, true);
+        self.street_signal(muzzle, 35.0, 1.0, crate::street::SignalKind::Shot);
 
-        let world_hit = self.phys.ray(o, d, max, query_groups(static_bit(era) | prop_bit(era) | G_RAG_ALL));
+        let mut groups = static_bit(era) | prop_bit(era);
+        for (slot, rag) in self.rags.iter().enumerate() {
+            if rag.active && self.people[rag.person].era as u32 == era {
+                groups |= G_RAG0 << slot;
+            }
+        }
+        let world_hit = self.phys.ray(o, d, max, query_groups(groups));
         let mut best_t = world_hit.map_or(max, |h| h.0);
         let mut best_person: Option<(usize, usize)> = None;
         for pi in 1..MAX_PEOPLE {
@@ -570,7 +673,7 @@ impl Sim {
             } else if ud & TAG_PROP != 0 {
                 let k = (ud & 0xFFFF) as usize;
                 if k < self.props.len() {
-                    self.prop_impulse(k, d * 55.0, hit);
+                    self.prop_impulse(k, d * crate::wound::SHOT_IMPULSE, hit);
                 }
             }
             self.emit(ct::event::IMPACT as u32, hit, 0.6);
@@ -579,62 +682,61 @@ impl Sim {
 
     /// A bullet hit bone `bone` of person `pi` at world point `at`, travelling along `dir`.
     pub fn hit_person(&mut self, pi: usize, bone: usize, at: V3, dir: V3) {
-        let dmg = match bone {
-            HEAD => 100.0,
-            TORSO | PELVIS => 55.0,
-            _ => 28.0,
-        } * self.rng.range(0.9, 1.1);
-        let was_alive = self.people[pi].health > 0.0;
-        self.people[pi].health -= dmg;
-        let dead = self.people[pi].health <= 0.0;
+        if pi >= self.people.len() || bone >= NB || !finite3(at) || !finite3(dir) || !self.people[pi].active {
+            return;
+        }
         if self.people[pi].mode == Mode::Corpse {
             self.emit(ct::event::IMPACT as u32, at, 0.5);
             return;
         }
-        let ri = if self.people[pi].mode == Mode::Ragdoll {
-            self.people[pi].rag
-        } else {
-            match self.ragdoll_start(pi, Cause::Shot) {
-                Some(r) => r,
-                None => return,
-            }
-        };
-        if ri == NO_RAG {
-            return;
-        }
-        if !dead && self.rags[ri].wound == NOB {
-            self.rags[ri].wound = bone;
-        }
-        if dead {
-            let r = &mut self.rags[ri];
-            if r.state != RState::Dead {
-                r.state = RState::Dead;
-                r.t = 0.0;
-            }
-        }
-        self.ragdoll_impulse_at(ri, bone, at, dir * 30.0);
-        self.emit(ct::event::IMPACT as u32, at, 1.0);
+        let was_alive = self.people[pi].health > 0.0;
+        let wound = crate::wound::Wound::hit(&self.people[pi], bone, at, self.rng.f());
         if was_alive {
-            self.emit(ct::event::SCREAM as u32, at, if dead { 0.4 } else { 1.0 });
+            let p = &mut self.people[pi];
+            p.health = (p.health - 1.0).min(wound.vitality());
+            p.wound = Some(wound);
         }
-        self.alarm(at, 30.0, false);
+        if let Some(ri) = self.ragdoll_start(pi, Cause::Shot) {
+            let rag = &mut self.rags[ri];
+            if was_alive {
+                rag.wound = bone;
+                rag.state = if wound.course == crate::wound::Course::Slack { RState::Dead } else { RState::Injured };
+                rag.t = 0.0;
+                rag.support = 0.0;
+                rag.upright = 0.0;
+            }
+            self.ragdoll_impulse_at(ri, bone, at, dir.normalize_or_zero() * crate::wound::SHOT_IMPULSE);
+        }
+        self.emit(ct::event::IMPACT as u32, at, 1.0);
+        if was_alive && wound.course != crate::wound::Course::Slack {
+            self.speak(at, ct::bark::HURT, false);
+        }
+        self.street_signal(at, 12.0, 0.75, crate::street::SignalKind::Fall);
     }
 
     /// Camera result for this tick, collision tested.
     pub(crate) fn camera_update(&mut self, inp: &InputFrame) {
         let dt = DT;
+        if self.cam.flying {
+            let direction = self.cam.forward() * inp.my + right_of_yaw(self.cam.yaw) * inp.mx
+                + V3::Y * (i32::from(inp.jump_held) - i32::from(inp.crouch)) as f32;
+            let speed = if inp.sprint { 25.0 } else { 7.0 };
+            self.cam.eye += direction.clamp_length_max(1.0) * speed * dt;
+            self.cam.fov = damp(self.cam.fov, CAMERA_FOV.to_radians(), 7.0, dt);
+            return;
+        }
         let ragdolled = self.people[0].mode == Mode::Ragdoll;
         let a = &mut self.cam;
-        a.aim_t = damp(a.aim_t, if self.pl.aim && !ragdolled { 1.0 } else { 0.0 }, 10.0, dt);
-        let t = a.aim_t;
+        let aim_direction = if self.pl.aim && !ragdolled { 1.0 } else { -1.0 };
+        a.aim_t = (a.aim_t + aim_direction * dt / AIM_SECONDS).clamp(0.0, 1.0);
+        let t = smoothstep(0.0, 1.0, a.aim_t);
         let sprint_t = if self.pl.sprinting { smoothstep(2.0, SPRINT, self.people[0].speed) } else { 0.0 };
-        let fov_t = lerp(66.0f32.to_radians(), 40.0f32.to_radians(), t) + 5.0f32.to_radians() * sprint_t * (1.0 - t);
-        a.fov = damp(a.fov, fov_t, 7.0, dt);
-        let _ = inp;
-        let dist_t = lerp(3.4, 1.7, t);
-        let shoulder_t = lerp(0.55, 0.75, t);
+        let fov_t = lerp(CAMERA_FOV.to_radians(), AIM_FOV.to_radians(), t) + 3.0f32.to_radians() * sprint_t * (1.0 - t);
+        a.fov = fov_t;
+        let sway = 0.010 * (self.time * 1.7).sin() * (1.0 - t);
+        let shoulder_t = CAMERA_SHOULDER;
         a.shoulder = damp(a.shoulder, shoulder_t, 10.0, dt);
-        let head_t = if self.pl.crouched { 1.1 } else { 1.55 };
+        let head_t = if self.pl.crouched { 1.1 } else { CAMERA_HEIGHT };
         a.head_y = damp(a.head_y, head_t, 9.0, dt);
         let yaw = a.yaw;
         let origin = if ragdolled {
@@ -644,19 +746,19 @@ impl Sim {
             a.focus + V3::new(0.0, 0.5, 0.0)
         } else {
             let p = self.people[0].pos;
-            a.focus = p;
-            p + V3::new(0.0, a.head_y, 0.0)
+            a.focus = a.focus.lerp(p, 1.0 - (-CAMERA_FOLLOW_RATE * dt).exp());
+            a.focus + V3::Y * a.head_y
         };
         let groups = query_groups(static_bit(self.era));
         let right = right_of_yaw(yaw);
         let back = -a.forward();
-        let sh = a.shoulder;
-        let (cam_dist, shoulder_cur) = (a.dist, a.shoulder);
-        let _ = shoulder_cur;
+        let sh = a.shoulder + sway;
+        let cam_dist = a.dist;
         // origin may be inside the pelvis-follow when ragdolled and the focus lag crossed a wall: pull back to the body
         let mut origin = origin;
-        if ragdolled {
-            let body = self.people[0].parts[PELVIS].p;
+        {
+            let body = if ragdolled { self.people[0].parts[PELVIS].p }
+                else { self.people[0].pos + V3::Y * self.cam.head_y };
             let to = origin - body;
             let l = to.length();
             if l > 1e-3 {
@@ -665,25 +767,24 @@ impl Sim {
             }
         }
         let free_r = self.phys.sweep_ball(origin, right, self.shapes.small_ball.as_ref(), sh.max(0.01), groups);
-        let pivot = origin + right * (free_r - 0.02).clamp(0.0, sh);
-        let want = lerp(3.4, 1.7, self.cam.aim_t);
+        let pivot = origin + right * if free_r >= sh { sh } else { (free_r - 0.02).max(0.0) };
+        let want = lerp(CAMERA_DISTANCE, AIM_DISTANCE, t);
         let free_b = self.phys.sweep_ball(pivot, back, self.shapes.cam_ball.as_ref(), want, groups);
         let a = &mut self.cam;
-        let mut d = if free_b < cam_dist { free_b } else { damp(cam_dist, want, 5.0, dt) };
+        let mut d = if t > 0.0 || free_b < cam_dist { free_b } else { damp(cam_dist, want, 8.0, dt) };
         d = d.min(free_b).max(0.0);
-        let _ = dist_t;
         a.dist = d;
         a.eye = pivot + back * d;
-        let _ = (inp.dx, yaw);
     }
 
     /// Teleports the camera straight to its target (spawns, teleports).
     pub(crate) fn camera_snap(&mut self) {
+        if self.cam.flying { return; }
         let p = self.people[0].pos;
-        let origin = p + V3::new(0.0, 1.55, 0.0);
+        let origin = p + V3::Y * CAMERA_HEIGHT;
         let groups = query_groups(static_bit(self.era));
         let back = -self.cam.forward();
-        let want = 3.4;
+        let want = CAMERA_DISTANCE;
         let free = self.phys.sweep_ball(origin, back, self.shapes.cam_ball.as_ref(), want, groups);
         self.cam.dist = free;
         self.cam.eye = origin + back * free;

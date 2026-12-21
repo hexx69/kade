@@ -10,19 +10,23 @@ export class Targets {
   vel!: GPUTexture; velView!: GPUTextureView;
   hdr!: GPUTexture; hdrView!: GPUTextureView;
   ao!: GPUTexture; aoView!: GPUTextureView;
+  bounceView!: GPUTextureView;
   ssr!: GPUTexture; ssrView!: GPUTextureView;
   taa: GPUTexture[] = []; taaView: GPUTextureView[] = [];
   bloom: GPUTexture[] = []; bloomView: GPUTextureView[] = [];
   hiz!: GPUTexture; hizAll!: GPUTextureView; hizMipViews: GPUTextureView[] = []; hizMips = 1;
   shadow!: GPUTexture; shadowAll!: GPUTextureView; shadowLayer: GPUTextureView[] = [];
-  fogScat: GPUTexture[] = []; fogScatView: GPUTextureView[] = [];
   fogAcc!: GPUTexture; fogAccView!: GPUTextureView;
   halfW = 1; halfH = 1;
   bloomSizes: [number, number][] = [];
   fogDim: [number, number, number] = [1, 1, 1];
   private all: GPUTexture[] = [];
 
-  constructor(private device: GPUDevice, public w: number, public h: number, public q: QualityPreset) {
+  private device: GPUDevice;
+  public w: number;
+  public h: number;
+  public q: QualityPreset;
+  constructor(device: GPUDevice, w: number, h: number, q: QualityPreset) { this.device = device; this.w = w; this.h = h; this.q = q;
     this.build();
   }
 
@@ -46,15 +50,16 @@ export class Targets {
     this.hdrView = this.hdr.createView();
     this.halfW = Math.max(1, Math.ceil(w / 2));
     this.halfH = Math.max(1, Math.ceil(h / 2));
-    this.ao = this.tex("ao", this.halfW, this.halfH, "rg32float", U.STORAGE_BINDING | U.TEXTURE_BINDING);
+    this.ao = this.tex("ao", this.halfW, this.halfH, "rgba16float", U.STORAGE_BINDING | U.TEXTURE_BINDING);
     this.aoView = this.ao.createView();
     this.ssr = this.tex("ssr", this.halfW, this.halfH, "rgba16float", U.STORAGE_BINDING | U.TEXTURE_BINDING);
     this.ssrView = this.ssr.createView();
+    this.bounceView = this.tex("screen bounce", this.halfW, this.halfH, HDR_FORMAT, U.STORAGE_BINDING | U.TEXTURE_BINDING).createView();
     for (let i = 0; i < 2; i++) {
       const t = this.tex("taa" + i, w, h, HDR_FORMAT, RT);
       this.taa.push(t); this.taaView.push(t.createView());
     }
-    let bw = w, bh = h;
+    let bw = Math.ceil(w/2), bh = Math.ceil(h/2);
     for (let i = 0; i < q.bloomMips; i++) {
       bw = Math.max(1, Math.ceil(bw / 2)); bh = Math.max(1, Math.ceil(bh / 2));
       const t = this.tex("bloom" + i, bw, bh, HDR_FORMAT, RT);
@@ -69,10 +74,6 @@ export class Targets {
     this.shadowAll = this.shadow.createView({ dimension: "2d-array" });
     for (let i = 0; i < 3; i++) this.shadowLayer.push(this.shadow.createView({ dimension: "2d", baseArrayLayer: i, arrayLayerCount: 1 }));
     this.fogDim = q.fog;
-    for (let i = 0; i < 2; i++) {
-      const t = this.tex("fogScat" + i, q.fog[0], q.fog[1], HDR_FORMAT, U.STORAGE_BINDING | U.TEXTURE_BINDING, q.fog[2], 1, "3d");
-      this.fogScat.push(t); this.fogScatView.push(t.createView({ dimension: "3d" }));
-    }
     this.fogAcc = this.tex("fogAcc", q.fog[0], q.fog[1], HDR_FORMAT, U.STORAGE_BINDING | U.TEXTURE_BINDING, q.fog[2], 1, "3d");
     this.fogAccView = this.fogAcc.createView({ dimension: "3d" });
   }

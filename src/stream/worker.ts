@@ -1,125 +1,127 @@
 /// <reference lib="webworker" />
-// Stream worker: decides which chunks should exist around the player, gets them from a ChunkSource, and posts them (with
-// transferables) to the main thread, which routes them to the sim and the renderer. It never loads more than a few
-// milliseconds of work between yields, so focus updates are always handled promptly.
+import { CHUNK_SIZE } from "../shared/contract.ts";
 import type { FromStream, ToStream, WorldChunk } from "../shared/contract.ts";
-import { GeneratorSource } from "./source.ts";
 import type { ChunkSource } from "./source.ts";
 import { chunkDistance, wantedChunks } from "./wanted.ts";
+import type { Want } from "./wanted.ts";
 
 const ctx = self as unknown as DedicatedWorkerGlobalScope;
 const post = (m: FromStream, transfer: Transferable[] = []): void => ctx.postMessage(m, transfer);
 
-const SLICE_MS = 4; // generation budget between yields
-const HYSTERESIS = 1.5; // chunks beyond the load radius before a chunk is dropped
-const READY_RADIUS = 2; // chunks that must be delivered before the first "ready"
+const SLICE_MS = 4;
+const HYSTERESIS = 1.5;
+const READY_RADIUS = 2;
+let factory: (seed: number) => ChunkSource;
+const key = (cx: number, cz: number): string => cx + "," + cz;
 
-let source: ChunkSource | null = null;
-let seed = 0;
-let radius = 3;
-let fx = 0, fz = 0;
-let planX = 1e9, planZ = 1e9; // where the queue was last planned
-let loaded = new Set<number>();
-const failed = new Set<number>();
-let queue: { cx: number; cz: number }[] = [];
-let queueDirty = true;
-let pumping = false;
-let readySent = false;
-let spawn: [number, number, number, number] = [0, 0, 0, 0];
+interface Resident { cx: number; cz: number; revision: number }
+const loaded = new Map<string, Resident>(), failures = new Set<string>();
+let source: ChunkSource | undefined;
+let radius = 3, revision = 0;
+let fx = 0, fz = 0, planX = Infinity, planZ = Infinity;
+let queue: Want[] = [], cursor = 0, dirty = true, pumping = false;
+let readySent = false, spawn: [number, number, number, number] | undefined;
 
-const key = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
-const unkey = (k: number): [number, number] => [Math.floor(k / 65536) - 32768, (k % 65536) - 32768];
-
-function rebuildQueue(): void {
-  queue = wantedChunks(fx, fz, radius).filter((w) => !loaded.has(key(w.cx, w.cz)) && !failed.has(key(w.cx, w.cz)));
-  queueDirty = false;
-  planX = fx; planZ = fz;
-}
-
-function dropFar(): void {
-  for (const k of loaded) {
-    const [cx, cz] = unkey(k);
-    if (chunkDistance(fx, fz, cx, cz) > radius + HYSTERESIS) {
-      loaded.delete(k);
-      post({ type: "dropChunk", cx, cz });
-    }
+function rebuild(): void {
+  for (const [id, chunk] of loaded) {
+    if (chunkDistance(fx, fz, chunk.cx, chunk.cz) <= radius + HYSTERESIS) continue;
+    loaded.delete(id);
+    post({ type: "dropChunk", cx: chunk.cx, cz: chunk.cz });
   }
+  const missing = wantedChunks(fx, fz, radius).filter(({ cx, cz }) => !loaded.has(key(cx, cz)));
+  const stale = Array.from(loaded.values())
+    .filter((chunk) => chunk.revision !== revision)
+    .map(({ cx, cz }) => ({ cx, cz, d: chunkDistance(fx, fz, cx, cz) }))
+    .sort((a, b) => a.d - b.d);
+  queue = missing.concat(stale);
+  cursor = 0;
+  planX = fx;
+  planZ = fz;
+  dirty = false;
 }
 
-function deliver(c: WorldChunk): void {
-  loaded.add(key(c.cx, c.cz));
-  post({ type: "chunk", chunk: c }, [c.instances, c.lights, c.colliders, c.nodes, c.edges]);
+function deliver(c: WorldChunk, builtRevision: number): void {
+  const { cx, cz } = c;
+  loaded.set(key(cx, cz), { cx, cz, revision: builtRevision });
+  const transfer: Transferable[] = [c.instances, c.lights, c.colliders, c.nodes, c.edges];
+  if (c.actors) transfer.push(c.actors);
+  post({ type: "chunk", chunk: c }, transfer);
 }
 
 function checkReady(): void {
-  if (readySent) return;
-  for (const w of wantedChunks(fx, fz, Math.min(radius, READY_RADIUS))) if (!loaded.has(key(w.cx, w.cz))) return;
+  if (readySent || !spawn) return;
+  for (const w of wantedChunks(spawn[0], spawn[2], Math.min(radius, READY_RADIUS))) {
+    if (!loaded.has(key(w.cx, w.cz))) return;
+  }
   readySent = true;
   post({ type: "ready", spawn });
 }
 
 async function pump(): Promise<void> {
-  if (pumping || !source) return;
+  if (pumping || !source || !spawn) return;
   pumping = true;
   try {
-    for (;;) {
-      if (queueDirty) { dropFar(); rebuildQueue(); }
-      if (!queue.length) break;
+    while (dirty || cursor < queue.length) {
+      if (dirty) rebuild();
       const t0 = performance.now();
-      while (queue.length && performance.now() - t0 < SLICE_MS) {
-        const w = queue.shift()!;
-        if (loaded.has(key(w.cx, w.cz))) continue;
+      while (cursor < queue.length && performance.now() - t0 < SLICE_MS) {
+        const { cx, cz } = queue[cursor++];
+        const id = key(cx, cz), builtRevision = revision;
+        if (failures.has(id) || loaded.get(id)?.revision === builtRevision) continue;
         try {
-          const c = await source.load(w.cx, w.cz);
-          deliver(c);
-        } catch (e) {
-          failed.add(key(w.cx, w.cz));
-          post({ type: "error", message: `chunk ${w.cx},${w.cz}: ${e instanceof Error ? e.message : String(e)}`, fatal: false });
+          const result = source.load(cx, cz);
+          const chunk = result instanceof Promise ? await result : result;
+          if (chunkDistance(fx, fz, cx, cz) <= radius + HYSTERESIS) deliver(chunk, builtRevision);
+        } catch (cause) {
+          failures.add(id);
+          const urgent = !readySent && chunkDistance(fx, fz, cx, cz) <= READY_RADIUS;
+          post({ type: "error", message: `Chunk ${cx},${cz} could not load. ${String(cause)}`, fatal: urgent });
+          if (urgent) return;
         }
-        if (queueDirty) break; // focus moved: reorder before doing more
+        if (dirty) break;
       }
       checkReady();
-      // Let focus messages and the rest of the event loop run. A real timer, not a microtask, so messages get through.
-      await new Promise<void>((r) => setTimeout(r, 0));
+      if (dirty || cursor < queue.length) await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
-    checkReady();
-  } finally {
-    pumping = false;
+  } finally { pumping = false; }
+}
+
+async function init(seed: number, requestedRadius: number): Promise<void> {
+  if (source) return;
+  radius = Math.max(1, requestedRadius);
+  source = factory(seed);
+  await source.prepare?.();
+  spawn = await source.spawn();
+  fx = spawn[0]; fz = spawn[2];
+  await pump();
+}
+
+function handle(message: MessageEvent<ToStream>): void {
+  const { data } = message;
+  switch (data.type) {
+    case "init":
+      void init(data.seed, data.radius).catch((cause) => post({ type: "error", message: `Spawn unavailable. ${String(cause)}`, fatal: true }));
+      break;
+    case "focus":
+      if (!readySent || !Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
+      fx = data.x; fz = data.z;
+      if (Math.hypot(fx - planX, fz - planZ) >= CHUNK_SIZE / 16) {
+        dirty = true;
+        failures.clear();
+        void pump();
+      }
+      break;
+    case "assetCatalog":
+      if (!source?.setCatalog(data.meshes)) return;
+      revision++;
+      dirty = true;
+      failures.clear();
+      void pump();
+      break;
   }
 }
 
-ctx.onmessage = (ev: MessageEvent<ToStream>): void => {
-  const m = ev.data;
-  try {
-    if (m.type === "init") {
-      const reconfigure = source !== null;
-      if (reconfigure && m.seed !== seed) {
-        for (const k of loaded) { const [cx, cz] = unkey(k); post({ type: "dropChunk", cx, cz }); }
-        loaded = new Set();
-        failed.clear();
-        source = null;
-      }
-      seed = m.seed;
-      radius = m.radius;
-      if (!source) {
-        source = new GeneratorSource(seed);
-        Promise.resolve(source.spawn()).then((s) => {
-          spawn = s;
-          if (!reconfigure) { fx = s[0]; fz = s[2]; }
-          queueDirty = true;
-          void pump();
-        }).catch((e) => post({ type: "error", message: `spawn: ${e instanceof Error ? e.message : String(e)}`, fatal: true }));
-      } else {
-        queueDirty = true;
-        void pump();
-      }
-    } else if (m.type === "focus") {
-      fx = m.x; fz = m.z;
-      const moved = Math.hypot(fx - planX, fz - planZ);
-      // Re-plan only when the nearest chunk could change; a few metres do not matter at 64 m per chunk.
-      if (moved > 4 || queueDirty) { queueDirty = true; void pump(); }
-    }
-  } catch (e) {
-    post({ type: "error", message: e instanceof Error ? e.message : String(e), fatal: true });
-  }
-};
+export function startStream(create: (seed: number) => ChunkSource): void {
+  factory = create;
+  ctx.onmessage = handle;
+}

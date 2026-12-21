@@ -2,7 +2,7 @@
 //! a PD motor (own torque, capped per joint) towards a *behaviour pose*. Behaviours only set targets and strengths:
 //!   Stagger  keep balance (capture point), take recovery steps, give up when the stopping distance is too long
 //!   Fall     protective: arms reach for the ground in the fall direction, chin tucked, legs slack
-//!   Wounded  clutch the hit part, curl up
+//!   Injured strength budgets drive wound reactions, bracing and crawling
 //!   Limp     motors almost off
 //!   GetUp    crouch, rise, then blend back into the animation
 //! Two bounded assists make balance possible with a 60 Hz solver: an anti-gravity/brake acceleration applied evenly to every
@@ -36,7 +36,7 @@ pub const TAG_PROP: u128 = 0x1_0000;
 pub enum RState {
     Stagger,
     Fall,
-    Wounded,
+    Injured,
     Limp,
     GetUp,
     Dead,
@@ -65,6 +65,7 @@ pub struct Ragdoll {
     pub active: bool,
     pub person: usize,
     pub state: RState,
+    get_up_clip: usize,
     pub t: f32,
     pub age: f32,
     pub handles: [RigidBodyHandle; NB],
@@ -76,6 +77,7 @@ pub struct Ragdoll {
     pub support_h: f32,
     pub upright: f32,
     pub brake: bool,
+    pub assistance: V3,
     pub heading: f32,
     pub fall_dir: V3,
     pub wound: usize,
@@ -88,7 +90,6 @@ pub struct Ragdoll {
     pub rest_t: f32,
     pub air_t: f32,
     pub lie_dur: f32,
-    pub clutch_dur: f32,
     pub ground_y: f32,
     pub asleep: bool,
     pub fell: bool,
@@ -107,6 +108,7 @@ impl Ragdoll {
             active: false,
             person: 0,
             state: RState::Limp,
+            get_up_clip: crate::contract::clip::GET_UP_FRONT,
             t: 0.0,
             age: 0.0,
             handles: [RigidBodyHandle::invalid(); NB],
@@ -118,6 +120,7 @@ impl Ragdoll {
             support_h: 0.0,
             upright: 0.0,
             brake: false,
+            assistance: V3::ZERO,
             heading: 0.0,
             fall_dir: V3::Z,
             wound: NOB,
@@ -130,7 +133,6 @@ impl Ragdoll {
             rest_t: 0.0,
             air_t: 0.0,
             lie_dur: 1.5,
-            clutch_dur: 3.0,
             ground_y: 0.0,
             asleep: false,
             fell: false,
@@ -239,7 +241,7 @@ fn set_arm(t: &mut [Q; NB], side: usize, sx: f32, sy: f32, sz: f32, elbow: f32) 
 }
 
 /// Leg IK towards world ankle targets, written as local joint targets relative to the pelvis `pq`.
-fn leg_targets(d: &Dims, pelvis: &BodyState, ankle: [V3; 2], heading: f32, toe: [f32; 2], out: &mut [Q; NB]) {
+pub(crate) fn leg_targets(d: &Dims, pelvis: &BodyState, ankle: [V3; 2], heading: f32, toe: [f32; 2], out: &mut [Q; NB]) {
     let fwd = fwd_of_yaw(heading);
     for i in 0..2 {
         let hip = pelvis.p + pelvis.q * d.off[ULEG_L + i];
@@ -296,7 +298,7 @@ impl Sim {
             let p = &self.people[pi];
             let d = &p.dims;
             d_scale = d.h;
-            let (mut inertia, mut chain) = ([0.0f32; NB], [0.0f32; NB]);
+            let mut inertia = [0.0f32; NB];
             for b in 0..NB {
                 let m = d.mass[b];
                 inertia[b] = match b {
@@ -313,7 +315,7 @@ impl Sim {
             }
             // subtree inertia (children added with the parallel axis term): what the motor really has to swing
             let mut msub = d.mass;
-            chain = inertia;
+            let mut chain = inertia;
             for b in (1..NB).rev() {
                 let pa = PARENT[b];
                 msub[pa] += msub[b];
@@ -359,7 +361,7 @@ impl Sim {
             let d = &self.people[pi].dims;
             for &j in JOINT_BONES.iter() {
                 let pb = PARENT[j];
-                let a1 = d.off[j] - d.cen[pb] + if j == LARM_L || j == LARM_R { V3::ZERO } else { V3::ZERO };
+                let a1 = d.off[j] - d.cen[pb];
                 let a2 = -d.cen[j];
                 // the forearm body is centred on the forearm pivot line, hand mass sits on the same axis
                 let joint: GenericJoint = match j {
@@ -414,10 +416,10 @@ impl Sim {
         r.upright = 0.0;
         r.brake = false;
         r.lie_dur = 1.0 + self.rng.f() * 1.6;
-        r.clutch_dur = 2.5 + self.rng.f() * 2.0;
+        r.assistance = V3::ZERO;
         r.state = match cause {
             Cause::Shove => RState::Stagger,
-            Cause::Shot => RState::Fall,
+            Cause::Shot => RState::Injured,
             Cause::Collapse => RState::Limp,
         };
         if cause == Cause::Shove {
@@ -428,6 +430,7 @@ impl Sim {
         r.strength = [0.0; NB];
         r.target = [Q::IDENTITY; NB];
         let p = &mut self.people[pi];
+        if cause == Cause::Shove { p.life.mark_victim(self.time); }
         p.mode = Mode::Ragdoll;
         p.rag = ri;
         p.outcome = Outcome::None;
@@ -490,14 +493,19 @@ impl Sim {
             }
             p.blend_from = p.parts;
             p.blend_t = 0.4;
-            p.anim.hip_y = -1.0;
+            p.anim = AnimState::new(p.anim.phase);
+            if let (Some(a), Some(b)) = (self.world.nodes.get(p.ai.from as usize), self.world.nodes.get(p.ai.to as usize)) {
+                let contact = a.pos.lerp(b.pos, (p.ai.s / p.ai.len).clamp(0.0, 1.0));
+                p.ai.path_offset = p.pos - contact - crate::crowd::right_of_dir(p.ai.dir) * p.ai.lane;
+            }
             p.speed = 0.0;
             p.anim.speed = 0.0;
             p.outcome = if fell { Outcome::GotUp } else { Outcome::Recovered };
             p.ai.speed_cur = 0.0;
-            if p.ai.beh == Beh::Stare {
+            if p.ai.beh == Beh::Stare || p.actor.is_some() {
                 p.ai.beh = Beh::Walk;
             }
+            p.mocap = crate::mocap::MocapState::new(p.mocap.variant);
         } else {
             p.mode = Mode::Corpse;
             p.ttl = if p.health <= 0.0 { 40.0 } else { 20.0 };
@@ -626,7 +634,7 @@ impl Sim {
             t_state = r.t;
             state = r.state;
             heading = r.heading;
-            if speed_all < 0.12 && matches!(r.state, RState::Limp | RState::Dead | RState::Wounded) {
+            if speed_all < 0.12 && matches!(r.state, RState::Limp | RState::Dead | RState::Injured) {
                 r.rest_t += dt;
             } else if speed_all > 0.4 {
                 r.rest_t = 0.0;
@@ -647,6 +655,7 @@ impl Sim {
         let (mut support, mut upright, mut brake) = (0.0f32, 0.0f32, false);
         let mut support_h = gy + stand_y * 0.97;
         let mut next: Option<RState> = None;
+        let mut assistance = V3::ZERO;
         let wound = self.rags[ri].wound;
         let ph = (ri as f32) * 1.7;
 
@@ -703,20 +712,23 @@ impl Sim {
                     let e = s * s * (3.0 - 2.0 * s);
                     let f = r.step_foot as usize;
                     let pos = r.step_from.lerp(r.step_to, e);
-                    ankle[f] = V3::new(pos.x, gy + foot_h + 0.12 * (PI * s).sin() + (pos.y - gy - foot_h * 0.5) * 0.0, pos.z);
+                    ankle[f] = V3::new(pos.x, gy + foot_h + 0.12 * (PI * s).sin(), pos.z);
                     toe[f] = 0.25 * (PI * s).sin();
                     if r.step_t >= 1.0 {
                         r.step_foot = -1;
                     }
                 }
                 leg_targets(&self.people[pi].dims, &pq, ankle, heading, toe, &mut target);
-                // arms flail for balance, spine and neck hold
-                let wob = (t_state * 9.0 + ph).sin();
-                set_arm(&mut target, 0, 0.7 + 0.5 * wob, 0.0, -0.9 - 0.3 * wob, 0.7);
-                set_arm(&mut target, 1, 0.7 - 0.5 * wob, 0.0, 0.9 - 0.3 * wob, 0.7);
-                for &b in &[TORSO, HEAD] {
-                    target[b] = Q::IDENTITY;
-                }
+                // One arm reaches toward the side that needs support.
+                let side = (qy(heading).conjugate() * vh).x.clamp(-1.0, 1.0);
+                let effort = smoothstep(0.02, 0.30, d_cp);
+                let wob = (t_state * 8.0 + ph).sin() * 0.18 * effort;
+                set_arm(&mut target, 0, 0.35 + 0.55 * effort + wob, 0.0,
+                    -0.25 - 0.55 * effort + 0.18 * side, 0.9 + 0.2 * side);
+                set_arm(&mut target, 1, 0.48 + 0.50 * effort - wob, 0.0,
+                    0.25 + 0.55 * effort + 0.18 * side, 0.75 - 0.2 * side);
+                target[TORSO] = qx(-0.04) * qz(-side * 0.14);
+                target[HEAD] = qy(-side * 0.18) * qx(0.10 * effort);
                 strength[TORSO] = 0.7;
                 strength[HEAD] = 0.5;
                 for &b in &[UARM_L, UARM_R, LARM_L, LARM_R] {
@@ -726,13 +738,13 @@ impl Sim {
                     strength[b] = 0.95;
                 }
                 // verdicts
-                if d_stop > R_FALL || tilt > 1.0 || pel_h < stand_y * 0.55 || r.air_t > 0.35 || t_state > 3.5 {
+                if d_stop > R_FALL || tilt > 1.0 || pel_h < stand_y * 0.55 || (r.air_t > 0.35 && pel_h < stand_y * 0.78) || t_state > 3.5 {
                     next = Some(RState::Fall);
                     let dir = if speed_h > 0.4 { vh / speed_h } else { flat(com - c_s).normalize_or_zero() };
                     r.fall_dir = if dir.length_squared() > 0.1 { dir } else { fwd_of_yaw(heading) };
-                } else if speed_h < 0.35 && tilt < 0.25 && d_cp < 0.2 && r.step_foot < 0 {
+                } else if speed_h < 0.35 && tilt < 0.45 && d_cp < 0.36 && r.step_foot < 0 {
                     r.stable_t += dt;
-                    if r.stable_t > 0.35 {
+                    if r.stable_t > 0.24 {
                         self.people[pi].outcome = Outcome::Recovered;
                         self.ragdoll_end(ri, true);
                         return;
@@ -774,49 +786,46 @@ impl Sim {
                     next = Some(if self.people[pi].health <= 0.0 {
                         RState::Dead
                     } else if wound != NOB {
-                        RState::Wounded
+                        RState::Injured
                     } else {
                         RState::Limp
                     });
                 }
             }
-            RState::Wounded => {
-                let curl = (t_state * 6.0 + ph).sin() * 0.08;
-                let (mut a0, mut a1) = ((0.9, 0.0, 0.7, 2.0), (0.9, 0.0, -0.7, 2.0));
-                match wound {
-                    TORSO | PELVIS => {}
-                    HEAD => {
-                        a0 = (2.2, 0.0, 0.3, 2.2);
-                        a1 = (2.2, 0.0, -0.3, 2.2);
+            RState::Injured => {
+                let Some(injury) = self.people[pi].wound else {
+                    self.rags[ri].state = RState::Limp;
+                    return;
+                };
+                let brace = if matches!(injury.course, crate::wound::Course::Brace | crate::wound::Course::Fade | crate::wound::Course::Curl) {
+                    let probe = bs[TORSO].p - V3::Y * 0.14;
+                    let mut nearest: Option<crate::wound::Brace> = None;
+                    let groups = query_groups(static_bit(era) | prop_bit(era));
+                    for dir in [fwd_of_yaw(heading), -fwd_of_yaw(heading), right_of_yaw(heading), -right_of_yaw(heading)] {
+                        if let Some((distance, _, normal)) = self.phys.ray(probe, dir, 0.78, groups) {
+                            if distance > 0.04 && normal.y.abs() < 0.52 && nearest.is_none_or(|old| distance < old.distance) {
+                                nearest = Some(crate::wound::Brace { at: probe + dir * distance + normal * 0.035, normal, distance });
+                            }
+                        }
                     }
-                    UARM_L | LARM_L | HAND_L => {
-                        a1 = (0.9, 0.0, -0.9, 2.1);
-                        a0 = (0.4, 0.0, -0.2, 0.6);
-                    }
-                    UARM_R | LARM_R | HAND_R => {
-                        a0 = (0.9, 0.0, 0.9, 2.1);
-                        a1 = (0.4, 0.0, 0.2, 0.6);
-                    }
-                    _ => {
-                        a0 = (1.2, 0.0, -0.1, 0.5);
-                        a1 = (1.2, 0.0, 0.1, 0.5);
-                    }
+                    nearest
+                } else {
+                    None
+                };
+                let plan = crate::wound::plan(&self.people[pi].dims, &bs, injury, gy, heading, brace);
+                if plan.release {
+                    self.ragdoll_end(ri, true);
+                    return;
                 }
-                set_arm(&mut target, 0, a0.0, a0.1, a0.2, a0.3);
-                set_arm(&mut target, 1, a1.0, a1.1, a1.2, a1.3);
-                target[TORSO] = qx(-0.5 + curl);
-                target[HEAD] = qx(-0.5);
-                for i in 0..2 {
-                    target[ULEG_L + i] = qx(1.2 + curl);
-                    target[LLEG_L + i] = qx(-1.6);
-                }
-                for &b in &[UARM_L, UARM_R, LARM_L, LARM_R, TORSO, ULEG_L, ULEG_R, LLEG_L, LLEG_R] {
-                    strength[b] = 0.4;
-                }
-                strength[HEAD] = 0.3;
-                if t_state > self.rags[ri].clutch_dur && speed_all < 0.5 {
-                    next = Some(RState::GetUp);
-                }
+                strength = plan.strength;
+                target = plan.target;
+                support = plan.support;
+                support_h = plan.height;
+                upright = plan.upright;
+                brake = plan.brake;
+                next = plan.next;
+                let grounded_for_drive = n_grounded > 0 || (pel_h < 0.42 && bs[LARM_L].p.y.min(bs[LARM_R].p.y) - gy < 0.27);
+                assistance = if grounded_for_drive { plan.translation } else { V3::ZERO };
             }
             RState::Limp => {
                 for b in 1..NB {
@@ -824,7 +833,8 @@ impl Sim {
                 }
                 let r = &self.rags[ri];
                 let player = pi == 0;
-                let ready = if player { r.want_getup && t_state > 0.8 } else { t_state > r.lie_dur && speed_all < 0.6 };
+                let can_rise = self.people[pi].wound.is_none_or(|w| w.walking_speed() > 0.46);
+                let ready = can_rise && if player { r.want_getup && t_state > 0.8 } else { t_state > r.lie_dur && speed_all < 0.6 };
                 if (ready || (player && t_state > 6.0)) && speed_all < 1.0 {
                     next = Some(RState::GetUp);
                 }
@@ -842,8 +852,12 @@ impl Sim {
                 let r = &mut self.rags[ri];
                 let k = (t_state / 1.5).min(1.0);
                 let crouch = 1.0 - smoothstep(0.55, 1.5, t_state);
-                set_arm(&mut target, 0, 1.0, 0.0, -0.3, 0.3);
-                set_arm(&mut target, 1, 1.0, 0.0, 0.3, 0.3);
+                let hand_brace = 1.0 - smoothstep(0.68, 1.45, t_state);
+                let side = (bs[TORSO].q * V3::X).y.signum();
+                set_arm(&mut target, 0, (0.78 + side * 0.12) * hand_brace, 0.0,
+                    -0.10 - 0.22 * hand_brace, 0.35 * hand_brace + 0.10);
+                set_arm(&mut target, 1, (0.78 - side * 0.12) * hand_brace, 0.0,
+                    0.10 + 0.22 * hand_brace, 0.45 * hand_brace + 0.10);
                 for i in 0..2 {
                     target[ULEG_L + i] = qx(1.5 * crouch);
                     target[LLEG_L + i] = qx(-2.1 * crouch);
@@ -854,10 +868,21 @@ impl Sim {
                 for b in 1..NB {
                     strength[b] = 0.75;
                 }
+                strength[UARM_L] = 0.75 + 0.2 * (1.0 - hand_brace);
+                strength[UARM_R] = strength[UARM_L];
                 support = smoothstep(0.1, 1.0, t_state);
                 support_h = gy + stand_y * (0.35 + 0.62 * k * k * (3.0 - 2.0 * k));
                 upright = smoothstep(0.2, 0.9, t_state);
                 brake = n_grounded > 0;
+                if let Some(clip) = self.clips.get(r.get_up_clip, self.people[pi].mocap.variant) {
+                    let frame = clip.sample(k, false);
+                    let weight = smoothstep(0.0, 0.3, t_state) * 0.85;
+                    for &bone in &JOINT_BONES {
+                        target[bone] = target[bone].slerp(frame.local(bone), weight);
+                    }
+                    let captured_height = stand_y + frame.offset.y * (self.people[pi].dims.h / 1.75);
+                    support_h = lerp(support_h, gy + captured_height.clamp(0.32 * stand_y, stand_y), weight);
+                }
                 r.fell = true;
                 if (t_state > 1.2 && tilt < 0.4 && pel_h > stand_y * 0.8) || t_state > 3.5 {
                     self.ragdoll_end(ri, true);
@@ -866,6 +891,11 @@ impl Sim {
             }
         }
         let _ = stand_top;
+        if let Some(injury) = self.people[pi].wound {
+            for &joint in &JOINT_BONES {
+                strength[joint] *= injury.strength(joint);
+            }
+        }
         let r = &mut self.rags[ri];
         r.strength = strength;
         r.target = target;
@@ -873,7 +903,15 @@ impl Sim {
         r.support_h = support_h;
         r.upright = upright;
         r.brake = brake;
+        r.assistance = assistance;
         if let Some(n) = next {
+            if n == RState::GetUp {
+                r.get_up_clip = if (bs[TORSO].q * -V3::Z).y < 0.0 {
+                    crate::contract::clip::GET_UP_FRONT
+                } else {
+                    crate::contract::clip::GET_UP_BACK
+                };
+            }
             r.state = n;
             r.t = 0.0;
             r.stable_t = 0.0;
@@ -903,7 +941,7 @@ impl Sim {
             let at = bs[PELVIS].p;
             self.emit(event::IMPACT as u32, at, (s / 8.0).min(1.5));
             if s > 3.0 {
-                self.alarm(at, 14.0, false);
+                self.street_signal(at, 14.0, (s / 8.0).clamp(0.4, 1.0), crate::street::SignalKind::Fall);
             }
         }
     }
@@ -936,6 +974,10 @@ impl Sim {
             let vh = flat(vcom);
             let a = (-vh * 9.0).clamp_length_max(A_BRAKE);
             acc += a * support;
+        }
+        if r.assistance.length_squared() > 1e-7 {
+            let requested = (r.assistance - flat(vcom)) * 3.0;
+            acc += requested.clamp_length_max(1.6);
         }
         if acc.length_squared() > 1e-8 && finite3(acc) {
             for &b in BODY_BONES.iter() {

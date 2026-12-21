@@ -15,10 +15,21 @@ function block(prefix: string, obj: Record<string, number>, skip: string[] = [])
 export const CLUSTER = { X: 16, Y: 9, Z: 24, MAX_LIGHTS_PER: 48, NEAR: 0.3, FAR: 260 } as const;
 export const STATIC_CAPACITY = 100_000;
 export const DYN_BASE = STATIC_CAPACITY;
-export const TOTAL_INSTANCES = STATIC_CAPACITY + C.MAX_DYNAMIC;
+// Look pieces are private renderer records. Snapshot capacity and bone order stay unchanged.
+export const RENDER_DYNAMIC = C.MAX_DYNAMIC + 3_000;
+export const TOTAL_INSTANCES = STATIC_CAPACITY + RENDER_DYNAMIC;
 export const MAX_LIGHTS = 1024;
 export const NUM_VIEWS = 4; // camera + 3 cascades
-export const MATERIAL_SLOTS = 32;
+export const MATERIAL_SLOTS = 256;
+export const DRAW_BUCKETS = C.MESH.COUNT + 384;
+export const ASSET_MESH_SLOTS = 8192;
+export const VIEW_VISIBLE = TOTAL_INSTANCES;
+export const GEOMETRY_STRIDE = 48;
+export const VERTEX_CAPACITY = 1_800_000;
+export const CLOTH_PEOPLE = 6;
+export const CLOTH_JOBS = CLOTH_PEOPLE*3;
+export const CLOTH_JOB_SIZE = 768;
+export const INDEX_CAPACITY = 5_200_000;
 export const LOOK_VECS = 8; // vec4f per era look
 
 export const FRAME = makeStruct("Frame", [
@@ -40,6 +51,7 @@ export const FRAME = makeStruct("Frame", [
   { name: "waveRadius", type: "f32" },
   { name: "renderSize", type: "vec2f" },
   { name: "outSize", type: "vec2f" },
+  { name: "effectStep", type: "f32" },
   { name: "halfSize", type: "vec2f" },
   { name: "jitter", type: "vec2f" },
   { name: "prevJitter", type: "vec2f" },
@@ -52,6 +64,8 @@ export const FRAME = makeStruct("Frame", [
   { name: "eraBlend", type: "f32" },
   { name: "transition", type: "f32" },
   { name: "historyValid", type: "f32" },
+  { name: "drawCount", type: "u32" },
+  { name: "firstPerson", type: "u32" },
   { name: "dynBase", type: "u32" },
   { name: "staticCount", type: "u32" },
   { name: "dynCount", type: "u32" },
@@ -67,7 +81,21 @@ export const FRAME = makeStruct("Frame", [
   { name: "splashCount", type: "u32" },
   { name: "rainCount", type: "u32" },
   { name: "aoSteps", type: "u32" },
-  { name: "pad0", type: "u32" },
+  { name: "voxelOrigin", type: "vec4f", count: 2 },
+  { name: "weather", type: "vec4f" }, // wetness, puddle fill, gutter flow, cloud cover
+  { name: "wind", type: "vec4f" }, // world XZ, temperature, lightning
+  { name: "splash", type: "vec4f", count: 4 }, // x, y, z, event time
+  { name: "daylight", type: "f32" },
+  { name: "hour", type: "f32" },
+  { name: "screenEnabled", type: "f32" },
+  { name: "bloomEnabled", type: "f32" },
+  { name: "postEffects", type: "f32" },
+  { name: "voxelReset", type: "f32" },
+  { name: "froxelFog", type: "f32" },
+  { name: "fogAmount", type: "f32" },
+  { name: "bounceAmount", type: "f32" },
+  { name: "exposureBias", type: "f32" },
+  { name: "debugView", type: "u32" },
 ]);
 
 export function wgslHeader(): string {
@@ -76,6 +104,12 @@ export function wgslHeader(): string {
   s += block("MATERIAL", C.MATERIAL);
   s += block("FLAG", C.FLAG);
   s += block("ERA", C.ERA);
+  s += block("BONE", C.BONE);
+  s += `const CLOTH_JOB_SIZE = ${CLOTH_JOB_SIZE}u;\n`;
+  s += `const DRAW_BUCKETS = ${DRAW_BUCKETS}u; const VIEW_VISIBLE = ${VIEW_VISIBLE}u;
+`;
+  s += `const MESH_ASSET_BASE = ${C.MESH_ASSET_BASE}u; const ASSET_MESH_SLOTS = ${ASSET_MESH_SLOTS}u;
+`;
   s += `const INSTANCE_WORDS = ${C.INSTANCE_WORDS}u;\nconst LIGHT_WORDS = ${C.LIGHT_WORDS}u;\n`;
   s += `const DYN_BASE = ${DYN_BASE}u;\nconst TOTAL_INSTANCES = ${TOTAL_INSTANCES}u;\nconst NUM_VIEWS = ${NUM_VIEWS}u;\n`;
   s += `const CL_X = ${CLUSTER.X}u; const CL_Y = ${CLUSTER.Y}u; const CL_Z = ${CLUSTER.Z}u;\n`;

@@ -35,19 +35,16 @@ export function computeSpawn(seed: number, chunkFor?: (cx: number, cz: number) =
   // The pavement ring of the block across the street is the walkable line facing the diner.
   const across = planBlock(seed, 0, -1).ring;
   const near = [get(0, -1), get(0, 0), get(-1, -1), get(-1, 0)].map((c) => c.colliders);
-  let best: [number, number, number, number] | null = null;
-  const lateral = [wd * 0.3, -wd * 0.3, 0, wd * 0.6, -wd * 0.6, wd, -wd, 1.5 * wd];
-  for (const lat of lateral) {
-    const px = f.x(lat, 0), pz = across.z1;
-    if (px < across.x0 || px > across.x1) continue;
-    if (near.some((c) => touchesCollider(c, px, pz, 0.8, 0.1, 1.9))) continue;
-    best = [px, 0.05, pz, Math.atan2(-(front[0] - px), -(front[1] - pz))];
-    break;
+  const lateral = [wd * 0.30, -wd * 0.30, wd * 0.15, -wd * 0.15, wd * 0.5, 0, wd, -wd];
+  // Prefer the far curb. Alternate the lateral and longitudinal offsets before using the diner's own pavement.
+  for (const pz of [across.z1 + 1.22, across.z1 + .85, across.z1, across.z1 - .35, plan.ring.z0]) {
+    const ring = pz < plan.ring.z0 ? across : plan.ring;
+    for (const lat of lateral) {
+      const px = f.x(lat, 0);
+      if (px < ring.x0 + 1 || px > ring.x1 - 1) continue;
+      if (near.some((c) => touchesCollider(c, px, pz, .8, .12, 1.9))) continue;
+      return [px, .05, pz, Math.atan2(px - front[0], pz - front[1])];
+    }
   }
-  if (!best) {
-    // Fallback: the middle of the diner's own pavement ring, looking at the diner.
-    const px = plan.ring.x0 + 2, pz = plan.ring.z0;
-    best = [px, 0.05, pz, 0];
-  }
-  return best;
+  throw new Error("The diner block has no clear pavement spawn.");
 }

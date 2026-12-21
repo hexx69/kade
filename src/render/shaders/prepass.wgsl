@@ -7,6 +7,7 @@ fn fs_prepass(in: VOut) -> PO {
   let dpx = dpdx(in.wpos);
   let dpy = dpdy(in.wpos);
   let fp = max(length(dpx), length(dpy));
+  let uvFootprint=max(length(dpdx(in.assetUV)),length(dpdy(in.assetUV)));
   let inst = instances[in.inst];
   let mat = min(inst.material, MATERIAL_COUNT - 1u);
   let em = eraMixAt(in.wpos);
@@ -23,6 +24,11 @@ fn fs_prepass(in: VOut) -> PO {
   let wf = wetness(mat, in.wpos, ns, fp, em);
   rough = mix(rough, rough * 0.42, wf.y);
   rough = mix(rough, 0.025, wf.x);
+  let id = select(inst.material,in.assetMaterial-1u,in.assetMaterial>0u);
+  if (textureReady(id)) {
+    if(cutout(id,in.assetUV,uvFootprint)<.5) { discard; }
+    rough=samplePackRoughness(id,in,makeSIn(in,fp,inst,em),uvFootprint,wf);
+  }
   var o: PO;
   o.nr = vec4f(n, rough);
   var v = vec2f(0.0);

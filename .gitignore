@@ -5,3 +5,6 @@ dist
 *.log
 target
 .DS_Store
+public/packs/*.kpk
+public/audio/
+.vite

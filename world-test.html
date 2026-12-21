@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>KADE world test</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0c0f; color: #cfd3da; font: 12px/1.45 ui-monospace, Menlo, monospace; overflow: hidden; }
@@ -30,6 +31,12 @@
   <div>drag = pan, wheel = zoom, E = switch era</div>
   <div id="info"></div>
 </div>
-<script type="module" src="/src/stream/debug/view.ts"></script>
+<script type="module">
+  if (new URLSearchParams(location.search).has("review")) {
+    import("/src/stream/debug/review.ts");
+  } else {
+    import("/src/stream/debug/view.ts");
+  }
+</script>
 </body>
 </html>

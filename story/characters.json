@@ -1,0 +1,148 @@
+[
+  {
+    "id": "kade-b",
+    "name": "Kade B",
+    "eras": [
+      2026,
+      2226
+    ],
+    "voice": "kade",
+    "fate": "ending"
+  },
+  {
+    "id": "kade-a",
+    "name": "Kade A",
+    "eras": [
+      2026,
+      2226
+    ],
+    "voice": "kade",
+    "fate": "ending"
+  },
+  {
+    "id": "kade-victim",
+    "name": "Kade A, before the murder",
+    "eras": [
+      2226
+    ],
+    "voice": "kade",
+    "fate": "deceased"
+  },
+  {
+    "id": "mara",
+    "name": "Mara Quill",
+    "eras": [
+      2026
+    ],
+    "voice": "mara",
+    "fate": "deceased-after-raid"
+  },
+  {
+    "id": "june",
+    "name": "June Silt",
+    "eras": [
+      2026
+    ],
+    "voice": "june",
+    "fate": "alive-through-raid"
+  },
+  {
+    "id": "iona",
+    "name": "Iona Vale",
+    "eras": [
+      2026
+    ],
+    "voice": null,
+    "fate": "deceased-after-garage"
+  },
+  {
+    "id": "iona-fork",
+    "name": "Iona’s fork",
+    "eras": [
+      2026
+    ],
+    "voice": "iona-fork",
+    "fate": "alive-after-raid"
+  },
+  {
+    "id": "voss",
+    "name": "Orrin Voss",
+    "eras": [
+      2026
+    ],
+    "voice": null,
+    "fate": "alive-through-raid"
+  },
+  {
+    "id": "sera",
+    "name": "Sera Venn",
+    "eras": [
+      2226
+    ],
+    "voice": "sera",
+    "fate": "alive"
+  },
+  {
+    "id": "edda",
+    "name": "Edda Rusk",
+    "eras": [
+      2226
+    ],
+    "voice": null,
+    "fate": "alive"
+  },
+  {
+    "id": "pell",
+    "name": "Mercy Pell",
+    "eras": [
+      2226
+    ],
+    "voice": "pell",
+    "fate": "alive"
+  },
+  {
+    "id": "brin",
+    "name": "Brin",
+    "eras": [
+      2026
+    ],
+    "voice": "brin",
+    "fate": "alive"
+  },
+  {
+    "id": "dove",
+    "name": "Dove",
+    "eras": [
+      2026
+    ],
+    "voice": "dove",
+    "fate": "alive"
+  },
+  {
+    "id": "ames",
+    "name": "Ames",
+    "eras": [
+      2226
+    ],
+    "voice": "ames",
+    "fate": "alive"
+  },
+  {
+    "id": "nomi",
+    "name": "Nomi",
+    "eras": [
+      2226
+    ],
+    "voice": null,
+    "fate": "alive"
+  },
+  {
+    "id": "gasket",
+    "name": "Gasket",
+    "eras": [
+      2026
+    ],
+    "voice": null,
+    "fate": "alive"
+  }
+]

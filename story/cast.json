@@ -1,0 +1,67 @@
+{
+  "voices": {
+    "kade": [
+      "am_onyx",
+      0.91,
+      "Low, tired, dry"
+    ],
+    "ames": [
+      "am_adam",
+      1.0,
+      "Polite, impersonal"
+    ],
+    "brin": [
+      "af_sarah",
+      0.97,
+      "Flat, impatient"
+    ],
+    "dove": [
+      "am_michael",
+      0.92,
+      "Tired, low"
+    ],
+    "june": [
+      "af_bella",
+      1.06,
+      "Quick turns, sparse"
+    ],
+    "mara": [
+      "af_kore",
+      0.99,
+      "Clipped, direct"
+    ],
+    "iona-fork": [
+      "af_nova",
+      0.92,
+      "Quiet and inquisitive"
+    ],
+    "sera": [
+      "af_heart",
+      1.03,
+      "Precise and cool"
+    ],
+    "pell": [
+      "am_fenrir",
+      1.0,
+      "Dry, warm"
+    ]
+  },
+  "street": {
+    "weary": [
+      "dove",
+      "brin"
+    ],
+    "wary": [
+      "ames",
+      "iona-fork"
+    ],
+    "hothead": [
+      "mara",
+      "june"
+    ],
+    "wisecrack": [
+      "sera",
+      "pell"
+    ]
+  }
+}

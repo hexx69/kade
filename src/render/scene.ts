@@ -1,9 +1,9 @@
 // CPU-side content stores: static instances (free-list over one big storage buffer), lights, and the dynamic
 // instances interpolated between the last two snapshots by ENTITY id.
 import {
-  FLAG, H, I, INSTANCE_WORDS, L, LIGHT_WORDS, MAX_DYNAMIC, SNAP_CONTROL, SNAP_CONTROL_WORDS, SNAP_SLOTS, SNAP_WORDS, TICK_HZ,
+  ERA, EVENT, EVENT_WORDS, FLAG, H, I, MAX_EVENTS, INSTANCE_WORDS, L, LIGHT_WORDS, MAX_DYNAMIC, SNAP_CONTROL, SNAP_CONTROL_WORDS, SNAP_SLOTS, SNAP_HEADER_WORDS, SNAP_WORDS, TICK_HZ,
 } from "../shared/contract.ts";
-import { MAX_LIGHTS, STATIC_CAPACITY } from "./consts.ts";
+import { MAX_LIGHTS, STATIC_CAPACITY, RENDER_DYNAMIC } from "./consts.ts";
 import { lerpAngle } from "./math.ts";
 
 const INSTANCE_BYTES = INSTANCE_WORDS * 4;
@@ -18,7 +18,10 @@ export class StaticStore {
   total = 0;
   private zero = new Uint8Array(1 << 20);
 
-  constructor(private device: GPUDevice, private buffer: GPUBuffer, private report: (m: string) => void) {}
+  private device: GPUDevice;
+  private buffer: GPUBuffer;
+  private report: (m: string) => void;
+  constructor(device: GPUDevice, buffer: GPUBuffer, report: (m: string) => void) { this.device = device; this.buffer = buffer; this.report = report;}
 
   static key(cx: number, cz: number): number { return ((cx & 0xffff) << 16) | (cz & 0xffff); }
 
@@ -98,7 +101,9 @@ export class LightStore {
   private lastFocusX = 1e9;
   private lastFocusZ = 1e9;
 
-  constructor(private device: GPUDevice, private buffer: GPUBuffer) {}
+  private device: GPUDevice;
+  private buffer: GPUBuffer;
+  constructor(device: GPUDevice, buffer: GPUBuffer) { this.device = device; this.buffer = buffer;}
 
   add(cx: number, cz: number, data: ArrayBuffer): void {
     this.chunks.set(StaticStore.key(cx, cz), new Float32Array(data.slice(0)));
@@ -154,45 +159,47 @@ export interface CamState {
 
 export class Snapshots {
   private ctrl: Int32Array;
-  private f32: Float32Array;
   private u32: Uint32Array;
   // two private copies (header + instance records), swapped when a new snapshot arrives
-  private bufA = new ArrayBuffer((64 + MAX_DYNAMIC * INSTANCE_WORDS) * 4);
-  private bufB = new ArrayBuffer((64 + MAX_DYNAMIC * INSTANCE_WORDS) * 4);
+  private bufA = new ArrayBuffer((SNAP_HEADER_WORDS + MAX_DYNAMIC * INSTANCE_WORDS) * 4);
+  private bufB = new ArrayBuffer((SNAP_HEADER_WORDS + MAX_DYNAMIC * INSTANCE_WORDS) * 4);
   private curF = new Float32Array(this.bufA);
   private curU = new Uint32Array(this.bufA);
   private prevF = new Float32Array(this.bufB);
   private prevU = new Uint32Array(this.bufB);
+  private scratchU = new Uint32Array(this.bufA.byteLength / 4);
+  private scratchF = new Float32Array(this.scratchU.buffer);
   private prevIndex = new Int32Array(MAX_DYNAMIC);
   private tabKey = new Uint32Array(TABLE);
   private tabVal = new Int32Array(TABLE);
   private lastSeq = -1;
-  private arrival = 0;
   private clockOffset = 0;
   private haveTwo = false;
   /** Interpolated dynamic instances for this frame and the same instances at the previous frame's time. */
-  readonly out: ArrayBuffer = new ArrayBuffer(MAX_DYNAMIC * INSTANCE_WORDS * 4);
+  readonly out: ArrayBuffer = new ArrayBuffer(RENDER_DYNAMIC * INSTANCE_WORDS * 4);
   readonly outF = new Float32Array(this.out);
   readonly outU = new Uint32Array(this.out);
-  readonly prevOut: ArrayBuffer = new ArrayBuffer(MAX_DYNAMIC * INSTANCE_WORDS * 4);
+  readonly prevOut: ArrayBuffer = new ArrayBuffer(RENDER_DYNAMIC * INSTANCE_WORDS * 4);
   readonly prevOutF = new Float32Array(this.prevOut);
   readonly prevOutU = new Uint32Array(this.prevOut);
   count = 0;
   readonly cam: CamState = { x: 0, y: 3, z: 0, yaw: 0, pitch: 0, fov: 1, px: 0, py: 3, pz: 0 };
   readonly prevCam: CamState = { x: 0, y: 3, z: 0, yaw: 0, pitch: 0, fov: 1, px: 0, py: 3, pz: 0 };
-  era = 1;
+  era: number = ERA.PRESENT;
   eraBlend = 0;
   player = new Float32Array(3);
   simTime = 0;
   stepMs = 0;
   people = 0;
   private lastDisplay = 0;
+  private lastCutSeq = -1;
+  private lastSplashSeq = -1;
+  private splashAt = 0;
   /** True for one frame after a camera cut or a big jump, so temporal passes can reset. */
   cut = false;
 
   constructor(sab: SharedArrayBuffer) {
     this.ctrl = new Int32Array(sab, 0, SNAP_CONTROL_WORDS);
-    this.f32 = new Float32Array(sab);
     this.u32 = new Uint32Array(sab);
   }
 
@@ -202,16 +209,16 @@ export class Snapshots {
     if (slot < 0 || slot >= SNAP_SLOTS) return false;
     const base = SNAP_CONTROL_WORDS + slot * SNAP_WORDS;
     const count = Math.min(this.u32[base + H.COUNT], MAX_DYNAMIC);
-    // swap
+    const words = SNAP_HEADER_WORDS + count * INSTANCE_WORDS;
+    const src = this.u32, dst = this.scratchU;
+    for (let i = 0; i < words; i++) dst[i] = src[base + i];
+    if (Atomics.load(this.ctrl, SNAP_CONTROL.SEQ) - seq0 >= SNAP_SLOTS - 2) return false;
     const tf = this.prevF, tu = this.prevU;
     this.prevF = this.curF; this.prevU = this.curU;
-    this.curF = tf; this.curU = tu;
-    const words = 64 + count * INSTANCE_WORDS;
-    const src = this.f32, dst = this.curF;
-    for (let i = 0; i < words; i++) dst[i] = src[base + i];
-    const seq1 = Atomics.load(this.ctrl, SNAP_CONTROL.SEQ);
+    this.curF = this.scratchF; this.curU = this.scratchU;
+    this.scratchF = tf; this.scratchU = tu;
     this.lastSeq = seq0;
-    return seq1 - seq0 < SNAP_SLOTS - 1;
+    return true;
   }
 
   /** Call once per frame with performance.now() in seconds. Returns false until the sim has published anything. */
@@ -220,9 +227,8 @@ export class Snapshots {
     if (seq === 0 && this.lastSeq < 0) return false;
     if (seq !== this.lastSeq) {
       const skipped = this.lastSeq >= 0 ? seq - this.lastSeq : 0;
-      this.copyLatest();
+      if (!this.copyLatest()) return false;
       this.indexEntities();
-      this.arrival = now;
       const simT = this.curF[H.TIME];
       const target = simT - now;
       if (!this.haveTwo || Math.abs(target - this.clockOffset) > 0.1 || skipped > 4) this.clockOffset = target;
@@ -244,11 +250,26 @@ export class Snapshots {
     return true;
   }
 
+  copySplashes(frame: Float32Array, offset: number, now: number): void {
+    if(this.lastSeq===this.lastSplashSeq) return;
+    this.lastSplashSeq=this.lastSeq;
+    const count=Math.min(this.curU[H.EVENT_COUNT],MAX_EVENTS);
+    for(let i=0;i<count;i++) {
+      const event=H.EVENTS+i*EVENT_WORDS;
+      const kind=this.curU[event];
+      if(kind!==EVENT.FOOTSTEP && kind!==EVENT.IMPACT) continue;
+      const o=offset+this.splashAt*4;
+      frame[o]=this.curF[event+1]; frame[o+1]=this.curF[event+2];
+      frame[o+2]=this.curF[event+3]; frame[o+3]=now;
+      this.splashAt=(this.splashAt+1)%4;
+    }
+  }
+
   private indexEntities(): void {
     this.tabKey.fill(0);
     const pc = Math.min(this.prevU[H.COUNT], MAX_DYNAMIC);
     for (let i = 0; i < pc; i++) {
-      const e = this.prevU[64 + i * INSTANCE_WORDS + I.ENTITY];
+      const e = this.prevU[SNAP_HEADER_WORDS + i * INSTANCE_WORDS + I.ENTITY];
       if (e === 0) continue;
       let h = Math.imul(e, 0x9e3779b1) >>> 18; // 14 bits
       while (this.tabKey[h] !== 0) h = (h + 1) & (TABLE - 1);
@@ -256,7 +277,7 @@ export class Snapshots {
     }
     const cc = Math.min(this.curU[H.COUNT], MAX_DYNAMIC);
     for (let i = 0; i < cc; i++) {
-      const e = this.curU[64 + i * INSTANCE_WORDS + I.ENTITY];
+      const e = this.curU[SNAP_HEADER_WORDS + i * INSTANCE_WORDS + I.ENTITY];
       let found = -1;
       if (e !== 0) {
         let h = Math.imul(e, 0x9e3779b1) >>> 18;
@@ -275,21 +296,24 @@ export class Snapshots {
     this.count = n;
     const o = this.outF, ou = this.outU, po = this.prevOutF, pou = this.prevOutU;
     for (let i = 0; i < n; i++) {
-      const c = 64 + i * INSTANCE_WORDS;
+      const c = SNAP_HEADER_WORDS + i * INSTANCE_WORDS;
       const j = this.prevIndex[i];
       const w = i * INSTANCE_WORDS;
       // copy everything, then overwrite the transform
       for (let k = 0; k < INSTANCE_WORDS; k++) { ou[w + k] = cU[c + k]; pou[w + k] = cU[c + k]; }
       if (j < 0 || (cU[c + I.FLAGS] & FLAG.NO_INTERPOLATE) !== 0) continue;
-      const p = 64 + j * INSTANCE_WORDS;
+      const p = SNAP_HEADER_WORDS + j * INSTANCE_WORDS;
       this.lerpTransform(pF, p, cF, c, alpha, o, w);
       this.lerpTransform(pF, p, cF, c, alphaPrev, po, w);
     }
     // camera
     const h0 = this.prevF, h1 = this.curF;
-    const jump = Math.hypot(h1[H.CAM_POS] - h0[H.CAM_POS], h1[H.CAM_POS + 1] - h0[H.CAM_POS + 1], h1[H.CAM_POS + 2] - h0[H.CAM_POS + 2]) > 40;
+    const jump = Math.hypot(h1[H.CAM_POS] - h0[H.CAM_POS], h1[H.CAM_POS + 1] - h0[H.CAM_POS + 1], h1[H.CAM_POS + 2] - h0[H.CAM_POS + 2]) > 3.5 ||
+      Math.abs(lerpAngle(h0[H.CAM_YAW], h1[H.CAM_YAW], 1) - h0[H.CAM_YAW]) > .65 ||
+      Math.abs(h1[H.CAM_PITCH] - h0[H.CAM_PITCH]) > .65 || Math.abs(h1[H.CAM_FOV] - h0[H.CAM_FOV]) > .12;
     const a = jump ? 1 : alpha, ap = jump ? 1 : alphaPrev;
-    this.cut = jump;
+    this.cut = jump && this.lastCutSeq !== this.lastSeq;
+    if (this.cut) this.lastCutSeq = this.lastSeq;
     this.camAt(this.cam, a);
     this.camAt(this.prevCam, ap);
     this.era = this.curU[H.ERA];

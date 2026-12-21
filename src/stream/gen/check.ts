@@ -58,6 +58,7 @@ function checkChunk(g: GeneratedChunk, tag: string): void {
 }
 
 let totalMs = 0, totalChunks = 0, maxMs = 0;
+const generationTimes: number[] = [];
 const agg = { pMin: 1e9, pMax: 0, pSum: 0, fMin: 1e9, fMax: 0, fSum: 0, instMax: 0, lpMin: 99, lpMax: 0, lfMin: 99, lfMax: 0, colMax: 0, nodesMax: 0, bytesMax: 0 };
 
 for (const seed of SEEDS) {
@@ -66,6 +67,7 @@ for (const seed of SEEDS) {
     const t0 = performance.now();
     const g = generateChunk(seed, cx, cz);
     const dt = performance.now() - t0;
+    generationTimes.push(dt);
     totalMs += dt; totalChunks++; maxMs = Math.max(maxMs, dt);
     chunks.set(cx + "," + cz, g);
     const tag = `seed ${seed} chunk ${cx},${cz}`;
@@ -79,10 +81,11 @@ for (const seed of SEEDS) {
     agg.colMax = Math.max(agg.colMax, k.colliders); agg.nodesMax = Math.max(agg.nodesMax, k.nodes);
     const c = g.chunk;
     agg.bytesMax = Math.max(agg.bytesMax, c.instances.byteLength + c.lights.byteLength + c.colliders.byteLength + c.nodes.byteLength + c.edges.byteLength);
-    if (k.present < 450 || k.present > 1600) fail(`${tag}: ${k.present} instances visible in 2026`);
-    if (k.future < 450 || k.future > 1600) fail(`${tag}: ${k.future} instances visible in 2226`);
-    if (k.lightsP < 8 || k.lightsP > 25) fail(`${tag}: ${k.lightsP} lights in 2026`);
-    if (k.lightsF < 8 || k.lightsF > 25) fail(`${tag}: ${k.lightsF} lights in 2226`);
+    if (k.instances < 600 || k.instances > 2000) fail(`${tag}: ${k.instances} stored instances`);
+    if (k.present < 600 || k.present > 2000) fail(`${tag}: ${k.present} instances visible in 2026`);
+    if (k.future < 600 || k.future > 2000) fail(`${tag}: ${k.future} instances visible in 2226`);
+    if (k.lightsP < 10 || k.lightsP > 25) fail(`${tag}: ${k.lightsP} lights in 2026`);
+    if (k.lightsF < 10 || k.lightsF > 25) fail(`${tag}: ${k.lightsF} lights in 2226`);
   }
 
   // Determinism: regenerate some chunks with a cold plan cache and in a different order.
@@ -165,7 +168,8 @@ for (const seed of SEEDS) {
 
 const n = totalChunks;
 console.log(`chunks: ${n} (${SEEDS.length} seeds x 81)`);
-console.log(`time per chunk: mean ${(totalMs / n).toFixed(2)} ms, max ${maxMs.toFixed(2)} ms`);
+generationTimes.sort((a, b) => a - b);
+console.log(`time per chunk: p95 ${generationTimes[Math.ceil(n * .95) - 1].toFixed(2)} ms, mean ${(totalMs / n).toFixed(2)} ms, max ${maxMs.toFixed(2)} ms`);
 console.log(`instances visible 2026: min ${agg.pMin}, mean ${(agg.pSum / n).toFixed(0)}, max ${agg.pMax}`);
 console.log(`instances visible 2226: min ${agg.fMin}, mean ${(agg.fSum / n).toFixed(0)}, max ${agg.fMax}; stored per chunk max ${agg.instMax}`);
 console.log(`lights 2026: ${agg.lpMin}..${agg.lpMax}; 2226: ${agg.lfMin}..${agg.lfMax}; colliders max ${agg.colMax}; nodes max ${agg.nodesMax}; bytes max ${(agg.bytesMax / 1024).toFixed(0)} KiB`);

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "diner",
+    "name": "Half Hour",
+    "eras": [
+      2026,
+      2226
+    ],
+    "tags": [
+      "booth",
+      "counter",
+      "shrine",
+      "kitchen"
+    ]
+  },
+  {
+    "id": "curb",
+    "name": "Half Hour curb",
+    "eras": [
+      2026,
+      2226
+    ],
+    "tags": [
+      "street",
+      "car",
+      "stoop"
+    ]
+  },
+  {
+    "id": "yard",
+    "name": "Back yard",
+    "eras": [
+      2026,
+      2226
+    ],
+    "tags": [
+      "seating",
+      "tree",
+      "garage-entry"
+    ]
+  },
+  {
+    "id": "alley",
+    "name": "Service alley",
+    "eras": [
+      2026,
+      2226
+    ],
+    "tags": [
+      "door",
+      "shutter",
+      "red-lamp"
+    ]
+  },
+  {
+    "id": "clinic",
+    "name": "Clinic chair room",
+    "eras": [
+      2226
+    ],
+    "tags": [
+      "chair",
+      "clerk",
+      "licensing"
+    ]
+  },
+  {
+    "id": "garage",
+    "name": "June’s garage",
+    "eras": [
+      2026
+    ],
+    "tags": [
+      "chair",
+      "intercom",
+      "roller-door"
+    ]
+  }
+]

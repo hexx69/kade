@@ -1,5 +1,5 @@
-//! Procedural locomotion. Feet follow a planted-foot trajectory (stance foot moves backwards at exactly the body speed, so
-//! it does not slide), the legs are solved with two-bone IK, and the pelvis height falls out of the stance leg reach.
+//! Procedural locomotion. World-space contacts hold stance feet against acceleration and turns.
+//! Two-bone IK solves the legs while the pelvis follows the reach of the supporting leg.
 use crate::rig::*;
 use crate::util::*;
 
@@ -17,6 +17,15 @@ pub struct AnimState {
     /// Stance entered this tick for foot 0 (left) / 1 (right).
     pub planted: [bool; 2],
     prev_u: [f32; 2],
+    contact: [V3; 2],
+    last_target: [V3; 2],
+    contact_yaw: [f32; 2],
+    was_stance: [bool; 2],
+    last_pos: V3,
+    initialized: bool,
+    cadence: f32,
+    was_moving: bool,
+    was_turning: bool,
     pub arm_wave: f32,
 }
 
@@ -34,6 +43,15 @@ impl AnimState {
             idle_t: phase * 10.0,
             planted: [false; 2],
             prev_u: [0.0; 2],
+            contact: [V3::ZERO; 2],
+            last_target: [V3::ZERO; 2],
+            contact_yaw: [0.0; 2],
+            was_stance: [false; 2],
+            last_pos: V3::ZERO,
+            initialized: false,
+            cadence: 0.94 + phase * 0.12,
+            was_moving: false,
+            was_turning: false,
             arm_wave: 0.0,
         }
     }
@@ -143,19 +161,51 @@ pub fn animate(d: &Dims, st: &mut AnimState, inp: &AnimIn, dt: f32, out: &mut Po
     let moving = smoothstep(0.08, 0.55, sp);
     let run_t = smoothstep(2.5, 4.8, sp);
     let ds = d.leg_len / 0.89;
-    let duty = lerp(0.62, 0.42, run_t);
-    let l = ((0.40 + 0.36 * sp).min(1.2)) * ds;
-    if sp > 0.05 {
-        st.phase = (st.phase + sp * duty / l * dt).fract();
-    }
-
+    let duty = lerp(0.54, 0.28, run_t);
+    let cadence = lerp(0.90, 1.40, run_t) / st.cadence;
+    let walk_rate = cadence * smoothstep(0.03, 1.3, sp);
+    let l = (sp * duty / cadence).clamp(0.12, 1.15);
     let yaw = inp.yaw;
     let fwd = fwd_of_yaw(yaw);
     let right = right_of_yaw(yaw);
     let ry = qy(yaw);
     let ground = inp.pos.y;
     let lat = d.hip_x * 1.05;
-    let lift = (0.05 + 0.08 * run_t) * ds;
+    let delta = inp.pos - st.last_pos;
+    let reset = !st.initialized || delta.length_squared() > 0.8 * 0.8;
+    let travel = if !reset && flat(delta).length_squared() > 0.000_001 {
+        flat(delta).normalize_or_zero()
+    } else {
+        fwd
+    };
+    let wants_move = inp.speed > 0.08;
+    let turning = inp.yaw_rate.abs() > 0.7 || (!reset && (0..2).any(|i| {
+        let sgn = 2.0 * i as f32 - 1.0;
+        let neutral = inp.pos + right * (sgn * lat);
+        wrap_pi(yaw - st.contact_yaw[i]).abs() > 0.25 ||
+            flat(neutral - st.contact[i]).length_squared() > 0.23 * 0.23
+    }));
+    let reset_step = wants_move && !st.was_moving && st.speed < 0.45;
+    let pivot_step = turning && !wants_move;
+    if reset_step {
+        // Both feet began under the hips. Give the first supporting foot
+        // a partial stance before its next swing.
+        st.phase = duty + 0.20;
+    } else if pivot_step && !st.was_turning {
+        let left = flat(st.contact[0] - (inp.pos - right * lat)).length_squared();
+        let right = flat(st.contact[1] - (inp.pos + right * lat)).length_squared();
+        let lead = if left >= right { 0.0 } else { 0.5 };
+        st.phase = (duty + 0.10 + lead).fract();
+    }
+    st.was_moving = wants_move;
+    st.was_turning = pivot_step;
+    let turn = if pivot_step { 1.12 } else { 0.0 };
+    let rate = walk_rate.max(turn);
+    st.phase = (st.phase + rate * dt).fract();
+    st.last_pos = inp.pos;
+    st.initialized = true;
+    let lift = (0.070 + 0.08 * run_t) * ds;
+    let stepping = moving.max(turn.min(1.0));
     let air = st.air;
 
     // feet
@@ -167,42 +217,26 @@ pub fn animate(d: &Dims, st: &mut AnimState, inp: &AnimIn, dt: f32, out: &mut Po
         let u = (st.phase + 0.5 * i as f32).fract();
         let (fx, fy, c) = foot_curve(u, duty, l, lift);
         f[i] = fx * moving;
-        ly[i] = fy * moving;
+        ly[i] = fy * stepping;
         code[i] = c;
         w[i] = if u < duty { (PI * u / duty).sin() } else { 0.0 };
-        st.planted[i] = st.prev_u[i] > u + 0.5 || (st.prev_u[i] < duty && u >= duty && false);
+        st.planted[i] = st.prev_u[i] > u + 0.5;
         st.prev_u[i] = u;
-        if moving < 0.3 {
+        if stepping < 0.3 {
             st.planted[i] = false;
         }
     }
 
-    // pelvis height: the most extended stance leg limits it; only 45% of the pendulum motion is kept (the knees give).
-    let r_full = d.leg_len * 0.985;
+    // Start a walk with bent knees so maximum reach can follow the stance
+    // foot without a large drop in the silhouette at every toe-off.
+    let r_full = d.leg_len * 0.997;
     let crouch_drop = st.crouch * 0.34 * d.leg_len;
-    let e = 0.5 * l * moving;
-    let y_end = (r_full * r_full - e * e - lat * lat).max(0.04).sqrt();
-    let mut y_hip = r_full;
-    let mut any_stance = false;
-    for i in 0..2 {
-        if code[i] < 1.0 {
-            let fx = f[i];
-            let y_inv = (r_full * r_full - fx * fx - lat * lat).max(0.04).sqrt();
-            let y = lerp(y_end, y_inv, 0.45);
-            if !any_stance || y < y_hip {
-                y_hip = y;
-            }
-            any_stance = true;
-        }
-    }
-    if !any_stance {
-        y_hip = lerp(r_full, y_end, 0.7) + 0.02;
-    }
-    y_hip = lerp(r_full, y_hip, moving) - crouch_drop - air * 0.0;
+    let y_hip = lerp(d.leg_len * 0.98, d.leg_len * 0.846, moving)
+        - crouch_drop - 0.016 * moving * (PI * 4.0 * st.phase).cos();
     if st.hip_y < 0.0 {
         st.hip_y = y_hip;
     }
-    st.hip_y = damp(st.hip_y, y_hip, 28.0, dt);
+    st.hip_y = damp(st.hip_y, y_hip, 35.0, dt);
     let hip_h = st.hip_y;
 
     // pelvis orientation and sway
@@ -215,13 +249,11 @@ pub fn animate(d: &Dims, st: &mut AnimState, inp: &AnimIn, dt: f32, out: &mut Po
     let lean_t = (0.015 + 0.03 * (sp / 1.8).min(1.0) + 0.20 * run_t) * moving + accel * 0.03 + st.crouch * 0.28;
     st.lean = damp(st.lean, lean_t, 9.0, dt);
     let pelvis_rot = (ry * qx(-0.02 * run_t) * qy(yaw_swing) * qz(roll)).normalize();
-    let pelvis_pos = V3::new(
+    let mut pelvis_pos = V3::new(
         inp.pos.x + right.x * (sway + idle_sway),
         ground + d.foot_h + hip_h + d.pelvis_h * 0.3,
         inp.pos.z + right.z * (sway + idle_sway),
     );
-    out.root_pos = pelvis_pos;
-    out.root_rot = pelvis_rot;
 
     // head look-at
     let (mut ty, mut tp) = (0.0, 0.0);
@@ -235,7 +267,7 @@ pub fn animate(d: &Dims, st: &mut AnimState, inp: &AnimIn, dt: f32, out: &mut Po
     st.look_pitch = damp(st.look_pitch, tp, 7.0, dt);
 
     // spine, head
-    let twist = -yaw_swing * 1.6 + 0.3 * st.look_yaw;
+    let twist = -yaw_swing * 1.6 + 0.3 * st.look_yaw - (inp.yaw_rate * 0.025).clamp(-0.18, 0.18);
     let torso_l = (qx(-st.lean) * qy(twist) * qz(turn_roll - roll * 0.6)).normalize();
     out.local[bone::PELVIS] = Q::IDENTITY;
     out.local[bone::TORSO] = torso_l;
@@ -258,29 +290,59 @@ pub fn animate(d: &Dims, st: &mut AnimState, inp: &AnimIn, dt: f32, out: &mut Po
         out.local[bone::HAND_L + side] = qx(0.05 + 0.1 * moving);
     }
 
-    // legs
-    let hip_pos_l = pelvis_pos + pelvis_rot * d.off[bone::ULEG_L];
-    let hip_pos_r = pelvis_pos + pelvis_rot * d.off[bone::ULEG_R];
-    let hips = [hip_pos_l, hip_pos_r];
-    let mut w_thigh = [Q::IDENTITY; 2];
+    let mut ankles = [V3::ZERO; 2];
+    let mut feet = [Q::IDENTITY; 2];
     for i in 0..2 {
         let sgn = if i == 0 { -1.0 } else { 1.0 };
-        let tuck = air * 0.12;
-        let target = V3::new(inp.pos.x, ground, inp.pos.z)
-            + right * (sgn * lat)
-            + fwd * (f[i] + tuck * (1.0 - 2.0 * i as f32) * 0.0)
-            + V3::Y * (d.foot_h + ly[i] + air * (0.16 + 0.1 * i as f32));
-        let target = target + fwd * (air * 0.1 * (if i == 0 { 1.0 } else { -1.0 }));
-        out.ankle[i] = target;
-        let (td, sd) = two_bone(hips[i], target, d.ul, d.ll, fwd);
+        let neutral = inp.pos + right * (sgn * lat) + travel * f[i];
+        let stance = (code[i] < 1.0 || stepping < 0.01) && inp.air == 0.0;
+        if reset || (stance && !st.was_stance[i]) {
+            // Swing ends at the new contact and the following stance holds this world point.
+            st.contact[i] = if reset { neutral } else { V3::new(st.last_target[i].x, ground, st.last_target[i].z) };
+            st.contact_yaw[i] = yaw;
+        }
+        let mut target = neutral + V3::Y * ly[i];
+        let mut foot_yaw = yaw;
+        if stance {
+            target = st.contact[i];
+            foot_yaw = st.contact_yaw[i];
+        } else if inp.air == 0.0 && !reset {
+            let u = (code[i] - 1.0).clamp(0.0, 1.0);
+            let swing = smoothstep(0.0, 1.0, u);
+            let flight_left = (1.0 - duty) * (1.0 - u) / cadence;
+            let step_ahead = (0.5 * l + sp * flight_left) * moving;
+            let landing = inp.pos + right * (sgn * lat) + travel * step_ahead;
+            target = st.contact[i].lerp(landing, swing) + V3::Y * ly[i];
+            foot_yaw = st.contact_yaw[i] + wrap_pi(yaw - st.contact_yaw[i]) * swing;
+        }
+        st.was_stance[i] = stance;
+        st.last_target[i] = target;
+        let pitch = foot_pitch(code[i]) * moving - air * 0.5;
+        feet[i] = qy(foot_yaw) * qx(pitch);
+        // Roll around the edge of the sole that touches the ground.
+        let edge = if pitch >= 0.0 { d.foot_len * 0.25 } else { -d.foot_len * 0.75 };
+        let sole = V3::new(0.0, -d.foot_h, edge);
+        let roll_offset = qy(foot_yaw) * sole - feet[i] * sole;
+        ankles[i] = target + V3::Y * (d.foot_h + air * (0.16 + 0.10 * i as f32))
+            + fwd * (air * 0.10 * -sgn) + roll_offset;
+        if stance {
+            let hip = pelvis_pos + pelvis_rot * d.off[bone::ULEG_L + i];
+            let horizontal = flat(hip - ankles[i]).length_squared();
+            let vertical = (r_full * r_full - horizontal).max(0.04).sqrt();
+            pelvis_pos.y -= (hip.y - ankles[i].y - vertical).max(0.0);
+        }
+    }
+
+    out.root_pos = pelvis_pos;
+    out.root_rot = pelvis_rot;
+    for i in 0..2 {
+        let hip = pelvis_pos + pelvis_rot * d.off[bone::ULEG_L + i];
+        let (td, sd) = two_bone(hip, ankles[i], d.ul, d.ll, fwd);
         let qt = bone_rot(td, fwd);
         let qs = bone_rot(sd, fwd);
-        let pitch = if moving > 0.05 { foot_pitch(code[i]) * moving } else { 0.0 } - air * 0.5;
-        let qf = (ry * qx(pitch)).normalize();
-        w_thigh[i] = qt;
+        out.ankle[i] = hip + td * d.ul + sd * d.ll;
         out.local[bone::ULEG_L + i] = (pelvis_rot.conjugate() * qt).normalize();
         out.local[bone::LLEG_L + i] = (qt.conjugate() * qs).normalize();
-        out.local[bone::FOOT_L + i] = (qs.conjugate() * qf).normalize();
+        out.local[bone::FOOT_L + i] = (qs.conjugate() * feet[i]).normalize();
     }
-    let _ = w_thigh;
 }

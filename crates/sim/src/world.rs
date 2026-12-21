@@ -51,6 +51,8 @@ struct Chunk {
 
 pub struct World {
     pub nodes: Vec<Node>,
+    pub live_ids: Vec<u32>,
+    live_index: Vec<usize>,
     free: Vec<u32>,
     heads: Vec<u32>,
     chunks: Vec<Chunk>,
@@ -79,6 +81,8 @@ impl World {
         }
         World {
             nodes: vec![Node::EMPTY; MAX_NODES],
+            live_ids: Vec::with_capacity(MAX_NODES),
+            live_index: vec![0; MAX_NODES],
             free: (0..MAX_NODES as u32).rev().collect(),
             heads: vec![NONE; HASH_SIZE],
             chunks,
@@ -87,6 +91,10 @@ impl World {
             rejected_records: 0,
             ground: None,
         }
+    }
+
+    pub(crate) fn has_chunk(&self, cx: i32, cz: i32) -> bool {
+        self.find_chunk(cx, cz).is_some()
     }
 
     pub fn chunk_count(&self) -> usize {
@@ -98,8 +106,7 @@ impl World {
         if self.ground.is_some() {
             return;
         }
-        let c = ColliderBuilder::cuboid(4000.0, 2.0, 4000.0)
-            .translation(V3::new(0.0, -2.0, 0.0))
+        let c = ColliderBuilder::new(SharedShape::halfspace(V3::Y))
             .friction(0.9)
             .collision_groups(static_groups(3))
             .build();
@@ -122,7 +129,7 @@ impl World {
         edges: &[u32],
     ) -> Result<(), ChunkError> {
         use crate::contract::*;
-        if cx.abs() > COORD_LIMIT || cz.abs() > COORD_LIMIT {
+        if cx.unsigned_abs() > COORD_LIMIT as u32 || cz.unsigned_abs() > COORD_LIMIT as u32 {
             return Err(ChunkError::BadCoord);
         }
         let ncol = colliders.len() / COLLIDER_WORDS;
@@ -131,16 +138,20 @@ impl World {
         if ncol > MAX_CHUNK_COLLIDERS || nnode > MAX_CHUNK_NODES || nedge > MAX_CHUNK_EDGES {
             return Err(ChunkError::TooMany);
         }
-        if let Some(i) = self.find_chunk(cx, cz) {
-            self.remove_slot(phys, i);
+        if colliders.len() % COLLIDER_WORDS != 0 || nodes.len() % NODE_WORDS != 0 || edges.len() % 2 != 0 {
+            return Err(ChunkError::Null);
         }
-        let slot = match self.chunks.iter().position(|c| !c.used) {
-            Some(s) => s,
-            None => return Err(ChunkError::NoSpace),
-        };
-        if nnode > self.free.len() {
+        let old_slot = self.find_chunk(cx, cz);
+        let replaced_nodes = old_slot.map_or(0, |i| self.chunks[i].nodes.iter().filter(|&&id| id != NONE).count());
+        if nnode > self.free.len() + replaced_nodes {
             return Err(ChunkError::NoSpace);
         }
+        let slot = if let Some(slot) = old_slot {
+            self.remove_slot(phys, slot);
+            slot
+        } else {
+            self.chunks.iter().position(|c| !c.used).ok_or(ChunkError::NoSpace)?
+        };
         {
             let ch = &mut self.chunks[slot];
             ch.used = true;
@@ -213,6 +224,8 @@ impl World {
             let n = &mut self.nodes[id as usize];
             let gen = n.gen;
             *n = Node { pos, era, live: true, gen, chunk: slot as u16, adj: [NONE; MAX_ADJ], adj_n: 0, hash_next: NONE };
+            self.live_index[id as usize] = self.live_ids.len();
+            self.live_ids.push(id);
             self.live_nodes += 1;
             self.chunks[slot].nodes.push(id);
         }
@@ -343,6 +356,11 @@ impl World {
             n.adj = [NONE; MAX_ADJ];
             n.hash_next = NONE;
             self.free.push(id);
+            let dense = self.live_index[id as usize];
+            self.live_ids.swap_remove(dense);
+            if let Some(&moved) = self.live_ids.get(dense) {
+                self.live_index[moved as usize] = dense;
+            }
             self.live_nodes -= 1;
         }
         let cols = std::mem::take(&mut self.chunks[slot].colliders);

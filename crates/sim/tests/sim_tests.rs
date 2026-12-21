@@ -4,7 +4,7 @@ use sim::contract::{h, i, inp};
 use sim::person::*;
 use sim::rig::bone;
 use sim::util::*;
-use sim::*;
+use ::sim::Sim;
 use std::time::Instant;
 
 type TestResult = Result<(), String>;
@@ -92,6 +92,7 @@ fn add(sim: &mut Sim, cx: i32, cz: i32, w: &W) {
 
 fn city(chunks: i32) -> Box<Sim> {
     let mut s = Sim::new(7);
+    s.input[inp::CROWD] = 60;
     for cz in 0..chunks {
         for cx in 0..chunks {
             add(&mut s, cx, cz, &city_chunk(cx, cz, 3));
@@ -122,7 +123,7 @@ fn pos_h(s: &Sim) -> V3 {
 }
 
 fn quiet(s: &mut Sim) {
-    s.crowd_target = 0;
+    s.input[inp::CROWD] = 0;
     for k in 1..sim::person::MAX_PEOPLE {
         if s.people[k].active {
             s.deactivate_person(k);
@@ -160,7 +161,7 @@ fn t_walk_and_wall() -> TestResult {
     let th = 0.35f32;
     w.boxr([44.0, 1.07, 26.0], [2.0, 0.1, 3.0], [(th * 0.5).sin(), 0.0, 0.0, (th * 0.5).cos()], 3);
     add(&mut s, 0, 0, &w);
-    s.crowd_target = 0;
+    s.input[inp::CROWD] = 0;
     s.spawn(32.0, 0.0, 32.0, 0.0);
     idle(&mut s, 30);
     // walk
@@ -216,7 +217,7 @@ fn t_walk_and_wall() -> TestResult {
     s.pl.vel = V3::ZERO;
     set_move(&mut s, 0, 1000, 0);
     let mut ystep = 0.0f32;
-    for _ in 0..200 {
+    for _ in 0..240 {
         s.step();
         ystep = ystep.max(player(&s).y);
     }
@@ -231,7 +232,7 @@ fn t_walk_and_wall() -> TestResult {
         s.step();
         yr = yr.max(player(&s).y);
     }
-    check!(yr > 1.2, "ramp climbed only {} m", yr);
+    check!(yr > 1.2, "ramp climbed only {} m, feet {:?}, velocity {:?}", yr, player(&s), s.pl.vel);
     println!("    step climbed to {:.2} m, ramp to {:.2} m", ystep, yr);
     snapshot_ok(&s)
 }
@@ -242,7 +243,7 @@ fn t_chunk_edge() -> TestResult {
     let mut c1 = city_chunk(1, 0, 3);
     c1.boxc([76.0, 1.5, 8.0], [0.5, 1.5, 10.0], 3); // wall in chunk 1 at x=75.5
     add(&mut s, 0, 0, &c0);
-    s.crowd_target = 0;
+    s.input[inp::CROWD] = 0;
     s.spawn(56.0, 0.0, 6.0, -PI * 0.5); // faces +X
     s.cam.yaw = -PI * 0.5;
     idle(&mut s, 5);
@@ -287,7 +288,7 @@ fn t_era_colliders() -> TestResult {
     w.boxc([32.0, 1.5, 20.0], [10.0, 1.5, 0.5], ct::era::PRESENT as u32);
     w.boxc([32.0, 1.5, 10.0], [10.0, 1.5, 0.5], ct::era::FUTURE as u32);
     add(&mut s, 0, 0, &w);
-    s.crowd_target = 0;
+    s.input[inp::CROWD] = 0;
     s.spawn(32.0, 0.0, 32.0, 0.0);
     set_move(&mut s, 0, 1000, ct::button::SPRINT as i32);
     idle(&mut s, 240);
@@ -315,7 +316,7 @@ fn t_era_colliders() -> TestResult {
     let mut w2 = W::default();
     w2.boxc([30.0, 0.5, 30.0], [4.0, 0.5, 4.0], ct::era::FUTURE as u32); // top at y=1
     add(&mut s2, 0, 0, &w2);
-    s2.crowd_target = 0;
+    s2.input[inp::CROWD] = 0;
     s2.spawn(10.0, 0.0, 10.0, 0.0);
     let past = s2.spawn_test_prop(1, V3::new(30.0, 3.0, 30.0), 0.3).unwrap();
     let fut = s2.spawn_test_prop(2, V3::new(30.5, 3.0, 29.5), 0.3).unwrap();
@@ -346,7 +347,7 @@ fn t_camera() -> TestResult {
         w.boxc(*c, *hf, 3);
     }
     add(&mut s, 0, 0, &w);
-    s.crowd_target = 0;
+    s.input[inp::CROWD] = 0;
     s.spawn(30.0, 0.0, 27.0, 0.0);
     let mut rng = Rng::new(99);
     let mut worst_clear = f32::MAX;
@@ -388,13 +389,13 @@ fn t_camera() -> TestResult {
         fov_max = fov_max.max(fov);
     }
     println!("    camera clearance to walls >= {:.3} m, distance to head {:.2}..{:.2} m, fov {:.0}..{:.0} deg", worst_clear, min_dist, max_dist, fov_min.to_degrees(), fov_max.to_degrees());
-    check!(fov_min < 0.8 && fov_max > 1.1, "aim/normal FOV range not used: {} {}", fov_min, fov_max);
+    check!(fov_min < 0.70 && fov_max > 0.86, "aim/normal FOV range not used: {} {}", fov_min, fov_max);
     snapshot_ok(&s)
 }
 
 fn flat_world() -> Box<Sim> {
     let mut s = city(2);
-    s.crowd_target = 0;
+    s.input[inp::CROWD] = 0;
     s.spawn(8.0, 0.0, 8.0, 0.0);
     quiet(&mut s);
     s
@@ -428,7 +429,8 @@ fn t_ragdoll_integrity() -> TestResult {
     }
     println!("    10 s: joint separation max {:.1} mm, body speed max {:.1} m/s, angular max {:.1} rad/s", worst_sep * 1000.0, worst_v, worst_w);
     println!("    elbow min {:.2} rad (limit 0), knee max {:.2} rad (limit 0)", elbow_min, knee_max);
-    check!(worst_sep < 0.04, "joint separation {} m", worst_sep);
+    check!(worst_v > 1.0, "test did not exercise any moving ragdoll");
+    check!(worst_sep < 0.03, "joint separation {} m", worst_sep);
     check!(worst_v < 14.5 && worst_w < 33.0, "velocities too high: {} {}", worst_v, worst_w);
     check!(elbow_min > -0.35, "elbow bends backwards: {}", elbow_min);
     check!(knee_max < 0.35, "knee bends backwards: {}", knee_max);
@@ -548,7 +550,7 @@ fn t_shots_wounds_cap() -> TestResult {
     s.people[0].pos = V3::new(10.0, 0.0, 36.0);
     s.cam.yaw = 0.0;
     s.cam.pitch = 0.0;
-    s.step();
+    idle(&mut s, 60);
     // put the eye on the line to the torso by setting the view angles from the real eye position
     let eye = s.cam.eye;
     let d = (torso - eye).normalize();
@@ -610,7 +612,8 @@ fn t_people_proportions() -> TestResult {
     let (mut lo, mut hi) = (9.0f32, 0.0f32);
     for _ in 0..300 {
         let mut p = Person::empty();
-        p.roll_look(&mut rng, 1 + rng.below(2) as u8, false);
+        let era = 1 + rng.below(2) as u8;
+        p.roll_look(&mut rng, era, false);
         let d = &p.dims;
         check!(d.h >= 1.55 && d.h <= 1.95, "height {}", d.h);
         let top = d.stand_top();
@@ -666,13 +669,15 @@ fn t_crowd_perf() -> TestResult {
     // eight ragdolls at once
     let mut ids = Vec::new();
     for k in 1..sim::person::MAX_PEOPLE {
-        if s.people[k].active && s.people[k].tier == 0 && s.people[k].mode == Mode::Anim && ids.len() < 8 {
+        if s.people[k].active && s.people[k].mode == Mode::Anim && ids.len() < 8 {
             ids.push(k);
         }
     }
     for &k in &ids {
         s.shove_person(k, V3::new(1.0, 0.0, 0.2), 4.5);
     }
+    let initial_ragdolls = s.active_ragdolls();
+    check!(initial_ragdolls == 8, "only {} ragdolls activated for stress test", initial_ragdolls);
     let mut t2 = Vec::new();
     for _ in 0..240 {
         let t = Instant::now();
@@ -681,7 +686,7 @@ fn t_crowd_perf() -> TestResult {
     }
     let avg2 = t2.iter().sum::<f64>() / t2.len() as f64;
     let worst2 = t2.iter().cloned().fold(0.0, f64::max);
-    println!("    with {} ragdolls falling: avg {:.3} ms, worst {:.3} ms (native)", s.active_ragdolls(), avg2, worst2);
+    println!("    with {} ragdolls falling: avg {:.3} ms, worst {:.3} ms (native)", initial_ragdolls, avg2, worst2);
     check!(avg2 < 5.0, "ragdoll step average {} ms", avg2);
     Ok(())
 }
@@ -797,6 +802,7 @@ fn t_soak_and_determinism() -> TestResult {
 fn t_snapshot_layout() -> TestResult {
     let mut s = city(2);
     s.spawn(8.0, 0.0, 8.0, 0.0);
+    s.spawn_test_prop(ct::era::PRESENT as u32, V3::new(11.0, 0.4, 11.0), 0.3).unwrap();
     s.step();
     let sn = s.snapshot().to_vec();
     check!(sn[h::TICK] == 1, "tick {}", sn[h::TICK]);
@@ -877,7 +883,7 @@ fn t_snapshot_layout() -> TestResult {
 }
 
 fn t_malformed() -> TestResult {
-    use sim::*;
+    use ::sim::{sim_add_chunk, sim_alloc, sim_contract_version, sim_free, sim_init, sim_input, sim_remove_chunk, sim_snapshot, sim_spawn, sim_step};
     sim_init(1);
     let word = |x: f32| x.to_bits();
     // nothing but junk must never panic
@@ -933,7 +939,7 @@ fn t_malformed() -> TestResult {
     check!(s.add_chunk(1_000_000, 0, &[], &[], &[]).is_err(), "absurd chunk coordinate accepted");
     check!(s.add_chunk(0, 1, &vec![0u32; 12 * 9000], &[], &[]).is_err(), "too many colliders accepted");
     // the good box exists: a body falls onto it
-    s.crowd_target = 0;
+    s.input[inp::CROWD] = 0;
     s.spawn(30.0, 0.0, 30.0, 0.0);
     let k = s.spawn_test_prop(1, V3::new(5.0, 4.0, 5.0), 0.25).unwrap();
     idle(&mut s, 120);
@@ -965,8 +971,10 @@ fn t_people_behaviour() -> TestResult {
     let _ = before;
     press(&mut s, inp::PRESSED_SHOOT);
     let mut scream = false;
-    for _ in 0..5 {
+    let mut first_notice = 0;
+    for tick in 1..=74 {
         s.step();
+        if first_notice == 0 && s.people.iter().any(|p| p.active && p.life.stage == sim::street::Stage::Notice) { first_notice = tick; }
         let sn = s.snapshot();
         for e in 0..sn[h::EVENT_COUNT] as usize {
             if sn[h::EVENTS + e * ct::EVENT_WORDS] == ct::event::SCREAM as u32 {
@@ -975,15 +983,608 @@ fn t_people_behaviour() -> TestResult {
         }
     }
     let fleeing = (1..sim::person::MAX_PEOPLE).filter(|&k| s.people[k].active && s.people[k].ai.beh == Beh::Flee).count();
-    idle(&mut s, 60);
     let fast = (1..sim::person::MAX_PEOPLE).filter(|&k| s.people[k].active && s.people[k].speed > 3.5).count();
     println!("    walkers moved {}/{}, after a shot {} fleeing, {} running, scream event {}", moved, total, fleeing, fast, scream);
     check!(fleeing > 3 && fast > 2, "shot did not cause panic");
     check!(scream, "no scream event");
+    check!((10..=37).contains(&first_notice), "first notice after {} ticks", first_notice);
+    println!("    first crowd reaction after {:.0} ms", first_notice as f32 * 1000.0 / ct::TICK_HZ as f32);
+    Ok(())
+}
+
+fn t_review() -> TestResult {
+    let mut s = flat_world();
+    let mut w = W::default();
+    w.boxc([10.0, 0.2, 15.0], [2.0, 0.2, 2.0], ct::era::FUTURE as u32);
+    add(&mut s, 0, 0, &w);
+    idle(&mut s, 10);
+    let camera = (s.cam.eye, s.cam.yaw, s.cam.pitch);
+    let p = player(&s);
+    let eye = V3::new(10.0, 2.01, 16.5);
+    let (yaw, pitch) = (0.0f32, -0.28f32);
+    s.review(true, eye, yaw, pitch, ct::era::FUTURE as u32, true);
+    set_move(&mut s, 0, 1000, 0);
+    s.input[inp::LOOK_X] += 300_000;
+    s.step();
+
+    let words = s.snapshot();
+    let v = |offset| V3::new(bf(words[offset]), bf(words[offset + 1]), bf(words[offset + 2]));
+    check!(v(h::CAM_POS) == eye && words[h::CAM_YAW] == yaw.to_bits() && words[h::CAM_PITCH] == pitch.to_bits(), "review must publish the exact camera pose");
+    check!(words[h::ERA] == ct::era::FUTURE as u32 && bf(words[h::ERA_BLEND]) == 1.0, "review era");
+    check!(player(&s) == p && words[i::FLAGS + ct::SNAP_HEADER_WORDS] & ct::flag::NO_INTERPOLATE as u32 != 0, "review moved player or failed to mark camera cut");
+    let subject = s.people.iter().find(|p| p.active && !p.is_player).ok_or("subject missing")?;
+    check!((subject.pos - V3::new(10.0, 0.4, 15.0)).length() < 0.002, "review subject location {:?}", subject.pos);
+    check!(fwd_of_yaw(subject.yaw).dot(flat(eye - subject.pos).normalize()) > 0.999, "review subject should face the camera");
+    for foot in [bone::FOOT_L, bone::FOOT_R] {
+        let sole = subject.parts[foot].p.y - subject.dims.foot_h * 0.5;
+        check!((sole - 0.4).abs() < 0.002, "review foot off ground {}", sole);
+    }
+
+    s.review(false, V3::ZERO, 0.0, 0.0, 0, false);
+    s.step();
+    let words = s.snapshot();
+    check!(words[h::CAM_POS] == fb(camera.0.x) && words[h::CAM_POS + 1] == fb(camera.0.y) &&
+        words[h::CAM_POS + 2] == fb(camera.0.z) && words[h::CAM_YAW] == fb(camera.1) &&
+        words[h::CAM_PITCH] == fb(camera.2), "player camera was not restored exactly");
+    check!(words[h::PEOPLE] == 0 && player(&s) == p, "review subject remained or player moved");
+    println!("    exact camera cut, future ground at 0.40 m, facing subject and exact return cut");
+    Ok(())
+}
+
+fn t_replacement() -> TestResult {
+    let mut s = Sim::new(173);
+    s.input[inp::CROWD] = 0;
+    let mut w = W::default();
+    w.boxc([8.0, 0.5, 8.0], [7.0, 0.5, 7.0], ct::era::BOTH as u32);
+    let a = w.node([5.0, 1.0, 8.0], ct::era::BOTH as u32);
+    let b = w.node([10.0, 1.0, 8.0], ct::era::BOTH as u32);
+    w.edge(a, b);
+    add(&mut s, 0, 0, &w);
+    s.spawn(8.0, 1.0, 8.0, 0.0);
+    let walker = s.debug_spawn_person(V3::new(5.0, 1.0, 8.0), ct::era::PRESENT as u32).unwrap();
+    idle(&mut s, 30);
+    let before = player(&s);
+    let gen = s.people[walker].ai.from_gen;
+    let mut replacement = w.clone();
+    replacement.boxc([13.0, 2.0, 13.0], [0.2, 1.0, 1.0], ct::era::BOTH as u32);
+    add(&mut s, 0, 0, &replacement);
+    for _ in 0..90 {
+        s.step();
+        check!(player(&s).y > 1.0 && s.player_free(player(&s), false), "player fell after replacement");
+        check!(s.people[walker].active && s.people[walker].pos.y >= 1.0, "walker lost its graph or fell");
+    }
+    check!((before - player(&s)).length() < 0.02 && gen != s.people[walker].ai.from_gen || s.people[walker].ai.from != a, "replacement moved player or did not relink walker");
+    check!(s.world.chunk_count() == 1 && s.world.dangling_links() == 0, "replacement leaked a chunk or node links");
+    Ok(())
+}
+
+fn t_vision_motion() -> TestResult {
+    let mut s = flat_world();
+    idle(&mut s, 20);
+    let start_z = player(&s).z;
+    set_move(&mut s, 0, 1000, 0);
+    let mut walk_ticks = 0;
+    let mut response = 0;
+    for tick in 1..=30 {
+        s.step();
+        if response == 0 && start_z - player(&s).z > 0.001 { response = tick; }
+        if walk_ticks == 0 && s.people[0].speed >= 1.799 { walk_ticks = tick; }
+    }
+    let follow = (player(&s).z - s.cam.focus.z).abs() / s.people[0].speed;
+    idle(&mut s, 50);
+    let mut gait = Vec::new();
+    let mut cadence = 0;
+    let mut worst_slide = 0.0f32;
+    let mut prev = [None; 2];
+    for _ in 0..300 {
+        s.step();
+        let p = &s.people[0];
+        gait.push(p.parts[bone::PELVIS].p.y);
+        cadence += p.anim.planted.iter().filter(|&&planted| planted).count();
+        for side in 0..2 {
+            let foot = p.parts[bone::FOOT_L + side];
+            let flat_foot = (foot.q * V3::Y).dot(V3::Y) > 0.999_99;
+            let sole = foot.p.y - p.dims.foot_h * 0.5;
+            let at = flat_foot.then_some(foot.p).filter(|_| sole < player(&s).y + 0.003);
+            if let (Some(start), Some(to)) = (prev[side], at) {
+                worst_slide = worst_slide.max(flat(to - start).length());
+            } else {
+                prev[side] = at;
+            }
+        }
+    }
+    let pelvis = gait.iter().copied().fold(f32::MIN, f32::max) - gait.iter().copied().fold(f32::MAX, f32::min);
+    let walk_cadence = cadence as f32 / 5.0;
+
+    set_move(&mut s, 0, 0, 0);
+    idle(&mut s, 30);
+    set_move(&mut s, 0, 1000, ct::button::SPRINT as i32);
+    let mut run_ticks = 0;
+    for tick in 1..=40 {
+        s.step();
+        if run_ticks == 0 && s.people[0].speed >= 5.499 { run_ticks = tick; }
+    }
+    cadence = 0;
+    for _ in 0..300 {
+        s.step();
+        cadence += s.people[0].anim.planted.iter().filter(|&&planted| planted).count();
+    }
+    let run_cadence = cadence as f32 / 5.0;
+    set_move(&mut s, 0, 0, 0);
+    let mut stop_ticks = 0;
+    for tick in 1..=30 {
+        s.step();
+        if stop_ticks == 0 && s.people[0].speed <= 0.001 { stop_ticks = tick; }
+    }
+    let before = player(&s);
+    let eye = s.cam.eye;
+    press(&mut s, inp::PRESSED_FLY);
+    set_move(&mut s, 0, 1000, (ct::button::SPRINT | ct::button::JUMP) as i32);
+    idle(&mut s, 10);
+    check!(player(&s) == before && s.cam.eye.y > eye.y + 1.0, "fly must leave the player where they were");
+    press(&mut s, inp::PRESSED_FLY);
+    set_move(&mut s, 0, 0, 0);
+    idle(&mut s, 90);
+    s.cam.pitch = 0.0;
+    s.step();
+    let back = (s.cam.eye - player(&s)).dot(-s.cam.forward());
+    let right = (s.cam.eye - player(&s)).dot(right_of_yaw(s.cam.yaw));
+    let height = s.cam.eye.y - player(&s).y;
+    let fov = s.cam.fov.to_degrees();
+    set_move(&mut s, 0, 0, ct::button::AIM as i32);
+    idle(&mut s, 11);
+    let aim = (s.cam.eye - player(&s)).dot(-s.cam.forward());
+    println!("    response {} ticks, walk {} ticks, sprint {} ticks, stop {} ticks", response, walk_ticks, run_ticks, stop_ticks);
+    println!("    cadence {:.1}/{:.1} steps/s, pelvis travel {:.1} mm, stance slide {:.1} mm", walk_cadence, run_cadence, pelvis * 1000.0, worst_slide * 1000.0);
+    println!("    camera back/right/height {:.3}/{:.3}/{:.3} m, fov {:.1}°, follow {:.0} ms, aim {:.3} m after 11 ticks, {:.1}°", back, right, height, fov, follow * 1000.0, aim, s.cam.fov.to_degrees());
+    check!(response > 0 && response <= 4 && walk_ticks == 15 && run_ticks == 27 && stop_ticks == 18, "movement timing");
+    check!((walk_cadence - 1.8).abs() <= 0.21 && (run_cadence - 2.8).abs() <= 0.21, "gait cadence");
+    check!((0.03..=0.04).contains(&pelvis), "pelvis travel {:.1} mm", pelvis * 1000.0);
+    check!(worst_slide < 0.02, "stance slide {:.1} mm", worst_slide * 1000.0);
+    check!((back - 2.6).abs() < 0.03 && (right - 0.45).abs() < 0.05 && (height - 1.55).abs() < 0.03 &&
+        (fov - 50.0).abs() < 0.01 && (0.080..=0.120).contains(&follow) && (aim - 1.3).abs() < 0.03 && (s.cam.fov.to_degrees() - 38.0).abs() < 0.01, "camera targets");
+    Ok(())
+}
+
+fn t_300_people() -> TestResult {
+    let mut s = city(3);
+    s.input[inp::CROWD] = 300;
+    s.spawn(8.0, 0.0, 8.0, 0.0);
+    idle(&mut s, 60);
+    check!(s.snapshot()[h::PEOPLE] == 300, "only {} people in 300-person trial", s.snapshot()[h::PEOPLE]);
+    set_move(&mut s, 0, 1000, 0);
+    let mut total = 0.0f64;
+    let mut worst = 0.0f64;
+    for _ in 0..900 {
+        let start = Instant::now();
+        s.step();
+        let ms = start.elapsed().as_secs_f64() * 1000.0;
+        total += ms;
+        worst = worst.max(ms);
+    }
+    println!("    300 people, 900 ticks: avg {:.3} ms, worst {:.3} ms (native)", total / 900.0, worst);
+    s.input[inp::CROWD] = 0;
+    s.step();
+    check!(s.snapshot()[h::PEOPLE] == 0, "decreasing crowd did not apply");
+    Ok(())
+}
+
+fn subject_record(pos: V3, yaw: f32, clip: usize, look: u32, seed: u32) -> [u32; ct::ACTOR_WORDS] {
+    [fb(pos.x), fb(pos.y), fb(pos.z), fb(yaw), clip as u32, look, ct::era::PRESENT as u32, seed]
+}
+
+fn synthetic_clips(ids: &[usize]) -> Vec<u32> {
+    let frames = 24;
+    let start = 2 + ids.len() * ct::CLIP_HEADER_WORDS;
+    let mut words = vec![0; start];
+    words[0] = u32::from_le_bytes(*b"KAN1");
+    words[1] = ids.len() as u32;
+    for (index, &id) in ids.iter().enumerate() {
+        use ct::clip::*;
+        let header = 2 + index * ct::CLIP_HEADER_WORDS;
+        let r = words.len();
+        let speed = match id { WALK => 2.0, RUN => 3.0, SPRINT => 4.0, _ => 0.0 };
+        let looping = !matches!(id, START | STOP | TURN_LEFT | TURN_RIGHT | GET_UP_FRONT | GET_UP_BACK);
+        words[header..header + ct::CLIP_HEADER_WORDS].copy_from_slice(&[
+            id as u32, frames as u32, fb(24.0), u32::from(looping), fb(speed), r as u32, 0, 0,
+        ]);
+        for f in 0..frames {
+            let t = f as f32 / frames as f32;
+            let wave = (t * PI * 2.0).sin();
+            let root = match id {
+                SIT => -0.42,
+                GET_UP_FRONT | GET_UP_BACK => -0.82 * (1.0 - t),
+                WALK | RUN | SPRINT => -0.07 + 0.007 * wave,
+                _ => 0.0,
+            };
+            words.extend([fb(0.0), fb(root), fb(0.0)]);
+            for b in 0..ct::bone::COUNT {
+                let q = if id == SIT && matches!(b, bone::ULEG_L | bone::ULEG_R) {
+                    qx(1.45)
+                } else if id == START && b == bone::UARM_L {
+                    qz(0.83)
+                } else if speed > 0.0 && b == bone::UARM_R {
+                    qz(0.35 + speed * 0.13 + 0.04 * wave)
+                } else if speed > 0.0 && matches!(b, bone::ULEG_L | bone::ULEG_R) {
+                    qx(wave * 0.4 * if b == bone::ULEG_L { 1.0 } else { -1.0 })
+                } else {
+                    Q::IDENTITY
+                };
+                words.extend(q.to_array().map(fb));
+            }
+        }
+    }
+    words
+}
+
+fn t_v4_mocap_actors() -> TestResult {
+    use ct::clip::*;
+    let mut s = Sim::new(77);
+    add(&mut s, 0, 0, &city_chunk(0, 0, ct::era::BOTH as u32));
+    let pack = synthetic_clips(&[IDLE, WALK, WALK, RUN, SPRINT, START, STOP, TURN_LEFT, SIT, GET_UP_FRONT, GET_UP_BACK]);
+    check!(s.load_clips(&pack), "valid synthetic KAN1 pack rejected");
+    check!(!s.load_clips(&pack[..pack.len() - 4]), "truncated animation pack accepted");
+    let actor = subject_record(V3::new(9.0, 0.0, 6.0), 0.0, SIT, 104, 104);
+    let auto_look = subject_record(V3::new(7.0, 0.0, 11.0), 0.0, LEAN, 0, 192);
+    let records = [actor, auto_look].concat();
+    s.set_actors(0, 0, &records);
+    s.spawn(8.0, 0.0, 8.0, 0.0);
+    idle(&mut s, 60);
+    let slot = s.people.iter().position(|p| p.active && p.look == 104 && p.actor.is_some()).ok_or("placed actor missing after spawn")?;
+    check!(s.crowd_target == 6 && s.snapshot()[h::PEOPLE] == 8 && s.phys.bodies.len() == 0, "approval block must start with six walkers, two placed actors, and no loose bodies");
+    let p = &s.people[slot];
+    let hip = p.parts[bone::PELVIS].p;
+    check!(hip.y < p.dims.stand_pelvis_y() - 0.30 && (p.parts[bone::ULEG_L].q * -V3::Y).z < -0.90,
+        "sitting clip was not retargeted into the actor rig {:?}", hip);
+    let old_age = p.age;
+    check!(s.people.iter().any(|p| p.active && p.actor.is_some() && p.look > 0 && p.pos.z == 11.0), "automatic actor look was not picked");
+    s.set_actors(0, 0, &records);
+    s.step();
+    check!(s.people[slot].age > old_age, "identical chunk update reset the placed actor");
+    check!(s.people[slot].look == 104, "look was not preserved");
+
+    set_move(&mut s, 0, 1000, 0);
+    idle(&mut s, 15);
+    check!((s.people[0].parts[bone::UARM_L].q * -V3::Y).x > 0.45, "start motion was not sampled");
+    idle(&mut s, 70);
+    let walk = (s.people[0].parts[bone::UARM_R].q * -V3::Y).x;
+    let mut previous = s.people[0].parts[bone::UARM_R].q;
+    set_move(&mut s, 0, 1000, ct::button::SPRINT as i32);
+    let mut facing_jump = 0.0f32;
+    for _ in 0..70 {
+        s.step();
+        let now = s.people[0].parts[bone::UARM_R].q;
+        facing_jump = facing_jump.max(rot_err(previous, now).length());
+        previous = now;
+    }
+    let sprint = (s.people[0].parts[bone::UARM_R].q * -V3::Y).x;
+    check!(walk > 0.40 && sprint > walk + 0.13 && facing_jump < 0.30,
+        "expected gait blending: walk {}, sprint {}, jump {}", walk, sprint, facing_jump);
+    let before_shove = s.people[slot].parts[bone::PELVIS].p;
+    s.shove_person(slot, V3::X, 3.8);
+    check!(s.people[slot].mode == Mode::Ragdoll && (s.people[slot].parts[bone::PELVIS].p - before_shove).length() < 0.005,
+        "ragdoll handoff lost the seated pose");
+    set_move(&mut s, 0, 0, 0);
+    idle(&mut s, 720);
+    snapshot_ok(&s)?;
+    check!(s.people[slot].mode == Mode::Anim && (s.people[slot].pos - V3::new(9.0, 0.0, 6.0)).length() < 0.15, "seated actor failed to get up and return");
+    let leaning = s.people.iter().position(|p| p.active && p.actor.is_some() && p.look != 104).ok_or("leaning actor missing")?;
+    let lean_rotation = s.people[leaning].parts[bone::TORSO].q;
+    s.shove_person(leaning, V3::X, 3.1);
+    check!(s.people[leaning].mode == Mode::Ragdoll &&
+        rot_err(lean_rotation, s.people[leaning].parts[bone::TORSO].q).length() < 0.005,
+        "ragdoll handoff lost the leaning pose");
+    s.remove_chunk(0, 0);
+    check!(!s.people[slot].active && !s.people[leaning].active, "actor outlived its chunk");
+    println!("    KAN1 validation, default six, seated pose, clip handoff, recovery and chunk ownership");
+    Ok(())
+}
+
+fn t_living_street() -> TestResult {
+    use ct::clip::*;
+    use sim::street::Stage;
+    let mut s = Sim::new(77);
+    s.input[inp::CROWD] = 0;
+    let mut w = W::default();
+    // A solid wall occludes the listeners from the shove, but its ends are open.
+    w.boxc([14.3, 1.2, 7.0], [0.18, 1.2, 1.1], ct::era::BOTH as u32);
+    add(&mut s, 0, 0, &w);
+    let mut authored = Vec::new();
+    let mut homes = Vec::new();
+    for k in 0..20u32 {
+        let at = match k {
+            0 => V3::new(8.0, 0.0, 6.7),
+            1 => V3::new(17.1, 0.0, 7.0),
+            _ => V3::new(9.0 + (k % 6) as f32 * 1.55, 0.0, 3.5 + (k / 6) as f32 * 2.3),
+        };
+        let clip = [SIT, LEAN, PHONE, TALK, WORK][k as usize % 5];
+        homes.push((at, clip));
+        let yaw = yaw_of_dir(V3::new(8.0, 0.0, 7.0) - at);
+        authored.extend(subject_record(at, yaw, clip, 50 + k, 102 + k * 53));
+    }
+    s.set_actors(0, 0, &authored);
+    s.spawn(8.0, 0.0, 14.0, PI);
+    let ids: Vec<_> = (50..70).map(|look| s.people.iter().position(|p| p.active && p.look == look).unwrap()).collect();
+    let mut small = 0u32;
+    let mut previous_voice = -9.0f32;
+    let mut voice_count = 0;
+    for _ in 0..3600 {
+        s.step();
+        for &i in &ids {
+            if let Some(clip) = s.people[i].life.small {
+                small |= 1 << clip;
+            }
+        }
+        let sn = s.snapshot();
+        for e in 0..sn[h::EVENT_COUNT] as usize {
+            if sn[h::EVENTS + e * ct::EVENT_WORDS] == ct::event::BARK as u32 {
+                check!(s.time - previous_voice >= 2.19, "voices overlapped");
+                previous_voice = s.time;
+                voice_count += 1;
+            }
+        }
+    }
+    check!(small.count_ones() >= 5, "only {} distinct quiet events", small.count_ones());
+    check!(voice_count > 0, "unprompted conversations did not bark");
+
+    s.people[0].pos = V3::new(8.0, 0.021, 8.0);
+    s.cam.yaw = 0.0;
+    press(&mut s, inp::PRESSED_SHOVE);
+    let mut notices = [0; 20];
+    let mut relay_only = false;
+    for tick in 1..=480 {
+        s.step();
+        for (k, &i) in ids.iter().enumerate() {
+            if notices[k] == 0 && s.people[i].life.stage != Stage::Rest {
+                notices[k] = tick;
+            }
+        }
+        relay_only |= s.people[ids[1]].life.hops > 0;
+    }
+    let heard: Vec<_> = notices.into_iter().filter(|&tick| tick > 0).collect();
+    let unique: std::collections::BTreeSet<_> = heard.iter().copied().collect();
+    check!(heard.len() >= 6 && unique.len() == heard.len(), "reaction onset overlap or too few witnesses: {:?}", heard);
+    check!(relay_only, "occluded listener outside the direct range never heard a relay");
+    s.people[0].pos = V3::new(8.0, 0.021, 14.0);
+    s.cam.yaw = PI;
+    idle(&mut s, 7200 - 480);
+    for ((home, activity), &i) in homes.into_iter().zip(&ids) {
+        let p = &s.people[i];
+        check!(p.active && p.mode == Mode::Anim && p.life.stage == Stage::Rest &&
+            (home - p.pos).length() < 0.10 && p.activity() == Some(activity),
+            "actor {} failed to resume {:?} at {:?}: {:?} {:?} {:?}", p.look, activity, home, p.pos, p.life.stage, p.activity());
+    }
+    check!(s.people[ids[0]].life.wary(s.time), "shove victim forgot the disturbance immediately");
+    println!("    {} distinct quiet events and {} spaced barks in 60 s, {} distinct reactions, an occluded listener heard a relay, all 20 returned", small.count_ones(), voice_count, heard.len());
+    Ok(())
+}
+
+fn injury_case(seed: u32, wall: bool) -> (Box<Sim>, usize) {
+    let mut s = flat_world();
+    let index = s.debug_spawn_person(V3::new(18.0, 0.0, 18.0), ct::era::PRESENT as u32).unwrap();
+    s.people[index].yaw = 0.0;
+    idle(&mut s, 25);
+    if wall {
+        let p = s.people[index].pos;
+        let mut w = city_chunk(0, 0, ct::era::BOTH as u32);
+        w.boxc([p.x + 0.66, 0.78, p.z], [0.12, 0.78, 3.0], ct::era::BOTH as u32);
+        add(&mut s, 0, 0, &w);
+        idle(&mut s, 4);
+    }
+    s.people[index].prev_parts = s.people[index].parts;
+    s.rng = Rng::new(seed as u64);
+    (s, index)
+}
+
+fn hit_zone(s: &mut Sim, index: usize, zone: sim::wound::Zone) {
+    use sim::wound::Zone::*;
+    let p = &s.people[index];
+    let (bone, local) = match zone {
+        Leg => (bone::LLEG_L, V3::ZERO),
+        Hip => (bone::PELVIS, V3::ZERO),
+        Belly => (bone::TORSO, V3::new(0.0, -p.dims.torso_len * 0.26, -0.06)),
+        Chest => (bone::TORSO, V3::new(0.0, p.dims.torso_len * 0.14, -0.06)),
+        Spine => (bone::TORSO, V3::new(0.0, p.dims.torso_len * 0.35, p.dims.torso_d * 0.32)),
+        Head => (bone::HEAD, V3::ONE * 0.025),
+        Shoulder => (bone::UARM_R, V3::Y * p.dims.ua * 0.33),
+        Arm => (bone::LARM_R, V3::ZERO),
+    };
+    let part = p.parts[bone];
+    s.hit_person(index, bone, part.p + part.q * local, -V3::Z);
+}
+
+fn t_body_injuries() -> TestResult {
+    use sim::wound::{Course, Zone};
+    let mut no_launch = 0.0f32;
+    let mut momentum_range = (f32::MAX, 0.0f32);
+    let mut hips = Vec::new();
+    for zone in [Zone::Leg, Zone::Belly, Zone::Chest, Zone::Head, Zone::Shoulder, Zone::Spine] {
+        let (mut s, pi) = injury_case(73, false);
+        let hip = s.people[pi].parts[bone::PELVIS].p;
+        hit_zone(&mut s, pi, zone);
+        let r = s.people[pi].rag;
+        let w = s.people[pi].wound.ok_or("wound not recorded")?;
+        check!(w.zone == zone, "hit {:?} classified as {:?}", zone, w.zone);
+        let mut total = V3::ZERO;
+        let mut mass = 0.0;
+        for &b in &sim::ragdoll::BODY_BONES {
+            let body = &s.phys.bodies[s.rags[r].handles[b]];
+            total += body.linvel() * body.mass();
+            mass += body.mass();
+        }
+        let momentum = total.length();
+        momentum_range.0 = momentum_range.0.min(momentum);
+        momentum_range.1 = momentum_range.1.max(momentum);
+        check!((momentum - 3.0).abs() < 0.06 && momentum / mass < 0.063, "{:?} immediate momentum {:?} (mass {})", zone, total, mass);
+        if zone == Zone::Head || zone == Zone::Spine {
+            check!(w.course == Course::Slack && w.budget == [0.0; 6] && s.rags[r].state == sim::ragdoll::RState::Dead, "{:?} stayed powered", zone);
+        }
+        for t in 0..180 {
+            s.step();
+            if t < 18 && s.rags[r].active && s.rags[r].person == pi {
+                no_launch = no_launch.max(flat(s.rags[r].v_com).length());
+            }
+            check!(s.people[pi].parts[bone::PELVIS].p.is_finite(), "{:?} nonfinite pelvis at {}", zone, t);
+        }
+        let wound = s.people[pi].wound.unwrap();
+        let pelvis = s.people[pi].parts[bone::PELVIS].p;
+        if zone == Zone::Leg {
+            check!(wound.strength(bone::LLEG_L) < 0.16 && wound.strength(bone::LLEG_R) > 0.62,
+                "leg budgets did not remain separate: {:?}", wound.budget);
+        }
+        if zone == Zone::Chest {
+            let early = wound.vitality();
+            check!(early > 68.0 && pelvis.y > hip.y * 0.72, "torso collapsed immediately instead of weakening: {:.2} {:.2}", early, pelvis.y);
+            idle(&mut s, (wound.duration * 0.82 / DT) as usize);
+            check!(s.people[pi].wound.unwrap().vitality() < early - 30.0, "torso strength did not drain over time");
+        }
+        if zone == Zone::Shoulder {
+            check!(s.people[pi].mode == Mode::Anim && pelvis.y > hip.y * 0.75, "shoulder hit did not recover standing");
+        }
+        hips.push((zone, pelvis.y));
+    }
+    check!(no_launch < 1.25, "early horizontal centre-of-mass speed {:.2} m/s", no_launch);
+    check!(hips[3].1 < 0.35 && hips[5].1 < 0.35 && hips[1].1 < hips[2].1 - 0.18, "different zones did not visibly differ: {:?}", hips);
+    println!("    impulse {:.3}–{:.3} N s, worst early horizontal centre-of-mass speed {:.3} m/s", momentum_range.0, momentum_range.1, no_launch);
+    println!("    pelvis at 3 s: {:?}", hips);
+
+    let (mut s, pi) = injury_case(73, true);
+    hit_zone(&mut s, pi, Zone::Chest);
+    let mut brace = 0.0f32;
+    for _ in 0..55 {
+        s.step();
+        let ri = s.people[pi].rag;
+        brace = brace.max(s.rags[ri].assistance.x);
+    }
+    check!(brace > 0.015, "nearby wall did not trigger a brace (peak {:.3})", brace);
+    println!("    wall brace drew {:.3} m/s of bounded approach", brace);
+    Ok(())
+}
+
+fn t_injury_variations_and_recoil() -> TestResult {
+    use sim::wound::Zone;
+    let mut courses = std::collections::HashMap::new();
+    for seed in 94..104 {
+        let (mut s, pi) = injury_case(seed, seed % 2 == 0);
+        let before = s.people[pi].parts[bone::PELVIS].p;
+        hit_zone(&mut s, pi, Zone::Leg);
+        let course = s.people[pi].wound.unwrap().course;
+        idle(&mut s, 175);
+        let mid = s.people[pi].parts[bone::PELVIS].p;
+        idle(&mut s, 240);
+        let after = s.people[pi].parts[bone::PELVIS].p;
+        courses.entry(course).or_insert((mid.y, flat(after - before).length()));
+    }
+    check!(courses.len() >= 4, "ten identical hits showed only {} courses {:?}", courses.len(), courses);
+    let crawl = courses.get(&sim::wound::Course::Crawl).ok_or("no crawl course")?;
+    let hobble = courses.get(&sim::wound::Course::Hobble).ok_or("no hobble course")?;
+    check!(crawl.0 < hobble.0 - 0.15 && crawl.1 > 0.12,
+        "crawl and hobble lack different weight and travel: {:?}", courses);
+
+    let mut s = flat_world();
+    idle(&mut s, 40);
+    let before = s.people[0].pose.local;
+    press(&mut s, inp::PRESSED_SHOOT);
+    idle(&mut s, 3);
+    let pose = &s.people[0].pose.local;
+    let deltas = [bone::UARM_R, bone::LARM_R, bone::HAND_R].map(|b| rot_err(before[b], pose[b]).length());
+    check!(deltas[0] > 0.06 && deltas[1] > 0.12 && deltas[2] > 0.19, "recoil not transmitted across the arm: {:?}", deltas);
+    idle(&mut s, 20);
+    check!(s.pl.recoil_left == 0.0, "recoil did not settle");
+    println!("    ten identical leg hits: {:?}; recoil shoulder/elbow/wrist {:?}", courses, deltas);
+    Ok(())
+}
+
+fn write_motion_trace(real: bool) -> std::io::Result<()> {
+    use std::io::{BufWriter, Write};
+    let mut trace = BufWriter::new(std::fs::File::create("review-motion.csv")?);
+    let mut frame = |name, tick, person: &Person| -> std::io::Result<()> {
+        write!(trace, "{},{},{}", name, tick, person.yaw)?;
+        for part in &person.parts {
+            write!(trace, ",{:.4},{:.4},{:.4}", part.p.x, part.p.y, part.p.z)?;
+        }
+        writeln!(trace)
+    };
+    let clip_words = if real {
+        let bytes = std::fs::read("../../review-animation.kan")?;
+        Some(bytes.chunks_exact(4).map(|b| u32::from_le_bytes(b.try_into().unwrap())).collect::<Vec<_>>())
+    } else {
+        None
+    };
+    let mut s = flat_world();
+    if let Some(words) = &clip_words {
+        assert!(s.load_clips(words), "production pack rejected");
+    }
+    idle(&mut s, 60);
+    set_move(&mut s, 0, 1000, 0);
+    for tick in 0..96 {
+        if tick % 4 == 0 {
+            frame(if tick < 32 { "Start" } else { "Walk" }, tick, &s.people[0])?;
+        }
+        s.step();
+    }
+    set_move(&mut s, 0, 0, 0);
+    for tick in 0..32 {
+        if tick % 4 == 0 { frame("Stop", tick, &s.people[0])?; }
+        s.step();
+    }
+    for tick in 0..40 {
+        if tick % 5 == 0 { frame("Turn", tick, &s.people[0])?; }
+        if tick < 17 { s.input[inp::LOOK_X] += 95_000; }
+        s.step();
+    }
+    let walker = s.debug_spawn_person(V3::new(24.0, 0.0, 20.0), 1).unwrap();
+    idle(&mut s, 20);
+    s.shove_person(walker, V3::new(0.8, 0.0, -0.6), 1.55);
+    for tick in 0..48 {
+        if tick % 6 == 0 { frame("Shove", tick, &s.people[walker])?; }
+        s.step();
+    }
+    idle(&mut s, 120);
+    s.shove_person(walker, V3::new(0.8, 0.0, -0.6), 4.0);
+    let mut up_start = None;
+    for tick in 0..600 {
+        if tick < 56 && tick % 7 == 0 { frame("Fall", tick, &s.people[walker])?; }
+        let rag = s.people[walker].rag;
+        if rag != NO_RAG && s.rags[rag].state == sim::ragdoll::RState::GetUp {
+            up_start.get_or_insert(tick);
+        }
+        if let Some(start) = up_start {
+            if tick < start + 96 && (tick - start) % 12 == 0 {
+                frame("Get up", tick - start, &s.people[walker])?;
+            }
+        }
+        s.step();
+    }
+    for (label, zone) in [
+        ("Leg hit", sim::wound::Zone::Leg), ("Belly hit", sim::wound::Zone::Belly),
+        ("Chest hit", sim::wound::Zone::Chest), ("Head hit", sim::wound::Zone::Head),
+        ("Shoulder hit", sim::wound::Zone::Shoulder),
+    ] {
+        let (mut injured, who) = injury_case(73, zone == sim::wound::Zone::Chest);
+        if let Some(words) = &clip_words {
+            assert!(injured.load_clips(words));
+            idle(&mut injured, 30);
+        }
+        frame(label, 0, &injured.people[who])?;
+        hit_zone(&mut injured, who, zone);
+        let times = if zone == sim::wound::Zone::Chest { [5, 13, 30, 70, 150, 420, 900] } else { [5, 10, 16, 24, 36, 60, 120] };
+        let mut previous = 0;
+        for tick in times {
+            idle(&mut injured, tick - previous);
+            frame(label, tick, &injured.people[who])?;
+            previous = tick;
+        }
+    }
     Ok(())
 }
 
 fn main() {
+    let real_trace = std::env::args().any(|arg| arg == "--motion-trace-real");
+    if real_trace || std::env::args().any(|arg| arg == "--motion-trace") {
+        write_motion_trace(real_trace).expect("write motion review CSV");
+        println!("wrote review-motion.csv");
+    }
     let tests: Vec<(&str, fn() -> TestResult)> = vec![
         ("walking, sprint, jump, steps, slope and wall collision", t_walk_and_wall),
         ("crossing a chunk edge and walk-graph joins", t_chunk_edge),
@@ -1000,6 +1601,14 @@ fn main() {
         ("era switch safety", t_era_switch_safety),
         ("60 people step time", t_crowd_perf),
         ("60 s soak and determinism", t_soak_and_determinism),
+        ("v3 review camera, ground subject and return", t_review),
+        ("chunk replacement under the player and a pedestrian", t_replacement),
+        ("vision movement, gait, fly and camera targets", t_vision_motion),
+        ("300 people step time", t_300_people),
+        ("v4 synthetic mocap and placed actors", t_v4_mocap_actors),
+        ("living street reactions spread and return", t_living_street),
+        ("zone injuries, momentum and bracing", t_body_injuries),
+        ("injury courses and arm recoil", t_injury_variations_and_recoil),
     ];
     let filter = std::env::args().nth(1).filter(|a| !a.starts_with('-'));
     let mut failed = 0;

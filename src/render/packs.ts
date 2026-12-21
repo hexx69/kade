@@ -1,0 +1,368 @@
+import { BONE, ERA, FLAG, I, INSTANCE_WORDS, LOOK_SHIFT, MESH_ASSET_BASE } from "../shared/contract.ts";
+import { MAX_LODS, SKIN_BYTES, VERTEX_BYTES, type PackIndex, type PackLod, type PackLook, type PackManifest, type PackMesh } from "../shared/assets.ts";
+import { ASSET_MESH_SLOTS, DRAW_BUCKETS, GEOMETRY_STRIDE, INDEX_CAPACITY, MATERIAL_SLOTS, NUM_VIEWS, VERTEX_CAPACITY, RENDER_DYNAMIC } from "./consts.ts";
+import type { Ctx } from "./ctx.ts";
+import type { Cloth } from "./cloth.ts";
+import { clothGraph } from "./cloth-graph.ts";
+import type { Snapshots } from "./scene.ts";
+
+const LAYERS_SMALL = 96, LAYERS_LARGE = 12;
+const KPK_HEADER = 8;
+const KPK_ALIGNMENT = 256;
+type SurfaceRef = { size: number; layer: number; metres: number };
+const KIND = { opaque: 0, masked: 1, glass: 2, skin: 3, hair: 4, cloth: 5, carpaint: 6 };
+const bad = (reason: string): never => { throw new Error(reason); };
+const whole = (n: number, max: number): boolean => Number.isSafeInteger(n) && n >= 0 && n <= max;
+
+export class Packs {
+  readonly layout: GPUBindGroupLayout;
+  group: GPUBindGroup;
+  private readonly c: Ctx;
+  private readonly cloth: Cloth|undefined;
+  private readonly materialKinds=new Map<number,string>();
+  private readonly textures: GPUTexture[];
+  private readonly materialTable: GPUBuffer;
+  private readonly compressed: boolean;
+  private readonly surfaces = new Map<number, SurfaceRef>();
+  private readonly meshIds = new Set<number>();
+  private readonly characterMeshes = new Map<number,PackMesh>();
+  private readonly looks: (PackLook|undefined)[] = new Array(256);
+  readonly rigWords = new Uint32Array(RENDER_DYNAMIC*8);
+  private readonly rigFloats = new Float32Array(this.rigWords.buffer);
+  private hasLooks = false;
+  private readonly present: number[] = [];
+  private readonly future: number[] = [];
+  private capacities=[12,1];
+  private small = 0;
+  private large = 0;
+  private vertexAt: number;
+  private indexAt: number;
+
+  constructor(c: Ctx,cloth?: Cloth) {
+    this.c=c; this.cloth=cloth;
+    this.vertexAt = c.meshes.vertices.byteLength / 20;
+    this.indexAt = c.meshes.indices.length;
+    const d = c.device, visibility = GPUShaderStage.FRAGMENT;
+    this.compressed = d.features.has("texture-compression-bc");
+    this.textures=Array.from({length:4},(_,i)=>this.texture(i,this.capacities[i>>>1]));
+    this.materialTable = d.createBuffer({label:"pack material table",size:MATERIAL_SLOTS*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
+    const entries: GPUBindGroupLayoutEntry[] = this.textures.map((_,binding) => ({binding,visibility,texture:{viewDimension:"2d-array"}}));
+    entries.push({binding:4,visibility,buffer:{type:"read-only-storage"}});
+    entries.push({binding:5,visibility,buffer:{type:"read-only-storage"}});
+    this.layout = d.createBindGroupLayout({ label:"pack materials",entries });
+    this.group=this.createGroup();
+  }
+
+  private texture(index: number, capacity: number): GPUTexture {
+    const side=this.compressed?(index<2?1024:2048):1;
+    const format=this.compressed?(index%2?"bc7-rgba-unorm":"bc7-rgba-unorm-srgb"):"rgba8unorm";
+    return this.c.device.createTexture({
+      label:"pack surfaces "+index,size:[side,side,this.compressed?capacity:1],format,
+      mipLevelCount:Math.log2(side)+1,
+      usage:GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.COPY_DST|GPUTextureUsage.COPY_SRC,
+    });
+  }
+
+  private createGroup(): GPUBindGroup {
+    const resources:GPUBindGroupEntry[]=this.textures.map((texture,binding)=>({binding,resource:texture.createView({dimension:"2d-array"})}));
+    resources.push({binding:4,resource:{buffer:this.materialTable}});
+    resources.push({binding:5,resource:{buffer:this.c.b.shelter}});
+    return this.c.device.createBindGroup({layout:this.layout,entries:resources});
+  }
+
+  private expand(required: number, category: number): void {
+    if(!this.compressed || required<=this.capacities[category]) return;
+    const batch=category===0 ? 8 : 2;
+    const capacity=Math.ceil(required/batch)*batch;
+    const count=category===0?this.small:this.large;
+    const d=this.c.device;
+    const enc=d.createCommandEncoder({label:"grow BC7 surface arrays"});
+    const retired: GPUTexture[]=[];
+    for(let channel=0;channel<2;channel++) {
+      const i=category*2+channel, old=this.textures[i];
+      const texture=this.texture(i,capacity);
+      if(count) for(let mipLevel=0;mipLevel<old.mipLevelCount;mipLevel++) {
+        const size=Math.max(4,old.width>>mipLevel);
+        enc.copyTextureToTexture({texture:old,mipLevel},{texture,mipLevel},[size,size,count]);
+      }
+      this.textures[i]=texture; retired.push(old);
+    }
+    this.group=this.createGroup();
+    this.capacities[category]=capacity;
+    d.queue.submit([enc.finish()]);
+    // Commands recorded before the swap retain the old bind group and views.
+    for(const texture of retired) texture.destroy();
+  }
+
+  async load(pack: ArrayBuffer): Promise<number[]> {
+    if (pack.byteLength < KPK_HEADER) bad("Pack header is truncated");
+    const raw = new DataView(pack);
+    if (raw.getUint32(0,false) !== 0x4b504b31) bad("Expected a KPK1 archive");
+    const jsonSize = raw.getUint32(4,true);
+    if (jsonSize > pack.byteLength-KPK_HEADER) bad("Pack index is truncated");
+    const index = JSON.parse(new TextDecoder().decode(new Uint8Array(pack,KPK_HEADER,jsonSize))) as PackIndex;
+    const blob = Math.ceil((KPK_HEADER+jsonSize)/KPK_ALIGNMENT)*KPK_ALIGNMENT;
+    if (!index || !Array.isArray(index.surfaces) || !Array.isArray(index.materials) || !Array.isArray(index.meshes)) bad("Invalid pack index");
+    const span = (offset:number, bytes:number, alignment:number): void => {
+      if (!whole(offset,pack.byteLength-blob) || !whole(bytes,pack.byteLength-blob-offset) || offset%alignment) bad("Pack byte range is invalid");
+    };
+    const surfaces = new Map(this.surfaces);
+    let small = this.small, large = this.large;
+    for (const s of index.surfaces) {
+      if (!whole(s.id, 0xffff) || surfaces.has(s.id) || (s.size!==1024 && s.size!==2048) || !(s.metres>0 && Number.isFinite(s.metres))) bad("Invalid or duplicate surface " + s.id);
+      const layer = s.size === 1024 ? small++ : large++;
+      if (layer >= (s.size===1024 ? LAYERS_SMALL : LAYERS_LARGE)) bad("Pack surface array is full");
+      for (const chain of [s.a,s.b]) {
+        if (!Array.isArray(chain) || chain.length!==Math.log2(s.size)+1) bad("Incomplete BC7 mip chain");
+        chain.forEach((mip,i) => {
+          const blocks = Math.max(1,s.size/4/2**i);
+          if (mip.bytes !== blocks*blocks*16) bad("Invalid BC7 mip size");
+          span(mip.offset,mip.bytes,KPK_ALIGNMENT);
+        });
+      }
+      surfaces.set(s.id,{size:s.size,layer,metres:s.metres});
+    }
+    for (const m of index.materials) {
+      if (!whole(m.id,MATERIAL_SLOTS-1) || !surfaces.has(m.surface) || !Object.hasOwn(KIND,m.kind) ||
+          !Number.isFinite(m.roughnessScale) || m.roughnessScale < 0 || !Number.isFinite(m.emissive) || m.emissive < 0 ||
+          (m.mapping!=="world" && m.mapping!=="uv")) bad("Invalid material " + m.id);
+    }
+    const ids = new Set<number>();
+    let va = this.vertexAt, ia = this.indexAt, da = this.c.drawCount;
+    for (const mesh of index.meshes) {
+      if (!whole(mesh.id-MESH_ASSET_BASE,ASSET_MESH_SLOTS-1) || this.meshIds.has(mesh.id) || ids.has(mesh.id) ||
+          !Array.isArray(mesh.min) || !Array.isArray(mesh.max) || mesh.min.length!==3 || mesh.max.length!==3 ||
+          !mesh.min.every((n,i)=>Number.isFinite(n) && Number.isFinite(mesh.max[i]) && n<=mesh.max[i]) ||
+          !Array.isArray(mesh.lods) || mesh.lods.length===0 || mesh.lods.length>MAX_LODS) bad("Invalid or duplicate mesh " + mesh.id);
+      ids.add(mesh.id);
+      for (const lod of mesh.lods) {
+        if (!whole(lod.vertexCount,VERTEX_CAPACITY) || lod.vertexCount===0 || !Number.isFinite(lod.screen) ||
+            !Array.isArray(lod.parts) || lod.parts.length===0) bad("Invalid LOD for mesh " + mesh.id);
+        span(lod.vertexOffset,lod.vertexCount*VERTEX_BYTES,4);
+        if (mesh.category==="character" && mesh.slot!=="accessory" && lod.skinOffset===undefined) bad("Character is missing skin weights");
+        if (mesh.slot==="accessory" && (mesh.bone===undefined || !whole(mesh.bone,BONE.COUNT-1))) bad("Accessory must name a bone");
+        if (lod.skinOffset!==undefined) {
+          span(lod.skinOffset,lod.vertexCount*SKIN_BYTES,4);
+          for (let v=0;v<lod.vertexCount;v++) {
+            const at = blob + lod.skinOffset + v*SKIN_BYTES;
+            for (let j=0;j<4;j++) if (raw.getUint8(at+j)>=BONE.COUNT) bad("Invalid skin joint");
+          }
+        }
+        for (const part of lod.parts) {
+          if (!whole(part.firstIndex,INDEX_CAPACITY) || !whole(part.indexCount,INDEX_CAPACITY) || part.indexCount===0 || part.indexCount%3 ||
+              !whole(part.material,MATERIAL_SLOTS-1)) bad("Invalid mesh part");
+          span(lod.indexOffset+part.firstIndex*4,part.indexCount*4,4);
+          const indices = new Uint32Array(pack,blob+lod.indexOffset+part.firstIndex*4,part.indexCount);
+          for (const v of indices) if (v>=lod.vertexCount) bad("Index is outside the vertex range");
+          va += Math.min(lod.vertexCount,part.indexCount);
+          ia += part.indexCount;
+        }
+        da++;
+      }
+    }
+    if (va>VERTEX_CAPACITY || ia>INDEX_CAPACITY || da>DRAW_BUCKETS) bad("Pack geometry exceeds the renderer capacity");
+
+    const c = this.c, q = c.device.queue;
+    c.device.pushErrorScope("validation");
+    this.expand(small,0); this.expand(large,1);
+    for (const entry of index.surfaces) {
+      if (!this.compressed) continue;
+      const ref = surfaces.get(entry.id)!;
+      for (let channel=0;channel<2;channel++) {
+        const chain = channel===0 ? entry.a : entry.b;
+        chain.forEach((mip,mipLevel) => {
+          const physical = Math.max(4,entry.size>>mipLevel);
+          q.writeTexture({texture:this.textures[(entry.size===1024?0:2)+channel],mipLevel,origin:[0,0,ref.layer]},
+            new Uint8Array(pack,blob+mip.offset,mip.bytes),{bytesPerRow:physical*4,rowsPerImage:physical/4},[physical,physical,1]);
+        });
+      }
+    }
+    for(const m of index.materials) this.materialKinds.set(m.id,m.kind);
+    const oldDraw = c.drawCount, oldVertex = this.vertexAt, oldIndex = this.indexAt;
+    let drawAt = oldDraw;
+    for (const mesh of index.meshes) drawAt = this.uploadMesh(pack,blob,mesh,drawAt);
+    const validation = await c.device.popErrorScope();
+    if (validation) {
+      this.vertexAt = oldVertex; this.indexAt = oldIndex;
+      // A queued erroneous upload must never change a previously drawable mesh.
+      for (const id of ids) q.writeBuffer(c.b.meshInfo,DRAW_BUCKETS*48+(id-MESH_ASSET_BASE)*48,new Uint32Array(12));
+      bad(validation.message);
+    }
+    for (const m of index.materials) {
+      const s = surfaces.get(m.surface)!;
+      const table = new Float32Array([this.compressed ? 1 : 0,s.layer,s.size,s.metres,m.mapping==="world"?1:0,m.tintable?1:0,m.roughnessScale,m.emissive]);
+      new Uint32Array(table.buffer)[0] = (this.compressed ? 1 : 0) | KIND[m.kind] << 8;
+      q.writeBuffer(this.materialTable,m.id*32,table);
+    }
+    await q.onSubmittedWorkDone();
+    this.surfaces.clear();
+    for (const [id,surface] of surfaces) this.surfaces.set(id,surface);
+    this.small = small; this.large = large;
+    c.drawCount = drawAt;
+    for (const mesh of index.meshes) {
+      this.meshIds.add(mesh.id);
+      if (mesh.category==="character") this.characterMeshes.set(mesh.id,mesh);
+      if (mesh.category==="character" && !mesh.slot) {
+        const mask = mesh.eraMask ?? ERA.BOTH;
+        if (mask & ERA.PRESENT) this.present.push(mesh.id);
+        if (mask & ERA.FUTURE) this.future.push(mesh.id);
+      }
+    }
+    return [...ids];
+  }
+
+  private uploadMesh(pack: ArrayBuffer, blob: number, mesh: PackMesh, drawAt: number): number {
+    const meta = new Float32Array(12);
+    const u = new Uint32Array(meta.buffer);
+    u[8]=mesh.lods.length; u[9]=mesh.category==="character" && mesh.slot!=="accessory" ? 1 : 0; u[10]=mesh.name.startsWith("decal/")?1:0;
+    const decal = mesh.name.startsWith("decal/");
+    mesh.lods.forEach((lod,i) => {
+      const bucket = drawAt++;
+      u[i]=bucket; meta[4+i]=lod.screen;
+      this.c.decals[bucket] = +decal;
+      const graph=i===0 && mesh.category==="character" ? clothGraph(pack,blob,lod,this.materialKinds) : undefined;
+      const mapping=graph && this.cloth?.add(mesh.id,graph) ? graph.nodeByVertex : undefined;
+      this.uploadLod(pack,blob,mesh,lod,bucket,decal,mapping);
+    });
+    this.c.device.queue.writeBuffer(this.c.b.meshInfo,DRAW_BUCKETS*48+(mesh.id-MESH_ASSET_BASE)*48,meta);
+    return drawAt;
+  }
+
+  private uploadLod(pack: ArrayBuffer, blob: number, mesh: PackMesh, lod: PackLod, bucket: number, decal: boolean, clothNodes: Int16Array|undefined): void {
+    const c = this.c, q = c.device.queue;
+    const source = new DataView(pack,blob+lod.vertexOffset,lod.vertexCount*VERTEX_BYTES);
+    const skin = lod.skinOffset===undefined ? undefined : new DataView(pack,blob+lod.skinOffset,lod.vertexCount*SKIN_BYTES);
+    const first = this.indexAt, baseVertex = this.vertexAt;
+    for (const part of lod.parts) {
+      const indices = new Uint32Array(pack,blob+lod.indexOffset+part.firstIndex*4,part.indexCount);
+      const mapped = new Uint32Array(part.indexCount);
+      const remap = new Int32Array(lod.vertexCount).fill(-1);
+      const buffer = new ArrayBuffer(Math.min(lod.vertexCount,part.indexCount)*GEOMETRY_STRIDE);
+      const view = new DataView(buffer);
+      let n=0;
+      indices.forEach((id,i) => {
+        if (remap[id]<0) {
+          remap[id]=n++;
+          const dst = remap[id]*GEOMETRY_STRIDE, src = id*VERTEX_BYTES;
+          for (let j=0;j<3;j++) {
+            view.setFloat32(dst+j*4,source.getFloat32(src+j*4,true),true);
+            view.setInt16(dst+12+j*2,Math.max(-32767,source.getInt8(src+12+j)*258),true);
+          }
+          view.setFloat32(dst+20,source.getFloat32(src+20,true),true);
+          view.setFloat32(dst+24,source.getFloat32(src+24,true),true);
+          view.setUint32(dst+28,(part.material+1)|(decal?512:0)|(((clothNodes?.[id]??-1)+1)<<10),true);
+          view.setUint32(dst+32,source.getUint32(src+16,true),true);
+          view.setUint32(dst+36,source.getUint32(src+28,true),true);
+          if (skin) {
+            view.setUint32(dst+40,skin.getUint32(id*SKIN_BYTES,true),true);
+            view.setUint32(dst+44,skin.getUint32(id*SKIN_BYTES+4,true),true);
+          }
+        }
+        mapped[i] = this.vertexAt-baseVertex+remap[id];
+      });
+      q.writeBuffer(c.b.vertex,this.vertexAt*GEOMETRY_STRIDE,buffer,0,n*GEOMETRY_STRIDE);
+      q.writeBuffer(c.b.index,this.indexAt*4,mapped);
+      this.vertexAt+=n; this.indexAt+=mapped.length;
+    }
+    const count = this.indexAt-first;
+    const bounds = new Float32Array(12), bu = new Uint32Array(bounds.buffer);
+    bu[0]=count; bu[1]=first; bu[2]=baseVertex;
+    bounds[3]=Math.hypot(mesh.max[0]-mesh.min[0],mesh.max[1]-mesh.min[1],mesh.max[2]-mesh.min[2])*.5;
+    for(let i=0;i<3;i++) bounds[4+i]=(mesh.min[i]+mesh.max[i])*.5;
+    for(let i=0;i<3;i++) bounds[8+i]=(mesh.max[i]-mesh.min[i])*.5;
+    q.writeBuffer(c.b.meshInfo,bucket*48,bounds);
+    for (let v=0;v<NUM_VIEWS;v++) {
+      const args = new Uint32Array([count,0,first,baseVertex,0]);
+      q.writeBuffer(c.b.args,(v*DRAW_BUCKETS+bucket)*20,args);
+    }
+  }
+
+  async loadLooks(): Promise<void> {
+    const response=await fetch(import.meta.env.BASE_URL+"packs/index.json");
+    if (!response.ok) return;
+    const manifest=await response.json() as PackManifest;
+    this.setLooks(manifest.looks);
+  }
+
+  setLooks(looks: PackLook[] | undefined): void {
+    this.looks.fill(undefined);
+    this.hasLooks=Array.isArray(looks) && looks.length>0;
+    if (!this.hasLooks || !looks) return;
+    for(const look of looks) {
+      if (!look || !whole(look.look,255) || look.look===0 || !whole(look.eraMask,ERA.BOTH) || !look.eraMask ||
+          !Array.isArray(look.parts) || !look.parts.length || look.parts.length>8 ||
+          !look.parts.every(p=>p && whole(p.mesh-MESH_ASSET_BASE,ASSET_MESH_SLOTS-1) && whole(p.tint,0xffffffff)) ||
+          !Number.isFinite(look.dirt)) continue;
+      this.looks[look.look]=look;
+    }
+  }
+
+  private readyLook(look: PackLook, flags: number): boolean {
+    if (!(look.eraMask & flags & FLAG.ERA_MASK)) return false;
+    let bodyType: string | undefined;
+    for(let j=0;j<look.parts.length;j++) {
+      const m=this.characterMeshes.get(look.parts[j].mesh);
+      if (!m || !((m.eraMask??ERA.BOTH)&look.eraMask)) return false;
+      if (m.slot!=="accessory" && m.bodyType) {
+        if(bodyType!==undefined && m.bodyType!==bodyType) return false;
+        bodyType=m.bodyType;
+      }
+    }
+    return true;
+  }
+
+  applyCharacters(s: Snapshots): number {
+    const a=s.outU, b=s.prevOutU;
+    this.rigWords.fill(0);
+    this.cloth?.begin();
+    let count=s.count;
+    if (!this.hasLooks && this.present.length===0 && this.future.length===0) return count;
+    for(let i=0;i+BONE.COUNT<=s.count;i++) {
+      const base=i*INSTANCE_WORDS;
+      const flags=a[base+I.FLAGS];
+      const look=flags>>>LOOK_SHIFT&255;
+      if (!look || (flags&FLAG.PERSON)===0) continue;
+      const entity=a[base+I.ENTITY];
+      let valid=true;
+      for(let j=1;j<BONE.COUNT;j++) {
+        const o=base+j*INSTANCE_WORDS;
+        if((a[o+I.FLAGS]&FLAG.PERSON)===0 || a[o+I.ENTITY]!==entity+j) { valid=false; break; }
+      }
+      if(!valid) continue;
+      const recipe=this.looks[look];
+      const distance=Math.hypot(s.cam.x-s.outF[base+I.POS],s.cam.y-s.outF[base+I.POS+1],s.cam.z-s.outF[base+I.POS+2]);
+      if(recipe && count+recipe.parts.length<=RENDER_DYNAMIC && this.readyLook(recipe,flags)) {
+        for(let j=0;j<recipe.parts.length;j++) {
+          const part=recipe.parts[j];
+          const mesh=this.characterMeshes.get(part.mesh)!;
+          const accessory=mesh.slot==="accessory";
+          const source=base+(accessory?(mesh.bone??0):0)*INSTANCE_WORDS;
+          const dest=count*INSTANCE_WORDS;
+          for(let w=0;w<INSTANCE_WORDS;w++) {
+            a[dest+w]=a[source+w]; b[dest+w]=b[source+w];
+          }
+          a[dest+I.FLAGS]=b[dest+I.FLAGS]=flags;
+          a[dest+I.MESH]=b[dest+I.MESH]=part.mesh;
+          a[dest+I.TINT]=b[dest+I.TINT]=part.tint;
+          if(accessory) for(let k=0;k<3;k++) s.outF[dest+I.SCALE+k]=s.prevOutF[dest+I.SCALE+k]=1;
+          this.rigWords[count*8]=i+1;
+          this.rigFloats[count*8+2]=Math.max(0,Math.min(1,recipe.dirt));
+          this.rigFloats[count*8+5]=1;
+          if(!accessory) this.cloth?.choose(i,count,part.mesh,distance);
+          count++;
+        }
+        for(let j=0;j<BONE.COUNT;j++) a[base+j*INSTANCE_WORDS+I.FLAGS]&=~FLAG.ERA_MASK;
+      } else {
+        const candidates=(flags&FLAG.ERA_MASK)===ERA.FUTURE?this.future:this.present;
+        if(!candidates.length) continue;
+        const mesh=candidates[(look-1)%candidates.length];
+        a[base+I.MESH]=b[base+I.MESH]=mesh;
+        this.cloth?.choose(i,i,mesh,distance);
+        for(let j=1;j<BONE.COUNT;j++) a[base+j*INSTANCE_WORDS+I.FLAGS]&=~FLAG.ERA_MASK;
+      }
+      i+=BONE.COUNT-1;
+    }
+    this.cloth?.finish(a,this.rigWords);
+    return count;
+  }
+}

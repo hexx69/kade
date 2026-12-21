@@ -12,7 +12,9 @@ struct Light {
   dir: vec3f, cosOuter: f32,
   era: u32, flicker: f32, pad0: f32, pad1: f32,
 }
-struct MeshInfo { indexCount: u32, firstIndex: u32, baseVertex: i32, radius: f32, center: vec3f, pad: f32 }
+struct MeshInfo { indexCount: u32, firstIndex: u32, baseVertex: i32, radius: f32, center: vec3f, pad: f32, halfExtent: vec3f, pad2: f32 }
+struct AssetInfo { lod: vec4u, screen: vec4f, flags: vec4u }
+struct GeometryInfo { meshes: array<MeshInfo,DRAW_BUCKETS>, assets: array<AssetInfo,ASSET_MESH_SLOTS> }
 // a: roughness, metallic, wet response, unused    b: base albedo rgb, unused
 struct Material { a: vec4f, b: vec4f }
 
@@ -20,7 +22,7 @@ struct Material { a: vec4f, b: vec4f }
 @group(0) @binding(1) var<uniform> materials: array<Material, MATERIAL_SLOTS>;
 @group(0) @binding(2) var<storage, read> instances: array<Instance>;
 @group(0) @binding(3) var<storage, read> dynPrev: array<Instance>;
-@group(0) @binding(4) var<storage, read> meshInfos: array<MeshInfo>;
+@group(0) @binding(4) var<storage, read> geometry: GeometryInfo;
 @group(0) @binding(5) var<storage, read> lights: array<Light>;
 @group(0) @binding(6) var smpLinear: sampler;
 @group(0) @binding(7) var smpCmp: sampler_comparison;
@@ -100,6 +102,7 @@ fn fbm2(p: vec2f, fp: f32) -> f32 {
   var a = 0.5; var f = 1.0; var s = 0.0;
   for (var i = 0; i < 5; i++) {
     let fade = 1.0 - smoothstep(0.2, 0.55, fp * f);
+    if (fade <= 0.0) { s += max(0.0, 0.96875 - (1.0-a*2.0)) * .5; break; }
     s += a * mix(0.5, vnoise(p * f), fade);
     a *= 0.5; f *= 2.03;
   }
@@ -128,6 +131,37 @@ fn eraMixAt(p: vec3f) -> f32 {
 fn lookv(k: u32, m: f32) -> vec4f { return mix(F.looks[k], F.looks[8u + k], m); }
 
 // ---- environment -----------------------------------------------------------------------------------------------------------
+fn atmosphere(dir: vec3f, sun: vec3f, disk: bool) -> vec3f {
+  // Optical air mass and the Rayleigh and Henyey-Greenstein phase functions.
+  let mu = clamp(dot(dir,sun),-1.0,1.0);
+  let y = max(.006,dir.y);
+  let mass = 1.0 / (y + .15*pow(3.885+y*57.3,-1.253));
+  let betaR = vec3f(.070,.135,.302);
+  let betaM = vec3f(.080,.076,.072);
+  let tau = betaR+betaM;
+  let skyPath = (1.0-exp(-min(mass,26.0)*tau))/tau;
+  let rayleigh = .75*(1.0+mu*mu);
+  let g = .74;
+  let mie = (1.0-g*g)/pow(max(.025,1.0+g*g-2.0*g*mu),1.5);
+  let sunset = 1.0/max(.16,sun.y+.14);
+  let solar = exp(-sunset*(betaR*.48+betaM*.36));
+  var result = solar*(rayleigh*betaR+.094*mie*betaM)*skyPath*.77;
+  result = mix(result,vec3f(.17,.154,.127),clamp(-dir.y*1.2,0.0,.83));
+  if (disk) { result += smoothstep(.99984,.99994,mu)*solar*24.0; }
+  return result;
+}
+
+fn cloudsLow(q: vec2f) -> f32 {
+  let coverage=F.weather.w;
+  let n=vnoise(q)*.72+vnoise(q*2.1+12.5)*.28;
+  return smoothstep(.75-coverage*.32,.92-coverage*.27,n);
+}
+fn cloudSun(p: vec3f, sun: vec3f) -> f32 {
+  if (F.daylight<.03 || F.weather.w<.13) { return 1.0; }
+  let q=(p.xz+sun.xz*(620.0-p.y)/max(sun.y,.10))*.0036-F.wind.xy*(F.time*.013);
+  return 1.0-cloudsLow(q)*(.21+.41*F.weather.w);
+}
+
 fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
   let zen = lookv(2u, m);
   let hor = lookv(3u, m);
@@ -147,7 +181,20 @@ fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
   let sd = lookv(0u, m);
   let md = sat(dot(dir, normalize(sd.xyz)));
   c += lookv(1u, m).rgb * (pow(md, 220.0) * 0.5 + pow(md, 14.0) * 0.03) * sd.w * 0.5;
-  return c;
+  let sun = normalize(sd.xyz);
+  let daySky = atmosphere(dir,sun,clouds);
+  var day = daySky;
+  if (clouds && dir.y > .025 && F.daylight > .05) {
+    let plane=dir.xz/(dir.y+.075);
+    let lowUV=(F.camPos.xz+plane*(620.0-F.camPos.y))*.0036-F.wind.xy*(F.time*.013);
+    let curl=cloudsLow(lowUV);
+    let lowColor=mix(vec3f(.43,.46,.49),vec3f(.78,.73,.64),curl)*(.90+.22*dot(dir,sun));
+    day=mix(day,lowColor,curl*smoothstep(.045,.18,dir.y)*.72);
+    let highUV=plane*vec2f(1.1,12.7)-F.wind.xy*(F.time*.014);
+    let veil=smoothstep(.62,.9,vnoise(highUV)*.62+vnoise(highUV*2.2+5.7)*.38);
+    day=mix(day,vec3f(.70,.72,.74),veil*.24*smoothstep(.07,.20,dir.y));
+  }
+  return mix(c,day,F.daylight);
 }
 
 // ---- clusters --------------------------------------------------------------------------------------------------------------

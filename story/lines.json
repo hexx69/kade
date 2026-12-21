@@ -1,0 +1,219 @@
+[
+  {
+    "id": "opening-01",
+    "scene": "opening",
+    "speaker": "kade-b",
+    "direction": "VO",
+    "text": "They say your life flashes before your eyes. Nobody mentions the invoice."
+  },
+  {
+    "id": "opening-02",
+    "scene": "opening",
+    "speaker": "june",
+    "direction": "earpiece",
+    "text": "Does this count as cardio?"
+  },
+  {
+    "id": "opening-03",
+    "scene": "opening",
+    "speaker": "mara",
+    "direction": "earpiece",
+    "text": "You have to move first."
+  },
+  {
+    "id": "opening-04",
+    "scene": "opening",
+    "speaker": "june",
+    "direction": "earpiece",
+    "text": "I moved a deductible."
+  },
+  {
+    "id": "opening-05",
+    "scene": "opening",
+    "speaker": "mara",
+    "direction": "in person; conversational",
+    "text": "Go."
+  },
+  {
+    "id": "opening-06",
+    "scene": "opening",
+    "speaker": "iona-fork",
+    "direction": "drive",
+    "text": "What time is it?"
+  },
+  {
+    "id": "opening-07",
+    "scene": "opening",
+    "speaker": "kade-b",
+    "direction": "in person; conversational",
+    "text": "Hang on."
+  },
+  {
+    "id": "opening-08",
+    "scene": "opening",
+    "speaker": "ames",
+    "direction": "in person; conversational",
+    "text": "Welcome back. You're two hundred years late."
+  },
+  {
+    "id": "opening-09",
+    "scene": "opening",
+    "speaker": "kade-a",
+    "direction": "in person; conversational",
+    "text": "Did you validate?"
+  },
+  {
+    "id": "opening-10",
+    "scene": "opening",
+    "speaker": "ames",
+    "direction": "in person; conversational",
+    "text": "We don't have parking."
+  },
+  {
+    "id": "opening-11",
+    "scene": "opening",
+    "speaker": "kade-b",
+    "direction": "VO",
+    "text": "Let's go back to where you say it went wrong."
+  },
+  {
+    "id": "m01-01",
+    "scene": "m01",
+    "speaker": "june",
+    "direction": "in person; conversational",
+    "text": "I can turn it on from here. Can't give it keys."
+  },
+  {
+    "id": "m01-02",
+    "scene": "m01",
+    "speaker": "mara",
+    "direction": "in person; conversational",
+    "text": "You'll face out."
+  },
+  {
+    "id": "m01-03",
+    "scene": "m01",
+    "speaker": "kade-b",
+    "direction": "in person; conversational",
+    "text": "It is facing out."
+  },
+  {
+    "id": "m01-04",
+    "scene": "m01",
+    "speaker": "mara",
+    "direction": "in person; conversational",
+    "text": "Keep that up."
+  },
+  {
+    "id": "m01-05",
+    "scene": "m01",
+    "speaker": "brin",
+    "direction": "in person; conversational",
+    "text": "Two coffees."
+  },
+  {
+    "id": "m01-06",
+    "scene": "m01",
+    "speaker": "kade-b",
+    "direction": "in person; conversational",
+    "text": "I don't have one."
+  },
+  {
+    "id": "m01-07",
+    "scene": "m01",
+    "speaker": "brin",
+    "direction": "in person; conversational",
+    "text": "That better?"
+  },
+  {
+    "id": "m01-08",
+    "scene": "m01",
+    "speaker": "mara",
+    "direction": "in person; conversational",
+    "text": "You see me by myself, you wait."
+  },
+  {
+    "id": "m01-09",
+    "scene": "m01",
+    "speaker": "kade-b",
+    "direction": "in person; conversational",
+    "text": "You running slow now?"
+  },
+  {
+    "id": "m01-10",
+    "scene": "m01",
+    "speaker": "mara",
+    "direction": "in person; conversational",
+    "text": "Somebody else is running slower."
+  },
+  {
+    "id": "m01-11",
+    "scene": "m01",
+    "speaker": "brin",
+    "direction": "paid",
+    "text": "Big spender. Keep the nickel."
+  },
+  {
+    "id": "m01-12",
+    "scene": "m01",
+    "speaker": "brin",
+    "direction": "tab",
+    "text": "Beautiful. My favourite kind of money."
+  },
+  {
+    "id": "m01-13",
+    "scene": "m01",
+    "speaker": "mara",
+    "direction": "in person; conversational",
+    "text": "It's on its way."
+  },
+  {
+    "id": "m01-14",
+    "scene": "m01",
+    "speaker": "june",
+    "direction": "earpiece, after Mara leaves",
+    "text": "What other car?"
+  },
+  {
+    "id": "m01-15",
+    "scene": "m01",
+    "speaker": "dove",
+    "direction": "in person; conversational",
+    "text": "You could just say excuse me."
+  },
+  {
+    "id": "m01-16",
+    "scene": "m01",
+    "speaker": "kade-b",
+    "direction": "in person; conversational",
+    "text": "Excuse me."
+  },
+  {
+    "id": "m01-17",
+    "scene": "m01",
+    "speaker": "dove",
+    "direction": "in person; conversational",
+    "text": "See? Hate that."
+  },
+  {
+    "id": "m01-18",
+    "scene": "m01",
+    "speaker": "kade-b",
+    "direction": "in person; conversational",
+    "text": "She paid for the ride."
+  },
+  {
+    "id": "m01-19",
+    "scene": "m01",
+    "speaker": "mara",
+    "direction": "earpiece",
+    "text": "Wait. Right there."
+  },
+  {
+    "id": "m01-20",
+    "scene": "m01",
+    "speaker": "iona-fork",
+    "direction": "earpiece, masked",
+    "text": "Is she out?"
+  }
+]

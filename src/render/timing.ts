@@ -1,14 +1,13 @@
 // GPU timestamps through a small ring of readback buffers (never waits on the GPU), plus the dynamic resolution controller.
-import { MESH } from "../shared/contract.ts";
-import { NUM_VIEWS } from "./consts.ts";
+import { DRAW_BUCKETS, NUM_VIEWS } from "./consts.ts";
 
 export const PASS = {
-  cull: 0, lights: 1, shadow: 2, prepass: 3, hiz: 4, ao: 5, ssr: 6, fog: 7, main: 8, atmos: 9, taa: 10, bloom: 11, exposure: 12, composite: 13, COUNT: 14,
+  cull: 0, lights: 1, shadow: 2, prepass: 3, hiz: 4, ao: 5, ssr: 6, fog: 7, main: 8, atmos: 9, taa: 10, bloom: 11, exposure: 12, composite: 13, cloth: 14, COUNT: 15,
 } as const;
 export const PASS_NAMES = Object.keys(PASS).filter((k) => k !== "COUNT");
 
 const RING = 4;
-const VIS_BYTES = MESH.COUNT * 20; // camera view indirect arguments, for the VISIBLE statistic
+const VIS_BYTES = DRAW_BUCKETS * 20; // camera view indirect arguments, for the VISIBLE statistic
 const QUERY_BYTES = PASS.COUNT * 2 * 8;
 const SLOT_BYTES = Math.ceil((QUERY_BYTES + VIS_BYTES) / 256) * 256;
 
@@ -23,9 +22,9 @@ export class Timing {
   private resolveBuf?: GPUBuffer;
   private ring: GPUBuffer[] = [];
   private busy: boolean[] = [];
+  private mapped: (()=>void)[] = [];
+  private rejected: (()=>void)[] = [];
   private pendingSlot = -1;
-  private pendingFrame = 0;
-  private slotView: Float64Array = new Float64Array(PASS.COUNT * 2);
   /** Smoothed total GPU milliseconds and per-pass milliseconds. */
   gpuMs = 0;
   readonly passMs = new Float32Array(PASS.COUNT);
@@ -33,7 +32,7 @@ export class Timing {
   /** Set true when a new measurement arrived since the last controller step. */
   fresh = false;
 
-  constructor(private device: GPUDevice, enabled: boolean) {
+  constructor(device: GPUDevice, enabled: boolean) {
     this.enabled = enabled;
     for (let i = 0; i < PASS.COUNT; i++) { this.begin.push(undefined); this.end.push(undefined); this.both.push(undefined); }
     if (enabled) {
@@ -48,6 +47,9 @@ export class Timing {
     for (let i = 0; i < RING; i++) {
       this.ring.push(device.createBuffer({ size: SLOT_BYTES, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST, label: "ts-read" + i }));
       this.busy.push(false);
+      const slot=i;
+      this.mapped.push(()=>this.read(slot));
+      this.rejected.push(()=>{ this.busy[slot]=false; });
     }
   }
 
@@ -70,30 +72,32 @@ export class Timing {
     const slot = this.pendingSlot;
     if (slot < 0) return;
     this.pendingSlot = -1;
-    const buf = this.ring[slot];
-    buf.mapAsync(GPUMapMode.READ).then(() => {
-      const ab = buf.getMappedRange();
-      if (this.enabled) {
-        const u = new Uint32Array(ab, 0, PASS.COUNT * 4);
-        let total0 = 0, total1 = 0;
-        for (let i = 0; i < PASS.COUNT; i++) {
-          const b = u[i * 4 + 1] * 4294967296 + u[i * 4];
-          const e = u[i * 4 + 3] * 4294967296 + u[i * 4 + 2];
-          const ms = b > 0 && e > b ? (e - b) / 1e6 : 0;
-          this.passMs[i] += (ms - this.passMs[i]) * 0.1;
-          if (i === PASS.cull) total0 = b;
-          if (i === PASS.composite) total1 = e;
-        }
-        const tot = total1 > total0 && total0 > 0 ? (total1 - total0) / 1e6 : 0;
-        if (tot > 0 && tot < 500) { this.gpuMs = this.gpuMs === 0 ? tot : this.gpuMs + (tot - this.gpuMs) * 0.15; this.fresh = true; }
+    void this.ring[slot].mapAsync(GPUMapMode.READ).then(this.mapped[slot],this.rejected[slot]);
+  }
+
+  private read(slot: number): void {
+    const buf=this.ring[slot];
+    const ab = buf.getMappedRange();
+    if (this.enabled) {
+      const u = new Uint32Array(ab, 0, PASS.COUNT * 4);
+      let total0 = 0, total1 = 0;
+      for (let i = 0; i < PASS.COUNT; i++) {
+        const b = u[i * 4 + 1] * 4294967296 + u[i * 4];
+        const e = u[i * 4 + 3] * 4294967296 + u[i * 4 + 2];
+        const ms = b > 0 && e > b ? (e - b) / 1e6 : 0;
+        this.passMs[i] += (ms - this.passMs[i]) * 0.1;
+        if (i === PASS.cull) total0 = b;
+        if (i === PASS.composite) total1 = e;
       }
-      const a = new Uint32Array(ab, QUERY_BYTES, MESH.COUNT * 5);
-      let vis = 0;
-      for (let m = 0; m < MESH.COUNT; m++) vis += a[m * 5 + 1];
-      this.visible = vis;
-      buf.unmap();
-      this.busy[slot] = false;
-    }).catch(() => { this.busy[slot] = false; });
+      const tot = total1 > total0 && total0 > 0 ? (total1 - total0) / 1e6 : 0;
+      if (tot > 0 && tot < 500) { this.gpuMs = this.gpuMs === 0 ? tot : this.gpuMs + (tot - this.gpuMs) * 0.15; this.fresh = true; }
+    }
+    const a = new Uint32Array(ab, QUERY_BYTES, DRAW_BUCKETS * 5);
+    let vis = 0;
+    for (let m = 0; m < DRAW_BUCKETS; m++) vis += a[m * 5 + 1];
+    this.visible = vis;
+    buf.unmap();
+    this.busy[slot] = false;
   }
 }
 
@@ -102,7 +106,10 @@ export class ScaleController {
   scale: number;
   fixed = 0;
   private cooldown = 0;
-  constructor(private min: number, private max: number, start: number, private target = 13.0) { this.scale = start; }
+  private min: number;
+  private max: number;
+  private target: number;
+  constructor(min: number, max: number, start: number, target: number = 13.0) { this.min = min; this.max = max; this.target = target; this.scale = start; }
   setRange(min: number, max: number, start: number) { this.min = min; this.max = max; this.scale = Math.min(max, Math.max(min, start)); }
   step(gpuMs: number, fresh: boolean): boolean {
     if (this.fixed > 0) { const changed = this.scale !== this.fixed; this.scale = this.fixed; return changed; }

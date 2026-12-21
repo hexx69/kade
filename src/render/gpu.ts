@@ -24,7 +24,7 @@ export async function initGpu(
   if (!adapter) {
     throw new FatalError("No suitable GPU adapter was found. WebGPU may be disabled or blocklisted on this machine.");
   }
-  const wanted: GPUFeatureName[] = ["timestamp-query", "indirect-first-instance"];
+  const wanted: GPUFeatureName[] = ["timestamp-query", "indirect-first-instance", "texture-compression-bc"];
   const requiredFeatures = wanted.filter((f) => adapter.features.has(f));
   let device: GPUDevice;
   try {

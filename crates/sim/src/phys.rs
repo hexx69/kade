@@ -68,7 +68,7 @@ pub struct Phys {
 impl Phys {
     pub fn new() -> Phys {
         let mut params = IntegrationParameters::default();
-        params.num_solver_iterations = 6;
+        params.num_solver_iterations = 8;
         Phys {
             pipeline: PhysicsPipeline::new(),
             params,

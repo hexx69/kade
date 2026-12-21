@@ -1,0 +1,372 @@
+import { ERA, INSTANCE_WORDS, S, type FromRender, type ToRender, type Tune } from "../shared/contract.ts";
+import { DYN_BASE, FRAME, MATERIAL_SLOTS, NUM_VIEWS, DRAW_BUCKETS } from "./consts.ts";
+import { createBuffers, createLayouts, createSamplers, headerFor, initDraws, type Ctx } from "./ctx.ts";
+import { initGpu } from "./gpu.ts";
+import { fillMaterials, LOOK_FUTURE, LOOK_PRESENT, QUALITY } from "./looks.ts";
+import { forwardOf, invert, mul, orthoReversed, perspective, planesFromVP, viewFromYawPitch } from "./math.ts";
+import { buildMeshes } from "./meshes.ts";
+import { Post } from "./post.ts";
+import { LightStore, Snapshots, StaticStore } from "./scene.ts";
+import { Targets } from "./targets.ts";
+import { PASS_NAMES, ScaleController, Timing } from "./timing.ts";
+import type { PackLook } from "../shared/assets.ts";
+import { Cloth } from "./cloth.ts";
+import { HiZ } from "./hiz.ts";
+import { Packs } from "./packs.ts";
+import { Weather } from "./weather.ts";
+import { Sway } from "./sway.ts";
+import { Voxels } from "./voxel.ts";
+import { WorldPasses } from "./world.ts";
+import { MESH } from "../shared/contract.ts";
+
+const scope = self as unknown as DedicatedWorkerGlobalScope;
+const pending: ToRender[] = [];
+const tune: Tune = { hour: 17.5, rain: 1, fog: 1, bounce: 1, exposure: 1, view: "final" };
+const weather = new Weather();
+const views: Tune["view"][] = ["final", "albedo", "normal", "roughness", "direct", "bounce", "ao", "reflections", "overdraw"];
+const raw = new ArrayBuffer(FRAME.bytes);
+const f = new Float32Array(raw);
+const u = new Uint32Array(raw);
+const O = FRAME.off;
+const proj = new Float32Array(16);
+const view = new Float32Array(16);
+const vp = new Float32Array(16);
+const unjittered = new Float32Array(16);
+const previous = new Float32Array(16);
+const inverse = new Float32Array(16);
+const forward = new Float32Array(3);
+const splits = [20, 63, 165];
+const radii = [20, 64, 160];
+const haltonX = [0, -.25, .25, -.375, .125, -.125, .375, -.4375];
+const haltonY = [-1/6, 1/6, -7/18, -1/18, 5/18, -5/18, 1/18, 7/18];
+const frameTimes = new Float32Array(120);
+const frameSorted = new Float32Array(120);
+const submission: GPUCommandBuffer[] = [];
+let c: Ctx;
+let world: WorldPasses;
+let post: Post;
+let voxels: Voxels;
+let packs: Packs;
+let hiz: HiZ|undefined;
+let sway: Sway|undefined;
+let cloth: Cloth|undefined;
+let packJobs = Promise.resolve();
+let lastWave = -1;
+let lastHour = -1;
+let canvas: OffscreenCanvas;
+let snapshots: Snapshots;
+let statics: StaticStore;
+let lights: LightStore;
+let stats: Float32Array;
+let scaler: ScaleController;
+let ready = false;
+let running = false;
+let dead = false;
+let reviewPost = true;
+let profileReview = false;
+let reviewLook: PackLook|undefined;
+export function configureReview(postEffects: boolean, profile: boolean, look?: PackLook): void {
+  reviewPost=postEffects; profileReview=profile; reviewLook=look;
+}
+let history = false;
+let last = 0;
+let previousEra = 0;
+let previousTransition = false;
+let lastX = Infinity, lastY = Infinity, lastZ = Infinity, lastYaw = Infinity, lastPitch = Infinity;
+let resizePending = false;
+let chunksChanged = true;
+const send = (message: FromRender) => scope.postMessage(message);
+function report(message: string, fatal: boolean): void {
+  if (fatal) dead = true;
+  send({ type: "error", message, fatal });
+}
+
+async function optional<T>(label: string, build: ()=>Promise<T>): Promise<T|undefined> {
+  try { return await build(); }
+  catch(e) { report(label+" disabled: "+(e instanceof Error?e.message:String(e)),false); return undefined; }
+}
+
+async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
+  let done = 0;
+  function progress(label: string): void { send({ type: "progress", done: ++done, total: 24, label }); }
+  canvas = m.canvas;
+  canvas.width = Math.max(1, m.width);
+  canvas.height = Math.max(1, m.height);
+  const gpu = await initGpu(canvas, report);
+  const d = gpu.device;
+  progress("WebGPU device");
+  const meshes = buildMeshes(), b = createBuffers(d, meshes), samplers = createSamplers(d);
+  const layouts = createLayouts(d, b, samplers);
+  const q = QUALITY[m.quality];
+  scaler = new ScaleController(q.minScale, q.maxScale, q.startScale, 12.25);
+  c = {
+    gpu, device: d, header: headerFor(), quality: m.quality, q, outW: canvas.width, outH: canvas.height,
+    rw: 1, rh: 1, scale: scaler.scale, b, meshes, samplers, bgl: layouts, frameBG: layouts.frameBG,
+    t: new Targets(d, canvas.width, canvas.height, q), ts: new Timing(d, gpu.timestamps),
+    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * DRAW_BUCKETS), drawCount: MESH.COUNT, decals: new Uint8Array(DRAW_BUCKETS), report,
+  };
+  initDraws(c);
+  const mats = new Float32Array(MATERIAL_SLOTS * 8);
+  fillMaterials(mats);
+  d.queue.writeBuffer(b.materials, 0, mats);
+  for(let i=0;i<4;i++) f[O.splash+i*4+3]=-1e6;
+  f.set(LOOK_PRESENT, O.looks);
+  f.set(LOOK_FUTURE, O.looks + LOOK_PRESENT.length);
+  snapshots = new Snapshots(m.snapshot);
+  statics = new StaticStore(d, b.instances, message => report(message, false));
+  lights = new LightStore(d, b.lights);
+  stats = new Float32Array(m.stats);
+  if(reviewLook) cloth=await optional("Loose cloth",()=>Cloth.create(c,progress));
+  packs=new Packs(c,cloth);
+  if(reviewLook) packs.setLooks([reviewLook]);
+  else void packs.loadLooks().then(()=>{history=false;}).catch(e=>report("Could not read character recipes: "+String(e),false));
+  voxels = await Voxels.create(c, progress);
+  [world,post,hiz,sway]=await Promise.all([
+    WorldPasses.create(c,packs,progress),Post.create(c,voxels,progress),
+    optional("Hierarchical depth",()=>HiZ.create(c,progress)),
+    optional("Sway springs",()=>Sway.create(c,progress)),
+  ]);
+  if (dead) return;
+  ready = true;
+  send({ type: "ready" });
+  for (const item of pending) handle(item);
+  pending.length = 0;
+}
+
+function handle(m: ToRender): void {
+  switch (m.type) {
+    case "start":
+      if (!running) { running = true; scope.requestAnimationFrame(frame); }
+      break;
+    case "resize":
+      if (c.outW !== m.width || c.outH !== m.height) {
+        c.outW = Math.max(1, m.width); c.outH = Math.max(1, m.height); resizePending = true;
+      }
+      break;
+    case "quality":
+      if (c.quality !== m.quality) {
+        c.quality = m.quality; c.q = QUALITY[m.quality];
+        scaler.setRange(c.q.minScale, c.q.maxScale, c.q.startScale);
+        lights.dirty = true; resizePending = true;
+      }
+      break;
+    case "tune": Object.assign(tune, m.tune); history = false; break;
+    case "chunk": statics.add(m.cx, m.cz, m.instances); lights.add(m.cx, m.cz, m.lights); chunksChanged = true; break;
+    case "dropChunk": statics.drop(m.cx, m.cz); lights.drop(m.cx, m.cz); chunksChanged = true; break;
+    case "assets":
+      packJobs = packJobs.then(async () => {
+        const ids = await packs.load(m.pack);
+        chunksChanged = true; history = false;
+        send({type:"assetMeshes",ids});
+      }).catch(e => report("Could not load asset pack: " + (e instanceof Error ? e.message : String(e)),false));
+      break;
+  }
+}
+
+function cascade(index: number, lx: number, ly: number, lz: number): void {
+  const cam = snapshots.cam;
+  const half = radii[index], ahead = splits[index] * .48;
+  const x = cam.x + forward[0] * ahead;
+  const y = cam.y + forward[1] * ahead;
+  const z = cam.z + forward[2] * ahead;
+  const distance = half * 2.5;
+  viewFromYawPitch(view, x + lx * distance, y + ly * distance, z + lz * distance, Math.atan2(lx, lz), -Math.asin(ly));
+  const texel = 2 * half / c.q.shadowRes;
+  view[12] = Math.round(view[12] / texel) * texel;
+  view[13] = Math.round(view[13] / texel) * texel;
+  orthoReversed(proj, half, 0, distance * 2);
+  const matrix = O.cascadeVP + index * 16;
+  mul(f, proj, view, 0, 0, matrix);
+  planesFromVP(f, O.cascadePlanes + index * 24, f, matrix);
+  const i = O.cascadeInfo + index * 4;
+  f[i] = texel; f[i+1] = half; f[i+2] = splits[index]; f[i+3] = 1 / c.q.shadowRes;
+}
+
+function frame(now: number): void {
+  if (dead) return;
+  try { draw(now); }
+  catch (e) { report(e instanceof Error ? e.message : String(e), true); return; }
+  scope.requestAnimationFrame(frame);
+}
+
+function draw(now: number): void {
+  const cpuStart = performance.now();
+  if (!snapshots.update(now / 1000)) return;
+  const dt = last ? Math.max(1, now - last) : 16.7;
+  last = now;
+  if (resizePending) {
+    resizePending = false;
+    canvas.width = c.outW; canvas.height = c.outH;
+    const old = c.t;
+    c.t = new Targets(c.device, c.outW, c.outH, c.q);
+    world.rebuild(); post.rebuild(); hiz?.rebuild(); old.destroy();
+    history = false;
+  }
+  const scaleChanged = scaler.step(c.ts.gpuMs, c.ts.fresh);
+  c.ts.fresh = false;
+  c.scale = scaler.scale;
+  c.rw = Math.max(1, Math.round(c.outW * c.scale));
+  c.rh = Math.max(1, Math.round(c.outH * c.scale));
+  const cam = snapshots.cam;
+  const era = snapshots.era === ERA.FUTURE ? ERA.FUTURE : ERA.PRESENT;
+  const blend = snapshots.eraBlend;
+  const transition = blend > 0.001 && blend < 0.999;
+  const aspect = c.rw / c.rh;
+  const fov = Math.max(.25, Math.min(2.5, cam.fov || 1));
+  const near = .12;
+  const j = c.frameNo & 7;
+  const jx = 2 * haltonX[j] / c.rw, jy = 2 * haltonY[j] / c.rh;
+  forwardOf(forward, cam.yaw, cam.pitch);
+  viewFromYawPitch(view, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
+  f.set(view, O.view);
+  perspective(proj, fov, aspect, near, 0, 0);
+  mul(unjittered, proj, view);
+  perspective(proj, fov, aspect, near, jx, jy);
+  mul(vp, proj, view);
+  invert(inverse, vp);
+  f.set(vp, O.viewProj); f.set(inverse, O.invViewProj);
+  f.set(unjittered, O.viewProjU); f.set(history ? previous : unjittered, O.prevViewProjU);
+  previous.set(unjittered);
+  planesFromVP(f, O.planes, unjittered);
+  const valid = history && !snapshots.cut && !chunksChanged && era === previousEra && transition === previousTransition;
+  const stable = cam.x === lastX && cam.y === lastY && cam.z === lastZ && cam.yaw === lastYaw && cam.pitch === lastPitch;
+  const shadowMask = (1 << c.q.cascades) - 1;
+  let mask = shadowMask;
+  if (valid) {
+    if (c.frameNo%2!==0) mask&=~2;
+    if (c.frameNo%4!==0) mask&=~4;
+    if (stable && c.frameNo%3===1) mask&=~1;
+  }
+  weather.update(tune,Math.min(.1,dt/1000),now/1000);
+  const hour=weather.hour;
+  f[O.weather]=weather.wetness; f[O.weather+1]=weather.puddles;
+  f[O.weather+2]=weather.gutter; f[O.weather+3]=weather.cloud;
+  f[O.wind]=weather.windX; f[O.wind+1]=weather.windZ;
+  f[O.wind+2]=weather.temperature; f[O.wind+3]=weather.lightning;
+  const elevation = Math.sin((hour-6.12)*Math.PI/12)*.91 + .065;
+  const daylight = Math.max(0,Math.min(1,(elevation+.052)/.15));
+  const sunlit = Math.max(0,Math.min(1,(elevation-.015)/.19));
+  const sunY = Math.max(.042,elevation);
+  const azimuth = (hour-11)*.255+.85;
+  const horizontal = Math.sqrt(1-sunY*sunY);
+  const lx = -Math.sin(azimuth)*horizontal, lz = Math.cos(azimuth)*horizontal;
+  const w = Math.max(0,Math.min(1,(sunY-.05)/.64));
+  const lxMix = LOOK_PRESENT[0]*(1-sunlit)+lx*sunlit;
+  const lyMix = LOOK_PRESENT[1]*(1-sunlit)+sunY*sunlit;
+  const lzMix = LOOK_PRESENT[2]*(1-sunlit)+lz*sunlit;
+  const ll = Math.hypot(lxMix,lyMix,lzMix);
+  const nx = lxMix/ll, ny = lyMix/ll, nz = lzMix/ll;
+  const look = O.looks;
+  f[O.daylight] = daylight; f[O.hour] = hour;
+  for (let i=0;i<2;i++) {
+    const o = look+i*LOOK_PRESENT.length;
+    f[o]=nx; f[o+1]=ny; f[o+2]=nz;
+    f[o+3]=.25*(1-daylight)+sunlit*(4.75+2.25*w);
+    f[o+4]=.54+.46*daylight;
+    f[o+5]=.69*(1-daylight)+(.45+.43*w)*daylight;
+    f[o+6]=.96*(1-daylight)+(.205+.60*w)*daylight;
+    f[o+20]=.024+.113*daylight; f[o+21]=.030+.158*daylight; f[o+22]=.043+.240*daylight;
+    f[o+23]=weather.wetness;
+  }
+  const hourChanged = Math.abs(hour-lastHour) > .01;
+  const renderMask = hourChanged ? shadowMask : mask;
+  for (let i = 0; i < c.q.cascades; i++) if (renderMask & (1 << i)) cascade(i,nx,ny,nz);
+  lights.update(cam.x, cam.z, c.q.maxLights);
+  f[O.camPos] = cam.x; f[O.camPos+1] = cam.y; f[O.camPos+2] = cam.z;
+  f.set(forward, O.camFwd); f.set(snapshots.player, O.playerPos);
+  snapshots.copySplashes(f,O.splash,now/1000);
+  f[O.time] = now / 1000; f[O.dt] = Math.min(.1, dt / 1000);
+  f[O.renderSize] = c.rw; f[O.renderSize+1] = c.rh;
+  f[O.outSize] = c.outW; f[O.outSize+1] = c.outH;
+  const effectStep=c.scale<.68?3:2;
+  f[O.effectStep]=effectStep;
+  f[O.halfSize]=Math.ceil(c.rw/effectStep);f[O.halfSize+1]=Math.ceil(c.rh/effectStep);
+  f[O.prevJitter] = f[O.jitter]; f[O.prevJitter+1] = f[O.jitter+1];
+  f[O.jitter] = jx; f[O.jitter+1] = jy;
+  f[O.tanHalfFov] = Math.tan(fov * .5); f[O.aspect] = aspect; f[O.near] = near;
+  f[O.eraBlend] = blend; u[O.eraTarget] = era; f[O.transition] = +transition;
+  f[O.waveRadius] = 360 * (era === ERA.FUTURE ? blend : 1 - blend);
+  f[O.historyValid] = +valid; u[O.frame] = c.frameNo + 1;
+  const dynamicCount=packs.applyCharacters(snapshots);
+  u[O.drawCount] = c.drawCount; u[O.dynBase] = DYN_BASE; u[O.staticCount] = statics.high; u[O.dynCount] = dynamicCount;
+  u[O.lightCount] = lights.count; u[O.viewMask] = (renderMask << 1) | 1;
+  f[O.cullDist] = 350;
+  f[O.minPx] = .68 + Math.max(0,.80-c.scale)*2.7; f[O.rainAmount] = weather.rain;
+  u[O.cascadeCount] = c.q.cascades; u[O.ssrSteps]=Math.min(c.q.ssrSteps,daylight>.83?16:c.scale<.62?18:27);
+  u[O.aoSteps]=c.scale<.58?Math.min(4,c.q.aoSteps):c.q.aoSteps;
+  u[O.hizMips] = c.t.hizMips; f[O.hizValid] = +((hiz?.written??false) && valid && stable && !transition && !scaleChanged && snapshots.count === 0);
+  const fog = world.hasFog && weather.fog>.001 && daylight<.46 && reviewPost;
+  f.set(c.q.fog,O.fogDim);
+  f[O.fogDim+3]=c.q.fogFar;
+  f[O.froxelFog]=+fog;
+  f[O.fogAmount] = weather.fog; f[O.bounceAmount] = tune.bounce; f[O.exposureBias] = tune.exposure;
+  u[O.debugView] = views.indexOf(tune.view);
+  const wave = transition ? Math.floor(f[O.waveRadius] / 2) : -1;
+  let rebuild = chunksChanged || hourChanged || era !== previousEra || wave !== lastWave;
+  lastHour=hour;
+  for (let i=0;i<2;i++) {
+    const cell = i === 0 ? .5 : 1.5;
+    const o = O.voxelOrigin+i*4;
+    const x = Math.floor(cam.x / (cell*4))*cell*4 - cell*32;
+    const y = Math.floor((cam.y-3) / (cell*4))*cell*4;
+    const z = Math.floor(cam.z / (cell*4))*cell*4 - cell*32;
+    rebuild ||= f[o] !== x || f[o+1] !== y || f[o+2] !== z;
+    f[o]=x; f[o+1]=y; f[o+2]=z; f[o+3]=cell;
+  }
+  lastWave = wave;
+  f[O.voxelReset] = +rebuild;
+  f[O.postEffects] = +reviewPost;
+  const bloom = reviewPost && daylight<.38 && valid;
+  f[O.bloomEnabled]=+bloom;
+  f[O.screenEnabled]=+post.hasScreen;
+  const q = c.device.queue;
+  q.writeBuffer(c.b.frame, 0, raw);
+  const bytes = dynamicCount * INSTANCE_WORDS * 4;
+  if (bytes) {
+    q.writeBuffer(c.b.instances, DYN_BASE * INSTANCE_WORDS * 4, snapshots.out, 0, bytes);
+    q.writeBuffer(c.b.dynPrev, 0, snapshots.prevOut, 0, bytes);
+    q.writeBuffer(c.b.rigs,0,packs.rigWords,0,dynamicCount*8);
+  }
+  const enc = c.device.createCommandEncoder();
+  world.encodeCull(enc,statics.high+dynamicCount);
+  sway?.encode(enc,dynamicCount);
+  cloth?.encode(enc);
+  world.encodeLights(enc, lights.count);
+  if (fog) world.encodeFog(enc);
+  world.encodeShadows(enc, renderMask);
+  world.encodePrepass(enc);
+  if(hiz) {
+    if(stable && snapshots.count===0 && c.q.hiz) hiz.encode(enc);
+    else hiz.written=false;
+  }
+  voxels.encode(enc, statics.high, rebuild);
+  post.encodeEffects(enc);
+  world.encodeMain(enc,reviewPost ? Math.round(c.q.rain*weather.rain) : 0);
+  post.encodeFinish(enc,bloom);
+  if ((c.frameNo&1)===0) c.ts.resolve(enc,c.b.args);
+  submission[0] = enc.finish();
+  q.submit(submission);
+  c.ts.mapPending();
+  history = true; chunksChanged = false; previousEra = era; previousTransition = transition;
+  lastX = cam.x; lastY = cam.y; lastZ = cam.z; lastYaw = cam.yaw; lastPitch = cam.pitch;
+  stats[S.FPS] += (1000 / dt - stats[S.FPS]) * .08;
+  stats[S.CPU_MS] += (performance.now() - cpuStart - stats[S.CPU_MS]) * .1;
+  stats[S.GPU_MS] = c.ts.gpuMs; stats[S.RENDER_SCALE] = c.scale;
+  stats[S.INSTANCES] = statics.total + snapshots.count; stats[S.VISIBLE] = c.ts.visible;
+  stats[S.LIGHTS] = lights.count; stats[S.SIM_MS] = snapshots.stepMs; stats[S.PEOPLE] = snapshots.people;
+  frameTimes[c.frameNo % frameTimes.length] = dt;
+  if (c.frameNo % frameTimes.length === frameTimes.length - 1) {
+    frameSorted.set(frameTimes); frameSorted.sort(); stats[S.FRAME_P99] = frameSorted[118];
+  }
+  if (profileReview && c.frameNo%120===119) console.info("render pass ms",JSON.stringify(Object.fromEntries(PASS_NAMES.map((name,i)=>[name,c.ts.passMs[i]]))));
+  c.frameNo++;
+  c.parity ^= 1;
+}
+
+scope.onmessage = (event: MessageEvent<ToRender>) => {
+  const m = event.data;
+  if (dead) return;
+  if (m.type === "init") { void init(m).catch(e => report(e instanceof Error ? e.message : String(e), true)); }
+  else if (ready) handle(m);
+  else pending.push(m);
+};

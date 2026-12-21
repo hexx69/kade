@@ -1,10 +1,7 @@
-//! The crowd: about 60 people for the current era, walking the pavement graph.
+//! Free-roaming pedestrians follow the pavement graph alongside placed actors.
 //! Tiers: near people (closest 40 within 35 m) run full behaviour (avoidance, perception, staring); the rest only follow
 //! their path; people beyond 120 m are recycled and respawned out of view. Everything is allocation free.
-use crate::contract as ct;
 use crate::person::*;
-use crate::phys::*;
-use crate::rig::*;
 use crate::sim::*;
 use crate::util::*;
 use crate::world::*;
@@ -29,11 +26,11 @@ impl Sim {
             return true;
         }
         let f = flat(self.cam.forward()).normalize_or_zero();
-        to.dot(f) / d > 0.40 // about +-66 degrees
+        to.dot(f) / d > 0.34 // about +-66 degrees
     }
 
     fn count_era(&self, era: u32) -> usize {
-        (1..MAX_PEOPLE)
+        (1..ACTOR_START)
             .filter(|&i| {
                 let p = &self.people[i];
                 p.active && !p.leaving && p.era as u32 == era && p.mode != Mode::Corpse
@@ -43,13 +40,17 @@ impl Sim {
 
     /// Tries to put one new person on the graph. `relaxed` allows being in view (era switch, first fill).
     fn try_spawn(&mut self, era: u32, relaxed: bool, attempts: u32) -> bool {
-        let slot = match (1..MAX_PEOPLE).find(|&i| !self.people[i].active) {
+        let slot = match (1..ACTOR_START).find(|&i| !self.people[i].active) {
             Some(s) => s,
             None => return false,
         };
         let pp = self.people[0].pos;
+        let node_count = self.world.live_ids.len();
+        if node_count == 0 {
+            return false;
+        }
         for _ in 0..attempts {
-            let idx = self.rng.below(MAX_NODES as u32);
+            let idx = self.world.live_ids[self.rng.below(node_count as u32) as usize];
             let n = self.world.nodes[idx as usize];
             if !n.live || n.adj_n == 0 || (n.era as u32 & era) == 0 {
                 continue;
@@ -59,14 +60,14 @@ impl Sim {
             if d < lo || d > hi {
                 continue;
             }
-            if !relaxed && d < 85.0 && self.in_view(n.pos) {
+            if self.in_view(n.pos) {
                 continue;
             }
             // not on top of someone
             let mut crowded = false;
             for j in 0..MAX_PEOPLE {
                 let o = &self.people[j];
-                if o.active && flat(o.pos - n.pos).length_squared() < 1.2 * 1.2 {
+                if o.active && (j == 0 || o.era as u32 == era) && flat(o.pos - n.pos).length_squared() < 1.2 * 1.2 {
                     crowded = true;
                     break;
                 }
@@ -96,7 +97,7 @@ impl Sim {
 
     /// Test/debug hook: a person standing still on the graph node nearest to `pos`. Returns its slot.
     pub fn debug_spawn_person(&mut self, pos: V3, era: u32) -> Option<usize> {
-        let slot = (1..MAX_PEOPLE).find(|&i| !self.people[i].active)?;
+        let slot = (1..ACTOR_START).find(|&i| !self.people[i].active)?;
         let mut best = (f32::MAX, NONE);
         for (k, n) in self.world.nodes.iter().enumerate() {
             if n.live && n.adj_n > 0 && (n.era as u32 & era) != 0 {
@@ -140,7 +141,7 @@ impl Sim {
         p.ai.s = rng.f() * p.ai.len * 0.5;
         p.ai.lane_base = rng.range(-0.55, 0.55);
         p.ai.lane = p.ai.lane_base;
-        p.ai.walk_speed = rng.range(1.0, 1.65);
+        p.ai.walk_speed = lerp(1.0, 1.65, p.life.hurry);
         p.ai.run_speed = rng.range(4.2, 5.4);
         p.ai.curious = rng.chance(0.6);
         p.ai.beh = Beh::Walk;
@@ -164,7 +165,7 @@ impl Sim {
             return;
         }
         let mut n = 0;
-        let budget = if initial { 200 } else { self.spawn_budget as usize };
+        let budget = if initial { want.saturating_mul(4) } else { self.spawn_budget as usize };
         while self.count_era(era) < want && n < budget {
             n += 1;
             if !self.try_spawn(era, initial || self.transition_t < 1.2, if initial { 40 } else { 8 }) {
@@ -175,7 +176,7 @@ impl Sim {
         }
     }
 
-    pub(crate) fn crowd_update(&mut self) {
+    pub(crate) fn crowd_update(&mut self, trim: bool) {
         let dt = DT;
         // tier assignment every quarter second
         self.tier_clock += 1;
@@ -183,9 +184,22 @@ impl Sim {
             self.assign_tiers();
         }
         self.spawn_budget = if self.transition_t < 1.2 { 6 } else { 2 };
+        let mut excess = self.count_era(self.era).saturating_sub(self.crowd_target);
+        if trim && excess > 0 {
+            for i in (1..ACTOR_START).rev() {
+                let p = &self.people[i];
+                if p.active && !p.leaving && p.era as u32 == self.era && p.mode == Mode::Anim {
+                    self.deactivate_person(i);
+                    excess -= 1;
+                    if excess == 0 {
+                        break;
+                    }
+                }
+            }
+        }
         self.fill_crowd(false);
         let pp = self.people[0].pos;
-        for i in 1..MAX_PEOPLE {
+        for i in 1..ACTOR_START {
             if !self.people[i].active {
                 continue;
             }
@@ -217,54 +231,70 @@ impl Sim {
         }
     }
 
+    pub(crate) fn reattach_walkers(&mut self) {
+        for i in 1..ACTOR_START {
+            let p = &self.people[i];
+            if !p.active || p.mode != Mode::Anim || p.ai.from == NONE || p.ai.to == NONE {
+                continue;
+            }
+            let (a, b) = (self.world.nodes[p.ai.from as usize], self.world.nodes[p.ai.to as usize]);
+            if a.live && b.live && a.gen == p.ai.from_gen && b.gen == p.ai.to_gen {
+                continue;
+            }
+            let mut best = None;
+            let mut best_score = 9.0;
+            for (from, a) in self.world.nodes.iter().enumerate() {
+                if !a.live || a.era & p.era == 0 || (a.pos - p.pos).length_squared() > 100.0 {
+                    continue;
+                }
+                for &to in &a.adj[..a.adj_n as usize] {
+                    let b = self.world.nodes[to as usize];
+                    let edge = b.pos - a.pos;
+                    let len2 = edge.length_squared();
+                    if b.era & p.era == 0 || len2 < 0.01 {
+                        continue;
+                    }
+                    let t = ((p.pos - a.pos).dot(edge) / len2).clamp(0.0, 1.0);
+                    let contact = a.pos + edge * t;
+                    let dir = flat(edge).normalize_or_zero();
+                    let score = (contact - p.pos).length_squared() + 0.25 * (1.0 - dir.dot(p.ai.dir));
+                    if score < best_score {
+                        best_score = score;
+                        best = Some((from, to, t, len2.sqrt(), dir, contact));
+                    }
+                }
+            }
+            if let Some((from, to, t, len, dir, contact)) = best {
+                let p = &mut self.people[i];
+                p.ai.from = from as u32;
+                p.ai.to = to;
+                p.ai.from_gen = self.world.nodes[from].gen;
+                p.ai.to_gen = self.world.nodes[to as usize].gen;
+                p.ai.len = len;
+                p.ai.s = len * t;
+                p.ai.dir = dir;
+                p.ai.path_offset = p.pos - contact - right_of_dir(dir) * p.ai.lane;
+            }
+        }
+    }
+
     fn assign_tiers(&mut self) {
         let pp = self.people[0].pos;
         let mut d2 = [(f32::MAX, 0u16); MAX_PEOPLE];
         let mut n = 0;
-        for i in 1..MAX_PEOPLE {
+        for i in 1..ACTOR_START {
             if self.people[i].active {
                 let d = flat(self.people[i].pos - pp).length_squared();
                 if d < NEAR_R * NEAR_R {
                     d2[n] = (d, i as u16);
                     n += 1;
                 }
-                self.people[i].tier = 1;
+                self.people[i].tier = if d > 65.0 * 65.0 { 2 } else { 1 };
             }
         }
         d2[..n].sort_unstable_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
         for k in 0..n.min(FULL_MAX) {
             self.people[d2[k].1 as usize].tier = 0;
-        }
-    }
-
-    /// Frightens nearby people. `scream` lets the closest one cry out.
-    pub fn alarm(&mut self, at: V3, radius: f32, scream: bool) {
-        let mut best: Option<(usize, f32)> = None;
-        let era = self.era;
-        for i in 1..MAX_PEOPLE {
-            let p = &mut self.people[i];
-            if !p.active || p.leaving || p.era as u32 != era || p.mode != Mode::Anim {
-                continue;
-            }
-            let d = flat(p.pos - at).length();
-            if d > radius {
-                continue;
-            }
-            p.ai.beh = Beh::Flee;
-            p.ai.timer = self.rng.range(6.0, 10.0);
-            p.ai.threat = at;
-            if best.map_or(true, |b| d < b.1) {
-                best = Some((i, d));
-            }
-        }
-        if scream {
-            if let Some((i, _)) = best {
-                if !self.people[i].ai.screamed {
-                    self.people[i].ai.screamed = true;
-                    let at = self.people[i].pos + V3::new(0.0, 1.5, 0.0);
-                    self.emit(ct::event::SCREAM as u32, at, 0.8);
-                }
-            }
         }
     }
 
@@ -280,12 +310,12 @@ impl Sim {
                 continue;
             }
             let o = &self.people[j];
-            if !o.active || o.mode == Mode::Corpse {
+            if !o.active || o.mode == Mode::Corpse || (j != 0 && o.era != p.era) {
                 continue;
             }
             let to = flat(o.pos - p.pos);
             let d = to.length();
-            let reach = if j == 0 { 2.3 } else { 1.5 };
+            let reach = if j == 0 { if p.life.wary(self.time) { 3.4 } else { 2.3 } } else { 1.5 };
             if d > reach || d < 1e-3 {
                 continue;
             }
@@ -320,18 +350,36 @@ impl Sim {
                 continue;
             }
             let cp = self.world.nodes[c as usize].pos;
-            let step = flat(cp - node.pos);
-            let sl = step.length();
-            if sl < 1e-3 {
-                continue; // a cross-chunk join of the same place; its other neighbours are reachable from here
+            let mut step = flat(cp - node.pos);
+            if step.length_squared() < 1e-6 {
+                // Coincident chunk corners need a lookahead to select a useful exit.
+                let across = &self.world.nodes[c as usize];
+                let mut straightest = -2.0;
+                for &exit in &across.adj[..across.adj_n as usize] {
+                    if exit == cur || !self.era_ok(exit, era) {
+                        continue;
+                    }
+                    let ahead = flat(self.world.nodes[exit as usize].pos - cp);
+                    if ahead.length_squared() < 1e-6 {
+                        continue;
+                    }
+                    let alignment = ahead.normalize_or_zero().dot(dir);
+                    if alignment > straightest {
+                        straightest = alignment;
+                        step = ahead;
+                    }
+                }
+                if straightest == -2.0 {
+                    continue;
+                }
             }
-            let straight = step.dot(dir) / sl;
+            let straight = step.normalize_or_zero().dot(dir);
             let mut score = self.rng.f() * 0.6;
             if c == from {
                 score -= 2.0;
             }
             if flee {
-                score += (flat(cp - threat).length() - flat(node.pos - threat).length()) * 0.5;
+                score += (flat(node.pos + step - threat).length() - flat(node.pos - threat).length()) * 0.5;
             } else {
                 score += straight * 0.8;
             }
@@ -357,6 +405,7 @@ impl Sim {
     fn person_ai(&mut self, i: usize, dt: f32) {
         let pp = self.people[0].pos;
         let full = self.people[i].tier == 0;
+        let far = self.people[i].tier == 2;
         let to_player = flat(pp - self.people[i].pos);
         let dist_p = to_player.length();
         // behaviour timers and transitions
@@ -396,7 +445,7 @@ impl Sim {
             Beh::Flee => (self.people[i].ai.run_speed, 6.0),
             _ => (0.0, 4.0),
         };
-        target_speed *= slow;
+        target_speed *= slow * self.people[i].wound.map_or(1.0, |w| w.walking_speed());
         {
             let p = &mut self.people[i];
             let diff = target_speed - p.ai.speed_cur;
@@ -424,7 +473,7 @@ impl Sim {
                     if d != V3::ZERO {
                         p.ai.dir = d;
                     }
-                    if p.ai.beh == Beh::Walk && self.rng.chance(0.07) {
+                    if !far && p.ai.beh == Beh::Walk && self.rng.chance(0.07) {
                         p.ai.beh = Beh::Pause;
                         p.ai.timer = self.rng.range(1.5, 4.5);
                     }
@@ -450,7 +499,14 @@ impl Sim {
         let lane_t = (p.ai.lane_base + push * 0.9).clamp(-1.3, 1.3);
         p.ai.lane = damp(p.ai.lane, lane_t, 3.0, dt);
         let r = right_of_dir(p.ai.dir);
-        p.pos = V3::new(base.x + r.x * p.ai.lane, base.y, base.z + r.z * p.ai.lane);
+        let path = base + r * p.ai.lane;
+        if p.ai.beh != Beh::Pause {
+            let decay = p.ai.path_offset * (1.0 - (-3.0 * dt).exp());
+            p.ai.path_offset -= decay.clamp_length_max(dt * 1.2);
+        }
+        let next_pos = path + p.ai.path_offset;
+        let actual_speed = flat(next_pos - p.pos).length() / dt;
+        p.pos = next_pos;
         let mut face = p.ai.dir;
         p.ai.look_active = false;
         if beh == Beh::Stare && dist_p > 0.1 {
@@ -470,7 +526,7 @@ impl Sim {
         let step = err.clamp(-max, max);
         p.yaw = wrap_pi(p.yaw + step);
         p.yaw_rate = step / dt;
-        p.speed = p.ai.speed_cur;
+        p.speed = actual_speed.min(p.ai.run_speed);
     }
 }
 

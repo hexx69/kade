@@ -1,5 +1,5 @@
 // Top-down 2D view of generated chunks, for inspecting layouts without the renderer.
-import { C, CHUNK_SIZE, COLLIDER_WORDS, FLAG, I, INSTANCE_WORDS, L, LIGHT_WORDS, NODE_WORDS, SHAPE } from "../../shared/contract.ts";
+import { C, CHUNK_SIZE, COLLIDER_WORDS, I, INSTANCE_WORDS, L, LIGHT_WORDS, NODE_WORDS, SHAPE } from "../../shared/contract.ts";
 import { generateChunk } from "../gen/city.ts";
 import type { GeneratedChunk } from "../gen/city.ts";
 import { computeSpawn } from "../spawn.ts";
@@ -135,7 +135,7 @@ canvas.addEventListener("pointermove", (e) => {
   frame();
 });
 canvas.addEventListener("wheel", (e) => { e.preventDefault(); cam.scale = Math.max(0.4, Math.min(40, cam.scale * Math.exp(-e.deltaY * 0.0015))); frame(); }, { passive: false });
-addEventListener("keydown", (e) => { if (e.key === "e" || e.key === "E") { const el = $<HTMLInputElement>("era"); el.checked = !el.checked; frame(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "e" || e.key === "E") { const el = $<HTMLInputElement>("era"); el.checked = !el.checked; frame(); } });
 for (const id of ["seed", "era", "lInst", "lCol", "lGraph", "lLight"]) $(id).addEventListener("input", frame);
 addEventListener("resize", () => { resize(); frame(); });
 

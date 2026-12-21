@@ -4,7 +4,7 @@ use rapier3d::math::{Mat3, Rotation, Vector};
 pub type V3 = Vector;
 pub type Q = Rotation;
 
-pub const DT: f32 = 1.0 / 60.0;
+pub const DT: f32 = 1.0 / crate::contract::TICK_HZ as f32;
 pub const PI: f32 = std::f32::consts::PI;
 pub const G: f32 = 9.81;
 
@@ -62,14 +62,12 @@ pub fn damp(cur: f32, target: f32, rate: f32, dt: f32) -> f32 {
     cur + (target - cur) * (1.0 - (-rate * dt).exp())
 }
 #[inline]
-pub fn wrap_pi(mut a: f32) -> f32 {
-    while a > PI {
-        a -= 2.0 * PI;
+pub fn wrap_pi(a: f32) -> f32 {
+    if (-PI..=PI).contains(&a) {
+        a
+    } else {
+        (a + PI).rem_euclid(2.0 * PI) - PI
     }
-    while a < -PI {
-        a += 2.0 * PI;
-    }
-    a
 }
 /// Yaw 0 looks down -Z, positive yaw turns left.
 #[inline]

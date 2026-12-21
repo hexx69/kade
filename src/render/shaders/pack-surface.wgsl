@@ -1,0 +1,144 @@
+fn materialId(i: Instance, v: VOut) -> u32 {
+  return select(i.material,v.assetMaterial-1u,v.assetMaterial>0u);
+}
+
+fn textureReady(id: u32) -> bool {
+  return id < MATERIAL_SLOTS && (packMaterials[id].flags&1u)!=0u;
+}
+
+fn packBase(i: SIn, id: u32) -> Surf {
+  var s=Surf();
+  let fallback=min(i.inst.material,MATERIAL_COUNT-1u);
+  let m=materials[fallback];
+  s.n=i.n; s.ao=1.0; s.f0=.04; s.alpha=1.0;
+  s.albedo=m.b.rgb; s.rough=m.a.x; s.metal=m.a.y;
+  let surface=select(fallback,id,id<MATERIAL_COUNT);
+  let wet=wetness(surface,i.wp,i.ns,i.fp,i.em);
+  s.puddle=wet.x; s.wet=wet.y;
+  if(s.puddle>.012 && i.ns.y>.7) {
+    let r=ripples(i.wp.xz,i.wp.y,i.fp);
+    s.n=normalize(i.n-vec3f(r.x,0,r.y)*s.puddle);
+  }
+  return s;
+}
+
+fn samplePackRoughness(id: u32, v: VOut, i: SIn, footprint: f32, wet: vec2f) -> f32 {
+  let m=packMaterials[id];
+  let kind=m.flags>>8u;
+  let p=planar(i.ns,i.wp);
+  let uv=select(v.assetUV,p.uv/m.metres,m.world>.5);
+  let lod=max(0.0,log2(max(1.0,m.side*select(footprint,i.fp/m.metres,m.world>.5))));
+  var rough=0.0;
+  if(m.side<1500.0) { rough=textureSampleLevel(smallB,smpRepeat,uv,i32(m.layer),lod).b; }
+  else { rough=textureSampleLevel(largeB,smpRepeat,uv,i32(m.layer),lod).b; }
+  if(kind==5u) { rough=max(.62,rough); }
+  if(kind==2u) { rough=max(.065,rough*.55); }
+  if(id==MATERIAL_CONCRETE || id==MATERIAL_BRICK || id==MATERIAL_PAVEMENT || id==MATERIAL_ASPHALT) { rough=max(.70,rough); }
+  return mix(clamp(rough*m.roughness,.045,1.0)*mix(1.0,.60,wet.y),.032,wet.x);
+}
+
+fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
+  let id=materialId(i.inst,v);
+  if (id >= MATERIAL_SLOTS) { return s0; }
+  let m = packMaterials[id];
+  if (m.side < 1.0) { return s0; }
+  let kind = m.flags >> 8u;
+  var s = s0;
+  if (kind == 3u) { s.sss = .9; s.clear = .12; }
+  if (kind == 6u) { s.clear = .85; }
+  if ((m.flags & 1u)==0u) { return s; }
+  let pf = planar(i.ns,i.wp);
+  let uv = select(v.assetUV,pf.uv/m.metres,m.world>.5);
+  let mip = max(0.0, log2(max(1.0,m.side*select(uvFootprint,i.fp/m.metres,m.world>.5))));
+  let lod=select(select(min(5.0,mip),mip,m.world>.5),max(0.0,mip-.65),kind==4u);
+  var a: vec4f;
+  var b: vec4f;
+  if (m.side < 1500.0) {
+    a = textureSampleLevel(smallA,smpRepeat,uv,i32(m.layer),lod);
+    b = textureSampleLevel(smallB,smpRepeat,uv,i32(m.layer),lod);
+  } else {
+    a = textureSampleLevel(largeA,smpRepeat,uv,i32(m.layer),lod);
+    b = textureSampleLevel(largeB,smpRepeat,uv,i32(m.layer),lod);
+  }
+  let tint = unpack4x8unorm(i.inst.tint).rgb;
+  let tintMask=select(v.assetAux.z,1.0,m.world>.5)*max(m.tintable,v.kit.w);
+  let rainCloth=select(0.0,precipitationExposure(i.wp,i.ns)*F.weather.x*.21,kind==3u||kind==5u);
+  let clothWet=sat(v.kit.y+rainCloth);
+  let wet=mix(1.0,.63,max(s.wet,clothWet))*mix(1.0,.48,s.puddle);
+  // Dielectric scans keep their measured base color. Mild anti-aliasing of
+  // texture contrast with distance leaves the scan's macro tone intact.
+  let porous = id==MATERIAL_CONCRETE || id==MATERIAL_BRICK || id==MATERIAL_ASPHALT || id==MATERIAL_PAVEMENT;
+  let detailFade = smoothstep(.008,.063,i.fp)*select(0.0,.21,porous);
+  let albedo = mix(a.rgb,s.albedo/max(wet,.14),detailFade);
+  let scanned = albedo*mix(vec3f(1),tint,tintMask)*wet;
+  let facade = id==MATERIAL_FACADE_OLD || id==MATERIAL_FACADE_FUTURE;
+  let wear = vnoise(i.wp.xz*.58+vec2f(4.7,9.2));
+  let stain = smoothstep(.61,.86,wear)*.20*m.world;
+  let runoff=smoothstep(.60,.84,vnoise(vec2f(dot(i.wp,pf.T)*5.0,i.wp.y*.26)))*.14*m.world*(1.0-abs(i.ns.y));
+  s.albedo = mix(scanned,s.albedo,select(0.0,max(s.clear,.2),facade))*vec3f(1.0-stain-runoff,1.0-stain*1.08-runoff,1.0-stain*1.18-runoff);
+  s.ao = mix(max(a.a,.5),v.assetAux.x,select(1.0,0.0,v.assetMaterial==0u));
+  var rough=clamp(b.b*m.roughness,.04,1.0);
+  if (porous) { rough=max(rough,select(.70,.83,id==MATERIAL_ASPHALT)); }
+  let normalVariance=clamp(dot(b.rg-.5,b.rg-.5)*.62,0.0,.12);
+  rough=sqrt(min(rough*rough+normalVariance,1.0));
+  s.rough=mix(rough*mix(1.0,select(.49,.67,porous),s.wet),.025,s.puddle);
+  if(kind==3u || kind==5u){
+    let wearMask=max(v.assetAux.y,smoothstep(.53,.84,vnoise(uv*92.0)));
+    let dirtMask=v.kit.x*wearMask;
+    let bloodMask=v.kit.z*smoothstep(.38,.67,vnoise(uv*39.0+13.7));
+    s.albedo=mix(s.albedo,s.albedo*vec3f(.61,.52,.40),dirtMask);
+    s.albedo=mix(s.albedo,vec3f(.18,.022,.013),bloodMask);
+    s.rough=mix(s.rough,max(.21,s.rough*.64),clothWet);
+  }
+  s.metal=select(b.a,0.0,porous || kind==3u || kind==4u || kind==5u);
+  s.emis += a.rgb * m.emission;
+  if (kind == 1u || kind == 4u || v.decal!=0u) { s.alpha = a.a; }
+  if (kind == 2u) {
+    let rd=vec3f(dot(-i.V,pf.T),-i.V.y,max(.035,dot(i.V,i.ns)));
+    let room=roomView((fract(uv)-.5)*vec2f(2.7,2.2),rd,i.bid*89.0);
+    s.rough=max(.065,s.rough*.55);
+    s.f0=.064; s.clear=.3;
+    s.albedo=mix(s.albedo,room,.19);
+    s.emis+=room*mix(.11,.033,F.daylight);
+  }
+  if (kind == 4u) {
+    let strand = normalize(v.assetTangent.xyz+.00001)*.6;
+    let specularNormal = normalize(s.n-dot(s.n,strand)*strand);
+    s.n=normalize(mix(s.n,specularNormal,.32));
+    s.clear=.18;
+    s.sss=.72;
+    s.fiber=.72;
+    s.fiberAxis=normalize(v.assetTangent.xyz+vec3f(.00001));
+    let roots=mix(.59,1.0,smoothstep(.0,.85,v.assetAux.w));
+    let strandLight=.83+.17*vnoise(uv*vec2f(940.0,56.0));
+    s.albedo*=mix(1.0,roots,v.assetAux.w)*strandLight;
+    let fringe=1.0-smoothstep(.53,.87,a.a);
+    s.albedo*=1.0-fringe*.30;
+    s.clear*=1.0-fringe*.64;
+    s.rough=max(.24,s.rough*.69);
+  }
+  if (kind == 5u) {
+    let weave=sin(uv.x*2300.0)*sin(uv.y*2300.0)*(1.0-smoothstep(.0005,.003,i.fp));
+    s.albedo*=.97+weave*.07;
+    s.albedo+=s.albedo*pow(1.0-sat(dot(i.V,s.n)),3.0)*.24;
+    s.rough=max(.62,s.rough);
+  }
+  let t = select(v.assetTangent.xyz,pf.T,m.world>.5);
+  let bt = select(cross(i.n,t)*v.assetTangent.w,pf.B,m.world>.5);
+  let mapWeight=select(.78,.32,porous)*mix(1.0,.16,s.puddle);
+  let mapped=(b.rg*2.0-1.0)*mapWeight;
+  if (porous) { s.n=normalize(mix(i.n,s.n,.12+s.puddle*.65)); }
+  if (kind==3u) {
+    let heat=sat((a.r-a.g)*1.4);
+    let pore=vnoise(uv*382.0)*2.0-1.0;
+    let fade=1.0-smoothstep(.00045,.004,i.fp);
+    s.albedo*=vec3f(1.0+pore*fade*.035+heat*.055,1.0-heat*.035,1.0-heat*.052);
+    s.clear*=.42+.58*sat(1.0-heat*1.7);
+    s.sss*=.58+heat*.40;
+  }
+  let detailWeight = 1.0-smoothstep(.001,.006,i.fp);
+  let detail = vec2f(vnoise(uv*240.0),vnoise(uv*240.0+19.1))-.5;
+  let strength = select(.09,.038,kind==3u);
+  s.n = normalize(s.n+t*(mapped.x+detail.x*detailWeight*strength)+bt*(mapped.y+detail.y*detailWeight*strength));
+  return s;
+}

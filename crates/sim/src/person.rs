@@ -4,7 +4,9 @@ use crate::contract::material as mat;
 use crate::rig::*;
 use crate::util::*;
 
-pub const MAX_PEOPLE: usize = 160;
+pub const MAX_CROWD: usize = 300;
+// A crossfade can retain up to 200 walkers from the previous era.
+pub const MAX_PEOPLE: usize = 501;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum Mode {
@@ -48,6 +50,7 @@ pub struct Ai {
     pub speed_cur: f32,
     pub curious: bool,
     pub threat: V3,
+    pub path_offset: V3,
     pub dir: V3,
     pub screamed: bool,
     pub look_active: bool,
@@ -61,6 +64,7 @@ pub struct Person {
     pub leaving: bool,
     pub dims: Dims,
     pub accessory: Accessory,
+    pub look: u8,
     pub tint: [u32; NPARTS],
     pub mat: [u32; NPARTS],
     pub emis: [f32; NPARTS],
@@ -69,6 +73,9 @@ pub struct Person {
     pub yaw_rate: f32,
     pub speed: f32,
     pub anim: AnimState,
+    pub mocap: crate::mocap::MocapState,
+    pub actor: Option<crate::actors::ActorHome>,
+    pub life: crate::street::Life,
     pub pose: PoseOut,
     pub parts: [Xf; NB],
     pub prev_parts: [Xf; NB],
@@ -78,6 +85,7 @@ pub struct Person {
     pub mode: Mode,
     pub rag: usize,
     pub health: f32,
+    pub wound: Option<crate::wound::Wound>,
     pub outcome: Outcome,
     pub ttl: f32,
     pub ai: Ai,
@@ -100,6 +108,7 @@ impl Person {
             leaving: false,
             dims: Dims::new(1.75, 1.0),
             accessory: Accessory::None,
+            look: 1,
             tint: [0xFFFF_FFFF; NPARTS],
             mat: [mat::CLOTH as u32; NPARTS],
             emis: [0.0; NPARTS],
@@ -108,6 +117,9 @@ impl Person {
             yaw_rate: 0.0,
             speed: 0.0,
             anim: AnimState::new(0.0),
+            mocap: crate::mocap::MocapState::new(0),
+            actor: None,
+            life: crate::street::Life::new(0),
             pose: PoseOut::new(),
             parts: [Xf::ID; NB],
             prev_parts: [Xf::ID; NB],
@@ -117,6 +129,7 @@ impl Person {
             mode: Mode::Anim,
             rag: NO_RAG,
             health: 100.0,
+            wound: None,
             outcome: Outcome::None,
             ttl: 0.0,
             ai: Ai {
@@ -135,6 +148,7 @@ impl Person {
                 speed_cur: 0.0,
                 curious: false,
                 threat: V3::ZERO,
+                path_offset: V3::ZERO,
                 dir: V3::new(0.0, 0.0, -1.0),
                 screamed: false,
                 look_active: false,
@@ -159,6 +173,11 @@ impl Person {
             (h, rng.range(0.85, 1.2))
         };
         self.dims = Dims::new(h, build);
+        // Use a separate sample so changing the look does not alter the person's gait or palette.
+        let mut look_rng = rng.clone();
+        self.mocap = crate::mocap::MocapState::new(look_rng.u32());
+        self.life = crate::street::Life::new(look_rng.u32() as u64);
+        self.look = if player { 1 } else { 2 + look_rng.below(254) as u8 };
         const SKIN: [[f32; 3]; 6] = [
             [0.95, 0.76, 0.62],
             [0.87, 0.66, 0.50],

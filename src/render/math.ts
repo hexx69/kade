@@ -88,19 +88,20 @@ export function orthoReversed(out: Mat, half: number, near: number, far: number)
   // z_view = -d  =>  depth = (far + z_view) / (far - near)  (near term folded: near is 0 here)
 }
 
-/** Normalised frustum planes (inside is positive) from a clip matrix with 0..1 depth. Six vec4 starting at `oo`. */
-export function planesFromVP(out: Float32Array, oo: number, m: Mat, mo = 0): void {
-  const row = (r: number, c: number) => m[mo + c * 4 + r];
-  const set = (k: number, a: number, b: number, c: number, d: number) => {
-    const l = Math.hypot(a, b, c) || 1;
-    out[oo + k * 4] = a / l; out[oo + k * 4 + 1] = b / l; out[oo + k * 4 + 2] = c / l; out[oo + k * 4 + 3] = d / l;
-  };
-  set(0, row(3, 0) + row(0, 0), row(3, 1) + row(0, 1), row(3, 2) + row(0, 2), row(3, 3) + row(0, 3));
-  set(1, row(3, 0) - row(0, 0), row(3, 1) - row(0, 1), row(3, 2) - row(0, 2), row(3, 3) - row(0, 3));
-  set(2, row(3, 0) + row(1, 0), row(3, 1) + row(1, 1), row(3, 2) + row(1, 2), row(3, 3) + row(1, 3));
-  set(3, row(3, 0) - row(1, 0), row(3, 1) - row(1, 1), row(3, 2) - row(1, 2), row(3, 3) - row(1, 3));
-  set(4, row(2, 0), row(2, 1), row(2, 2), row(2, 3)); // depth >= 0 (far side for reversed-Z)
-  set(5, row(3, 0) - row(2, 0), row(3, 1) - row(2, 1), row(3, 2) - row(2, 2), row(3, 3) - row(2, 3)); // depth <= 1 (near plane)
+function setPlane(out: Mat, offset: number, a: number, b: number, c: number, d: number): void {
+  const l = Math.hypot(a,b,c) || 1;
+  out[offset]=a/l; out[offset+1]=b/l; out[offset+2]=c/l; out[offset+3]=d/l;
+}
+
+/** Normalised frustum planes, with the reversed-Z far side at clip depth zero. */
+export function planesFromVP(out: Mat, oo: number, m: Mat, mo = 0): void {
+  const x=m[mo+3], y=m[mo+7], z=m[mo+11], w=m[mo+15];
+  setPlane(out,oo, x+m[mo],y+m[mo+4],z+m[mo+8],w+m[mo+12]);
+  setPlane(out,oo+4,x-m[mo],y-m[mo+4],z-m[mo+8],w-m[mo+12]);
+  setPlane(out,oo+8,x+m[mo+1],y+m[mo+5],z+m[mo+9],w+m[mo+13]);
+  setPlane(out,oo+12,x-m[mo+1],y-m[mo+5],z-m[mo+9],w-m[mo+13]);
+  setPlane(out,oo+16,m[mo+2],m[mo+6],m[mo+10],m[mo+14]);
+  setPlane(out,oo+20,x-m[mo+2],y-m[mo+6],z-m[mo+10],w-m[mo+14]);
 }
 
 export function lerpAngle(a: number, b: number, t: number): number {

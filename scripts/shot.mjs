@@ -1,5 +1,5 @@
 // Opens a page in a throwaway headless Chrome (real GPU), prints its console and errors, and saves screenshots.
-//   node scripts/shot.mjs <url> <out.png> [--wait ms] [--size 1920x1080] [--do "js;;js"] [--eval js]
+//   node scripts/shot.mjs <url> <out.png> [--wait ms] [--size 1920x1080] [--click x,y --after ms] [--do "js;;js"] [--eval js]
 // --do runs each snippet (separated by ;;) after the wait, 600 ms apart. --eval prints a value just before the screenshot.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -53,6 +53,12 @@ try {
     if (r.exceptionDetails) { failed = true; return "threw: " + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); }
     return r.result.value;
   };
+  // Real mouse input: element.click() does not grant pointer lock, audio or drag handlers.
+  if (opt("click")) {
+    const [x, y] = opt("click").split(",").map(Number);
+    for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }, sessionId);
+    await sleep(Number(opt("after", "1500")));
+  }
   for (const step of (opt("do", "") || "").split(";;").filter(Boolean)) { await run(step); await sleep(600); }
   if (opt("eval")) console.log("eval:", JSON.stringify(await run(opt("eval"))));
   const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);

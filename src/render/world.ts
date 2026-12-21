@@ -1,62 +1,89 @@
 // World passes: GPU culling, light clustering, shadow cascades, depth/normal/velocity prepass, main HDR pass.
-import { MESH } from "../shared/contract.ts";
-import { CLUSTER } from "./consts.ts";
+import { DRAW_BUCKETS, NUM_VIEWS, CLUSTER } from "./consts.ts";
 import { computePipeline, makeBgl, module, STAGE, VERTEX_LAYOUT, type Ctx } from "./ctx.ts";
 import { PASS } from "./timing.ts";
 import { HDR_FORMAT } from "./targets.ts";
 import cullWgsl from "./shaders/cull.wgsl?raw";
+import fogWgsl from "./shaders/fog.wgsl?raw";
+import shelterSample from "./shaders/shelter-sample.wgsl?raw";
+import rigRest from "./shaders/rig-rest.wgsl?raw";
+import swayState from "./shaders/sway-state.wgsl?raw";
+import rainWgsl from "./shaders/rain.wgsl?raw";
 import lightsWgsl from "./shaders/lights.wgsl?raw";
 import geomWgsl from "./shaders/geom.wgsl?raw";
 import surfaceWgsl from "./shaders/surface.wgsl?raw";
 import prepassWgsl from "./shaders/prepass.wgsl?raw";
+import type { Packs } from "./packs.ts";
+import packBindings from "./shaders/pack-bindings.wgsl?raw";
+import shadowWgsl from "./shaders/shadow.wgsl?raw";
+import packSurface from "./shaders/pack-surface.wgsl?raw";
 import mainWgsl from "./shaders/main.wgsl?raw";
 
 export class WorldPasses {
-  private reset!: GPUComputePipeline; private cull!: GPUComputePipeline;
+  private reset!: GPUComputePipeline; private prefix!: GPUComputePipeline; private scatter!: GPUComputePipeline; private cull!: GPUComputePipeline;
+  private fogPipe?: GPUComputePipeline;
+  get hasFog(): boolean { return this.fogPipe!==undefined; }
+  private fogBG!: GPUBindGroup;
+  private fogLayout: GPUBindGroupLayout;
+  private fogPass: GPUComputePassDescriptor;
   private prep!: GPUComputePipeline; private assign!: GPUComputePipeline;
   private shadowPipe!: GPURenderPipeline; private prepassPipe!: GPURenderPipeline;
-  private mainPipe!: GPURenderPipeline; private skyPipe!: GPURenderPipeline;
+  private decalPipe!: GPURenderPipeline; private rainPipe?: GPURenderPipeline; private mainPipe!: GPURenderPipeline; private skyPipe!: GPURenderPipeline;
   private cullBGL: GPUBindGroupLayout; private lightBGL: GPUBindGroupLayout; readonly shadeBGL: GPUBindGroupLayout;
   private cullBG!: GPUBindGroup; private lightBG!: GPUBindGroup; private shadeBG!: GPUBindGroup; private drawBG!: GPUBindGroup;
+  private rainBG: GPUBindGroup;
+  private rainLayout: GPUBindGroupLayout;
   private dCull: GPUComputePassDescriptor; private dLights: GPUComputePassDescriptor;
   private dShadow: GPURenderPassDescriptor[] = [];
   private dPre!: GPURenderPassDescriptor; private dMain!: GPURenderPassDescriptor;
 
-  private constructor(private c: Ctx) {
+  private c: Ctx;
+  private packs: Packs;
+  private constructor(c: Ctx, packs: Packs) { this.c = c; this.packs = packs;
     const d = c.device;
-    this.cullBGL = makeBgl(d, "cull", [[0, STAGE.C, "sw"], [1, STAGE.C, "sw"], [2, STAGE.C, "t2u"]]);
+    this.rainLayout=makeBgl(d,"rain exposure",[[0,STAGE.V,"sr"]]);
+    this.rainBG=d.createBindGroup({layout:this.rainLayout,entries:[{binding:0,resource:{buffer:c.b.shelter}}]});
+    this.cullBGL = makeBgl(d, "cull", [[0, STAGE.C, "sw"], [1, STAGE.C, "sw"], [2, STAGE.C, "t2u"], [3, STAGE.C, "sw"]]);
     this.lightBGL = makeBgl(d, "lights", [[0, STAGE.C, "sw"], [1, STAGE.C, "sw"], [2, STAGE.C, "sw"]]);
-    this.shadeBGL = makeBgl(d, "shade", [[0, STAGE.F, "sr"], [1, STAGE.F, "sr"], [2, STAGE.F, "t2da"], [3, STAGE.F, "t2u"], [4, STAGE.F, "t2u"]]);
+    this.shadeBGL = makeBgl(d, "shade", [[0, STAGE.F, "sr"], [1, STAGE.F, "sr"], [2, STAGE.F, "t2da"], [3, STAGE.F, "t2u"], [4, STAGE.F, "t2u"], [5, STAGE.F, "t2u"],[6,STAGE.F,"t3"]]);
+    this.fogLayout=makeBgl(d,"integrated fog",[[0,STAGE.C,"sr"],[1,STAGE.C,"sr"],[2,STAGE.C,"st3:rgba16float"]]);
+    this.fogPass={label:"volumetric fog",timestampWrites:c.ts.both[PASS.fog]};
     this.dCull = { label: "cull" };
     this.dLights = { label: "lights" };
   }
 
-  static async create(c: Ctx, step: (label: string) => void): Promise<WorldPasses> {
-    const w = new WorldPasses(c);
+  static async create(c: Ctx, packs: Packs, step: (label: string) => void): Promise<WorldPasses> {
+    const w = new WorldPasses(c,packs);
     const d = c.device;
     const [mCull, mLights, mGeomShadow, mPre, mMain] = await Promise.all([
       module(c, "cull", cullWgsl), module(c, "lights", lightsWgsl),
-      module(c, "shadow", geomWgsl), module(c, "prepass", geomWgsl, surfaceWgsl, prepassWgsl),
-      module(c, "main", geomWgsl, surfaceWgsl, mainWgsl),
+      module(c, "shadow", rigRest, swayState, geomWgsl, packBindings, shadowWgsl), module(c, "prepass", rigRest, swayState, geomWgsl, surfaceWgsl, packBindings, shelterSample, packSurface, prepassWgsl),
+      module(c, "main", rigRest, swayState, geomWgsl, surfaceWgsl, packBindings, shelterSample, packSurface, mainWgsl),
     ]);
     const frame = c.bgl.frame, draw = c.bgl.draw;
-    const geomLayout = d.createPipelineLayout({ label: "geom", bindGroupLayouts: [frame, draw] });
-    const mainLayout = d.createPipelineLayout({ label: "main", bindGroupLayouts: [frame, draw, w.shadeBGL] });
+    const preLayout = d.createPipelineLayout({label:"prepass",bindGroupLayouts:[frame,draw,d.createBindGroupLayout({entries:[]}),packs.layout]});
+    const mainLayout = d.createPipelineLayout({ label: "main", bindGroupLayouts: [frame, draw, w.shadeBGL, packs.layout] });
     const prim: GPUPrimitiveState = { topology: "triangle-list", cullMode: "back", frontFace: "ccw" };
     const jobs: Promise<void>[] = [];
     const run = <T>(label: string, p: Promise<T>, set: (v: T) => void) => jobs.push(p.then((v) => { set(v); step(label); }));
     run("cull", computePipeline(c, "cull-reset", mCull, "reset", [frame, w.cullBGL]), (v) => (w.reset = v));
+    run("cull",computePipeline(c,"prefix counts",mCull,"prefixCounts",[frame,w.cullBGL]),v=>w.prefix=v);
+    run("cull",computePipeline(c,"scatter visible",mCull,"scatterVisible",[frame,w.cullBGL]),v=>w.scatter=v);
     run("cull", computePipeline(c, "cull", mCull, "cull", [frame, w.cullBGL]), (v) => (w.cull = v));
+    run("Volumetric fog",module(c,"volumetric fog",fogWgsl)
+      .then(m=>computePipeline(c,"fog integral",m,"integrate",[frame,w.fogLayout]))
+      .catch(e=>{c.report("Volumetric fog disabled: "+String(e),false);return undefined;}),v=>w.fogPipe=v);
     run("lights", computePipeline(c, "lights-prep", mLights, "prep", [frame, w.lightBGL]), (v) => (w.prep = v));
     run("lights", computePipeline(c, "lights-assign", mLights, "assign", [frame, w.lightBGL]), (v) => (w.assign = v));
     run("shadows", d.createRenderPipelineAsync({
-      label: "shadow", layout: geomLayout,
+      label: "shadow", layout: preLayout,
       vertex: { module: mGeomShadow, entryPoint: "vs_shadow", buffers: [VERTEX_LAYOUT] },
+      fragment: {module:mGeomShadow,entryPoint:"fs_shadow",targets:[]},
       primitive: { ...prim, cullMode: "none" },
       depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
     }), (v) => (w.shadowPipe = v));
     run("prepass", d.createRenderPipelineAsync({
-      label: "prepass", layout: geomLayout,
+      label: "prepass", layout: preLayout,
       vertex: { module: mPre, entryPoint: "vs_main", buffers: [VERTEX_LAYOUT] },
       fragment: { module: mPre, entryPoint: "fs_prepass", targets: [{ format: "rgba16float" }, { format: "rg16float" }] },
       primitive: prim,
@@ -69,6 +96,15 @@ export class WorldPasses {
       primitive: prim,
       depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
     }), (v) => (w.mainPipe = v));
+    run("decals",d.createRenderPipelineAsync({
+      label:"surface decals",layout:mainLayout,
+      vertex:{module:mMain,entryPoint:"vs_main",buffers:[VERTEX_LAYOUT]},
+      fragment:{module:mMain,entryPoint:"fs_main",targets:[{format:HDR_FORMAT,blend:{
+        color:{srcFactor:"src-alpha",dstFactor:"one-minus-src-alpha"},
+        alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha"},
+      }}]},
+      primitive:prim,depthStencil:{format:"depth32float",depthWriteEnabled:false,depthCompare:"greater-equal"},
+    }),v=>w.decalPipe=v);
     run("sky", d.createRenderPipelineAsync({
       label: "sky", layout: mainLayout,
       vertex: { module: mMain, entryPoint: "vs_sky" },
@@ -76,6 +112,13 @@ export class WorldPasses {
       primitive: { topology: "triangle-list" },
       depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
     }), (v) => (w.skyPipe = v));
+    run("rain",module(c,"rain",rainWgsl,shelterSample).then(mRain=>d.createRenderPipelineAsync({
+      label:"rain",layout:d.createPipelineLayout({bindGroupLayouts:[frame,w.rainLayout]}),
+      vertex:{module:mRain,entryPoint:"vs_rain"},
+      fragment:{module:mRain,entryPoint:"fs_rain",targets:[{format:HDR_FORMAT,
+        blend:{color:{srcFactor:"one",dstFactor:"one-minus-src-alpha"},alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha"}}}]},
+      primitive:{topology:"triangle-list"},depthStencil:{format:"depth32float",depthCompare:"greater-equal",depthWriteEnabled:false},
+    })).catch(e=>{c.report("Rain disabled: "+String(e),false);return undefined;}),v=>w.rainPipe=v);
     await Promise.all(jobs);
     w.rebuild();
     return w;
@@ -85,17 +128,20 @@ export class WorldPasses {
   rebuild(): void {
     const c = this.c, d = c.device, t = c.t, b = c.b;
     this.cullBG = d.createBindGroup({ label: "cull", layout: this.cullBGL, entries: [
-      { binding: 0, resource: { buffer: b.visible } }, { binding: 1, resource: { buffer: b.args } }, { binding: 2, resource: t.hizAll },
+      { binding: 0, resource: { buffer: b.visible } }, { binding: 1, resource: { buffer: b.args } }, { binding: 2, resource: t.hizAll }, { binding: 3, resource: {buffer:b.cullScratch} },
     ] });
     this.lightBG = d.createBindGroup({ label: "lights", layout: this.lightBGL, entries: [
       { binding: 0, resource: { buffer: b.clusterCount } }, { binding: 1, resource: { buffer: b.clusterIdx } }, { binding: 2, resource: { buffer: b.lightsView } },
     ] });
     this.shadeBG = d.createBindGroup({ label: "shade", layout: this.shadeBGL, entries: [
       { binding: 0, resource: { buffer: b.clusterCount } }, { binding: 1, resource: { buffer: b.clusterIdx } },
-      { binding: 2, resource: t.shadowAll }, { binding: 3, resource: t.aoView }, { binding: 4, resource: t.ssrView },
+      { binding: 2, resource: t.shadowAll }, { binding: 3, resource: t.aoView }, { binding: 4, resource: t.ssrView }, { binding: 5, resource: t.bounceView }, {binding:6,resource:t.fogAccView},
     ] });
+    this.fogBG=d.createBindGroup({layout:this.fogLayout,entries:[
+      {binding:0,resource:{buffer:b.clusterCount}},{binding:1,resource:{buffer:b.clusterIdx}},{binding:2,resource:t.fogAccView},
+    ]});
     this.drawBG = d.createBindGroup({ label: "draw", layout: c.bgl.draw, entries: [
-      { binding: 0, resource: { buffer: b.visible } }, { binding: 1, resource: { buffer: b.drawParams, size: 16 } },
+      { binding: 0, resource: { buffer: b.visible } }, { binding: 1, resource: { buffer: b.drawParams, size: 16 } }, {binding:2,resource:{buffer:b.cullScratch}}, {binding:3,resource:{buffer:b.sway}}, {binding:4,resource:{buffer:b.rigs}}, {binding:5,resource:{buffer:b.cloth}},
     ] });
     this.dShadow = [];
     for (let i = 0; i < 3; i++) {
@@ -129,9 +175,13 @@ export class WorldPasses {
     p.setBindGroup(0, c.frameBG);
     p.setBindGroup(1, this.cullBG);
     p.setPipeline(this.reset);
-    p.dispatchWorkgroups(1);
+    p.dispatchWorkgroups(Math.ceil(DRAW_BUCKETS * NUM_VIEWS / 64));
     p.setPipeline(this.cull);
     p.dispatchWorkgroups(Math.max(1, Math.ceil(total / 64)));
+    p.setPipeline(this.prefix);
+    p.dispatchWorkgroups(NUM_VIEWS);
+    p.setPipeline(this.scatter);
+    p.dispatchWorkgroups(Math.max(1,Math.ceil(total/64)));
     p.end();
   }
 
@@ -148,10 +198,11 @@ export class WorldPasses {
     p.end();
   }
 
-  private drawView(p: GPURenderPassEncoder, view: number): void {
+  private drawView(p: GPURenderPassEncoder, view: number, decal = 0): void {
     const c = this.c;
-    for (let m = 0; m < MESH.COUNT; m++) {
-      const k = view * MESH.COUNT + m;
+    for (let m = 0; m < c.drawCount; m++) {
+      if (c.decals[m] !== decal) continue;
+      const k = view * DRAW_BUCKETS + m;
       p.setBindGroup(1, this.drawBG, c.drawOffsets, k, 1);
       p.drawIndexedIndirect(c.b.args, k * 20);
     }
@@ -168,12 +219,24 @@ export class WorldPasses {
       desc.timestampWrites = first === last ? c.ts.both[PASS.shadow] : i === first ? c.ts.begin[PASS.shadow] : i === last ? c.ts.end[PASS.shadow] : undefined;
       const p = enc.beginRenderPass(desc);
       p.setPipeline(this.shadowPipe);
+      p.setBindGroup(3,this.packs.group);
       p.setBindGroup(0, c.frameBG);
       p.setVertexBuffer(0, c.b.vertex);
       p.setIndexBuffer(c.b.index, "uint32");
       this.drawView(p, i + 1);
       p.end();
     }
+  }
+
+  encodeFog(enc: GPUCommandEncoder): void {
+    if(!this.fogPipe) return;
+    const c=this.c;
+    const p=enc.beginComputePass(this.fogPass);
+    p.setPipeline(this.fogPipe);
+    p.setBindGroup(0,c.frameBG);
+    p.setBindGroup(1,this.fogBG);
+    p.dispatchWorkgroups(Math.ceil(c.q.fog[0]/8),Math.ceil(c.q.fog[1]/8));
+    p.end();
   }
 
   encodePrepass(enc: GPUCommandEncoder): void {
@@ -185,17 +248,19 @@ export class WorldPasses {
     p.setIndexBuffer(c.b.index, "uint32");
     p.setViewport(0, 0, c.rw, c.rh, 0, 1);
     p.setScissorRect(0, 0, c.rw, c.rh);
+    p.setBindGroup(3,this.packs.group);
     this.drawView(p, 0);
     p.end();
   }
 
-  encodeMain(enc: GPUCommandEncoder): void {
+  encodeMain(enc: GPUCommandEncoder, rain: number): void {
     const c = this.c;
     const p = enc.beginRenderPass(this.dMain);
     p.setViewport(0, 0, c.rw, c.rh, 0, 1);
     p.setScissorRect(0, 0, c.rw, c.rh);
     p.setBindGroup(0, c.frameBG);
     p.setBindGroup(2, this.shadeBG);
+    p.setBindGroup(3,this.packs.group);
     p.setPipeline(this.mainPipe);
     p.setVertexBuffer(0, c.b.vertex);
     p.setIndexBuffer(c.b.index, "uint32");
@@ -203,6 +268,14 @@ export class WorldPasses {
     p.setPipeline(this.skyPipe);
     p.setBindGroup(1, this.drawBG, c.drawOffsets, 0, 1);
     p.draw(3);
+    p.setPipeline(this.decalPipe);
+    this.drawView(p,0,1);
+    if (rain>0 && this.rainPipe) {
+      p.setPipeline(this.rainPipe);
+      p.setBindGroup(0,c.frameBG);
+      p.setBindGroup(1,this.rainBG);
+      p.draw(6,rain);
+    }
     p.end();
   }
 }
