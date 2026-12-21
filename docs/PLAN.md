@@ -30,6 +30,5 @@ crime scene.
 
 ## Who does what
 - **Lead (Opus):** contract, architecture, integration, review. Milestone 0.
-- **Sonnet 5.6 (no other Sonnet):** builds Milestone 0 subsystems from written briefs.
-- **GPT 6.2 Sol, assets:** asset converter, scanned surfaces, props, vehicles, characters (from now).
-- **GPT 6.2 Sol, everything else:** takes over after Milestone 0, within the rules in `AGENTS.md`.
+- **GPT 6.2 Sol (the user's own Codex login):** builds everything from the briefs in `docs/briefs`, within `AGENTS.md`.
+  No Sonnet, no proxied accounts.

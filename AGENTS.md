@@ -1,6 +1,6 @@
 # Project Kade (working title): rules for every agent
 
-Read this file, then `docs/ENGINE.md`, before writing code. Read `docs/PLAN.md` for the game itself.
+Read this file, then `docs/ENGINE.md` and `docs/ART.md`, before writing code. Read `docs/PLAN.md` for the game itself.
 
 **What this is:** an original, cinematic open-world action game that runs in a browser tab, on our own engine. One city,
 two eras (2026 and 2226), one story. The bar is "runs smoothly on a 16 GB M4 Mac" first, "looks stunning" second, and
