@@ -27,6 +27,7 @@ crime scene.
 2. **Mission kit:** cutscene timeline, dialogue, objectives, checkpoints, saves; one full mission with a twist.
 3. **District:** about 1 km square, police, combat, crowd routines, interiors, radio.
 4. **Expansion:** more districts and chapters as content packs, without engine changes.
+5. **The Director:** AI that continues story and world per player. See `docs/DIRECTOR.md`. The city follows `docs/CITY.md`.
 
 ## Who does what
 - **Lead (Opus):** contract, architecture, integration, review. Milestone 0.
