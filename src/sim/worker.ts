@@ -86,12 +86,22 @@ function step(): void {
   for (let i = 0; i < words; i++) snapshots[offset + i] = wasmSnapshot[i];
   snapshotFloats[offset + H.STEP_MS] = elapsed;
   if (reviewFov > 0) snapshotFloats[offset + H.CAM_FOV] = reviewFov;
+  if (cinema && !reviewing) {
+    snapshotFloats[offset + H.CAM_POS] = cinema.x;
+    snapshotFloats[offset + H.CAM_POS + 1] = cinema.y;
+    snapshotFloats[offset + H.CAM_POS + 2] = cinema.z;
+    snapshotFloats[offset + H.CAM_YAW] = cinema.yaw;
+    snapshotFloats[offset + H.CAM_PITCH] = cinema.pitch;
+    snapshotFloats[offset + H.CAM_FOV] = cinema.fov;
+  }
   Atomics.store(controls, SNAP_CONTROL.LATEST, slot);
   Atomics.add(controls, SNAP_CONTROL.SEQ, 1);
 }
 
 // Review pictures may ask for a longer lens than the player camera; 0 leaves the sim's own field of view.
 let reviewFov = 0;
+let reviewing = false;
+let cinema: Extract<ToSim, { type: "cinemaCamera" }>["pose"] = null;
 
 function tick(): void {
   timer = undefined;
@@ -202,14 +212,19 @@ async function receive(message: ToSim): Promise<void> {
     case "reviewShot":
       copyInput();
       reviewFov = message.fov ?? 0;
+      reviewing = true;
       sim.sim_review(1, message.x, message.y, message.z, message.yaw, message.pitch, message.era, Number(message.subject ?? false));
       step();
       break;
     case "endReview":
       copyInput();
       reviewFov = 0;
+      reviewing = false;
       sim.sim_review(0, 0, 0, 0, 0, 0, 0, 0);
       step();
+      break;
+    case "cinemaCamera":
+      cinema = message.pose;
       break;
     case "pause":
       paused = message.paused;

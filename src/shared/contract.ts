@@ -244,7 +244,10 @@ export type ToSim =
   | { type: "pause"; paused: boolean }
   // Applied even while paused: the worker calls sim_review, steps once and publishes, so a fresh snapshot always follows.
   | { type: "reviewShot"; x: number; y: number; z: number; yaw: number; pitch: number; era: number; subject?: boolean; fov?: number } // fov: vertical radians; the worker writes it into the snapshot
-  | { type: "endReview" };
+  | { type: "endReview" }
+  // Scene camera over the living world: only the published camera changes, the sim runs on as normal. Send a pose per frame
+  // for a move; null hands back to the player camera. A review shot takes precedence.
+  | { type: "cinemaCamera"; pose: { x: number; y: number; z: number; yaw: number; pitch: number; fov: number } | null };
 export type FromSim =
   | { type: "ready" }
   | { type: "error"; message: string; fatal: boolean };
