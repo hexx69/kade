@@ -145,3 +145,80 @@ the indicated join faces. The layout-scene pivot is useful for reconstructing gr
 - Fire-escape platforms, railing, stairs, and ladder retain their authored relative pivots.
   For an assembled object use the `main` entry or the indicated variant, such as
   `prop/metal-trash-can/main@dirty`.
+
+| sources/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade_2k.gltf | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_arm_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_diff_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_diff_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_nor_gl_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_diff_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_nor_gl_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_plaster_arm_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_02_arm_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_diff_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_trim_01_nor_gl_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_nor_gl_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/textures/modular_urban_apartments_facade_objects_arm_2k.jpg | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_urban_apartments_facade/modular_urban_apartments_facade.bin | https://polyhaven.com/a/modular_urban_apartments_facade | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/textures/modular_fire_escape_01_arm_1k.jpg | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/textures/modular_fire_escape_02_nor_gl_1k.jpg | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/textures/modular_fire_escape_02_arm_1k.jpg | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/modular_fire_escape.bin | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/textures/modular_fire_escape_02_diff_1k.jpg | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/textures/modular_fire_escape_01_diff_1k.jpg | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/modular_fire_escape/textures/modular_fire_escape_01_nor_gl_1k.jpg | https://polyhaven.com/a/modular_fire_escape | Juniix | CC0 | 2026-12-22 |
+| sources/polyhaven/street_lamp_01/textures/street_lamp_01_arm_1k.jpg | https://polyhaven.com/a/street_lamp_01 | Josh Dean | CC0 | 2026-12-22 |
+| sources/polyhaven/street_lamp_01/textures/street_lamp_01_diff_1k.jpg | https://polyhaven.com/a/street_lamp_01 | Josh Dean | CC0 | 2026-12-22 |
+| sources/polyhaven/street_lamp_01/textures/street_lamp_01_nor_gl_1k.jpg | https://polyhaven.com/a/street_lamp_01 | Josh Dean | CC0 | 2026-12-22 |
+| sources/polyhaven/street_lamp_01/street_lamp_01.bin | https://polyhaven.com/a/street_lamp_01 | Josh Dean | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/fire_hydrant.bin | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/textures/fire_hydrant_nor_gl_1k.jpg | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/textures/fire_hydrant_aged_diff_1k.jpg | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/textures/fire_hydrant_aged_arm_1k.jpg | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/textures/fire_hydrant_aged_nor_gl_1k.jpg | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/textures/fire_hydrant_diff_1k.jpg | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/fire_hydrant/textures/fire_hydrant_arm_1k.jpg | https://polyhaven.com/a/fire_hydrant | Gonçalo Felício | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_01_nor_gl_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_01_opacity_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_01_arm_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_01_arm_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_02_arm_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_02_arm_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/exterior_aircon_unit.bin | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_02_nor_gl_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_01_nor_gl_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_01_diff_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_01_diff_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_02_opacity_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/exterior_aircon_unit/textures/exterior_aircon_unit_rusted_02_nor_gl_1k.jpg | https://polyhaven.com/a/exterior_aircon_unit | Monsta3D | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/textures/metal_trash_can_diff_1k.jpg | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/textures/metal_trash_can_rust_diff_1k.jpg | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/textures/metal_trash_can_arm_1k.jpg | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/textures/metal_trash_can_rust_nor_gl_1k.jpg | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/textures/metal_trash_can_nor_gl_1k.jpg | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/metal_trash_can.bin | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/metal_trash_can/textures/metal_trash_can_rust_arm_1k.jpg | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_door/rollershutter_door.bin | https://polyhaven.com/a/rollershutter_door | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_door/textures/rollershutter_door_arm_1k.jpg | https://polyhaven.com/a/rollershutter_door | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_door/textures/rollershutter_door_diff_1k.jpg | https://polyhaven.com/a/rollershutter_door | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_door/textures/rollershutter_door_nor_gl_1k.jpg | https://polyhaven.com/a/rollershutter_door | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/rollershutter_door/textures/rollershutter_door_graffiti_diff_1k.jpg | https://polyhaven.com/a/rollershutter_door | MP | CC0 | 2026-12-22 |
+| sources/polyhaven/utility_box_01/textures/utility_box_01_diff_1k.jpg | https://polyhaven.com/a/utility_box_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/utility_box_01/textures/utility_box_01_nor_gl_1k.jpg | https://polyhaven.com/a/utility_box_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/utility_box_01/textures/utility_box_01_arm_1k.jpg | https://polyhaven.com/a/utility_box_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/utility_box_01/utility_box_01.bin | https://polyhaven.com/a/utility_box_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/trashbag/textures/trashbag_nor_gl_1k.jpg | https://polyhaven.com/a/trashbag | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/trashbag/textures/trashbag_diff_1k.jpg | https://polyhaven.com/a/trashbag | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/trashbag/textures/trashbag_arm_1k.jpg | https://polyhaven.com/a/trashbag | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/trashbag/trashbag.bin | https://polyhaven.com/a/trashbag | Benny Weimer | CC0 | 2026-12-22 |
+| sources/rocketbox/motion/static/m_idle_neutral_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_idle_neutral_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/f_idle_neutral_04.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_idle_neutral_04.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xy/m_walk_neutral_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_walk_neutral_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xy/f_walk_neutral_02.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/f_walk_neutral_02.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xy/m_run_neutral_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_run_neutral_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_gestic_talk_neutral_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_gestic_talk_neutral_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/f_gestic_talk_relaxed_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_gestic_talk_relaxed_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_gestic_listen_neutral_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_gestic_listen_neutral_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/f_gestic_listen_relaxed_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/f_gestic_listen_relaxed_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/xyz/m_cell_phone_talk_02.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xyz/m_cell_phone_talk_02.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_sit_chair_idle_neutral_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_sit_chair_idle_neutral_01.max.fbx | Microsoft | MIT | 2026-12-22 |

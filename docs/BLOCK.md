@@ -1,8 +1,8 @@
 # The Approval Block (current and only goal)
 
 The user reviewed the first pictures: cartoonish, below GTA V. They are right. We built wide, with shapes made by code.
-**From now: one small block, made of real assets, until the user approves it.** Nothing outside it matters.
-Paused until approval: 2226, the endless city generator, new gameplay features. Keep that code, do not work on it.
+**From now: one small block, made of real assets, until it passes the lead's review.** (The user has approved the plan and asked not to be asked.) Nothing outside it matters.
+Paused until then: 2226, the endless city generator, new gameplay features. Keep that code, do not work on it.
 This file overrides the briefs, VISION.md and ART.md where they differ.
 
 ## What it is

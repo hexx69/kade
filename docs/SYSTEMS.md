@@ -1,8 +1,9 @@
 # Every system in the game
 
-The whole map, so nothing is a surprise later and nothing gets built twice. **Phase A** is the approval block and is the only
-work allowed now. **B** follows approval (living district, driving), **C** missions and story, **D** full scale and the
-Director. When a phase A task touches a later system, leave the hook described here, not the system.
+The whole map, so nothing is a surprise later and nothing gets built twice. **Phase A** is the approval block and is the
+first priority. **B** follows (living district, driving), **C** missions and story, **D** full scale and the Director.
+**The user has given full approval to continue without asking (2026-12-22).** The phases are an order of work, not a permission
+gate: the lead moves the project to the next phase when the block passes its review pictures, speed and feel checks.
 
 Before building anything: write down in five lines how it works, what it costs per frame and how it will be tested; check
 public talks, papers and docs for the known good method first. Guessing and redoing is the most expensive way to work.

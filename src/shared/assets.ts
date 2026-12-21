@@ -56,6 +56,24 @@ export interface PackMesh {
   lods: PackLod[];
   /** Characters only: which eras they belong to. */
   eraMask?: number;
+  /** People are composed of parts (docs/KITS.md). Absent on a complete, ready-made person. */
+  slot?: "head" | "hair" | "outfit" | "accessory";
+  /** Parts combine only within one body type, e.g. "m-average". */
+  bodyType?: string;
+  /** Rigid accessories follow one BONE instead of being skinned. */
+  bone?: number;
+}
+
+/** One finished person: which meshes, in which colours. Made offline; the sim only picks `look` (see LOOK_SHIFT). */
+export interface PackLook {
+  look: number; // 1..255; 1 is Kade
+  name: string;
+  eraMask: number;
+  parts: { mesh: number; tint: number }[]; // tint: rgba8 as in an instance
+  /** 0..1 */
+  dirt: number;
+  /** Who this is, for placing people: "worker", "office", "resident", "crew". */
+  tags: string[];
 }
 
 export interface PackIndex {
@@ -67,5 +85,7 @@ export interface PackIndex {
 /** public/packs/index.json: load in order. `catalog` lets the world generator place things without opening packs. */
 export interface PackManifest {
   packs: { url: string; bytes: number }[];
+  /** A look is usable once every one of its meshes is loaded. Without looks, each complete character is its own look. */
+  looks?: PackLook[];
   catalog: { id: number; name: string; category: PackMesh["category"]; min: number[]; max: number[]; eraMask?: number }[];
 }
