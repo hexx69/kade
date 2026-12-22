@@ -83,7 +83,10 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   rough=sqrt(min(rough*rough+normalVariance,1.0));
   s.rough=mix(rough*mix(1.0,select(.49,.67,porous),s.wet),.025,s.puddle);
   if(kind==3u || kind==5u){
-    let wearMask=max(v.assetAux.y,smoothstep(.53,.84,vnoise(uv*92.0)));
+    // A garment's dirt preference is shared by the look. Only painted wear
+    // weights may apply it to skin, where the cloth noise reads as square blemishes.
+    var wearMask=v.assetAux.y;
+    if(kind==5u){wearMask=max(wearMask,smoothstep(.53,.84,vnoise(uv*92.0)));}
     let dirtMask=v.kit.x*wearMask;
     let bloodMask=v.kit.z*smoothstep(.38,.67,vnoise(uv*39.0+13.7));
     s.albedo=mix(s.albedo,s.albedo*vec3f(.61,.52,.40),dirtMask);
@@ -114,7 +117,7 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     let roots=mix(.65,1.0,smoothstep(0.0,.8,v.assetAux.w));
     let strandTexture=1.0+(vnoise(uv*vec2f(1140.0,55.0))-.5)*.22*
       (1.0-smoothstep(.001,.008,uvFootprint));
-    s.albedo*=mix(1.0,roots,v.assetAux.w)*strandTexture*(1.0-.28*s.edge);
+    s.albedo*=mix(1.0,roots,v.assetAux.w)*strandTexture;
   }
   if (kind == 5u) {
     s.albedo+=s.albedo*pow(1.0-sat(dot(i.V,s.n)),3.0)*.08;
@@ -132,7 +135,7 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   if (porous) { s.n=normalize(mix(i.n,s.n,.12+s.puddle*.65)); }
   if (kind==3u) {
     let heat=sat((a.r-a.g)*1.4);
-    s.albedo=mix(s.albedo,vec3f(luma(s.albedo)),.038);
+    s.albedo=mix(s.albedo,vec3f(luma(s.albedo)),.065)*vec3f(1.0,.995,1.027);
     s.f0=mix(.028,.039,1.0-heat*.73);
     s.rough=max(.46,s.rough);
     let scalp=v.skinZone.x*.91;

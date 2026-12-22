@@ -57,10 +57,14 @@ fn predict(@builtin(global_invocation_id) gid:vec3u) {
   var old=state[k];
   let reset=checkReset(job,root);
   if(reset || n.leash<=.001) { old=State(vec3f(0),0,vec3f(0),0); }
-  let resistance=mix(11.0,17.0,F.weather.x)*n.softness*mix(1.0,.78,looseEdge(n));
+  let edge=looseEdge(n);
+  let hair=n.softness>1.5;
+  let frequency=select(13.0,15.5,hair);
+  let resistance=mix(mix(11.0,17.0,F.weather.x)*n.softness,frequency*mix(1.1,1.5,F.weather.x),edge);
   let air=wind(p,F.time)*1.65*n.softness;
   let gravity=vec3f(0,-9.81*(.28+.20*F.weather.x),0);
-  var velocity=old.velocity*exp(-dt*resistance)+(gravity+air)*dt;
+  let restoring=-old.offset*(frequency*frequency*edge);
+  var velocity=old.velocity*exp(-dt*resistance)+(gravity+air+restoring)*dt;
   var anchorVelocity=vec3f(0);
   if(!reset) {
     let prior=projected[k];
@@ -69,9 +73,9 @@ fn predict(@builtin(global_invocation_id) gid:vec3u) {
     anchorVelocity=mix(prior.anchorVelocity,measured,1.0-exp(-dt*34.0));
     // Predict in the moving anchor's reference frame. The momentum change
     // drives follow-through when a turn starts or ends.
-    let inertia=select(.44,.34,n.softness>1.5);
+    let inertia=mix(.44,select(.28,.26,hair),edge);
     velocity-=(anchorVelocity-prior.anchorVelocity)*inertia*n.leash;
-    velocity-=displacement*(.28/sqrt(dt));
+    velocity-=displacement*(mix(.28,.21,edge)/sqrt(dt));
   }
   let leash=n.leash*.12;
   let offset=old.offset+velocity*dt;
@@ -135,7 +139,7 @@ fn constrain(@builtin(global_invocation_id) gid:vec3u) {
   for(var i=0u;i<2u;i++) {
     update+=projectLink(n,data,base,job.first,(n.bend>>(i*10u))&1023u,.002*n.softness,dt);
   }
-  let anchorRate=mix(11.0,35.0,F.weather.x)*(1.0-.58*n.leash)*mix(1.0,.70,looseEdge(n));
+  let anchorRate=mix(11.0,35.0,F.weather.x)*(1.0-.58*n.leash)*(1.0-looseEdge(n));
   let anchorStrength=1.0-exp(-dt*anchorRate);
   var p=mix(data.p+update*.37,data.skinnedAnchor,anchorStrength);
   p=projectCapsules(p,root);
