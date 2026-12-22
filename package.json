@@ -1,15 +1,14 @@
 {
-  "name": "project-kade",
+  "name": "kade",
   "private": true,
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "gen": "node scripts/gen-contract.mjs",
-    "sim": "pnpm gen && bash scripts/build-sim.sh",
-    "check": "tsc --noEmit",
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "check": "tsc --noEmit",
+    "build": "vite build",
+    "preview": "vite preview",
+    "ship": "node --max-old-space-size=5000 tools/ship.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

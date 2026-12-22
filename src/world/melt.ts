@@ -1,6 +1,6 @@
 // @ts-nocheck
 // One material for all cars, one for all people, one for all props, one for all trees. Their pictures lie in stacks of equal layers;
-// each vertex knows its layer, tint, roughness, metalness and kind (see tools/yard/melt.mjs).
+// each vertex knows its layer, tint, roughness, metalness and kind (see tools/assets/melt.mjs).
 import * as THREE from "three/webgpu";
 import { attribute, uv, texture, vec2, vec3, float, mix, step, smoothstep, fract, floor, max, normalMap, normalView, positionViewDirection, positionGeometry, positionLocal, positionWorld, normalLocal, transformNormalToView, normalize, mx_noise_float, sin, time } from "three/tsl";
 

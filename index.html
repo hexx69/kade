@@ -1,99 +1,14 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#100e0d">
-  <title>Cinder Corner</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/src/ui/shell.css">
-</head>
-<body>
-  <canvas id="scene" aria-label="KADE game view" tabindex="0"></canvas>
-  <div id="crosshair" aria-hidden="true" hidden></div>
-  <header id="hud" hidden><button id="pause-button" type="button" aria-label="Pause">Ⅱ</button></header>
-  <p id="notice" role="status" hidden></p>
-  <div id="era-caption" role="status" hidden></div>
-  <pre id="performance" hidden></pre>
-  <aside id="gallery" aria-label="Asset gallery" hidden>
-    <label>Asset <select id="gallery-asset"></select></label>
-    <div class="gallery-controls"><button id="gallery-previous" type="button">Previous</button><button id="gallery-next" type="button">Next</button></div>
-    <div class="gallery-controls"><button id="gallery-day" type="button">Late sun</button><button id="gallery-night" type="button">Rainy night</button></div>
-    <p id="gallery-status" role="status">Loading catalogue</p>
-  </aside>
-  <section id="loading" aria-label="Arriving">
-    <div id="arrival-stills" aria-hidden="true">
-      <div class="arrival-still" data-still="alley"><div class="still-back"></div><div class="still-near"></div></div>
-      <div class="arrival-still" data-still="car"><div class="still-back"></div><div class="still-near"></div></div>
-      <div class="arrival-still" data-still="corner"><div class="still-back"></div><div class="still-near"></div></div>
-    </div>
-    <div id="progress" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
-  </section>
-  <p id="street-line" role="status" aria-live="polite" aria-atomic="true">They say your life flashes before your eyes.</p>
-  <div id="opening" hidden><h1 id="opening-title"></h1></div>
-  <nav id="arrival-menu" aria-label="Main menu" hidden>
-    <button id="walk-in" type="button">Continue</button>
-    <button id="menu-sandbox" type="button">Sandbox</button>
-    <button id="menu-settings" type="button">Settings</button>
-  </nav>
-  <section id="fatal" hidden>
-    <div>
-      <h2 id="fatal-title">Street closed</h2>
-      <p id="fatal-message" role="alert"></p>
-      <button id="retry" type="button">Try again</button>
-    </div>
-  </section>
-  <section id="pause" aria-label="Paused" hidden>
-    <div class="bill">
-      <p class="bill-shop">SECOND SHIFT DINER</p>
-      <h2>On a break</h2>
-      <button id="resume" type="button">Resume</button>
-      <label class="setting">Quality <select id="quality"><option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option></select></label>
-      <label class="setting">Performance <select id="performance-mode"><option value="smooth">Smooth (60)</option><option value="cinematic">Cinematic (30, sharper)</option></select></label>
-      <dl>
-        <dt>Move / look</dt><dd>WASD / mouse</dd>
-        <dt>Sprint / crouch / jump</dt><dd>Shift / C / Space</dd>
-        <dt>Aim / shoot</dt><dd>Right / left mouse</dd>
-        <dt>Shove / ragdoll</dt><dd>F / R</dd>
-        <dt>Switch era / free camera</dt><dd>Q or Tab / V</dd>
-        <dt>Sandbox / performance</dt><dd>` / F3</dd>
-        <dt>Mark a problem</dt><dd>M</dd>
-      </dl>
-      <div id="bill-credits"></div>
-      <p class="bill-total">Keep the change.</p>
-    </div>
-  </section>
-  <aside id="sandbox" aria-label="Sandbox settings" hidden>
-    <div class="panel-head"><h2>Sandbox</h2><button id="close-sandbox" type="button" aria-label="Close sandbox">×</button></div>
-    <label class="setting">Crowd <input id="crowd" type="range" min="0" max="300" value="6"><output id="crowd-value">6</output></label>
-    <label class="setting">Hour <input id="hour" type="range" min="0" max="24" step=".1" value="16.6"><output id="hour-value">16.6</output></label>
-    <div class="lighting-presets"><button id="late-sun" type="button">Late sun</button><button id="dry" type="button">Dry</button><button id="rainy-night" type="button">Rainy night</button></div>
-    <label class="setting">Rain <input id="rain" type="range" min="0" max="1" step=".05" value="0"><output id="rain-value">0</output></label>
-    <label class="setting">Fog <input id="fog" type="range" min="0" max="2" step=".05" value="1"><output id="fog-value">1</output></label>
-    <label class="setting">Bounce <input id="bounce" type="range" min="0" max="2" step=".05" value="1"><output id="bounce-value">1</output></label>
-    <label class="setting">Exposure <input id="exposure" type="range" min=".25" max="3" step=".05" value="1"><output id="exposure-value">1</output></label>
-    <label class="setting">Debug view <select id="view"><option value="final">Final</option><option value="albedo">Albedo</option><option value="normal">Normals</option><option value="roughness">Roughness</option><option value="direct">Direct light</option><option value="bounce">Bounce</option><option value="ao">Ambient occlusion</option><option value="reflections">Reflections</option><option value="overdraw">Overdraw</option></select></label>
-    <details id="credits"><summary>Credits</summary>
-      <p>Street and building data from NYC Open Data and NYC Department of City Planning. Tree locations from NYC Parks.</p>
-      <p>Models and materials from Poly Haven and ambientCG (CC0). Microsoft Rocketbox characters and motion under the MIT licence.</p>
-    </details>
-    <button id="switch-era" type="button">Switch to 2226</button>
-    <button id="mark" type="button">Mark a problem</button>
-    <form id="note-form" hidden>
-      <label for="note">What looks off?</label>
-      <textarea id="note" rows="3"></textarea>
-      <button type="submit">Save mark</button>
-    </form>
-    <label for="marks" id="marks-label" hidden>Saved marks</label>
-    <textarea id="marks" rows="5" readonly hidden></textarea>
-    <button id="copy-marks" type="button" hidden>Copy marks</button>
-    <p id="mark-status" role="status"></p>
-  </aside>
-  <div id="touch" hidden aria-label="Touch controls">
-    <div id="touch-move" aria-label="Movement pad"><span>Move</span></div>
-    <div id="touch-look" aria-label="Look area"></div>
-    <div class="touch-actions"><button data-action="aim">Aim</button><button data-action="shoot">Fire</button><button data-action="jump">Jump</button><button data-action="switch">Era</button></div>
-  </div>
-  <script type="module" src="/src/main.ts"></script>
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kade</title><link rel="icon" href="data:,"><style>
+html,body{margin:0;height:100%;background:#0b0c0e;overflow:hidden}canvas{display:block;position:fixed;inset:0}
+#h{position:fixed;left:28px;bottom:24px;font:300 13px/1.4 "Helvetica Neue",system-ui;color:#fffc;letter-spacing:.02em;text-shadow:0 1px 8px #0009;transition:opacity 1s;z-index:2}
+#credits{position:fixed;right:28px;bottom:24px;font:300 11px "Helvetica Neue",system-ui;color:#fff6;text-decoration:none;z-index:2}
+#load{position:fixed;inset:0;z-index:5;background:#0b0c0e url(/load.jpg) center/cover;transition:opacity 1.3s;color:#fff;font:300 14px "Helvetica Neue",system-ui}
+#load:before{content:"";position:absolute;inset:0;background:linear-gradient(#0000 45%,#000c)}
+#load p{position:absolute;left:40px;right:40px;bottom:58px;margin:0;letter-spacing:.02em}#line{position:absolute;left:40px;right:40px;bottom:40px;height:2px;background:#fff3}#p{height:100%;background:#ffd9a6;transform-origin:0 0;transform:scaleX(0);transition:transform .25s}
+</style></head><body><div id="load"><p id="doing">Loading</p><div id="line"><div id="p"></div></div></div><div id="h"></div><a id="credits" href="/credits.html">credits</a>
+<script>performance.setResourceTimingBufferSize(3000);if(!navigator.gpu){document.getElementById("doing").textContent="This game needs WebGPU. Please open it in Chrome, Edge or another current Chromium browser."}addEventListener("error",e=>{const d=document.getElementById("doing");if(d)d.textContent="Something went wrong while loading: "+(e.message||"a file is missing")});addEventListener("unhandledrejection",e=>{const d=document.getElementById("doing");if(d)d.textContent="Something went wrong while loading: "+(e.reason&&e.reason.message||e.reason)})</script>
+<script type="module">
+// The graphics card may need a moment after the browser starts; without it the game would fall back to an old, slow mode.
+let card=null;for(let i=0;i<40&&navigator.gpu&&!card;i++){card=await navigator.gpu.requestAdapter({powerPreference:"high-performance"}).catch(()=>null);if(!card)await new Promise(r=>setTimeout(r,250))}
+if(card)await import("/src/world/world.ts");else document.getElementById("doing").textContent="Your browser does not give this page access to the graphics card (WebGPU). Please try a current Chrome or Edge.";
+</script></body></html>

@@ -1,6 +1,6 @@
 // @ts-nocheck
 // Cars. Each stands on four sprung wheels that push against the road (physics engine); nothing here moves a car by formula.
-// All cars of a kind are drawn together. Files come in one standard form from tools/yard/cars.mjs.
+// All cars of a kind are drawn together. Files come in one standard form from tools/assets/cars.mjs.
 import * as THREE from "three/webgpu";
 import { float, vec3, mix, smoothstep, attribute, positionGeometry, normalView, positionViewDirection, step, texture, uv } from "three/tsl";
 import { RAPIER } from "./physics.ts";

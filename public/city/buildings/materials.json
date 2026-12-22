@@ -1,0 +1,57 @@
+{
+ "nyc_brick_red": {
+  "map": "red_brick_03_diff_1k.jpg",
+  "normal": "red_brick_03_nor_gl_1k.jpg",
+  "arm": "red_brick_03_arm_1k.jpg",
+  "color": [
+   1,
+   1,
+   1
+  ],
+  "strength": 0.48
+ },
+ "nyc_brick_cream": {
+  "map": "red_brick_03_cream_diff_1k.jpg",
+  "normal": "red_brick_03_nor_gl_1k.jpg",
+  "arm": "red_brick_03_arm_1k.jpg",
+  "color": [
+   1,
+   1,
+   1
+  ],
+  "strength": 0.48
+ },
+ "nyc_stone": {
+  "map": "plastered_wall_04_diff_1k.jpg",
+  "normal": "plastered_wall_04_nor_gl_1k.jpg",
+  "arm": "plastered_wall_04_arm_1k.jpg",
+  "color": [
+   1,
+   1,
+   1
+  ],
+  "strength": 0.48
+ },
+ "nyc_roof": {
+  "map": "asphalt_02_diff_1k.jpg",
+  "normal": "asphalt_02_nor_gl_1k.jpg",
+  "arm": "asphalt_02_arm_1k.jpg",
+  "color": [
+   1,
+   1,
+   1
+  ],
+  "strength": 0.48
+ },
+ "nyc_metal_painted": {
+  "map": "rusty_painted_metal_diff_1k.jpg",
+  "normal": "rusty_painted_metal_nor_gl_1k.jpg",
+  "arm": "rusty_painted_metal_arm_1k.jpg",
+  "color": [
+   1,
+   1,
+   1
+  ],
+  "strength": 0.48
+ }
+}

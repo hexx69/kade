@@ -1,10 +1,10 @@
 // @ts-nocheck
-// Every piece of the city kit, once. Makers and licences: public/yard/kit/credits.json.
+// Every piece of the city kit, once. Makers and licences: raw/kit/credits.json.
 import { define } from "./kit.ts";
 const dt = "kit/downtown.glb", sp = "kit/streetpack.glb", wall = { stand: "wall", dress: "facade" }, small = 130;
 const D = (n, tags, o) => [n, "Downtown_" + n, { ...wall, sheet: "downtown", tags, ...o }];
 define(dt, [D("Mall_1", "big"), D("Residential_2", "big"), D("Residential_3", "big"), D("Residential_4", "big"), D("PublicBuilding_1", "big"), D("Brutal_1", "big"), D("ClassicOffice_1", "tower"), D("ModernOffice_1", "tower"), D("ModernOffice_1_B", "tower"), D("ModernOffice_4", "tower"), D("ModernOffice_5", "tower"), D("ModernOffice_5_B", "tower"), D("ArtDeco_1", "tower"), D("Flatiron_1", "tower")]);
-// our own houses, made in Blender (tools/yard/buildings): three levels of detail each, one set of surfaces
+// our own houses, made in Blender (tools/assets/buildings): three levels of detail each, one set of surfaces
 for (const [n, tags] of [["orchard-deli", "shop"], ["pike-laundry", "shop"], ["reed-barber", "shop"], ["miller-tenement", "home"], ["mercer-books", "shop"], ["porter-bakery", "shop"], ["alder-brownstone", "home"], ["juniper-brownstone", "home"], ["loom-hardware", "shop"], ["anchor-works", "home"], ["wharf-diner", "corner"], ["switchyard-bar", "shop"]]) define("buildings/" + n + ".glb", [[n, "near", { stand: "wall", front: 0, levels: true, dress: "nyc", tags, steps: true }]]);
 define("kit/graffiti.glb", [["ruin_1", "building 1", { ...wall, dress: "plain", tags: "ruin", scale: 1.12 }], ["ruin_2", "building 5", { ...wall, dress: "plain", tags: "ruin", scale: 1.12 }], ["ruin_3", "building 4", { ...wall, dress: "plain", tags: "ruin", scale: 1.12 }]]);
 // loose things carry their weight in kilograms; a car sends them flying

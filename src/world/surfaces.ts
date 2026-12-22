@@ -10,7 +10,7 @@ export class Surfaces {
 
   /** Ground. metres: size of one tile. tint, gain: colour. patchy: broad light and dark areas, so that repetition never shows. */
   floor(name, metres, o = {}) {
-    const at = P.xz.div(metres), far = P.xz.div(metres * 3.7).add(.37), d1 = texture(this.tex(`tex/${name}/diff.jpg`, true), at).rgb, d2 = texture(this.tex(`tex/${name}/diff.jpg`, true), far).rgb, r = texture(this.tex(`tex/${name}/arm-1k.jpg`), at), m = new THREE.MeshStandardNodeMaterial(), broad = mx_fractal_noise_float(vec3(P.xz.mul(.045), 8), 3).mul(o.patchy ?? .28).add(1), spots = mx_fractal_noise_float(vec3(P.xz.mul(.6), 3), 3);
+    const at = P.xz.div(metres), far = P.xz.div(metres * 3.7).add(.37), d1 = texture(this.tex(`tex/${name}/diff-1k.jpg`, true), at).rgb, d2 = texture(this.tex(`tex/${name}/diff-1k.jpg`, true), far).rgb, r = texture(this.tex(`tex/${name}/arm-1k.jpg`), at), m = new THREE.MeshStandardNodeMaterial(), broad = mx_fractal_noise_float(vec3(P.xz.mul(.045), 8), 3).mul(o.patchy ?? .28).add(1), spots = mx_fractal_noise_float(vec3(P.xz.mul(.6), 3), 3);
     const d = mix(d1, d2, .35); m.colorNode = d.mul(o.gain ?? 1).mul(broad).mul(float(1).sub(smoothstep(.25, .6, spots).mul(o.stain ?? .22))).mul(vec3(...(o.tint ?? [1, 1, 1]))); m.roughnessNode = r.g.mul(.35).add(.62); m.metalnessNode = float(0); m.aoNode = r.r; m.normalNode = normalMap(texture(this.tex(`tex/${name}/nor-1k.jpg`), at), vec2(o.bump ?? 1)); return m; }
 
   /** Water: slow waves in the normal only. deep: colour looking down. */
@@ -21,7 +21,7 @@ export class Surfaces {
   facade(m, sheet) {
     const n = new THREE.MeshStandardNodeMaterial(), map = m.map, u0 = uv(), same = this.windows?.same?.[sheet] ?? sheet, has = this.windows?.list?.includes(same); map.anisotropy = 16; if (m.alphaTest || m.transparent) { n.alphaTest = .5; n.side = THREE.DoubleSide; }
     const plain = { flipY: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }, foot = smoothstep(3.2, 0, P.y.add(mx_fractal_noise_float(P.mul(vec3(.8, .5, .8)), 3).mul(1.4))), run = smoothstep(.2, .8, mx_noise_float(vec3(P.x.add(P.z).mul(2.7), P.y.mul(.18), 5))), near = smoothstep(26, 5, positionView.z.negate());
-    const wallAt = vec2(P.x.add(P.z), P.y).div(1.32), brick = texture(this.tex("tex/brick_wall_001/diff.jpg", true), wallAt).rgb, grain = dot(brick, vec3(.3, .59, .11)).div(.18).clamp(.72, 1.22), upright = smoothstep(.7, .4, normalWorldGeometry.y.abs());
+    const wallAt = vec2(P.x.add(P.z), P.y).div(1.32), brick = texture(this.tex("tex/brick_wall_001/diff-1k.jpg", true), wallAt).rgb, grain = dot(brick, vec3(.3, .59, .11)).div(.18).clamp(.72, 1.22), upright = smoothstep(.7, .4, normalWorldGeometry.y.abs());
     if (!has) { const c = texture(map, u0); n.colorNode = c.rgb.mul(mix(float(1), grain, near.mul(.55).mul(upright))).mul(float(1).sub(foot.mul(.35))).mul(float(1).sub(run.mul(.12))); if (n.alphaTest) n.opacityNode = c.a; n.roughnessNode = float(.86); n.metalnessNode = float(0); return n; }
     const holes = this.tex(`kit/relief/${same}-h.png`, false, true, plain), sizes = this.tex(`kit/relief/${same}-s.png`, false, true, plain), rel = this.tex(`kit/relief/${same}-n.png`, false, true, { flipY: false });
     const blunt = texture(map, u0).bias(4).rgb, plainWall = texture(this.tex(`kit/relief/${same}-s.png`, false, true, plain), u0).b.mul(near).mul(upright);

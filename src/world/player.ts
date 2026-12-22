@@ -2,7 +2,7 @@
 // The player: on foot (a body that walls stop, that steps up kerbs, runs, sprints and jumps) or in a car.
 import * as THREE from "three/webgpu";
 import { RAPIER } from "./physics.ts";
-import { sound } from "../yard/car.ts";
+import { sound } from "./sound.ts";
 
 const EYE = 1.68, TALL = 1.8, WIDE = .3;
 export class Player {

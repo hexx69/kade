@@ -1,0 +1,551 @@
+[
+  {
+    "name": "orchard-deli",
+    "kind": "tenement",
+    "width": 8.8,
+    "depth": 13.3,
+    "height": 18.105,
+    "floors": 5,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.8050000000000002,
+          3.02,
+          0.151
+        ],
+        "size": [
+          6.3100000000000005,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          -1.5958,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          3.5000000000000004,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "deli",
+    "triangles": {
+      "near": 26780,
+      "mid": 7271,
+      "far": 480
+    },
+    "bytes": 3553632
+  },
+  {
+    "name": "alder-brownstone",
+    "kind": "brownstone",
+    "width": 6.0,
+    "depth": 12.9,
+    "height": 13.215,
+    "floors": 4,
+    "wallPlane": 0,
+    "signs": [],
+    "doors": [
+      {
+        "position": [
+          2.1,
+          1.48,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "",
+    "triangles": {
+      "near": 5551,
+      "mid": 1866,
+      "far": 414
+    },
+    "bytes": 772676
+  },
+  {
+    "name": "pike-laundry",
+    "kind": "tenement",
+    "width": 9.43,
+    "depth": 13.4,
+    "height": 19.645,
+    "floors": 6,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.8050000000000002,
+          2.85,
+          0.151
+        ],
+        "size": [
+          6.9399999999999995,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          0.49460000000000015,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          3.815,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "laundry",
+    "triangles": {
+      "near": 31480,
+      "mid": 8680,
+      "far": 508
+    },
+    "bytes": 4130112
+  },
+  {
+    "name": "reed-barber",
+    "kind": "tenement",
+    "width": 7.8,
+    "depth": 11.7,
+    "height": 17.065,
+    "floors": 5,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.805,
+          2.95,
+          0.151
+        ],
+        "size": [
+          5.31,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          -1.4758,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          3.0,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "barber",
+    "triangles": {
+      "near": 24273,
+      "mid": 6965,
+      "far": 442
+    },
+    "bytes": 3245756
+  },
+  {
+    "name": "miller-tenement",
+    "kind": "tenement",
+    "width": 9.85,
+    "depth": 12.2,
+    "height": 21.78,
+    "floors": 6,
+    "wallPlane": 0,
+    "signs": [],
+    "doors": [
+      {
+        "position": [
+          4.025,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "",
+    "triangles": {
+      "near": 31898,
+      "mid": 8982,
+      "far": 864
+    },
+    "bytes": 4220920
+  },
+  {
+    "name": "mercer-books",
+    "kind": "cast_iron",
+    "width": 11.8,
+    "depth": 13.6,
+    "height": 19.015,
+    "floors": 5,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.8050000000000002,
+          3.3,
+          0.151
+        ],
+        "size": [
+          9.31,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          -1.9558000000000004,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          5.0,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "bookshop",
+    "triangles": {
+      "near": 16329,
+      "mid": 4340,
+      "far": 642
+    },
+    "bytes": 2106788
+  },
+  {
+    "name": "porter-bakery",
+    "kind": "cast_iron",
+    "width": 14.35,
+    "depth": 15.0,
+    "height": 19.705,
+    "floors": 5,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.8050000000000002,
+          3.26,
+          0.151
+        ],
+        "size": [
+          11.860000000000001,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          1.3802000000000003,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          6.275,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "bakery",
+    "triangles": {
+      "near": 20123,
+      "mid": 5224,
+      "far": 772
+    },
+    "bytes": 2550016
+  },
+  {
+    "name": "juniper-brownstone",
+    "kind": "brownstone",
+    "width": 6.0,
+    "depth": 13.8,
+    "height": 13.515,
+    "floors": 4,
+    "wallPlane": 0,
+    "signs": [],
+    "doors": [
+      {
+        "position": [
+          2.1,
+          1.48,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "",
+    "triangles": {
+      "near": 5573,
+      "mid": 1874,
+      "far": 414
+    },
+    "bytes": 774180
+  },
+  {
+    "name": "loom-hardware",
+    "kind": "brick_loft",
+    "width": 15.8,
+    "depth": 15.1,
+    "height": 24.29,
+    "floors": 6,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.8050000000000002,
+          3.1799999999999997,
+          0.151
+        ],
+        "size": [
+          13.31,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          1.6412000000000004,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          7.0,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "hardware",
+    "triangles": {
+      "near": 17235,
+      "mid": 3182,
+      "far": 828
+    },
+    "bytes": 2056760
+  },
+  {
+    "name": "anchor-works",
+    "kind": "brick_loft",
+    "width": 18.7,
+    "depth": 17.4,
+    "height": 23.605,
+    "floors": 6,
+    "wallPlane": 0,
+    "signs": [],
+    "doors": [
+      {
+        "position": [
+          8.45,
+          0,
+          -0.22
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "",
+    "triangles": {
+      "near": 17973,
+      "mid": 2866,
+      "far": 618
+    },
+    "bytes": 1994632
+  },
+  {
+    "name": "wharf-diner",
+    "kind": "corner",
+    "width": 12.0,
+    "depth": 18.0,
+    "height": 19.06,
+    "floors": 5,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.010000000000000231,
+          3.0300000000000002,
+          0.151
+        ],
+        "size": [
+          11.1,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "name": "sign_2",
+        "position": [
+          6.151,
+          3.0300000000000002,
+          -1.8150000000000004
+        ],
+        "size": [
+          2.749999999999999,
+          0.44
+        ],
+        "normal": [
+          1,
+          0,
+          0
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          2.0383999999999993,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          5.48,
+          0.09,
+          -2.3604000000000003
+        ],
+        "kind": "shop"
+      },
+      {
+        "position": [
+          5.78,
+          0,
+          -16.744999999999997
+        ],
+        "kind": "residence"
+      }
+    ],
+    "shop": "diner",
+    "triangles": {
+      "near": 19304,
+      "mid": 5000,
+      "far": 992
+    },
+    "bytes": 2429600
+  },
+  {
+    "name": "switchyard-bar",
+    "kind": "commercial",
+    "width": 15.0,
+    "depth": 10.6,
+    "height": 7.435,
+    "floors": 2,
+    "wallPlane": 0,
+    "signs": [
+      {
+        "name": "sign_1",
+        "position": [
+          -0.010000000000000231,
+          2.72,
+          0.151
+        ],
+        "size": [
+          14.1,
+          0.44
+        ],
+        "normal": [
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "doors": [
+      {
+        "position": [
+          -1.7356000000000007,
+          0.09,
+          -0.52
+        ],
+        "kind": "shop"
+      }
+    ],
+    "shop": "bar",
+    "triangles": {
+      "near": 6986,
+      "mid": 1438,
+      "far": 244
+    },
+    "bytes": 853380
+  }
+]

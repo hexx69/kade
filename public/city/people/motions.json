@@ -1,0 +1,381 @@
+{
+  "idle_1": {
+    "source": "static/m_idle_breathe_01",
+    "length": 2.7333333333333334,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle"
+    ]
+  },
+  "idle_2": {
+    "source": "static/f_idle_breathe_02",
+    "length": 10,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle"
+    ]
+  },
+  "walk_f": {
+    "source": "xy/f_walk_neutral_01",
+    "length": 1.2,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "woman"
+    ],
+    "speed": 1.196,
+    "contactSamples": 37,
+    "medianContactSpeedError": 0.04
+  },
+  "walk_m": {
+    "source": "xy/m_walk_neutral_01",
+    "length": 1.2,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "man"
+    ],
+    "speed": 1.031,
+    "contactSamples": 40,
+    "medianContactSpeedError": 0.086
+  },
+  "run": {
+    "source": "xy/m_run_neutral_01",
+    "length": 0.7333333333333333,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "run"
+    ],
+    "speed": 3.189,
+    "contactSamples": 9,
+    "medianContactSpeedError": 0.044
+  },
+  "sprint": {
+    "source": "xy/m_run_fast_01",
+    "length": 0.6,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "run",
+      "sprint"
+    ],
+    "speed": 5.025,
+    "contactSamples": 10,
+    "medianContactSpeedError": 0.346
+  },
+  "talk_1": {
+    "source": "static/m_gestic_talk_neutral_01",
+    "length": 35.56666666666667,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "talk"
+    ]
+  },
+  "talk_2": {
+    "source": "static/f_gestic_talk_relaxed_01",
+    "length": 27.5,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "talk"
+    ]
+  },
+  "phone": {
+    "source": "static/m_cell_phone_listen_01",
+    "length": 37.6,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle",
+      "phone"
+    ]
+  },
+  "sit": {
+    "source": "static/m_sit_chair_breathe_01",
+    "length": 12.7,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "sit"
+    ]
+  },
+  "turn_l": {
+    "source": "xyz/m_turn_left_90",
+    "length": 2.3333333333333335,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "turn"
+    ]
+  },
+  "turn_r": {
+    "source": "xyz/m_turn_right_90",
+    "length": 2.1666666666666665,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "turn"
+    ]
+  },
+  "walk_relaxed_f": {
+    "source": "xy/f_walk_stroll_01",
+    "length": 1.4,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "woman",
+      "relaxed"
+    ],
+    "speed": 0.874,
+    "contactSamples": 47,
+    "medianContactSpeedError": 0.117
+  },
+  "walk_hurried_f": {
+    "source": "xy/f_walk_fast_01",
+    "length": 1.0333333333333334,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "woman",
+      "hurried"
+    ],
+    "speed": 1.595,
+    "contactSamples": 29,
+    "medianContactSpeedError": 0.176
+  },
+  "walk_confident_f": {
+    "source": "xy/f_walk_self-assured",
+    "length": 1.2,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "woman",
+      "confident"
+    ],
+    "speed": 1.101,
+    "contactSamples": 37,
+    "medianContactSpeedError": 0.065
+  },
+  "walk_relaxed_m": {
+    "source": "xy/m_walk_stroll_01",
+    "length": 1.5666666666666667,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "man",
+      "relaxed"
+    ],
+    "speed": 0.685,
+    "contactSamples": 54,
+    "medianContactSpeedError": 0.135
+  },
+  "walk_hurried_m": {
+    "source": "xy/m_walk_fast_01",
+    "length": 1.0666666666666667,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "man",
+      "hurried"
+    ],
+    "speed": 1.486,
+    "contactSamples": 30,
+    "medianContactSpeedError": 0.082
+  },
+  "walk_slow_m": {
+    "source": "xy/m_walk_slow_01",
+    "length": 1.4666666666666666,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "walk",
+      "man",
+      "slow"
+    ],
+    "speed": 0.804,
+    "contactSamples": 47,
+    "medianContactSpeedError": 0.122
+  },
+  "idle_look_around": {
+    "source": "static/f_idle_look_around_01",
+    "length": 4.466666666666667,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle",
+      "look"
+    ]
+  },
+  "idle_watch": {
+    "source": "static/m_idle_waiting_01",
+    "length": 4.4,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle",
+      "watch"
+    ]
+  },
+  "idle_shift_weight": {
+    "source": "static/f_idle_move_01",
+    "length": 6.666666666666667,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle",
+      "shift"
+    ]
+  },
+  "idle_stretch": {
+    "source": "static/m_idle_stretch_arms_01",
+    "length": 6.633333333333334,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle",
+      "stretch"
+    ]
+  },
+  "idle_hands_on_hips": {
+    "source": "static/f_idle_waiting_01",
+    "length": 2.4,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "idle",
+      "hands-on-hips"
+    ]
+  },
+  "talk_excited": {
+    "source": "static/f_gestic_talk_excited_01",
+    "length": 9.4,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "talk",
+      "excited"
+    ]
+  },
+  "talk_arguing": {
+    "source": "static/f_gestic_talk_angry_01",
+    "length": 6.9,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "talk",
+      "angry"
+    ]
+  },
+  "talk_listen": {
+    "source": "static/m_gestic_listen_accept_01",
+    "length": 3.7,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "talk",
+      "listen",
+      "nod"
+    ]
+  },
+  "talk_laugh": {
+    "source": "static/f_gestic_laugh_low",
+    "length": 3.4,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "talk",
+      "laugh"
+    ]
+  },
+  "react_wave": {
+    "source": "static/f_wave_01",
+    "length": 3.4,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "react",
+      "greeting"
+    ]
+  },
+  "react_point": {
+    "source": "xyz/m_gestic_presentation_right_02",
+    "length": 7.9,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "react",
+      "point"
+    ]
+  },
+  "react_angry": {
+    "source": "static/m_idle_angry_02",
+    "length": 4.9,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "react",
+      "angry"
+    ]
+  },
+  "react_shrug": {
+    "source": "static/m_gestic_shrug_02",
+    "length": 3.433333333333333,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "react",
+      "shrug"
+    ]
+  },
+  "sit_relaxed": {
+    "source": "static/m_sit_chair_idle_relaxed_01",
+    "length": 36.4,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "sit",
+      "relaxed"
+    ]
+  },
+  "sit_look_around": {
+    "source": "static/f_sit_chair_idle_look_around",
+    "length": 7.166666666666667,
+    "loops": true,
+    "keysPerSecond": 30,
+    "tags": [
+      "sit",
+      "look"
+    ]
+  },
+  "sit_down": {
+    "source": "xyz/m_sit_down_chair_01",
+    "length": 2.9,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "sit",
+      "transition"
+    ]
+  },
+  "sit_stand_up": {
+    "source": "xyz/m_sit_stand_up_chair_01",
+    "length": 2.5,
+    "loops": false,
+    "keysPerSecond": 30,
+    "tags": [
+      "sit",
+      "transition"
+    ]
+  }
+}

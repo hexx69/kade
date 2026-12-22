@@ -1,11 +1,9 @@
 node_modules
 dist
+raw/
 .vercel
 .env*
 *.log
-target
 .DS_Store
-public/packs/*.kpk
-public/audio/
-.vite
-public/yard/
+.cache
+__pycache__
