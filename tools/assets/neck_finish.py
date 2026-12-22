@@ -40,23 +40,30 @@ def round_bridge(faces, rows, weights, rim_vertices, body_type):
     """Give the upper chest a short tangent section before it flares."""
     split = {}
 
+    def steep(a, b):
+        if a not in rim_vertices:
+            a, b = b, a
+        x,y,z = rows[b][:3]
+        ax,ay,az = rows[a][:3]
+        flare = z-az
+        return abs(x) < .050 and z > .095 and flare > .045 and ay-y < .35*flare
+
     def between(a, b):
         key = (a, b) if a in rim_vertices else (b, a)
         if key in split:
             return split[key]
         a, b = key
-        source, target = rows[a], rows[b]
-        drop = source[1]-target[1] + .24*(target[2]-source[2])
-        t = min(.6, .008/max(.008,drop))
+        source, target = rows[a],rows[b]
+        t = .22
         x,y,z = (u+(v-u)*t for u,v in zip(source[:3],target[:3]))
+        # Slow the flare where a shallow back collar runs into the nape.
+        # Keep the outer garment edge on its original UV-split positions.
         theta = angle((x,y,z))
-        drop *= t
-        # Transfer the neck taper into the insert. The original outer edge
-        # and garment boundary remain paired at identical positions.
-        point = rim(body_type,theta,drop=max(.002,drop),inset=-.20*max(.002,drop))
+        drop = max(.003,1.530+.24*(z-CENTRE_Z)-y)
+        x,y,z = rim(body_type,theta,drop=drop,inset=-.20*drop)
         uv = tuple(u+(v-u)*t for u,v in zip(source[11:13],target[11:13]))
         i = len(rows)
-        rows.append(neck_normal((*point,*source[3:11],*uv,*source[13:]),body_type,1))
+        rows.append(neck_normal((x,y,z,*source[3:11],*uv,*source[13:]),body_type,1))
         weights.append(weights[a])
         split[key] = i
         return i
@@ -67,11 +74,20 @@ def round_bridge(faces, rows, weights, rim_vertices, body_type):
         if not 0 < on_edge < 3:
             result.append(face)
             continue
-        # Preserve winding on each side of the new contour.
         a,b,c = next(face[i:]+face[:i] for i in range(3)
                      if (face[i] in rim_vertices) == (on_edge==1))
-        p,q = between(a,b),between(a,c)
-        result.extend(((a,p,q),(p,b,c),(p,c,q)))
+        first,second = steep(a,b),steep(a,c)
+        if first and second:
+            p,q = between(a,b),between(a,c)
+            result.extend(((a,p,q),(p,b,c),(p,c,q)))
+        elif first:
+            p = between(a,b)
+            result.extend(((a,p,c),(p,b,c)))
+        elif second:
+            q = between(a,c)
+            result.extend(((a,b,q),(b,c,q)))
+        else:
+            result.append(face)
     return result
 
 
