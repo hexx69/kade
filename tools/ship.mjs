@@ -62,6 +62,12 @@ async function glb(path, source = R + path, bare = false) {
   await io.write(place(path), document);
 }
 
+// `pnpm ship hero/player.glb` packs only what is named, into the city that is already there
+if (process.argv.length > 2) {
+  for (const path of process.argv.slice(2)) { await glb(path); mkdirSync(dirname("public/city/" + path), { recursive: true }); cpSync(O + path, "public/city/" + path); console.log(path, statSync("public/city/" + path).size); }
+  rmSync(staging, { recursive: true, force: true }); process.exit(0);
+}
+
 function libraryPictures(files) {
   for (const file of files) {
     const high = file.replace("_1k.", "_2k.");
