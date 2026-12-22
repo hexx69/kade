@@ -9,6 +9,7 @@ import { Post } from "./post.ts";
 import { LightStore, Snapshots, StaticStore } from "./scene.ts";
 import { Targets } from "./targets.ts";
 import { PASS_NAMES, PresentationCadence, ScaleController, Timing } from "./timing.ts";
+import { MaintenanceSchedule } from "./maintenance.ts";
 import type { PackLook } from "../shared/assets.ts";
 import { Cloth } from "./cloth.ts";
 import { DrawAudit } from "./draw-audit.ts";
@@ -80,6 +81,7 @@ let stats: Float32Array;
 let scaler: ScaleController;
 let performanceMode:PerformanceMode="smooth";
 const cadence=new PresentationCadence();
+const maintenance=new MaintenanceSchedule();
 let gpuInFlight=0;
 const gpuFrameFinished=()=>{gpuInFlight=Math.max(0,gpuInFlight-1);};
 const profileUploads=import.meta.env.VITE_KADE_UPLOAD_PROFILE==="1";
@@ -397,12 +399,6 @@ function draw(now: number): void {
   planesFromVP(f, O.planes, unjittered);
   const valid = history && !snapshots.cut && !chunksChanged && era === previousEra && transition === previousTransition;
   const stable = cam.x === lastX && cam.y === lastY && cam.z === lastZ && cam.yaw === lastYaw && cam.pitch === lastPitch;
-  const shadowMask = (1 << c.q.cascades) - 1;
-  let movingShadows=shadowMask;
-  if(valid) {
-    if(c.frameNo%2!==0) movingShadows&=~2;
-    if(c.frameNo%4!==0) movingShadows&=~4;
-  }
   const effectDt=paused?0:Math.min(.1,dt/1000);
   visualTime+=effectDt;
   weather.update(tune,effectDt,visualTime);
@@ -453,22 +449,23 @@ function draw(now: number): void {
     }
   }
   const hourChanged = Math.abs(hour-lastHour) > .01;
-  let staticShadows=0;
+  let expiredShadows=0;
   for(let i=0;i<c.q.cascades;i++) {
     const b=i*5;
     const moved=Math.hypot(cam.x-shadowOrigin[b],cam.y-shadowOrigin[b+1],cam.z-shadowOrigin[b+2]);
     const yaw=Math.atan2(Math.sin(cam.yaw-shadowOrigin[b+3]),Math.cos(cam.yaw-shadowOrigin[b+3]));
     const turned=Math.abs(yaw)>cacheTurn[i] || Math.abs(cam.pitch-shadowOrigin[b+4])>cacheTurn[i];
-    // Deliberately phase the plant refreshes apart. A camera cut never uses an invalid cache.
-    const refresh=i===0 ? c.frameNo%16===3 : i===1 ? c.frameNo%32===13 : c.frameNo%64===29;
-    if(!valid || chunkLightingChanged || hourChanged || moved>cacheTravel[i] || turned || refresh) {
-      staticShadows|=1<<i;
-      shadowOrigin[b]=cam.x;shadowOrigin[b+1]=cam.y;shadowOrigin[b+2]=cam.z;
-      shadowOrigin[b+3]=cam.yaw;shadowOrigin[b+4]=cam.pitch;
-      cascade(i,nx,ny,nz);
-    }
+    if(moved>cacheTravel[i] || turned) expiredShadows|=1<<i;
   }
-  movingShadows|=staticShadows;
+  maintenance.shadows(c.q.cascades,expiredShadows,!valid || chunkLightingChanged || hourChanged);
+  const {staticShadows,movingShadows}=maintenance;
+  for(let i=0;i<c.q.cascades;i++) {
+    if(!(staticShadows&(1<<i)))continue;
+    const b=i*5;
+    shadowOrigin[b]=cam.x;shadowOrigin[b+1]=cam.y;shadowOrigin[b+2]=cam.z;
+    shadowOrigin[b+3]=cam.yaw;shadowOrigin[b+4]=cam.pitch;
+    cascade(i,nx,ny,nz);
+  }
   lights.update(cam.x, cam.z, c.q.maxLights);
   f[O.camPos] = cam.x; f[O.camPos+1] = cam.y; f[O.camPos+2] = cam.z;
   f.set(forward, O.camFwd); f.set(snapshots.player, O.playerPos);
@@ -515,6 +512,10 @@ function draw(now: number): void {
   }
   lastWave = wave;
   f[O.voxelReset] = +rebuild;
+  maintenance.probes(rebuild);
+  u[O.probeStart]=maintenance.probeStart;
+  u[O.probeCount]=maintenance.probeCount;
+  u[O.probeSample]=maintenance.probeSample;
   f[O.postEffects] = +reviewPost;
   const bloom = reviewPost && daylight<.38 && valid && c.scale>.56;
   f[O.bloomEnabled]=+bloom;
@@ -538,7 +539,7 @@ function draw(now: number): void {
     if(stable && snapshots.count===0 && c.q.hiz) hiz.encode(enc);
     else hiz.written=false;
   }
-  voxels.encode(enc, statics.high, rebuild);
+  voxels.encode(enc, statics.high, rebuild, maintenance.probeCount);
   post.encodeEffects(enc);
   const steamVisible=reviewPost && meterCutLoaded && era===ERA.PRESENT &&
     Math.hypot(cam.x-steamOrigin[0],cam.y-steamOrigin[1],cam.z-steamOrigin[2])<44;
@@ -568,7 +569,7 @@ function draw(now: number): void {
   stats[S.INSTANCES] = statics.total + snapshots.count; stats[S.VISIBLE] = c.ts.visible;
   stats[S.LIGHTS] = lights.count; stats[S.SIM_MS] = snapshots.stepMs; stats[S.PEOPLE] = snapshots.people;
   frameTimes[c.frameNo % frameTimes.length] = dt;
-  if (c.frameNo % frameTimes.length === frameTimes.length - 1) {
+  if (maintenance.frameHistory) {
     frameSorted.set(frameTimes); frameSorted.sort(); stats[S.FRAME_P99] = frameSorted[118];
   }
   if(profileReview && c.frameNo%120===119) console.info("render profile",JSON.stringify({

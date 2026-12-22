@@ -37,7 +37,8 @@ export class Voxels {
   static async create(c: Ctx, progress: (label: string) => void): Promise<Voxels> {
     const d = c.device, storage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
     const buffer = d.createBuffer({ label:"voxel occupancy",size:2*64*20*64*4, usage:storage });
-    const probes = Array.from({length:2}, () => d.createBuffer({label:"irradiance lobes",size:2*16*5*16*6*16,usage:storage}));
+    const probes = Array.from({length:2}, () => d.createBuffer({label:"irradiance lobes",size:2*16*5*16*6*16,
+      usage:storage | GPUBufferUsage.COPY_SRC}));
     const buildLayout = makeBgl(d,"voxelize",[[0,STAGE.C,"sw"],[1,STAGE.C,"sr"]]);
     const traceLayout = makeBgl(d,"trace irradiance",[[0,STAGE.C,"sr"],[1,STAGE.C,"sr"],[2,STAGE.C,"sw"]]);
     const shelterLayout=makeBgl(d,"rain shelter",[[0,STAGE.C,"sr"],[1,STAGE.C,"sw"]]);
@@ -56,9 +57,14 @@ export class Voxels {
     }
   }
 
-  encode(enc: GPUCommandEncoder, count: number, reset: boolean): void {
+  encode(enc: GPUCommandEncoder, count: number, reset: boolean, probeCount: number): void {
     if(!this.build || !this.trace || !this.shelter) return;
     const c = this.c;
+    if (!reset && probeCount === 0) {
+      const current = this.probes[c.parity];
+      enc.copyBufferToBuffer(this.probes[c.parity ^ 1], 0, current, 0, current.size);
+      return;
+    }
     this.buildPass.timestampWrites=c.ts.begin[PASS.irradiance];
     this.tracePass.timestampWrites=reset?c.ts.end[PASS.irradiance]:c.ts.both[PASS.irradiance];
     if (reset) {

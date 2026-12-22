@@ -2,6 +2,7 @@
 import * as C from "../shared/contract.ts";
 import { makeStruct } from "./layout.ts";
 import { MAX_LODS } from "../shared/assets.ts";
+import { PROBE_COHORTS } from "./maintenance.ts";
 
 function block(prefix: string, obj: Record<string, number>, skip: string[] = []): string {
   let s = "";
@@ -113,6 +114,9 @@ export const FRAME = makeStruct("Frame", [
   { name: "bloomEnabled", type: "f32" },
   { name: "postEffects", type: "f32" },
   { name: "voxelReset", type: "f32" },
+  { name: "probeStart", type: "u32" },
+  { name: "probeCount", type: "u32" },
+  { name: "probeSample", type: "u32" },
   { name: "froxelFog", type: "f32" },
   { name: "fogAmount", type: "f32" },
   { name: "bounceAmount", type: "f32" },
@@ -142,6 +146,7 @@ const CHUNK_FADE_SECONDS = ${CHUNK_FADE_SECONDS};\n`;
   s += `const CL_X = ${CLUSTER.X}u; const CL_Y = ${CLUSTER.Y}u; const CL_Z = ${CLUSTER.Z}u;\n`;
   s += `const CL_MAXL = ${CLUSTER.MAX_LIGHTS_PER}u; const CL_NEAR = ${CLUSTER.NEAR}; const CL_FAR = ${CLUSTER.FAR};\n`;
   s += `const MAX_LIGHTS = ${MAX_LIGHTS}u;\nconst MATERIAL_SLOTS = ${MATERIAL_SLOTS};\n`;
+  s += `const PROBE_COHORTS = ${PROBE_COHORTS}u;\n`;
   s += FRAME.wgsl;
   return s;
 }

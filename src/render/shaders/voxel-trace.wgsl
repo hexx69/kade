@@ -59,11 +59,12 @@ fn probeTrace(@builtin(global_invocation_id) id: vec3u) {
   let size = cellSize(level);
   // Probes sit between voxel centres, providing an escape route from thin rasterized floors.
   let p = gridOrigin(level) + (coord * 4.0 + vec3f(2.0, 2.4, 2.0)) * size;
-  if (F.voxelReset < .5 && (id.x + F.frame) % 4u != 0u) {
+  let cohort = (id.x % PROBE_COHORTS + PROBE_COHORTS - F.probeStart) % PROBE_COHORTS;
+  if (F.voxelReset < .5 && cohort >= F.probeCount) {
     nextProbes[id.x] = previousProbes[id.x];
     return;
   }
-  let hash = hash11(f32(id.x) * .31 + f32(F.frame & 127u) * .17);
+  let hash = hash11(f32(id.x) * .31 + f32(F.probeSample & 65535u) * .17);
   for (var axis = 0u; axis < 6u; axis++) {
     let dir = axisDirection(axis);
     let orth = select(vec3f(0,1,0), vec3f(1,0,0), abs(dir.y) > .5);
