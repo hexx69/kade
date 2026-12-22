@@ -229,7 +229,9 @@ export type ToRender =
   | { type: "tune"; tune: Partial<Tune> }
   | { type: "performanceMode"; mode: PerformanceMode } // default "smooth"; independent of quality, which sets the features
   | { type: "assets"; pack: ArrayBuffer } // one .kpk file, see assets.ts; may arrive before or after "start"
-  | { type: "chunk"; cx: number; cz: number; instances: ArrayBuffer; lights: ArrayBuffer }
+  // fade: this replacement happens in view. Instances that differ from the old version dissolve over about 0.6 s (old out, new
+  // in, by dither); unchanged ones stay untouched.
+  | { type: "chunk"; cx: number; cz: number; instances: ArrayBuffer; lights: ArrayBuffer; fade?: boolean }
   | { type: "dropChunk"; cx: number; cz: number }
   // Lens blur for title, menu and scenes. focus: metres to the sharp plane; strength 0 = off (play), 1 = long-lens title look;
   // ease: seconds to get there. Stays until the next lens message.
@@ -280,7 +282,7 @@ export type ToStream =
   // revision: echoed as assetRevision by the first chunk message that contains this catalogue.
   | { type: "assetCatalog"; meshes: CatalogMesh[]; deferNear?: boolean; revision?: number };
 export type FromStream =
-  | { type: "chunk"; chunk: WorldChunk; assetRevision?: number }
+  | { type: "chunk"; chunk: WorldChunk; assetRevision?: number; fade?: boolean } // fade: pass on to the renderer
   | { type: "dropChunk"; cx: number; cz: number }
   | { type: "ready"; spawn: [number, number, number, number] } // first ring delivered; x, y, z, yaw
   | { type: "error"; message: string; fatal: boolean };
