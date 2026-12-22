@@ -72,7 +72,13 @@ pub mod clip {
     pub const ANGRY: usize = 21;
     pub const WAVE: usize = 22;
     pub const DRINK: usize = 23;
-    pub const COUNT: usize = 24;
+    pub const CARRY: usize = 24;
+    pub const SLEEP: usize = 25;
+    pub const FEED_BIRDS: usize = 26;
+    pub const LEAN_SILL: usize = 27;
+    pub const HAND_OVER: usize = 28;
+    pub const SWEEP: usize = 29;
+    pub const COUNT: usize = 30;
 }
 pub const CLIP_FRAME_WORDS: usize = 63;
 pub const CLIP_HEADER_WORDS: usize = 8;

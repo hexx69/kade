@@ -75,7 +75,7 @@ export const CLIP_FRAME_WORDS = 63;
 export const CLIP = {
   IDLE: 0, WALK: 1, RUN: 2, SPRINT: 3, TURN_LEFT: 4, TURN_RIGHT: 5, START: 6, STOP: 7, TALK: 8, LISTEN: 9, PHONE: 10,
   SMOKE: 11, LEAN: 12, SIT: 13, SIT_TALK: 14, WORK: 15, LOOK_AROUND: 16, SCARED: 17, FLEE: 18, GET_UP_FRONT: 19,
-  GET_UP_BACK: 20, ANGRY: 21, WAVE: 22, DRINK: 23, COUNT: 24,
+  GET_UP_BACK: 20, ANGRY: 21, WAVE: 22, DRINK: 23, CARRY: 24, SLEEP: 25, FEED_BIRDS: 26, LEAN_SILL: 27, HAND_OVER: 28, SWEEP: 29, COUNT: 30,
 } as const;
 
 // ---- placed people (delivered with chunks) -----------------------------------------------------------------------------------

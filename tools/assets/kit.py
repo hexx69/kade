@@ -113,7 +113,7 @@ def gltf(slug):
     return model.parent,document,objects
 
 
-def surface_materials(directory,document,objects,pack,first,slug,shared=None):
+def surface_materials(directory,document,objects,pack,first,slug,shared=None,embedded=None):
     materials={m.name:m for o in objects for m in o.data.materials if m}
     originals={m.get('name',f'Material {i}'):m for i,m in enumerate(document['materials'])}
     for name in materials:
@@ -134,9 +134,12 @@ def surface_materials(directory,document,objects,pack,first,slug,shared=None):
         if not info:
             return Image.new(mode,(w-4,h-4),default)
         ref=document['textures'][info['index']]
-        uri=document['images'][ref['source']]['uri']
-        path=directory/uri
-        registered(str(path))
+        entry=document['images'][ref['source']]
+        if embedded is None:
+            path=directory/entry['uri']
+            registered(str(path))
+        else:
+            path=embedded(entry)
         with Image.open(path) as value:
             return value.convert(mode).resize((w-4,h-4),Image.Resampling.LANCZOS)
     for i,(name,material) in enumerate(sorted(materials.items())):

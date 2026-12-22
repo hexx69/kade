@@ -40,7 +40,7 @@ def source_actor(source_name):
     return obj,path.parent.parent/'Textures'
 
 
-def cut(obj,label,frame):
+def cut(obj,label,frame,seam=SEAM):
     result=obj.copy()
     result.data=obj.data.copy()
     bpy.context.collection.objects.link(result)
@@ -52,7 +52,7 @@ def cut(obj,label,frame):
         # Preserve the actual clavicle/neck overlap in the outfit while cutting
         # every interchangeable head at the same covered plane.
         bmesh.ops.bisect_plane(bm,geom=[*bm.verts,*bm.edges,*bm.faces],
-                               dist=.00005,plane_co=(0,0,SEAM),plane_no=(0,0,1),clear_inner=True)
+                               dist=.00005,plane_co=(0,0,seam),plane_no=(0,0,1),clear_inner=True)
     unused=[v for v in bm.verts if not v.link_faces]
     if unused:
         bmesh.ops.delete(bm,geom=unused,context='VERTS')
@@ -63,8 +63,8 @@ def cut(obj,label,frame):
     if label=='head':
         rx,rz=(.053,.044) if frame.startswith('f-') else (.060,.049)
         for v in bm.verts:
-            if v.co.z < SEAM+.035:
-                blend=max(0,(SEAM+.035-v.co.z)/.035)**2
+            if v.co.z < seam+.035:
+                blend=max(0,(seam+.035-v.co.z)/.035)**2
                 angle=math.atan2(v.co.y,v.co.x)
                 v.co.x+=(rx*math.cos(angle)-v.co.x)*blend
                 v.co.y+=(rz*math.sin(angle)-v.co.y)*blend

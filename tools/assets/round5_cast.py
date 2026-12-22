@@ -39,7 +39,7 @@ def actor(pack, frame, source, atlas, chart, mesh_ids, materials):
     base_name = 'character/crowd-' + source.lower().replace('_adult_', '-')
     parts, cutouts = [], []
     for label, slot, mid in zip(('head', 'opacity'), ('head', 'hair'), materials):
-        part = cut(obj, label, frame)
+        part = cut(obj, label, frame, seam=1.548)
         if part is None:
             require(slot == 'hair', source + ': missing head')
             continue
@@ -66,6 +66,9 @@ def actor(pack, frame, source, atlas, chart, mesh_ids, materials):
                     if not fitted or str(error) not in ('Missing collar boundary', 'Collar boundary is too small'):
                         raise
                     fitted.append((level[0], *fitted[-1][1:]))
+            # This coarse chart introduces a one-pixel opening in right profile.
+            if source == 'Female_Adult_01':
+                fitted[-1] = (fitted[-1][0], *fitted[-2][1:])
             levels = fitted
             points = [v[:3] for level in levels for v in VERT.iter_unpack(level[1])]
             mesh['min'] = [min(p[i] for p in points) for i in range(3)]

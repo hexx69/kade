@@ -19003,21 +19003,22 @@
     "name": "street/utility-box-02/main",
     "category": "street",
     "min": [
-      -0.46,
-      0.0,
-      -0.216
+      -0.4599999785423279,
+      -6.8788676799158566e-06,
+      -0.215999998152256
     ],
     "max": [
-      0.46,
-      1.12033,
-      0.216
+      0.46000006794929504,
+      1.1200000047683716,
+      0.21600034087896347
     ],
     "pivot": [
-      -0.0,
-      0.0,
-      -0.006
+      0,
+      0,
+      0
     ],
-    "status": "planned"
+    "status": "ready",
+    "id": 1229
   },
   {
     "name": "street/fire-hydrant/fire-hydrant",
@@ -19303,22 +19304,23 @@
     "name": "street/water-manhole-cover/main",
     "category": "street",
     "min": [
-      -0.33,
-      -0.065,
-      -0.33
+      -0.3717547357082367,
+      -0.05099999947845936,
+      -0.3717547357082367
     ],
     "max": [
-      0.33,
-      0,
-      0.33
+      0.3717547357082367,
+      0.014498630106449126,
+      0.3717547655105591
     ],
     "pivot": [
       0,
       0,
       0
     ],
-    "status": "planned",
-    "note": "Placement origin at top of cover, flush to the road."
+    "status": "ready",
+    "note": "Placement origin at top of cover, flush to the road.",
+    "id": 1223
   },
   {
     "name": "street/modular-chainlink-fence/modular-chainlink-fence-door-latch",
@@ -20244,21 +20246,22 @@
     "name": "prop/old-tyre/main",
     "category": "prop",
     "min": [
-      -0.3,
-      0.0,
-      -0.0825
+      -0.32220640778541565,
+      -0.0050573647022247314,
+      -0.11220281198620796
     ],
     "max": [
-      0.3,
-      0.6,
-      0.0825
+      0.32008764147758484,
+      0.6447616517543793,
+      0.11070981994271278
     ],
     "pivot": [
-      0.0,
-      -0.3,
-      0.00026
+      0,
+      0,
+      0
     ],
-    "status": "planned"
+    "status": "ready",
+    "id": 1226
   },
   {
     "name": "prop/boombox/main",
@@ -20851,22 +20854,23 @@
     "name": "street/kerb-inlet/main",
     "category": "prop",
     "min": [
-      -0.225,
-      0,
-      -0.14
+      -0.22499999403953552,
+      -0.2760000011920929,
+      -0.14000000059604645
     ],
     "max": [
-      0.225,
-      0.08,
-      0.14
+      0.22499999403953552,
+      0.004000029802322388,
+      0.14000000059604645
     ],
     "pivot": [
       0,
       0,
       0
     ],
-    "status": "planned",
-    "note": "Round 5 placement envelope, in metres."
+    "status": "ready",
+    "note": "Round 5 placement envelope, in metres.",
+    "id": 1227
   },
   {
     "name": "street/tree-pit/main",
@@ -20935,22 +20939,23 @@
     "name": "prop/slatted-bench/main",
     "category": "prop",
     "min": [
-      -0.8,
-      0,
-      -0.3
+      -0.8003584817051888,
+      2.7519453382751635e-10,
+      -0.3036917597055435
     ],
     "max": [
-      0.8,
-      0.8,
-      0.3
+      0.80326883867383,
+      0.8000003723724163,
+      0.30021966993808746
     ],
     "pivot": [
       0,
       0,
       0
     ],
-    "status": "planned",
-    "note": "Round 5 placement envelope, in metres."
+    "status": "ready",
+    "note": "Round 5 placement envelope, in metres.",
+    "id": 1224
   },
   {
     "name": "prop/kettle-grill/main",
@@ -20977,22 +20982,23 @@
     "name": "prop/metal-toolbox/main",
     "category": "prop",
     "min": [
-      -0.245,
-      0,
-      -0.125
+      -0.24499999731779099,
+      -6.051873788237572e-05,
+      -0.12527618929743767
     ],
     "max": [
-      0.245,
-      0.25,
-      0.125
+      0.24500010162591934,
+      0.2570398151874542,
+      0.12514659389853477
     ],
     "pivot": [
       0,
       0,
       0
     ],
-    "status": "planned",
-    "note": "Round 5 placement envelope, in metres."
+    "status": "ready",
+    "note": "Round 5 placement envelope, in metres.",
+    "id": 1225
   },
   {
     "name": "prop/flower-bucket/main",
@@ -21187,43 +21193,45 @@
     "name": "prop/diner-coffee-machine/main",
     "category": "prop",
     "min": [
-      -0.24,
-      0,
-      -0.21
+      -0.24000000953674316,
+      -4.76837158203125e-07,
+      -0.21093198657035828
     ],
     "max": [
-      0.24,
-      0.44,
-      0.21
+      0.24000000953674316,
+      0.44129830598831177,
+      0.2100529819726944
     ],
     "pivot": [
       0,
       0,
       0
     ],
-    "status": "planned",
-    "note": "Round 5 placement envelope, in metres."
+    "status": "ready",
+    "note": "Round 5 placement envelope, in metres.",
+    "id": 1230
   },
   {
     "name": "prop/diner-coffee-cup/main",
     "category": "prop",
     "min": [
-      -0.05,
-      0,
-      -0.04
+      -0.04999999701976776,
+      0.0,
+      -0.0400000000372529
     ],
     "max": [
-      0.05,
-      0.09,
-      0.04
+      0.04999999701976776,
+      0.0899999737739563,
+      0.0400000000372529
     ],
     "pivot": [
       0,
       0,
       0
     ],
-    "status": "planned",
-    "note": "Round 5 placement envelope, in metres."
+    "status": "ready",
+    "note": "Round 5 placement envelope, in metres.",
+    "id": 1228
   },
   {
     "name": "prop/diner-napkin-holder/main",

@@ -119,3 +119,28 @@ with its original geometry and crossed-card level. The four-slot contract
 publishes the 300-triangle crown as the furthest level. A fifth visual slot is
 needed to add the original crossed cards after it. The current renderer
 chooses shadows from the visual levels.
+
+### Round 5 release and motion handoff
+
+The pack release uses `round5_collars.py`, `round5_shirt.py`, and
+`round5_fringe.py` on a fresh copy of the previous release, then
+`round5_cast.py` and `round5_tyres.py patch`. Build the approved props with
+`round5_props.py build <stage> water_manhole_cover modular_street_seating metal_toolbox old_tyre storm-drain utility_box_02 CoffeeCart_01`.
+Run the neck audit with `--body-type all`. Use the `contact` actions and
+`round5_lineup.py` on the staged release before running the browser gate.
+
+The resolved activity source candidates are Rocketbox static takes. Each
+needs retargeting and contact work before it can ship as its own new `CLIP`.
+
+| Activity | Source take to edit | Required contact |
+| --- | --- | --- |
+| Carry a box | `m_trolley_idle`, with the arm timing from neutral walking | Both hands on the box through the walk |
+| Sleep on a bench | `m_sit_chair_idle_relaxed_01` for breathing | Head, shoulder and hip on the bench |
+| Feed birds | `m_crouch_gestic` for the starting posture | A distinct low release and hand recovery |
+| Lean on a sill | `m_work_table` for upper-body weight transfer | Forearm planted at the sill height |
+| Hand something over | `m_documents_out` and `m_documents_take` | Shared release point and time |
+| Sweep | `m_work_mid` for timing | Two hand grips and broom-tip floor contact |
+
+The licensed and converted assets in this release are registered in
+`docs/ASSETS.md`. The source comparison sheets are under
+`tools/assets/review-round5`.
