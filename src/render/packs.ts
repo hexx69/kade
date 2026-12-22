@@ -236,6 +236,7 @@ export class Packs {
     const meta = new Float32Array(12);
     const u = new Uint32Array(meta.buffer);
     u[8]=mesh.lods.length; u[9]=mesh.category==="character" && mesh.slot!=="accessory" ? 1 : 0; u[10]=mesh.name.startsWith("decal/")?1:0;
+    u[11]=+mesh.name.startsWith("plant/tree");
     const decal = mesh.name.startsWith("decal/");
     mesh.lods.forEach((lod,i) => {
       const bucket = drawAt++;

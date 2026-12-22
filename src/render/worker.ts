@@ -37,8 +37,8 @@ const unjittered = new Float32Array(16);
 const previous = new Float32Array(16);
 const inverse = new Float32Array(16);
 const forward = new Float32Array(3);
-const splits = [20, 63, 165];
-const radii = [20,64,160];
+const splits = [13, 63, 165];
+const radii = [13,64,160];
 const cacheTravel=[1.5,5.0,15.0];
 const cacheTurn=[.22,.35,.51];
 const shadowOrigin=new Float32Array(15).fill(Infinity);
@@ -255,7 +255,8 @@ function cascade(index: number, lx: number, ly: number, lz: number): void {
   const x = cam.x + forward[0] * ahead;
   const y = cam.y + forward[1] * ahead;
   const z = cam.z + forward[2] * ahead;
-  const distance = half * 2.5;
+  // Keep tall upstream casters as the first map tightens over the street.
+  const distance = Math.max(20,half) * 2.5;
   viewFromYawPitch(view, x + lx * distance, y + ly * distance, z + lz * distance, Math.atan2(lx, lz), -Math.asin(ly));
   const texel = 2 * half / c.q.shadowRes;
   // At low sun angles a square light-space texel covers a long strip of street.
@@ -477,7 +478,7 @@ function draw(now: number): void {
   q.submit(submission);
   enc=c.device.createCommandEncoder({label:"present"});
   post.encodeFinish(enc,bloom);
-  const auditEncoded=import.meta.env.DEV && drawAudit?.encode(enc,cam,fov,statics.high,dynamicCount);
+  const auditEncoded=import.meta.env.DEV && drawAudit?.encode(enc,cam,fov,statics.high,dynamicCount,u[O.viewMask]);
   if ((c.frameNo&1)===0) c.ts.resolve(enc,c.b.args);
   submission[0] = enc.finish();
   q.submit(submission);

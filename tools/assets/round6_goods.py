@@ -43,6 +43,7 @@ GOODS = {
     'stacked-drinks': (Part('plastic_bottle_gallon',(.146,.235,.13),
                             ((-.16,0,0,-.07),(0,0,0,.11),(.16,0,0,-.10),(-.08,0,.14,.18),(.08,0,.14,.06))),),
     'barber-chair': (Part('BarberShopChair_01',(.73,1.14,.87)),),
+    'barber-pole': (Part('western-barbershop.glb',(.16,.76,.19)),),
     'barber-mirror-shelf': (Part('ornate_mirror_01',(.65,.78,.055),((0,.19,.02,0),)),
                             Part('wooden_display_shelves_01',(.76,.18,.23)),),
     'repair-phone': (Part('korean_public_payphone_01',(.22,.40,.18)),),
@@ -63,7 +64,10 @@ GOODS = {
     'mailbox': (Part('mailbox.glb',(.56,1.22,.61)),),
 }
 # The donor glTFs can contain many alternative cable pieces in one file.
-PIECES = {'modular_electric_cables': ('cable-turn-long',)}
+PIECES = {
+    'modular_electric_cables': ('cable-turn-long',),
+    'western-barbershop.glb': ('western-barbershop_pole',),
+}
 STREET = {'cellar-hatch','tree-pit','mailbox'}
 
 
@@ -283,7 +287,8 @@ def contact(directory, selection):
             draw.text((x+5,y0+height+3),f'{name} / {side}',fill='white')
     # Use a separate sheet for retained counter candidates.
     basename=('outdoor' if set(names) <= (STREET | {'kettle-grill'}) else
-              'counter' if set(names) <= {'bread-shelf','diner-napkin-holder','diner-pie-stand'} else 'goods')
+              'counter' if set(names) <= {'bread-shelf','diner-napkin-holder','diner-pie-stand'} else
+              'barber-pole' if names==['barber-pole'] else 'goods')
     sheet.save(folder/f'{basename}.jpg',quality=94)
 
 
@@ -295,6 +300,6 @@ if __name__ == '__main__':
     else:
         directory,*names=args
         if mode in ('build','append'):
-            build(Path(directory),names,'round6-counter' if mode=='append' else 'round6-goods')
+            build(Path(directory),names,'round6-extra-'+names[0] if mode=='append' else 'round6-goods')
         else:
             contact(Path(directory),names)

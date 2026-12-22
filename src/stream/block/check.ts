@@ -16,8 +16,9 @@ for (const key of ["instances", "colliders", "lights", "nodes", "edges", "actors
 }
 const actorF = new Float32Array(chunk.actors!), actorU = new Uint32Array(chunk.actors!);
 const actors = actorF.length / ACTOR_WORDS;
-const alwaysPresent = approval.places.flatMap(place => place.actors ?? []).filter(actor => !actor.requires).length;
-require(actors === alwaysPresent && actors >= 12, "Unexpected authored actor count before asset loading");
+const cast = approval.places.flatMap(place => place.actors ?? []);
+require(cast.length >= 10 && cast.length <= 14, "Authored cast exceeds the approval block size");
+require(actors === cast.filter(actor => !actor.requires).length, "Unexpected actor count before asset loading");
 for (let o = 0; o < actorF.length; o += ACTOR_WORDS) {
   require(actorU[o + 4] < CLIP.COUNT && actorU[o + 6] === ERA.PRESENT, "Invalid actor record");
   require(actorF.subarray(o, o + 4).every(Number.isFinite), "Invalid actor position");

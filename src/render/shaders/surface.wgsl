@@ -11,6 +11,19 @@ struct Surf {
 }
 struct Pf { uv: vec2f, T: vec3f, B: vec3f, up: bool }
 
+fn asphaltFilm(wet: f32) -> f32 {
+  return smoothstep(.035,.31,wet);
+}
+
+fn standingWater(puddle: f32) -> f32 {
+  return smoothstep(.065,.52,puddle);
+}
+
+fn asphaltRoughness(dry: f32, wet: vec2f) -> f32 {
+  let film=mix(dry,mix(.39,.27,sat(wet.y)),asphaltFilm(wet.y));
+  return mix(film,.029,standingWater(wet.x));
+}
+
 fn snapNormal(inst: Instance, n: vec3f) -> vec3f {
   let ln = qrot(qinv(inst.rot), n);
   let a = abs(ln);
@@ -588,5 +601,9 @@ fn evalSurface(i: SIn) -> Surf {
   s.albedo *= mix(1.0, 0.4, s.puddle);
   s.rough = mix(s.rough, s.rough * 0.42, filmK);
   s.rough = mix(s.rough, 0.025, s.puddle);
+  if(mat==MATERIAL_ASPHALT) {
+    s.rough=asphaltRoughness(max(.82,materials[mat].a.x),wf);
+    s.f0=mix(.04,.02,asphaltFilm(wf.y));
+  }
   return s;
 }

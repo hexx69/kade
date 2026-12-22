@@ -157,7 +157,11 @@ fn cull(@builtin(global_invocation_id) gid: vec3u) {
       let cv=(v-1u)%3u;
       if (bucket==MESH_BEVEL_BOX && r < F.cascadeInfo[cv].x*13.0) { drawing=MESH_BOX; }
       if(lodCount>1u) {
-        let lod=min(cameraLOD+select(1u,2u,cv>0u),lodCount-1u);
+        // Distant cascades can simplify leaves. The near map needs the
+        // camera's canopy silhouette, especially in long, low-sun shadows.
+        let nearCanopy=cv==0u && geometry.assets[assetNumber].flags.w!=0u;
+        let bias=select(select(1u,2u,cv>0u),0u,nearCanopy);
+        let lod=min(cameraLOD+bias,lodCount-1u);
         drawing=geometry.assets[assetNumber].lod[lod];
       }
       let minCaster=select(1.3,3.4,cv>0u);

@@ -30,10 +30,12 @@ export class DrawAudit {
   private readonly visibleAt: number;
   private readonly offsetsAt: number;
   private readonly instancesAt: number;
+  private readonly shadowsAt: number;
   private readonly camera=new Float64Array(3);
   private tanHalf=0;
   private drawCount=0;
   private dynamicAt=0;
+  private viewMask=0;
   private requested=false;
   private reading=false;
 
@@ -44,16 +46,17 @@ export class DrawAudit {
     this.visibleAt=this.glassAt*2;
     this.offsetsAt=this.visibleAt+VIEW_VISIBLE*4;
     this.instancesAt=this.offsetsAt+c.drawCapacity*4;
+    this.shadowsAt=this.instancesAt+TOTAL_INSTANCES*INSTANCE_WORDS*4;
     this.buffer=c.device.createBuffer({
       label:"one-frame draw bucket readback",
-      size:this.instancesAt+TOTAL_INSTANCES*INSTANCE_WORDS*4,
+      size:this.shadowsAt+(NUM_VIEWS-1)*this.glassAt,
       usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ,
     });
   }
 
   request():void { this.requested=true; }
 
-  encode(enc:GPUCommandEncoder,cam:CamState,fov:number,staticCount:number,dynamicCount:number):boolean {
+  encode(enc:GPUCommandEncoder,cam:CamState,fov:number,staticCount:number,dynamicCount:number,viewMask:number):boolean {
     if(!this.requested || this.reading)return false;
     this.requested=false;
     this.reading=true;
@@ -61,9 +64,11 @@ export class DrawAudit {
     this.tanHalf=Math.tan(fov*.5);
     const c=this.c;
     this.drawCount=c.drawCount;
+    this.viewMask=viewMask;
     const input=c.b;
     enc.copyBufferToBuffer(input.args,0,this.buffer,0,this.glassAt);
     enc.copyBufferToBuffer(input.args,NUM_VIEWS*this.glassAt,this.buffer,this.glassAt,this.glassAt);
+    enc.copyBufferToBuffer(input.args,this.glassAt,this.buffer,this.shadowsAt,(NUM_VIEWS-1)*this.glassAt);
     enc.copyBufferToBuffer(input.visible,0,this.buffer,this.visibleAt,VIEW_VISIBLE*4);
     enc.copyBufferToBuffer(input.cullScratch,0,this.buffer,this.offsetsAt,c.drawCapacity*4);
     this.dynamicAt=this.instancesAt+staticCount*INSTANCE_WORDS*4;
@@ -159,9 +164,25 @@ export class DrawAudit {
     main.sort((a,b)=>b.triangles-a.triangles);
     masked.sort((a,b)=>b.triangles-a.triangles);
     transparent.sort((a,b)=>b.glassTriangles-a.glassTriangles);
+    const shadowMasked=[];
+    for(let view=1;view<NUM_VIEWS;view++) {
+      if((this.viewMask&(1<<view))===0)continue;
+      const start=(this.shadowsAt+(view-1)*this.glassAt)/4;
+      for(let bucket=0;bucket<this.drawCount;bucket++) {
+        if(!this.c.cards[bucket])continue;
+        const at=start+bucket*5, instances=draws[at+1];
+        if(!instances)continue;
+        const entry=this.meshes[bucket];
+        shadowMasked.push({
+          cascade:(view-1)%3,static:view>=4,mesh:entry?.mesh.name??builtIns.get(bucket),
+          level:entry?.level??0,instances,triangles:draws[at]*instances/3,
+        });
+      }
+    }
     console.info("Draw buckets", JSON.stringify({
       camera:Array.from(this.camera),opaqueTriangles,maskedTriangles,glassTriangles,decalTriangles,
-      ditherPairs,repeated,lodViolations,main:main.slice(0,20),masked:masked.slice(0,20),transparent:transparent.slice(0,20),
+      ditherPairs,repeated,lodViolations,main:main.slice(0,20),masked:masked.slice(0,20),
+      transparent:transparent.slice(0,20),shadowMasked,
     }));
   }
 }

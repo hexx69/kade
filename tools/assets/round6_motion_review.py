@@ -58,7 +58,6 @@ def guides(name, frame, transform, assets):
 
 def review(bank,directory):
     names={'character/kade','character/finn/head','character/finn/hair','prop/slatted-bench/main'}
-    assets=load_stage(None,names,directory=directory)
     sheet_path=Path('review/round6')
     sheet_path.mkdir(parents=True,exist_ok=True)
     width,height=265,235
@@ -66,6 +65,7 @@ def review(bank,directory):
     label=ImageDraw.Draw(sheet)
     captures={BY_ID[c[0]]:c for c in load(bank.read_bytes()) if BY_ID[c[0]] in FRAMES}
     donors={take[0]:clip(*take)[4] for take in TAKES}
+    assets=load_stage(None,names,directory=directory)
     for i,(clip_name,phases) in enumerate(FRAMES.items()):
         for j,t in enumerate((phases[1],*phases)):
             clear()

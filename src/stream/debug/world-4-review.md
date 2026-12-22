@@ -23,3 +23,18 @@ The second pass starts after rain. The Sun, Yard, Portrait and Sedan presets res
 | 6. Rain | Foreground reflections run out across the road. The covered car is very dark. The rim on Kade is thin. | Widen the opposite street lamp's throw across the road. Keep the diner as the brightest part of the view. |
 
 The alternate route across the north arm of the avenue is a painted pedestrian crossing. With the shipped WASM, seed 1 and seven roaming pedestrians, one pedestrian reached within 6 m at five seconds. Its closest distance was 3.94 m with the catalogue loaded at spawn and 1.40 m with the catalogue loaded after five seconds. Both offline 17-leg walks finished in 79 simulation seconds. Pigeon takeoff and a positioned dog bark need animal behaviour and audio support.
+
+Final captures used the published room LODs and original apartment frames. The production capture and walk also used the newly published shop goods. The third Overdraw inspection used the prior pinned manifest, so the figures below describe that manifest. The Dry and Late sun previews held the same camera and hour. Wetness changes the road highlights and leaves the dry shadows and bright metal especially easy to compare.
+
+| Camera | Camera triangles | GPU ms | Remaining issue |
+|---|---:|---:|---|
+| Sun | 467,930 | 12.16 | Corner geometry exceeds budget. The iron tint requires a tintable asset pack. |
+| Yard | 117,850 | 11.14 | Stains and leaves interrupt the concrete. Weeds and chair-specific hand contacts are absent. |
+| Portrait | 56,105 | 10.84 | The background face cleared the silhouette. Hair and skin still look too even. |
+| Sedan | 350,931 | 12.50 | Repair tools are in view. The camera submits 931 triangles over budget and a passer still grazes the frame. |
+| Alley | 199,582 | 11.18 | Single red practical reads on the wall, paving and walker. Window glare is still strong at the edge. |
+| Rain | 470,147 | 12.10 | The rim reaches Kade. The road needs a more continuous reflection toward the diner. |
+
+The final production capture showed all six viewpoints without page or worker exceptions. The warmed daylight walk reached all 17 waypoints in 78.84 seconds. Sampled GPU p50/p95/p99 were 11.74/13.66/14.19 ms at approximately 1056 × 594 internal resolution. The route passed and its p95 exceeded 13 ms. The runner logged a summary error after saving the daylight measurements. The rain follow-up uses the same route.
+
+The rain walk reached the same 17 waypoints in 78.60 seconds. Sampled GPU p50/p95/p99 were 11.37/13.53/14.05 ms at approximately 1056 × 594. Both runs acquired pointer lock with a real click in Chrome 155.0.8059.40. Both routes passed and both failed the p95 GPU budget. Browser animation callback p50/p95/p99 were 16.67/16.67/33.33 ms on each route.

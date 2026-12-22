@@ -737,3 +737,4 @@ The brewer and cup are isolated pieces from the same Poly Haven coffee cart.
 | sources/polyhaven/steel_frame_shelves_01/textures/steel_frame_shelves_01_arm_1k.jpg | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
 | sources/polyhaven/steel_frame_shelves_01/steel_frame_shelves_01.bin | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
 | sources/round6-outdoor/cast-iron-tree-grate.glb | https://mint.gg/free-3d-models/cast-iron-tree-grate | Mint | CC0 | 2026-12-22 |
+| sources/round6-outdoor/western-barbershop.glb | https://grab3d.com/models/buildings/western-barbershop/ | Grab3D | CC0 | 2026-12-22 |

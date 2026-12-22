@@ -88,23 +88,28 @@ def read_kit(directory):
                 _, vertex_data, skin_data, index_data, parts = lod_stream(lod, blob)
                 rows = np.array(list(VERT.iter_unpack(vertex_data)))
                 p = rows[:, :3]
-                f = np.array(list(TRIANGLE.iter_unpack(index_data)))
-                keep = (p[f,1].max(axis=1) > 1.37)
-                f = f[keep]
+                triangles = np.array(list(TRIANGLE.iter_unpack(index_data)))
+                keep = p[triangles,1].max(axis=1) > 1.37
+                f = triangles[keep]
                 sk = np.array(list(SKIN.iter_unpack(skin_data)))
                 weights = np.sum((sk[:,:4] == BONE['HEAD']) * sk[:,4:], axis=1) / 255
-                surface = surfaces[materials[parts[0]['material']]['surface']]
-                if surface['id'] not in textures:
-                    mip = surface['a'][0]
-                    textures[surface['id']] = np.asarray(decode_bc7(
-                        blob[mip['offset']:mip['offset']+mip['bytes']], surface['size']))
-                levels.append((p, f, weights, rows[:, [11, 12, 3, 4, 5]], textures[surface['id']]))
+                batches = []
+                for part in parts:
+                    surface = surfaces[materials[part['material']]['surface']]
+                    if surface['id'] not in textures:
+                        mip = surface['a'][0]
+                        textures[surface['id']] = np.asarray(decode_bc7(
+                            blob[mip['offset']:mip['offset']+mip['bytes']], surface['size']))
+                    first = part['firstIndex']//3
+                    last = first+part['indexCount']//3
+                    batches.append((triangles[first:last][keep[first:last]], textures[surface['id']]))
+                levels.append((p, f, weights, rows[:, [11, 12, 3, 4, 5]], batches))
             kit[mesh['bodyType']].setdefault(slot, {})[mesh['name']] = levels
     return kit
 
 
 def render_level(level, pose, view, head):
-    p, faces, weight, appearance, texture = level
+    p, faces, weight, appearance, batches = level
     axis, degrees = pose[:3], pose[3]
     rot = np.array(Quaternion(Vector(axis), math.radians(degrees)).to_matrix())
     pivot = np.array([0, NECK, 0])
@@ -121,7 +126,7 @@ def render_level(level, pose, view, head):
     mask = np.zeros(SIZE[::-1], dtype=np.uint8)
     projected = project(posed, view)
     raster(projected, faces, depth, mask, 1 if head else 2, buried[:,None] if head else None)
-    return depth, mask, (projected, faces, appearance, texture)
+    return depth, mask, (projected, appearance, batches)
 
 
 def collar_outline(body_type, view):
@@ -198,8 +203,9 @@ def run(directory, sheet_path, body_type=None):
                             x, y = vi*(SIZE[0]+4), 27+pi*(SIZE[1]+23)
                             depth = np.full(SIZE[::-1], -np.inf)
                             image = np.full((*SIZE[::-1], 3), (38, 57, 68), dtype=np.uint8)
-                            for _, _, (points, faces, uv, texture) in (o, h):
-                                raster(points, faces, depth, image, None, uv, texture)
+                            for _, _, (points, uv, batches) in (o, h):
+                                for faces, texture in batches:
+                                    raster(points, faces, depth, image, None, uv, texture)
                             sheet.paste(Image.fromarray(image), (x, y))
                             labels.text((x+5, y+SIZE[1]+3), f'{view_name} / {pose_name} {gap}:{exposed}', fill='white')
     sheet.save(sheet_path)

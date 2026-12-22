@@ -25,6 +25,7 @@ fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
   let wf = wetness(mat, in.wpos, ns, fp, inst);
   rough = mix(rough, rough * 0.42, wf.y);
   rough = mix(rough, 0.025, wf.x);
+  if(mat==MATERIAL_ASPHALT) { rough=asphaltRoughness(max(.82,materials[mat].a.x),wf); }
   let id = select(inst.material,in.assetMaterial-1u,in.assetMaterial>0u);
   if(F.transmission>.5 && paneMaterial(id)){discard;}
   if (textureReady(id)) {

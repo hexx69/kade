@@ -39,8 +39,8 @@ fn samplePackRoughness(id: u32, v: VOut, i: SIn, footprint: f32, wet: vec2f) -> 
   if(kind==2u) { rough=max(.065,rough*.55); }
   if(id==MATERIAL_CONCRETE || id==MATERIAL_BRICK || id==MATERIAL_PAVEMENT) { rough=max(.70,rough); }
   if(id==MATERIAL_ASPHALT) { rough=max(.83,rough); }
-  let film=select(.60,.40,id==MATERIAL_ASPHALT);
-  var result=mix(clamp(rough*m.roughness,.045,1.0)*mix(1.0,film,wet.y),.032,wet.x);
+  var result=mix(clamp(rough*m.roughness,.045,1.0)*mix(1.0,.60,wet.y),.032,wet.x);
+  if(id==MATERIAL_ASPHALT) { result=asphaltRoughness(clamp(rough*m.roughness,.045,1.0),wet); }
   if(kind==6u) { result=max(result,mix(.22,.52,horizontalPaint(i.n))); }
   return result;
 }
@@ -76,7 +76,11 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     rainCloth=precipitationExposure(i.wp,i.ns)*F.weather.x*.21;
   }
   let clothWet=select(sat(v.kit.y+rainCloth),0.0,kind==4u);
-  let wet=select(mix(1.0,.63,max(s.wet,clothWet))*mix(1.0,.48,s.puddle),1.0,kind==4u);
+  var wet=select(mix(1.0,.63,max(s.wet,clothWet))*mix(1.0,.48,s.puddle),1.0,kind==4u);
+  if(id==MATERIAL_ASPHALT) {
+    wet=mix(1.0,.72,asphaltFilm(s.wet))*mix(1.0,.58,standingWater(s.puddle));
+    s.f0=mix(.04,.02,asphaltFilm(s.wet));
+  }
   // Dielectric scans keep their measured base color. Mild anti-aliasing of
   // texture contrast with distance leaves the scan's macro tone intact.
   let porous = id==MATERIAL_CONCRETE || id==MATERIAL_BRICK || id==MATERIAL_ASPHALT || id==MATERIAL_PAVEMENT;
@@ -96,8 +100,8 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   if (porous) { rough=max(rough,select(.70,.83,id==MATERIAL_ASPHALT)); }
   let normalVariance=clamp(dot(b.rg-.5,b.rg-.5)*.62,0.0,.12);
   rough=sqrt(min(rough*rough+normalVariance,1.0));
-  let filmRoughness=select(select(.49,.67,porous),.40,id==MATERIAL_ASPHALT);
-  s.rough=mix(rough*mix(1.0,filmRoughness,s.wet),.025,s.puddle);
+  s.rough=mix(rough*mix(1.0,select(.49,.67,porous),s.wet),.025,s.puddle);
+  if(id==MATERIAL_ASPHALT) { s.rough=asphaltRoughness(rough,vec2f(s.puddle,s.wet)); }
   if(kind==3u || kind==5u){
     // A garment's dirt preference is shared by the look. Only painted wear
     // weights may apply it to skin, where the cloth noise reads as square blemishes.

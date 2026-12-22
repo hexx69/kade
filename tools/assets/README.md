@@ -157,17 +157,22 @@ on the resulting stage.
 
 `round6_windows.py <stage> rooms-only` keeps the existing window frame levels
 and switches the curtains and blinds to their 44- and 54-triangle levels at
-10 m. `round6_windows.py <before> contact <candidate>` makes a fixed-distance
-late-sun comparison. The experimental frame comparison uses 25 m for both.
-The frame candidate missed the 2 cm geometry tolerance and remains a review
-artifact.
+10 m. Pass `candidate` to build the four-level frames with source-baked
+muntins. The third level uses 164 triangles at 25 m for the large frame
+and 128 triangles at 22 m for the small frame. Run
+`round6_windows.py <stage> audit` to check the 2 cm bound on a 12 mm
+sample grid. `round6_windows.py <before> contact <stage>` compares both
+frame variants at 25 m in late sun.
 
 Use `round6_goods.py stage <names...>` to fetch the named Poly Haven
 inputs. After adding their register entries, run
 `round6_goods.py build <stage> <names...>` to pack the recipes, and
 `round6_goods.py contact <stage> <names...>` for the two-metre comparison.
 Provide an explicit selection. The recipe list contains held candidates.
-Run `round6_order.py <stage>` before each publication. It prioritises player,
+Run `round6_iron.py build <stage>` for the manhole atlas correction.
+`round6_iron.py contact <before> <after>` checks the scan, prior pack and
+revised iron alongside the inlet and toolbox. Run
+`round6_order.py <stage>` before each publication. It prioritises player,
 terrain and opening street silhouettes in the first 60 MB. The remaining
 packs follow in the sequential loader. Publish through
 `publish_round2.sh <stage>` and check the production build.

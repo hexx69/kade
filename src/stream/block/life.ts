@@ -90,8 +90,10 @@ export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
   groundMark(model, "leaf-litter", 23.44, .006, 13.77, 1.11, .59, .42);
 
   // Soil and grit sit flush where the packed tree meets the old pavement.
-  for (const [x, z, w, d, yaw] of [[26.86, 28.91, 1.08, 1.15, .02], [36.82, 14.36, 1.12, .76, -.04]]) {
-    groundMark(model, "ground-stain", x, .006, z, w, d, yaw);
+  for (const [x, z, w, d, yaw] of [[26.86, 28.91, 1.08, 1.15, .02], [36.82, 14.36, 1.12, .76, -.04], [25.52, 15.98, 1.15, .79, .08]]) {
+    if (!model({ name: "street/tree-pit/main", at: [x, -.049, z], size: [w, .053, d], rotation: [0, yaw, 0] })) {
+      groundMark(model, "ground-stain", x, .006, z, w, d, yaw);
+    }
     groundMark(model, "leaf-litter", x + .27, .009, z - .12, w + .67, d + .52, yaw + .27);
   }
   model({ name: "street/street-lamp-01/main", at: [53.98, .003, 24.94], rotation: [0, -Math.PI / 2, 0] });

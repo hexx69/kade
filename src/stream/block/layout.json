@@ -1414,10 +1414,7 @@
         {"name":"decal/wall-leak", "at":[6.4, 4.55, 30.828], "size":[0.67, 1.49, 0.016]}
       ],
       "actors": [
-        {"at": [14.55, 0.014, 12.92], "yaw": -2.79, "clip": "SMOKE", "look": 9, "seed": 370},
-        {"at": [2.8, 0.3, 30.38], "yaw": 2.8, "clip": "SIT_TALK", "look": 3, "seed": 339},
-        {"at": [3.51, 0.3, 30.33], "yaw": -2.83, "clip": "SIT", "look": 13, "seed": 1243},
-        {"at": [28.53, 0.02, 12.99], "yaw": -0.53, "clip": "LEAN", "look": 15, "seed": 2319}
+        {"at": [14.55, 0.014, 12.92], "yaw": -2.79, "clip": "SMOKE", "look": 9, "seed": 370}
       ],
       "colliders": [
         {"at":[4.7, 0, 42.93], "size":[6.35, 18.32, 24.17]},
@@ -1484,8 +1481,7 @@
         {"name":"prop/diner-stool/main", "at":[29.65, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]}
       ],
       "actors": [
-        {"at":[33.73, 0.008, 29.28], "yaw":1.03, "clip":"TALK", "look":4, "seed":623},
-        {"at":[32.88, 0.008, 28.62], "yaw":-2.33, "clip":"LISTEN", "look":10, "seed":739},
+        {"at":[33.73, 0.008, 29.28], "yaw":1.03, "clip":"LOOK_AROUND", "look":4, "seed":623},
         {"at":[28.75, 0.012, 32.37], "yaw":3.06, "clip":"WORK", "look":11, "seed":101},
         {"at":[33.77, 0.012, 33.25], "yaw":1.57, "clip":"SIT_TALK", "look":20, "seed":129, "requires":"prop/diner-booth/main"},
         {"at":[32.59, 0.012, 33.74], "yaw":-1.57, "clip":"SIT", "look":5, "seed":438, "requires":"prop/diner-booth/main"},

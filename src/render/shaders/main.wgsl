@@ -23,7 +23,8 @@ fn cascadeVis(ci: u32, wp: vec3f, n: vec3f, NoL: f32) -> vec2f {
   let occluder = textureLoad(shadowMap,sc,ci,0);
   let separation = max(0.0,occluder-depthReference)*info.y*5.0;
   // The Sun's angular radius is about 0.27 degrees.
-  let penumbra = clamp(vec2f(.60)+separation*.00465/max(texels,vec2f(.001)),vec2f(.60),vec2f(2.35));
+  let footprint=select(.60,.94,ci==0u);
+  let penumbra=clamp(vec2f(footprint)+separation*.00465/max(texels,vec2f(.001)),vec2f(footprint),vec2f(2.35));
   let size = f32(textureDimensions(shadowMap).x);
   var vis = 0.0;
   for (var k = 0u; k < 4u; k++) {
@@ -198,7 +199,13 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   // Dry aggregate breaks up the coherent surface highlight. Water fills
   // the cavities and restores the continuous specular surface.
   let drySpec = select(select(1.0,.18,id==MATERIAL_PAVEMENT || id==MATERIAL_CONCRETE),.13,id==MATERIAL_ASPHALT);
-  let specWeight = mix(drySpec,1.0,max(smoothstep(.25,.88,S.wet),S.puddle));
+  var specWeight = mix(drySpec,1.0,max(smoothstep(.25,.88,S.wet),S.puddle));
+  if(id==MATERIAL_ASPHALT) {
+    // The film and uncovered binder share one lobe. A patchy damp film does
+    // not reflect as much direct light as a continuous surface of water.
+    let film=asphaltFilm(S.wet);
+    specWeight=mix(mix(drySpec,mix(.62,.085,F.daylight),film),mix(.92,.45,F.daylight),standingWater(S.puddle));
+  }
   if (NoLk > 0.0 || S.sss > 0.0 || S.fiber > .1) {
     let shadow=shadowAt(in.wpos,si.n,viewZ,NoLk);
     // Light transmitted between strands gives the thin cards a softer
@@ -293,8 +300,13 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     ssr = sampleHalf(frag + (N.xz - si.n.xz) * 600.0 * S.puddle, viewZ, ssrTex);
   }
   if(materialKind==6u) { ssr*=mix(1.0,.53,smoothstep(.31,.55,rough)); }
+  let roadWater=select(1.0,standingWater(S.puddle),id==MATERIAL_ASPHALT);
+  if(id==MATERIAL_ASPHALT) {
+    ssr*=mix(1.0,mix(.31,1.0,roadWater),F.daylight*asphaltFilm(S.wet));
+  }
   let specOcc = sat(pow(NoV + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
-  let environmentWeight=mix(1.0,mix(.038,.13,aoT*aoT),smoothstep(.31,.79,S.fiber));
+  let roadReflection=mix(1.0,mix(.47,1.0,roadWater),F.daylight*select(0.0,asphaltFilm(S.wet),id==MATERIAL_ASPHALT));
+  let environmentWeight=mix(1.0,mix(.038,.13,aoT*aoT),smoothstep(.31,.79,S.fiber))*roadReflection;
   let skyAtHorizon=mix(.35,.76,roadSky);
   let spec=(ssr.rgb+envS*(1.0-ssr.a)*mix(skyAtHorizon,1.0,sat(R.y*4.0)))*envBRDF(f0,rough,NoV)*specOcc*environmentWeight;
   col += spec;
