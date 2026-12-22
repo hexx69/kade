@@ -2,10 +2,10 @@
 import sys
 from PIL import Image, ImageOps
 
-source, output, kind = sys.argv[1:]
+source, output, kind, limit = sys.argv[1:]
 with Image.open(source) as source_image:
     image = source_image.convert("RGBA" if kind == "mask" else "RGB")
-    image.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+    image.thumbnail((int(limit), int(limit)), Image.Resampling.LANCZOS)
     image = ImageOps.flip(image)
     if kind == "mask":
         if image.getchannel("A").getextrema() == (255, 255):

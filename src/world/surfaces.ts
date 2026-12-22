@@ -1,11 +1,11 @@
 // @ts-nocheck
 // Surfaces: ground laid in world metres, and the treatment that gives flat photographed facades real depth.
 import * as THREE from "three/webgpu";
-import { Fn, float, vec2, vec3, vec4, texture, uv, positionWorld, positionView, normalView, normalWorldGeometry, normalMap, mix, smoothstep, dot, max, min, abs, clamp, sin, step, dFdx, dFdy, fract, floor, mx_noise_float, mx_fractal_noise_float, time, cameraPosition, normalize, transformNormalToView, select, hash, uniform, instanceIndex } from "three/tsl";
+import { Fn, float, vec2, vec3, vec4, texture, uv, positionWorld, positionView, normalView, normalWorldGeometry, normalMap, mix, smoothstep, dot, max, min, abs, clamp, sin, step, dFdx, dFdy, fract, floor, mx_noise_float, mx_fractal_noise_float, time, cameraPosition, normalize, transformNormalToView, select, hash, uniform, renderGroup, instanceIndex } from "three/tsl";
 
 export const P = positionWorld;
 export class Surfaces {
-  constructor(manager, base) { this.tl = new THREE.TextureLoader(manager); this.base = base; this.seen = new Map(); this.windows = null; this.night = uniform(0); }
+  constructor(manager, base) { this.tl = new THREE.TextureLoader(manager); this.base = base; this.seen = new Map(); this.windows = null; this.night = uniform(0).setGroup(renderGroup); /* shared by things that never move: must live in the group that is sent every frame */ }
   tex(path, srgb = false, repeat = true, o = {}) { const k = path + srgb; if (this.seen.has(k)) return this.seen.get(k); const t = this.tl.load(this.base + path); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; Object.assign(t, o); this.seen.set(k, t); return t; }
 
   /** Ground. metres: size of one tile. tint, gain: colour. patchy: broad light and dark areas, so that repetition never shows. */
@@ -33,7 +33,7 @@ export class Surfaces {
     n.colorNode = mix(c.mul(float(1).sub(foot.mul(.35))).mul(float(1).sub(run.mul(.12))), wall.rgb.mul(.55), glassy); if (n.alphaTest) n.opacityNode = wall.a; n.roughnessNode = mix(float(.86), float(.09), glassy); n.metalnessNode = float(0); n.normalNode = normalMap(vec4(nn.x.mul(float(1).sub(glassy)).mul(.5).add(.5), nn.y.mul(float(1).sub(glassy)).mul(.5).add(.5), 1, 1), vec2(smoothstep(3, 16, positionView.z.negate()).mul(1.3).add(.1)));
     // at night most rooms are lit, each in its own colour; shops more often and brighter
     const id = texture(holes, u0).b.mul(255).add(.5).floor(), room = id.add(floor(u0.x).mul(17)).add(floor(u0.y).mul(31)).add(float(instanceIndex).mul(7.3)), dice = fract(sin(room.mul(12.9898)).mul(43758.5453)), dice2 = fract(sin(room.mul(78.233)).mul(12543.123)), shop = step(120.5, id).mul(step(id, 180.5)), lampOn = mix(step(.52, dice), step(.22, dice), shop), tone = mix(vec3(1, .50, .17), vec3(1, .76, .48), dice2), body = dot(wall.rgb, vec3(.3, .59, .11)).mul(1.8).add(.16);
-    n.emissiveNode = tone.mul(body).mul(glassy).mul(lampOn).mul(mix(float(.55), float(.62), shop)).mul(dice2.mul(.7).add(.5)).mul(this.night); return n; }
+    n.emissiveNode = tone.mul(body).mul(glassy).mul(lampOn).mul(mix(float(3.4), float(4.6), shop)).mul(dice2.mul(.7).add(.5)).mul(this.night); return n; }
 
   /** Any other piece: its own material, a little dirtier at the foot. */
   plain(m, o = {}) { if (o.glow === "off") { m.emissive?.set(0); m.emissiveMap = null; m.transparent = false; m.alphaTest = 0; m.opacity = 1; } if (m.map) m.map.anisotropy = 8; m.envMapIntensity = o.env ?? 1; if (m.transparent && o.cut !== false) { m.transparent = false; m.alphaTest = .4; m.side = THREE.DoubleSide; } return m; }

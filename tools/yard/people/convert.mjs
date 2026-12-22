@@ -14,7 +14,7 @@ import { NodeIO } from '@gltf-transform/core';
 import { MeshoptSimplifier } from 'meshoptimizer';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const output = join(here, '../../../public/yard/people');
+const output = process.env.KADE_PEOPLE_OUTPUT || join(here, '../../../public/yard/people');
 const scratch = process.argv[2] || '/tmp/kade-people';
 const sources = JSON.parse(await readFile(join(here, 'sources.json'), 'utf8'));
 const io = new NodeIO();
@@ -61,20 +61,31 @@ function lod(geometry, limit) {
     attributes.set(weights.subarray(i * 4, i * 4 + 4), i * 9 + 5);
   }
   const groups = geometry.groups.length ? geometry.groups : [{ start: 0, count: index.length, materialIndex: 0 }];
+  const materialFaces = new Map();
+  for (const { start, count, materialIndex } of groups) {
+    const faces = materialFaces.get(materialIndex) ?? [];
+    for (let i = start; i < start + count; i++) faces.push(index[i]);
+    materialFaces.set(materialIndex, faces);
+  }
   const far = geometry.clone();
   far.clearGroups();
   const result = [];
   let offset = 0;
-  for (const group of groups) {
-    const faces = Uint32Array.from(index.subarray(group.start, group.start + group.count));
-    const target = 3 * Math.max(1, Math.floor(limit * group.count / index.length));
+  for (const [materialIndex, sourceFaces] of materialFaces) {
+    const faces = Uint32Array.from(sourceFaces);
+    const target = 3 * Math.max(1, Math.floor(limit * faces.length / index.length));
     let [simplified] = MeshoptSimplifier.simplifyWithAttributes(faces, position, 3, attributes, 9,
       [.8, .8, .1, .1, .1, .12, .12, .12, .12], null, target, .05, ['Permissive', 'Prune']);
+    if (!simplified.length) {
+      // Small disconnected opacity cards can all be pruned before reaching the target.
+      [simplified] = MeshoptSimplifier.simplifyWithAttributes(faces, position, 3, attributes, 9,
+        [.8, .8, .1, .1, .1, .12, .12, .12, .12], null, target, 1, ['Permissive']);
+    }
     if (simplified.length > target) {
       [simplified] = MeshoptSimplifier.simplifySloppy(faces, position, 3, null, target, 1);
     }
-    if (simplified.length > target || !simplified.length) throw new Error('Cannot simplify material to triangle budget');
-    far.addGroup(offset, simplified.length, group.materialIndex);
+    if (simplified.length > target || !simplified.length) throw new Error(`Cannot simplify material ${materialIndex} from ${faces.length / 3} to ${target / 3} triangles (got ${simplified.length / 3})`);
+    far.addGroup(offset, simplified.length, materialIndex);
     offset += simplified.length;
     result.push(...simplified);
   }
@@ -193,7 +204,7 @@ async function person(label, source, shouldWrite = true) {
       if (!filename) return null;
       const extension = kind === 'mask' ? 'png' : 'jpg';
       const encoded = join(scratch, [label, filename, kind, extension].join('.'));
-      execFileSync(join(scratch, 'venv/bin/python'), [join(here, 'textures.py'), join(base, 'Textures', filename), encoded, kind]);
+      execFileSync(join(scratch, 'venv/bin/python'), [join(here, 'textures.py'), join(base, 'Textures', filename), encoded, kind, label === 'player' ? '1024' : '512']);
       return document.createTexture(filename).setImage(await readFile(encoded))
         .setMimeType(extension === 'png' ? 'image/png' : 'image/jpeg');
     }
@@ -216,15 +227,19 @@ async function person(label, source, shouldWrite = true) {
 }
 
 await mkdir(output, { recursive: true });
-const catalog = {};
 const selected = process.argv.slice(3);
+const catalogPath = join(output, 'people.json');
+const catalog = selected.length ? await readFile(catalogPath, 'utf8').then(JSON.parse, error => {
+  if (error.code !== 'ENOENT') throw error;
+  return {};
+}) : {};
 for (const [label, source] of Object.entries(sources.people)) {
   if (selected.length && !selected.includes(label)) continue;
   const { result } = await person(label, source);
   catalog[label] = result;
 }
-if (!selected.length) {
-  await writeFile(join(output, 'people.json'), JSON.stringify(catalog, null, 2) + '\n');
+if (!selected.length || selected.some(label => label in sources.people)) {
+  await writeFile(catalogPath, JSON.stringify(catalog, null, 2) + '\n');
   await copyFile(join(scratch, 'LICENSE.md'), join(output, 'ROCKETBOX-LICENSE.md'));
 }
 
@@ -252,7 +267,7 @@ function contactSpeed(feet) {
 }
 
 async function motionLibrary() {
-  const { model, rig, rootBone, mesh } = await person('player', sources.people.player, false);
+  const { model, rig, rootBone, mesh } = await person('player', sources.motionRig, false);
   const target = new Map();
   rootBone.traverse(node => target.set(node.name, node));
   const targetRest = new Map([...target].map(([name, node]) => [name, node.quaternion.clone()]));
@@ -277,7 +292,7 @@ async function motionLibrary() {
     return lowest;
   }
 
-  for (const [name, source] of Object.entries(sources.motions)) {
+  for (const [name, { source, tags, loops, groundFeet, start = 0, end }] of Object.entries(sources.motions)) {
     const [kind, filename] = source.split('/');
     const fbx = await loadFbx(join(scratch, 'Assets/Animations', 'all_animations_max_motextr_' + kind, filename + '.max.fbx'));
     const take = fbx.animations[0];
@@ -287,9 +302,9 @@ async function motionLibrary() {
     const mixer = new AnimationMixer(fbx);
     const action = mixer.clipAction(take).play();
     action.clampWhenFinished = true;
-    const frames = Math.round(take.duration * 30);
+    const frames = Math.round(((end ?? take.duration) - start) * 30);
     const times = Float32Array.from({ length: frames + 1 }, (_, i) => i / 30);
-    const loop = !name.startsWith('turn_');
+    const loop = loops;
     const locomotion = /^(walk_|run$|sprint$)/.test(name);
     const matched = [...target].filter(([bone]) => sourceBones.has(bone));
     const keys = new Map(matched.map(([bone]) => [bone, []]));
@@ -298,7 +313,7 @@ async function motionLibrary() {
     const heights = [];
     const grounds = [];
     for (let frame = 0; frame <= frames; frame++) {
-      mixer.setTime(Math.min(frame / 30, take.duration - 1e-6));
+      mixer.setTime(Math.min(start + frame / 30, take.duration - 1e-6));
       fbx.updateMatrixWorld(true);
       pelvis.push(sourceRoot.getWorldPosition(new Vector3()).multiplyScalar(.01));
       for (const [bone, node] of matched) {
@@ -339,7 +354,7 @@ async function motionLibrary() {
     }
     const vertical = heights.map((height, frame) => {
       const offset = height + correction;
-      if (!locomotion) return [0, offset, 0];
+      if (!locomotion && !groundFeet) return [0, offset, 0];
       for (const [bone, node] of matched) node.quaternion.copy(keys.get(bone)[frame]);
       rig.position.y = offset;
       // Lift only where a sole would otherwise penetrate. Keep the captured aerial phases.
@@ -349,7 +364,7 @@ async function motionLibrary() {
     if (loop) vertical[frames] = vertical[0];
     tracks.push(new VectorKeyframeTrack('motion_root.position', times, vertical.flat()));
     clips.push(new AnimationClip(name, frames / 30, tracks));
-    info[name] = { source, length: frames / 30, loops: loop, keysPerSecond: 30,
+    info[name] = { source, length: frames / 30, loops: loop, keysPerSecond: 30, tags,
       ...(locomotion ? contactSpeed(feet.map(foot => foot.samples)) : {}) };
     console.log(name, info[name]);
     for (const [bone, node] of target) node.quaternion.copy(targetRest.get(bone));

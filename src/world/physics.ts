@@ -24,5 +24,5 @@ export class Physics {
   }
   /** Where to draw a tracked body now. */
   pose(s, pos, quat) { const k = this.blend, a = s.a, b = s.b; pos.set(a.p.x + (b.p.x - a.p.x) * k, a.p.y + (b.p.y - a.p.y) * k, a.p.z + (b.p.z - a.p.z) * k); const d = a.q.x * b.q.x + a.q.y * b.q.y + a.q.z * b.q.z + a.q.w * b.q.w < 0 ? -1 : 1; quat.set(a.q.x + (b.q.x * d - a.q.x) * k, a.q.y + (b.q.y * d - a.q.y) * k, a.q.z + (b.q.z * d - a.q.z) * k, a.q.w + (b.q.w * d - a.q.w) * k).normalize(); }
-  ray(x, y, z, dx, dy, dz, far, not, soft = false) { this.r ??= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }); const r = this.r; r.origin.x = x; r.origin.y = y; r.origin.z = z; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz; const h = this.world.castRay(r, far, true, soft ? undefined : RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, not); return h ? h.timeOfImpact ?? h.toi : far; }
+  ray(x, y, z, dx, dy, dz, far, not, soft = false) { this.r ??= new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }); const r = this.r; r.origin.x = x; r.origin.y = y; r.origin.z = z; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz; const h = this.world.castRay(r, far, true, soft === 2 ? RAPIER.QueryFilterFlags.EXCLUDE_FIXED : soft ? undefined : RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, not); return h ? h.timeOfImpact ?? h.toi : far; }
 }

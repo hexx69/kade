@@ -1,4 +1,92 @@
-# Rocketbox people delivery
+# Rocketbox people, round two
+
+Eight adults and 23 additional in-place clips are in the [people asset folder](/Users/zex/.t3/scratch/2026-12-21-https-chatgpt-com-share-6b2997be-393c0bd9/public/yard/people). The 12 original animation tracks and their existing metadata values matched the previous delivery exactly. All 35 clips now have tags. The new crowd has two mesh levels, 80 skin joints, +Z forward, and textures capped at 512 × 512. The replacement player uses textures up to 1024 × 1024.
+
+Only individual files from the pinned Microsoft Rocketbox revision were used. The included MIT notice attributes Microsoft, copyright 2020. [Source revision and license](https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/LICENSE.md)
+
+## Files
+
+| File | Rocketbox source | Appearance | Near triangles | Far triangles | Bytes |
+| --- | --- | --- | ---: | ---: | ---: |
+| `woman_8.glb` | Female_Adult_13 | Older, short blond hair and a dark vest | 8,708 | 2,997 | 1,227,704 |
+| `woman_9.glb` | Female_Adult_03 | Purple sleeveless summer top | 9,208 | 2,997 | 1,295,044 |
+| `woman_10.glb` | Sports_Female_02 | Athletic tank and track trousers | 8,580 | 2,997 | 1,140,832 |
+| `woman_11.glb` | Business_Female_02 | Glasses and a burgundy business jacket | 8,640 | 2,988 | 1,396,212 |
+| `man_7.glb` | Male_Adult_03 | Older, grey hair and a sport coat | 7,200 | 2,994 | 1,107,236 |
+| `man_8.glb` | Male_Adult_01 | Polo and khaki shorts | 7,440 | 2,997 | 1,180,368 |
+| `man_9.glb` | Male_Adult_20 | Broad build and a brown hoodie | 7,120 | 2,996 | 841,300 |
+| `man_10.glb` | Business_Male_02 | Navy suit and tie | 7,448 | 2,995 | 1,040,244 |
+| `player.glb` | Male_Adult_07 | Short tapered hair, casual jacket and open shirt | 7,588 | 2,991 | 2,465,500 |
+| `motions.glb` | — | Shared skeleton and 35 clips | — | — | 14,618,156 |
+| `motions.json` | — | Clip timing, speeds and tags | — | — | 7,246 |
+| `people.json` | — | Avatar catalog | — | — | 3,695 |
+| `ROCKETBOX-LICENSE.md` | — | MIT license notice | — | — | 1,066 |
+
+## Clips
+
+All clips have 30 keys per second and zero horizontal root translation. A dash indicates that ground speed is inapplicable. Walking speeds are measured from low toe markers during backward contact on the reference rig, with the contact sample count and median absolute deviation in the metadata.
+
+| Clip | Seconds | Loops | Speed (m/s) | Tags |
+| --- | ---: | --- | ---: | --- |
+| `idle_1` | 2.733 | Yes | — | idle |
+| `idle_2` | 10.000 | Yes | — | idle |
+| `walk_f` | 1.200 | Yes | 1.196 | walk, woman |
+| `walk_m` | 1.200 | Yes | 1.031 | walk, man |
+| `run` | 0.733 | Yes | 3.189 | run |
+| `sprint` | 0.600 | Yes | 5.025 | run, sprint |
+| `talk_1` | 35.567 | Yes | — | talk |
+| `talk_2` | 27.500 | Yes | — | talk |
+| `phone` | 37.600 | Yes | — | idle, phone |
+| `sit` | 12.700 | Yes | — | sit |
+| `turn_l` | 2.333 | No | — | turn |
+| `turn_r` | 2.167 | No | — | turn |
+| `walk_relaxed_f` | 1.400 | Yes | 0.874 | walk, woman, relaxed |
+| `walk_hurried_f` | 1.033 | Yes | 1.595 | walk, woman, hurried |
+| `walk_confident_f` | 1.200 | Yes | 1.101 | walk, woman, confident |
+| `walk_relaxed_m` | 1.567 | Yes | 0.685 | walk, man, relaxed |
+| `walk_hurried_m` | 1.067 | Yes | 1.486 | walk, man, hurried |
+| `walk_slow_m` | 1.467 | Yes | 0.804 | walk, man, slow |
+| `idle_look_around` | 4.467 | No | — | idle, look |
+| `idle_watch` | 4.400 | No | — | idle, watch |
+| `idle_shift_weight` | 6.667 | No | — | idle, shift |
+| `idle_stretch` | 6.633 | No | — | idle, stretch |
+| `idle_hands_on_hips` | 2.400 | Yes | — | idle, hands-on-hips |
+| `talk_excited` | 9.400 | Yes | — | talk, excited |
+| `talk_arguing` | 6.900 | Yes | — | talk, angry |
+| `talk_listen` | 3.700 | No | — | talk, listen, nod |
+| `talk_laugh` | 3.400 | No | — | talk, laugh |
+| `react_wave` | 3.400 | No | — | react, greeting |
+| `react_point` | 7.900 | No | — | react, point |
+| `react_angry` | 4.900 | No | — | react, angry |
+| `react_shrug` | 3.433 | No | — | react, shrug |
+| `sit_relaxed` | 36.400 | Yes | — | sit, relaxed |
+| `sit_look_around` | 7.167 | Yes | — | sit, look |
+| `sit_down` | 2.900 | No | — | sit, transition |
+| `sit_stand_up` | 2.500 | No | — | sit, transition |
+
+## Review
+
+- I viewed each of the 23 new clips in Chrome WebGPU through `view.html`, with `woman_3` and `man_3` from front and side at the start, midpoint and end. For loops the last view was one sample before the wrap. Limbs held their shape in those samples. Every loop's final pose exactly matches its first across the exported tracks. Continuous foot locking in gameplay remains unverified.
+- At 30 Hz the closest sole on the two review actors was within 7 mm below to 11 mm above the floor across the six walks. In `sit_relaxed`, the woman's shoes lift by up to 35 mm during the leg extension. The seated transitions need a seat aligned to the pose and can slide horizontally because the exported root stays in place.
+- I compared the new cast against the Rocketbox reference renders, then inspected front views of the near meshes and side walking views of the far meshes. The eight look distinct in dress and silhouette. The far meshes simplify shoe, hair and accessory contours.
+- I chose `Male_Adult_07` after comparing it with `Male_Adult_06`, whose layered hair showed bands at the front and rear. At 2.9 m from behind, the short hair and nape read cleanly and the jacket collar stays against the neck. At 1 m from the front, the ears and open collar remain readable. Individual tips at the top of the hair are jagged and the face has a fixed expression.
+
+## Dropped or missing
+
+- Dropped the arms-crossed candidates. The sampled neutral take kept its arms at its sides and the second candidate's apparent crossover came from turning. The shrug, watch, pointing, and angry-gesture candidates were replaced by clearer takes. The crouch candidates read as deliberate squats.
+- The pinned FBX index and the reviewed alternatives yielded no suitable smoking, supported leaning, startle or flinch, cower, fall or lying down, ground recovery, stumble, push reaction, or jump. There was no confirmed sad or phone walk. The six walks cover relaxed, hurried, confident and slow.
+- The pack is ready for the crowd to select these new names. `src/world/people.ts` currently chooses from fixed clip and cast lists. The new clips and eight crowd looks are visible in the review page. The player replacement uses the existing asset path. Entries for the new sources are recorded in `sources.json`. The project-wide register and signed-off performance and integration gates are pending outside this asset pass.
+
+## Checks run
+
+- `pnpm check` exited 0 and printed `$ tsc --noEmit`. The asset check matched all 12 original animation sample streams and metadata fields, validated the 23 additions and confirmed shared skins, texture caps, 30 Hz sampling, zero horizontal root travel and matching pose endpoints for loops.
+- Three final locked viewer runs reported `{"ready":true,"backend":"WebGPU"}`. I inspected 276 clip poses across both actors and angles, two cast views and the two specified player views.
+- The temporary Vite production build included `index.html` and `world.html` and reported `✓ built` with the large-chunk advisory. Production `/` rendered the title screen. The production daylight `world.html?few` smoke rendered the replacement player and reported `{"ready":true,"webgpu":true,"clips":35,"player":"player"}`. Its console reported a missing favicon and a Three.js shadow-mode fallback. The default block uses its own streamed pack path. The production check covered startup and the direct people loader.
+- Temporary sources, staging files and captures were removed after review. The development server is still running on port 5190.
+
+---
+
+# Round one delivery (historical)
 
 The 14 avatar GLBs and the motion library are in `public/yard/people/`. Use the [WebGPU daylight review page](http://localhost:5190/tools/yard/people/view.html) to reproduce the poses below.
 

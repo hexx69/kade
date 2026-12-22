@@ -14,20 +14,335 @@
     "man_4": "Adults/Male_Adult_18",
     "man_5": "Professions/Business_Male_04",
     "man_6": "Professions/Construction_Male_02",
-    "player": "Adults/Male_Adult_04"
+    "player": "Adults/Male_Adult_07",
+    "woman_8": "Adults/Female_Adult_13",
+    "woman_9": "Adults/Female_Adult_03",
+    "woman_10": "Professions/Sports_Female_02",
+    "woman_11": "Professions/Business_Female_02",
+    "man_7": "Adults/Male_Adult_03",
+    "man_8": "Adults/Male_Adult_01",
+    "man_9": "Adults/Male_Adult_20",
+    "man_10": "Professions/Business_Male_02"
   },
   "motions": {
-    "idle_1": "static/m_idle_breathe_01",
-    "idle_2": "static/f_idle_breathe_02",
-    "walk_f": "xy/f_walk_neutral_01",
-    "walk_m": "xy/m_walk_neutral_01",
-    "run": "xy/m_run_neutral_01",
-    "sprint": "xy/m_run_fast_01",
-    "talk_1": "static/m_gestic_talk_neutral_01",
-    "talk_2": "static/f_gestic_talk_relaxed_01",
-    "phone": "static/m_cell_phone_listen_01",
-    "sit": "static/m_sit_chair_breathe_01",
-    "turn_l": "xyz/m_turn_left_90",
-    "turn_r": "xyz/m_turn_right_90"
-  }
+    "idle_1": {
+      "source": "static/m_idle_breathe_01",
+      "tags": [
+        "idle"
+      ],
+      "loops": true
+    },
+    "idle_2": {
+      "source": "static/f_idle_breathe_02",
+      "tags": [
+        "idle"
+      ],
+      "loops": true
+    },
+    "walk_f": {
+      "source": "xy/f_walk_neutral_01",
+      "tags": [
+        "walk",
+        "woman"
+      ],
+      "loops": true
+    },
+    "walk_m": {
+      "source": "xy/m_walk_neutral_01",
+      "tags": [
+        "walk",
+        "man"
+      ],
+      "loops": true
+    },
+    "run": {
+      "source": "xy/m_run_neutral_01",
+      "tags": [
+        "run"
+      ],
+      "loops": true
+    },
+    "sprint": {
+      "source": "xy/m_run_fast_01",
+      "tags": [
+        "run",
+        "sprint"
+      ],
+      "loops": true
+    },
+    "talk_1": {
+      "source": "static/m_gestic_talk_neutral_01",
+      "tags": [
+        "talk"
+      ],
+      "loops": true
+    },
+    "talk_2": {
+      "source": "static/f_gestic_talk_relaxed_01",
+      "tags": [
+        "talk"
+      ],
+      "loops": true
+    },
+    "phone": {
+      "source": "static/m_cell_phone_listen_01",
+      "tags": [
+        "idle",
+        "phone"
+      ],
+      "loops": true
+    },
+    "sit": {
+      "source": "static/m_sit_chair_breathe_01",
+      "tags": [
+        "sit"
+      ],
+      "loops": true
+    },
+    "turn_l": {
+      "source": "xyz/m_turn_left_90",
+      "tags": [
+        "turn"
+      ],
+      "loops": false
+    },
+    "turn_r": {
+      "source": "xyz/m_turn_right_90",
+      "tags": [
+        "turn"
+      ],
+      "loops": false
+    },
+    "walk_relaxed_f": {
+      "source": "xy/f_walk_stroll_01",
+      "tags": [
+        "walk",
+        "woman",
+        "relaxed"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "walk_hurried_f": {
+      "source": "xy/f_walk_fast_01",
+      "tags": [
+        "walk",
+        "woman",
+        "hurried"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "walk_confident_f": {
+      "source": "xy/f_walk_self-assured",
+      "tags": [
+        "walk",
+        "woman",
+        "confident"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "walk_relaxed_m": {
+      "source": "xy/m_walk_stroll_01",
+      "tags": [
+        "walk",
+        "man",
+        "relaxed"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "walk_hurried_m": {
+      "source": "xy/m_walk_fast_01",
+      "tags": [
+        "walk",
+        "man",
+        "hurried"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "walk_slow_m": {
+      "source": "xy/m_walk_slow_01",
+      "tags": [
+        "walk",
+        "man",
+        "slow"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "idle_look_around": {
+      "source": "static/f_idle_look_around_01",
+      "tags": [
+        "idle",
+        "look"
+      ],
+      "loops": false,
+      "groundFeet": true
+    },
+    "idle_watch": {
+      "source": "static/m_idle_waiting_01",
+      "tags": [
+        "idle",
+        "watch"
+      ],
+      "loops": false,
+      "start": 35.5,
+      "end": 39.9,
+      "groundFeet": true
+    },
+    "idle_shift_weight": {
+      "source": "static/f_idle_move_01",
+      "tags": [
+        "idle",
+        "shift"
+      ],
+      "loops": false,
+      "groundFeet": true
+    },
+    "idle_stretch": {
+      "source": "static/m_idle_stretch_arms_01",
+      "tags": [
+        "idle",
+        "stretch"
+      ],
+      "loops": false,
+      "groundFeet": true
+    },
+    "idle_hands_on_hips": {
+      "source": "static/f_idle_waiting_01",
+      "tags": [
+        "idle",
+        "hands-on-hips"
+      ],
+      "loops": true,
+      "start": 24,
+      "end": 26.4,
+      "groundFeet": true
+    },
+    "talk_excited": {
+      "source": "static/f_gestic_talk_excited_01",
+      "tags": [
+        "talk",
+        "excited"
+      ],
+      "loops": true,
+      "start": 0,
+      "end": 9.4,
+      "groundFeet": true
+    },
+    "talk_arguing": {
+      "source": "static/f_gestic_talk_angry_01",
+      "tags": [
+        "talk",
+        "angry"
+      ],
+      "loops": true,
+      "start": 4.8,
+      "end": 11.7,
+      "groundFeet": true
+    },
+    "talk_listen": {
+      "source": "static/m_gestic_listen_accept_01",
+      "tags": [
+        "talk",
+        "listen",
+        "nod"
+      ],
+      "loops": false,
+      "groundFeet": true
+    },
+    "talk_laugh": {
+      "source": "static/f_gestic_laugh_low",
+      "tags": [
+        "talk",
+        "laugh"
+      ],
+      "loops": false,
+      "start": 2.8,
+      "end": 6.2,
+      "groundFeet": true
+    },
+    "react_wave": {
+      "source": "static/f_wave_01",
+      "tags": [
+        "react",
+        "greeting"
+      ],
+      "loops": false,
+      "start": 0,
+      "end": 3.4,
+      "groundFeet": true
+    },
+    "react_point": {
+      "source": "xyz/m_gestic_presentation_right_02",
+      "tags": [
+        "react",
+        "point"
+      ],
+      "loops": false,
+      "start": 9.6,
+      "end": 17.5,
+      "groundFeet": true
+    },
+    "react_angry": {
+      "source": "static/m_idle_angry_02",
+      "tags": [
+        "react",
+        "angry"
+      ],
+      "loops": false,
+      "start": 9.6,
+      "end": 14.5,
+      "groundFeet": true
+    },
+    "react_shrug": {
+      "source": "static/m_gestic_shrug_02",
+      "tags": [
+        "react",
+        "shrug"
+      ],
+      "loops": false,
+      "groundFeet": true
+    },
+    "sit_relaxed": {
+      "source": "static/m_sit_chair_idle_relaxed_01",
+      "tags": [
+        "sit",
+        "relaxed"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "sit_look_around": {
+      "source": "static/f_sit_chair_idle_look_around",
+      "tags": [
+        "sit",
+        "look"
+      ],
+      "loops": true,
+      "groundFeet": true
+    },
+    "sit_down": {
+      "source": "xyz/m_sit_down_chair_01",
+      "tags": [
+        "sit",
+        "transition"
+      ],
+      "loops": false,
+      "groundFeet": true
+    },
+    "sit_stand_up": {
+      "source": "xyz/m_sit_stand_up_chair_01",
+      "tags": [
+        "sit",
+        "transition"
+      ],
+      "loops": false,
+      "groundFeet": true
+    }
+  },
+  "motionRig": "Adults/Male_Adult_04"
 }

@@ -14,7 +14,7 @@ define("kit/woodfence.glb", [["fence_wood", "Fence_17_DE", {}], ["fence_wood_bro
 define("kit/streetlight.glb", [["streetlight", null, { stand: "foot", body: "pole", max: 1800, glow: "off" }]]);
 define("kit/busstop.glb", [["busstop", null, { scale: .0142, body: "box", hollow: true }]]);
 const T = (n, node, scale) => [n, "Tree_" + node, { scale, stand: "foot", body: "pole", dress: "tree", lod: .3 }];
-define("kit/trees.glb", [T("tree_a", "EZTree0Large", .098), T("tree_b", "EZTree0Medium010", .125), T("tree_c", "EZTree1Large001", .115), T("tree_d", "EZTree1Large009", .092), T("tree_e", "EZTree0Medium011", .15), T("bush", "EZTree1Bush006", .055)]);
+define("kit/trees.glb", [T("tree_a", "EZTree0Large", .098), T("tree_b", "EZTree0Medium010", .125), T("tree_c", "EZTree1Large001", .115), T("tree_d", "EZTree1Large009", .092), T("tree_e", "EZTree0Medium011", .15), ["bush", "Tree_EZTree1Bush006", { scale: .055, stand: "foot", body: "none", dress: "tree", low: true, lod: .3 }]]);
 define("kit/linden.glb", [["linden", null, { scale: .62, stand: "foot", body: "pole", dress: "tree", lod: .22 }]]);
 define("models/fire_hydrant/fire_hydrant.gltf", [["hydrant_real", null, { body: "pole" }]]);
 define("models/water_manhole_cover/water_manhole_cover.gltf", [["manhole", null, { body: "none", max: 600, reach: 60 }]]);
