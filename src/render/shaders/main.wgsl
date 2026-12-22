@@ -56,17 +56,19 @@ fn sampleHalf(frag: vec2f, viewZ: f32, tex: texture_2d<f32>) -> vec4f {
   for (var j = 0; j < 2; j++) {
     for (var i = 0; i < 2; i++) {
       let p = clamp(base + vec2i(i, j), vec2i(0), hi);
-      let t = textureLoad(tex, p, 0);
-      let z = textureLoad(aoTex, p, 0).g;
+      let tap=textureLoad(tex,p,0);
+      let z=textureLoad(aoTex,p,0).g;
+      if(!finite4(tap) || !finite1(z) || z<=0.0){continue;}
+      let t=clamp(tap,vec4f(0),vec4f(6e4,6e4,6e4,1));
       let bw = select(1.0 - fr.x, fr.x, i == 1) * select(1.0 - fr.y, fr.y, j == 1);
       let w = bw / (1.0 + 60.0 * abs(z - viewZ) / max(viewZ, 0.3)) + 1e-4;
       sum += t * w; ws += w;
     }
   }
-  return sum / ws;
+  return sum/max(ws,1e-4);
 }
 
-fn diffuseScreen(frag:vec2f,viewZ:f32,depthGradient:vec2f) -> vec4f {
+fn diffuseScreen(frag:vec2f,viewZ:f32) -> vec4f {
   let h=frag/F.effectStep-.5;
   let base=vec2i(floor(h));
   let sub=fract(h);
@@ -79,19 +81,25 @@ fn diffuseScreen(frag:vec2f,viewZ:f32,depthGradient:vec2f) -> vec4f {
     let off=vec2i(i32(i&1u),i32(i>>1u));
     let p=clamp(base+off,vec2i(0),hi);
     let a=textureLoad(aoTex,p,0);
+    if(!finite2(a.rg) || a.g<=0.0){continue;}
     let b=textureLoad(bounceTex,p,0).rgb;
     let w=mix(1.0-sub,sub,vec2f(off));
-    let weight=w.x*w.y/(1.0+60.0*abs(a.g-viewZ)/max(viewZ,.3))+1e-4;
-    bounced+=b*weight;
-    bounceWeights+=weight;
-    let samplePixel=vec2f(min(p*i32(F.effectStep)+1,vec2i(F.renderSize)-1))+.5;
-    let planeDepth=viewZ+dot(depthGradient,samplePixel-frag);
-    let delta=abs(a.g-planeDepth)/(.023+max(planeDepth,0.0)*.008);
-    let aoWeight=w.x*w.y/(1.0+delta*delta*4.0);
-    ao+=a.r*aoWeight;
-    aoWeights+=aoWeight;
+    let separation=abs(a.g-viewZ);
+    let weight=w.x*w.y/(1.0+60.0*separation/max(viewZ,.3));
+    if(finite3(b)) {
+      bounced+=clamp(b,vec3f(0),vec3f(6e4))*weight;
+      bounceWeights+=weight;
+    }
+    // The screen kernel is bounded and cannot produce valid AO this low.
+    // An unwritten or invalid tap must not darken the surrounding pixels.
+    if(a.r>.001) {
+      let delta=separation/(.023+viewZ*.009);
+      let aoWeight=w.x*w.y/(1.0+delta*delta*4.0);
+      ao+=sat(a.r)*aoWeight;
+      aoWeights+=aoWeight;
+    }
   }
-  return vec4f(bounced/bounceWeights,(ao+.008)/(aoWeights+.008));
+  return vec4f(bounced/max(bounceWeights,1e-4),(ao+.008)/(aoWeights+.008));
 }
 
 fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f, rough: f32, surface: Surf, rad: vec3f) -> vec3f {
@@ -158,7 +166,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     if(!hairCoverage(S.alpha,in.pos.xy,uvFootprint,in.skinZone.w)) { discard; }
   } else if(S.alpha<select(.50,.008,in.decal!=0u)){discard;}
 
-  let N = normalize(S.n);
+  let N=unitOr(S.n,unitOr(si.n,vec3f(0,1,0)));
   let V = normalize(F.camPos - in.wpos);
   let NoV = max(dot(N, V), 1e-3);
   let rough = clamp(S.rough, 0.03, 1.0);
@@ -170,8 +178,11 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let rot = .37;
   let halfPixel=clamp(vec2i(frag/F.effectStep),vec2i(0),vec2i(F.halfSize)-1);
   let contact=textureLoad(aoTex,halfPixel,0);
-  let contactValid=F.screenEnabled>.5 && abs(contact.y-viewZ)<.08+.025*viewZ;
-  let localId=select(0u,u32(textureLoad(bounceTex,halfPixel,0).a),contactValid);
+  let contactValid=F.screenEnabled>.5 && finite4(contact) && contact.y>0.0 &&
+    abs(contact.y-viewZ)<.08+.025*viewZ;
+  let contactId=textureLoad(bounceTex,halfPixel,0).a;
+  var localId=0u;
+  if(contactValid && finite1(contactId)) {localId=u32(clamp(contactId,0.0,f32(F.lightCount)));}
 
   // key light (moon / dominant light) with cascaded shadows
   let sd = lookv(0u, em);
@@ -211,10 +222,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   // ambient + screen-space AO
   let direct = col;
   var screenDiffuse=vec4f(0,0,0,1);
-  if(F.screenEnabled>.5) {
-    let depthGradient=vec2f(dot(dpx,F.camFwd),dot(dpy,F.camFwd));
-    screenDiffuse=diffuseScreen(frag,viewZ,depthGradient);
-  }
+  if(F.screenEnabled>.5) {screenDiffuse=diffuseScreen(frag,viewZ);}
   let ao=screenDiffuse.a;
   let ambTop = lookv(5u, em).rgb;
   let ambBot = lookv(4u, em).rgb * 0.35 + ambTop * 0.15;
@@ -274,7 +282,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     if(F.daylight>.004 && hazeDepth>0.0) { haze=mix(haze,atmosphere(normalize(si.wp-F.camPos),Lk,false),F.daylight); }
     col=mix(col,haze,1.0-exp(-density*hazeDepth));
   }
-  return vec4f(min(col,vec3f(6e4)),select(1.0,S.alpha,in.decal!=0u));
+  return vec4f(validColor(col,S.albedo*.12),select(1.0,sat(S.alpha),in.decal!=0u));
 }
 
 // ---- sky ------------------------------------------------------------------------------------------------------------------

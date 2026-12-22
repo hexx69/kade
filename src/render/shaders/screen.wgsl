@@ -29,10 +29,11 @@ fn contact(origin: vec3f, ray: vec3f, distance: f32) -> f32 {
 
 fn historyAt(uv: vec2f, pixel: vec2i) -> vec3f {
   if (F.historyValid < 0.5) { return vec3f(0); }
-  let motion = textureLoad(velocityTex, pixel, 0).xy;
+  let motion=textureLoad(velocityTex,pixel,0).xy;
+  if(!finite2(motion)){return vec3f(0);}
   let coord = uv - motion - F.jitter * vec2f(0.5, -0.5);
   if (any(coord < vec2f(0)) || any(coord >= vec2f(1))) { return vec3f(0); }
-  return max(textureSampleLevel(historyTex, smpLinear, coord, 0).rgb, vec3f(0));
+  return validColor(textureSampleLevel(historyTex,smpLinear,coord,0).rgb,vec3f(0));
 }
 
 @compute @workgroup_size(8,8)
@@ -41,7 +42,8 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
   let outPixel = vec2i(id.xy);
   let limit = vec2i(F.renderSize) - 1;
   let pixel=min(outPixel*i32(F.effectStep)+1,limit);
-  let dep = textureLoad(depthTex, pixel, 0);
+  let rawDepth=textureLoad(depthTex,pixel,0);
+  let dep=select(0.0,rawDepth,finite1(rawDepth));
   let uv = (vec2f(pixel) + 0.5) / F.renderSize;
   let z = min(linZ(dep), 1024.0);
   var indirect = vec3f(0);
@@ -53,7 +55,8 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
   if (dep > 0.0) {
     let wp = worldFromDepth(uv, dep);
     let nr = textureLoad(normalTex, pixel, 0);
-    let n = normalize(nr.xyz);
+    let n=unitOr(nr.xyz,vec3f(0,1,0));
+    let rough=select(1.0,clamp(nr.w,.025,1.0),finite1(nr.w));
     let direct = lookv(0u,eraMixAt(wp));
     let sun = normalize(direct.xyz);
     let originContact = wp+n*.032;
@@ -83,10 +86,11 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
       let radius = sqrt((f32(i) + .5) / f32(F.aoSteps * 2u));
       let q = clamp(pixel + vec2i(vec2f(cos(a), sin(a)) * rad * radius), vec2i(0), limit);
       let d = textureLoad(depthTex, q, 0);
-      if (d <= 0.0 || all(q == pixel)) { continue; }
+      if (!finite1(d) || d <= 0.0 || all(q == pixel)) { continue; }
       let coord = (vec2f(q) + .5) / F.renderSize;
       let diff = worldFromDepth(coord, d) - wp;
-      let d2 = dot(diff, diff);
+      let d2=dot(diff,diff);
+      if(!finite1(d2)){continue;}
       let l = diff * inverseSqrt(max(d2, .001));
       let facing = sat(dot(n, l) - .06);
       let close = exp(-d2 * 1.1);
@@ -94,13 +98,13 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
       let nearOccluder=1.0-smoothstep(.055,.30,d2);
       let deliberateContact=smoothstep(.012,.070,separation);
       ao+=facing*nearOccluder*deliberateContact;
-      let other = textureLoad(normalTex, q, 0).xyz;
-      let emit = sat(dot(other, -l));
+      let other=textureLoad(normalTex,q,0).xyz;
+      let emit=select(0.0,sat(dot(other,-l)),finite3(other));
       indirect += min(historyAt(coord, q), vec3f(5)) * facing * emit * close;
     }
     indirect *= 2.0 / max(f32(F.aoSteps * 2u), 1.0);
-    if(F.probeMode!=2u) { indirect+=probeLight(wp,n)*.86; }
-    if (nr.w < .72 && F.historyValid > .5) {
+    if(F.probeMode!=2u) { indirect+=validColor(probeLight(wp,n),vec3f(0))*.86; }
+    if (rough < .72 && F.historyValid > .5) {
       let r = reflect(normalize(wp - F.camPos), n);
       let origin = wp + n * .04;
       var lastT = .04;
@@ -131,9 +135,9 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
           let other = textureLoad(normalTex, hp, 0).xyz;
           if (abs(hClip.w - hpDepth) < .22 + hpDepth * .017 && dot(other, r) < -.07) {
             let edge = min(min(hit.x, hit.y), 1.0 - max(hit.x, hit.y));
-            let confidence = smoothstep(0.0, .10, edge) * (1.0 - smoothstep(.12, .72, nr.w));
+            let confidence = smoothstep(0.0, .10, edge) * (1.0 - smoothstep(.12, .72, rough));
             var radiance = historyAt(hit, hp) * .5;
-            let blur = max(1, i32(nr.w * 15.0));
+            let blur = max(1, i32(rough * 15.0));
             for (var j = -1; j <= 1; j += 2) {
               let tap = clamp(hp + vec2i(j * blur, 0), vec2i(0), limit);
               radiance += historyAt((vec2f(tap) + .5) / F.renderSize, tap) * .25;
@@ -144,13 +148,15 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
         }
         lastT = t;
       }
-      if (nr.w < .44 && reflected.a < .77) {
-        reflected += voxelReflection(wp,n,r) * (1.0-reflected.a) * (1.0-smoothstep(.14,.44,nr.w));
+      if (rough < .44 && reflected.a < .77) {
+        reflected += voxelReflection(wp,n,r) * (1.0-reflected.a) * (1.0-smoothstep(.14,.44,rough));
       }
     }
   }
   let count = max(f32(F.aoSteps * 2u), 1.0);
-  textureStore(aoOut, outPixel, vec4f(exp(-ao * 2.7 / count), z, sunContact, localContact));
-  textureStore(ssrOut, outPixel, reflected);
-  textureStore(bounceOut, outPixel, vec4f(indirect, localId));
+  let visibility=select(1.0,exp(-ao*2.7/count),finite1(ao));
+  textureStore(aoOut,outPixel,vec4f(visibility,z,select(1.0,sunContact,finite1(sunContact)),
+    select(1.0,localContact,finite1(localContact))));
+  textureStore(ssrOut,outPixel,select(vec4f(0),reflected,finite4(reflected)));
+  textureStore(bounceOut,outPixel,vec4f(validColor(indirect,vec3f(0)),localId));
 }

@@ -47,7 +47,29 @@ fn qinv(q: vec4f) -> vec4f { return vec4f(-q.xyz, q.w); }
 fn sat(x: f32) -> f32 { return clamp(x, 0.0, 1.0); }
 fn sat3(x: vec3f) -> vec3f { return clamp(x, vec3f(0.0), vec3f(1.0)); }
 fn luma(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
-fn linZ(d: f32) -> f32 { return F.near / max(d, 1e-7); }
+// Classify the exponent bits before arithmetic so NaNs cannot enter a
+// weighted average or propagate from one frame through the history textures.
+fn finite1(v:f32) -> bool { return (bitcast<u32>(v)&0x7f800000u)!=0x7f800000u; }
+fn finite2(v:vec2f) -> bool {
+  return all((bitcast<vec2u>(v)&vec2u(0x7f800000u))!=vec2u(0x7f800000u));
+}
+fn finite3(v:vec3f) -> bool {
+  return all((bitcast<vec3u>(v)&vec3u(0x7f800000u))!=vec3u(0x7f800000u));
+}
+fn finite4(v:vec4f) -> bool {
+  return all((bitcast<vec4u>(v)&vec4u(0x7f800000u))!=vec4u(0x7f800000u));
+}
+fn validColor(v:vec3f, fallback:vec3f) -> vec3f {
+  if(!finite3(v)){return fallback;}
+  return clamp(v,vec3f(0),vec3f(6e4));
+}
+fn unitOr(v:vec3f,fallback:vec3f) -> vec3f {
+  if(!finite3(v)){return fallback;}
+  let magnitude=dot(v,v);
+  if(magnitude<1e-10 || !finite1(magnitude)){return fallback;}
+  return v*inverseSqrt(magnitude);
+}
+fn linZ(d:f32) -> f32 { return F.near/max(select(0.0,d,finite1(d)),1e-7); }
 fn worldFromDepth(uv: vec2f, d: f32) -> vec3f {
   let w = F.invViewProj * vec4f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0);
   return w.xyz / w.w;

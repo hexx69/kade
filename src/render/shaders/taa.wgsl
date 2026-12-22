@@ -5,7 +5,10 @@
 @group(1) @binding(2) var velTex: texture_2d<f32>;
 @group(1) @binding(3) var histTex: texture_2d<f32>;
 
-fn comp(c: vec3f) -> vec3f { return c / (1.0 + luma(c)); }
+fn comp(c:vec3f) -> vec3f {
+  let valid=validColor(c,vec3f(0));
+  return valid/(1.0+luma(valid));
+}
 fn uncomp(c: vec3f) -> vec3f { return c / max(1.0 - luma(c), 0.02); }
 fn toYC(c: vec3f) -> vec3f {
   return vec3f(c.r * 0.25 + c.g * 0.5 + c.b * 0.25, c.r * 0.5 - c.b * 0.5, -c.r * 0.25 + c.g * 0.5 - c.b * 0.25);
@@ -32,13 +35,16 @@ fn resolveUpscaled(pos:vec4f) -> vec4f {
   let dx=textureLoad(depthTex,x,0);
   let dy=textureLoad(depthTex,y,0);
   let nearest=select(select(base,x,dx>db),y,dy>max(db,dx));
-  let motion=textureLoad(velTex,nearest,0).xy;
+  let rawMotion=textureLoad(velTex,nearest,0).xy;
+  let motion=select(vec2f(0),rawMotion,finite2(rawMotion));
   let h=uv-motion;
   if(any(h<vec2f(0)) || any(h>vec2f(1))) { return vec4f(uncomp(current),1); }
   let low=min(current,min(min(a,b),c));
   let high=max(current,max(max(a,b),c));
   let pad=(high-low)*.16+.002;
-  let estimate=comp(max(textureSampleLevel(histTex,smpLinear,h,0).rgb,vec3f(0)));
+  let historyTap=textureSampleLevel(histTex,smpLinear,h,0).rgb;
+  if(!finite3(historyTap)){return vec4f(uncomp(current),1);}
+  let estimate=comp(historyTap);
   let history=clamp(estimate,low-pad,high+pad);
   let fresh=.13+min(length(motion*F.outSize)*.055,.75);
   return vec4f(uncomp(mix(history,current,fresh)),1.0);
@@ -82,7 +88,8 @@ fn resolveTemporal(pos: vec4f) -> vec4f {
     }
   }
   var cur = sum / max(wsum, 1e-4);
-  let vel = textureLoad(velTex, nearestPix, 0).rg;
+  let rawVelocity=textureLoad(velTex,nearestPix,0).rg;
+  let vel=select(vec2f(0),rawVelocity,finite2(rawVelocity));
   let hUV = uv - vel;
   var outc = cur;
   if (F.historyValid > 0.5 && all(hUV > vec2f(0.0)) && all(hUV < vec2f(1.0))) {
@@ -103,5 +110,5 @@ fn resolveTemporal(pos: vec4f) -> vec4f {
     a = mix(a, a * 0.7, 1.0 - clamp(F.renderSize.x / F.outSize.x, 0.0, 1.0));
     outc = mix(h, cur, a);
   }
-  return vec4f(uncomp(outc), 1.0);
+  return vec4f(validColor(uncomp(outc),validColor(uncomp(cur),vec3f(0))), 1.0);
 }

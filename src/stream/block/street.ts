@@ -65,9 +65,31 @@ export function westLoadingDock(b: ChunkBuilder, model: (piece: Piece) => boolea
   }
   // The drive to the loading dock continues behind the fenced playable road.
   b.box(MATERIAL.ASPHALT, -1.85, -.34, 21.2, 3.7, .37, 18.5, rgb(73, 71, 65));
+
+  // A low rear extension closes the bright slit at pavement height before the taller block.
+  for (const x of [2.78, 5.79, 8.80]) {
+    for (const y of [0, 2.77]) {
+      model({
+        name: facade + "wall-standard-standard-01",
+        at: [x, y - .10, 11.79],
+        size: [3.02, 2.79, .13],
+        rotation: [0, Math.PI, 0],
+      });
+    }
+    model({
+      name: facade + "crown-standard-standard-01",
+      at: [x, 5.26, 11.86],
+      size: [3.02, .41, .47],
+      rotation: [0, Math.PI, 0],
+    });
+  }
+  b.box(MATERIAL.CONCRETE, 5.78, 5.44, 10.22, 9.05, .2, 3.25, rgb(58, 53, 48));
+  b.box(MATERIAL.PAVEMENT, 5.64, -.2, 12.86, 9.43, .38, 3.13, rgb(104, 97, 88));
 }
 
-export function closeServiceCut(model: (piece: Piece) => boolean): void {
+export function closeServiceCut(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
+  b.cable(38.58, 3.59, 35.94, 38.88, 3.73, 35.94, .022, 3, .014, rgb(47, 39, 30));
+  b.put(MESH.PLANE, MATERIAL.ASPHALT, 38.13, .004, 35.2, .43, 1, 7, rgb(83, 75, 63), 0, -.022, 0, 0, 0);
   for (const x of [36.5, 39.5]) model({
     name: "facade/modular-urban-apartments-facade/wall-standard-standard-01",
     at: [x, -.10, 60.1],

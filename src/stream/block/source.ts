@@ -34,7 +34,7 @@ export class BlockSource extends AuthoredSource {
       if (group.tags.includes("diner")) dinerStorefront(b, model);
       if (apartments) dressMasonry(model);
       if (group.tags.includes("closure")) westLoadingDock(b, model);
-      if (group.tags.includes("alley")) closeServiceCut(model);
+      if (group.tags.includes("alley")) closeServiceCut(b, model);
       for (const decal of group.decals ?? []) this.piece(b, decal);
       for (const actor of group.actors ?? []) actors.push({ ...actor, at: setPoint(actor.at), yaw: actor.yaw + SET_YAW });
       for (const light of group.lights ?? []) {

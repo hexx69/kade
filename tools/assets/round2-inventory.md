@@ -1,6 +1,6 @@
 # Round 2 live asset inventory
 
-151 meshes in 35 KPK files, 144,029,508 bytes. Triangle counts run from nearest to farthest.
+151 meshes in 35 KPK files, 144,449,460 bytes. Triangle counts run from nearest to farthest.
 
 | Mesh | Triangles by detail level |
 | --- | ---: |
@@ -141,8 +141,8 @@
 | `street/parking-meter/main` | 224 / 62 / 62 |
 | `street/street-lamp-01/main` | 30,610 / 12,243 / 3,672 / 260 |
 | `street/utility-box-01/main` | 4,404 / 1,761 / 260 |
-| `vehicle/1970s-sedan` | 19,804 / 7,908 / 2,388 |
-| `vehicle/1970s-sedan/body` | 18,786 / 7,503 / 2,266 |
+| `vehicle/1970s-sedan` | 26,766 / 10,691 / 3,221 / 285 |
+| `vehicle/1970s-sedan/body` | 18,786 / 7,503 / 2,266 / 285 |
 | `vehicle/1970s-sedan/door-left-front` | 236 / 94 / 28 |
 | `vehicle/1970s-sedan/door-left-rear` | 226 / 90 / 27 |
 | `vehicle/1970s-sedan/door-right-front` | 238 / 94 / 28 |

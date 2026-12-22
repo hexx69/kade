@@ -18,7 +18,8 @@ fn expose(@builtin(local_invocation_index) li: u32) {
     let gy = f32(idx / 64u);
     let uv = vec2f((gx + 0.5) / 64.0, (gy + 0.5) / 36.0);
     let c = textureSampleLevel(srcTex,smpLinear,uv*F.renderSize/F.outSize,0.0).rgb;
-    let l = clamp(luma(c), 1e-4, 200.0);
+    if(!finite3(c)){continue;}
+    let l=clamp(luma(c),1e-4,200.0);
     let d = (uv - 0.5) * vec2f(1.6, 1.0);
     let wt = exp(-dot(d, d) * 3.0);
     let bin = u32(clamp((log2(l)+14.0)*3.0,0.0,63.0));

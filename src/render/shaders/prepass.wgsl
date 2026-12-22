@@ -12,7 +12,7 @@ fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
   let inst = instances[in.inst];
   let mat = min(inst.material, MATERIAL_COUNT - 1u);
   let em = eraMixAt(in.wpos);
-  let n=normalize(select(-in.nrm,in.nrm,front));
+  let n=unitOr(select(-in.nrm,in.nrm,front),vec3f(0,1,0));
   if (mat == MATERIAL_HOLOGRAM) {
     let h = matHologram(makeSIn(in, fp, inst, em), Surf());
     if (h.alpha < 0.5) { discard; }
@@ -35,11 +35,11 @@ fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
     rough=samplePackRoughness(id,in,makeSIn(in,fp,inst,em),uvFootprint,wf);
   }
   var o: PO;
-  o.nr = vec4f(n, rough);
+  o.nr=vec4f(n,select(1.0,clamp(rough,.025,1.0),finite1(rough)));
   var v = vec2f(0.0);
   if (in.prev.w > 0.01 && in.cur.w > 0.01) {
     v = (in.cur.xy / in.cur.w - in.prev.xy / in.prev.w) * vec2f(0.5, -0.5);
   }
-  o.vel = v;
+  o.vel=select(vec2f(0),v,finite2(v));
   return o;
 }

@@ -133,9 +133,11 @@ export function dinerStorefront(b: ChunkBuilder, model: PlaceMesh): void {
   b.box(M.CONCRETE, 24.8, 1.68, 38.55, 12.7, 3.32, .16, rgb(98, 80, 62));
   b.box(M.CONCRETE, 21.14, 1.81, 36.62, .13, 3.6, 3.85, rgb(66, 53, 44));
 
-  for (const x of [23.1, 26.7, 30.3, 33.38]) {
-    model({ name: "prop/diner-pendant/main", at: [x, 2.45, 33.78], size: [.38, 1.14, .38] });
-    b.light(x, 2.46, 33.78, 7, 1, .73, .46, 46, 0, 0, -1, 0, .43);
+  for (const [x, z] of [[22.0, 32.33], [25.0, 33.05], [28.7, 33.05], [33.17, 32.55]]) {
+    const pendant = model({ name: "prop/diner-pendant/main", at: [x, 2.28, z] });
+    if (pendant) b.sph(M.NEON, x, 2.28, z, .13, rgb(210, 158, 89), 1.1);
+    b.light(x, 2.26, z, 5.8, 1, .68, .41, 30, 0, 0, -1, 0, .32);
+    b.light(x, 2.17, z, 3.3, 1, .72, .51, 7.5);
   }
   // Low-profile valance light, kept under the canopy so the sign has a warm edge in daylight.
   b.fbox(front, M.NEON, 0, 3.31, .089, 18.75, .031, .03, cream, .95);
