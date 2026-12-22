@@ -184,6 +184,41 @@ fn cloudSun(p: vec3f, sun: vec3f) -> f32 {
   return 1.0-cloudsLow(q)*(.21+.41*F.weather.w);
 }
 
+fn cloudMass(p: vec2f) -> f32 {
+  let drift=F.wind.xy*(F.time*.0022);
+  let q=p-drift;
+  let warp=vec2f(vnoise(q*1.7+3.1),vnoise(q*1.7+19.7))-.5;
+  var s=0.0; var a=.52; var f=1.0;
+  for(var i=0;i<6;i++) { s+=a*vnoise(q*f+warp*.45+f32(i)*7.3); a*=.5; f*=2.07; }
+  let cover=mix(.545,.30,F.weather.w);
+  return smoothstep(cover,cover+.30,s);
+}
+// Heaped clouds: the density toward the sun decides how much light is left, so each cloud has a bright and a shaded side.
+fn dayClouds(dir: vec3f, sun: vec3f, sunlight: vec3f, sky: vec3f) -> vec3f {
+  let mu=max(0.0,dot(dir,sun));
+  let glow=pow(mu,6.0);
+  // thin, high ice clouds, drawn out by the wind; the angular map has no streak at the zenith
+  let ang=dir.xz/(1.0+dir.y);
+  let w=normalize(F.wind.xy+vec2f(.001));
+  let cu=vec2f(dot(ang,w)*2.4,dot(ang,vec2f(-w.y,w.x))*8.0);
+  let wisp=vnoise(cu+vnoise(cu*2.3)*.8)*.6+vnoise(cu*vec2f(2.1,3.4)+5.7)*.4;
+  let veil=smoothstep(.50,.92,wisp)*smoothstep(.10,.42,dir.y);
+  var col=mix(sky,sunlight*.62+vec3f(.20,.24,.30),veil*.30);
+  let p=dir.xz/(dir.y+.11)*.62;
+  let toSun=normalize(sun.xz+vec2f(.0001))*.16;
+  let d=cloudMass(p);
+  if(d>.002) {
+    let shade=cloudMass(p+toSun)*.55+cloudMass(p+toSun*2.1)*.45;
+    let lit=exp(-shade*2.1)*(1.0-.35*d);
+    let rim=(1.0-smoothstep(.05,.55,d))*(.35+1.9*glow);
+    let base=vec3f(.155,.20,.285);
+    let body=base+sunlight*(lit*1.12+rim*.62);
+    let far=smoothstep(.02,.16,dir.y);
+    col=mix(col,mix(sky,body,far),d*smoothstep(.018,.10,dir.y)*.96);
+  }
+  return col;
+}
+
 fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
   if(F.portrait>.5) { return vec3f(.18+.10*max(dir.y,0.0)); }
   let sd = lookv(0u, m);
@@ -192,14 +227,7 @@ fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
   if(F.daylight>.001) {
     day=atmosphere(dir,sun,clouds);
     if (clouds && dir.y > .025 && F.daylight > .05) {
-      let plane=dir.xz/(dir.y+.075);
-      let lowUV=(F.camPos.xz+plane*(620.0-F.camPos.y))*.0036-F.wind.xy*(F.time*.013);
-      let curl=cloudsLow(lowUV);
-      let lowColor=mix(vec3f(.43,.46,.49),vec3f(.78,.73,.64),curl)*(.90+.22*dot(dir,sun));
-      day=mix(day,lowColor,curl*smoothstep(.045,.18,dir.y)*.72);
-      let highUV=plane*vec2f(1.1,12.7)-F.wind.xy*(F.time*.014);
-      let veil=smoothstep(.62,.9,vnoise(highUV)*.62+vnoise(highUV*2.2+5.7)*.38);
-      day=mix(day,vec3f(.70,.72,.74),veil*.24*smoothstep(.07,.20,dir.y));
+      day=dayClouds(dir,sun,lookv(1u,m).rgb,day);
     }
     if(F.daylight>=1.0){return day;}
   }

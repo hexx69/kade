@@ -60,6 +60,14 @@ try {
     await sleep(Number(opt("after", "1500")));
   }
   for (const step of (opt("do", "") || "").split(";;").filter(Boolean)) { await run(step); await sleep(600); }
+  // --strip "js;;js": runs each snippet, waits, and saves <out>-1.png, -2.png ... from the same session
+  let n = 0;
+  for (const step of (opt("strip", "") || "").split(";;").filter(Boolean)) {
+    const value = await run(step); await sleep(Number(opt("gap", "900")));
+    const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
+    writeFileSync(out.replace(/\.png$/, `-${++n}.png`), Buffer.from(data, "base64"));
+    if (value !== undefined && value !== null) console.log(n, JSON.stringify(value).slice(0, 200));
+  }
   if (opt("eval")) console.log("eval:", JSON.stringify(await run(opt("eval"))));
   const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(out, Buffer.from(data, "base64"));

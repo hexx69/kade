@@ -198,13 +198,13 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let NoLk = sat(dot(si.n, Lk));
   // Dry aggregate breaks up the coherent surface highlight. Water fills
   // the cavities and restores the continuous specular surface.
-  let drySpec = select(select(1.0,.18,id==MATERIAL_PAVEMENT || id==MATERIAL_CONCRETE),.13,id==MATERIAL_ASPHALT);
+  let drySpec = select(select(1.0,.42,id==MATERIAL_PAVEMENT || id==MATERIAL_CONCRETE),.34,id==MATERIAL_ASPHALT);
   var specWeight = mix(drySpec,1.0,max(smoothstep(.25,.88,S.wet),S.puddle));
   if(id==MATERIAL_ASPHALT) {
     // The film and uncovered binder share one lobe. A patchy damp film does
     // not reflect as much direct light as a continuous surface of water.
     let film=asphaltFilm(S.wet);
-    specWeight=mix(mix(drySpec,mix(.62,.045,F.daylight),film),mix(.92,.30,F.daylight),standingWater(S.puddle));
+    specWeight=mix(mix(drySpec,mix(.62,.24,F.daylight),film),mix(.92,.55,F.daylight),standingWater(S.puddle));
   }
   if (NoLk > 0.0 || S.sss > 0.0 || S.fiber > .1) {
     let shadow=shadowAt(in.wpos,si.n,viewZ,NoLk);

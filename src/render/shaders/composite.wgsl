@@ -72,7 +72,7 @@ fn fs_composite(@builtin(position) pos: vec4f) -> Presented {
   }
   if (F.bloomEnabled>.5) {
     let bl=textureSampleLevel(bloomTex,smpLinear,uvd,0.0).rgb;
-    col+=bl*lookv(7u,em).x*.105*(1.0-F.daylight*.85);
+    col+=bl*lookv(7u,em).x*mix(.105,.050,F.daylight);
   }
   if(F.lensStrength>.001) {
     let lens=textureSampleLevel(lensTex,smpLinear,uv,0.0);
@@ -87,11 +87,21 @@ fn fs_composite(@builtin(position) pos: vec4f) -> Presented {
   let l0 = luma(col);
   col = mix(col,col*g.rgb,(1.0-smoothstep(0.0,.5,l0))*.18*(1.0-F.daylight));
   col = vec3f(l0) + (col - vec3f(l0)) * g.w;
+  // Day: cool the shade, warm the light, deepen the darks before the film curve. Around middle grey nothing moves.
+  let ev=log2(max(luma(col),1e-5)/.18);
+  let warmth=smoothstep(-2.2,1.6,ev);
+  let tone=mix(vec3f(.90,.98,1.13),vec3f(1.055,1.0,.915),warmth);
+  let toe=exp2(ev*.16*(1.0-smoothstep(-1.0,2.0,ev)));
+  let graded=col*tone*toe;
+  let gl=luma(graded);
+  col=mix(col,max(vec3f(0),vec3f(gl)+(graded-gl)*1.16),F.daylight);
   col = aces(col * 1.0);
   // mild contrast curve
   col = mix(col,col*col*(3.0-2.0*col),.10*(1.0-F.daylight));
 
   // vignette, grain, dither
+  let edge=dot(cvec,cvec)/(ar*ar*.25+.25);
+  col*=1.0-.20*edge*edge;
   if (F.postEffects>.5 && F.daylight<.5) {
     let gr=hash12(pos.xy+vec2f(f32(F.frame&255u)*17.0,3.0))-.5;
     col+=gr*.004*(1.0-.6*luma(col));

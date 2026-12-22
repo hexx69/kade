@@ -26,7 +26,7 @@ const marks = find<HTMLTextAreaElement>("marks"), markStatus = find("mark-status
 const audio = cityAudio();
 const params = new URLSearchParams(location.search);
 const mode = params.has("gallery") ? "gallery" : params.has("city") ? "city" : "block";
-const afterRain = { hour: 17.5, rain: 0, wetness: .6 };
+const afterRain = { hour: 16.6, rain: 0, wetness: .42 };
 const rainyNight = { hour: 22, rain: 1, wetness: 1 };
 const initialLighting = mode === "block" ? afterRain : mode === "city" ? { hour: 22, rain: 1 } : { hour: 17.5, rain: 0 };
 const tune: Tune = { hour: initialLighting.hour, rain: initialLighting.rain, fog: 1, bounce: 1, exposure: 1, view: "final" };

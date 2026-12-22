@@ -437,11 +437,13 @@ function draw(now: number): void {
   for (let i=0;i<2;i++) {
     const o = look+i*LOOK_PRESENT.length;
     f[o]=nx; f[o+1]=ny; f[o+2]=nz;
-    f[o+3]=.25*(1-daylight)+sunlit*(4.75+2.25*w);
+    // A clear low sun is six to eight times brighter than open shade, and shade is lit by blue sky. Keeping that ratio is
+    // what gives the street form; the grade only finishes it.
+    f[o+3]=.25*(1-daylight)+sunlit*(9.0+4.0*w);
     f[o+4]=.54+.46*daylight;
-    f[o+5]=.69*(1-daylight)+(.45+.43*w)*daylight;
-    f[o+6]=.96*(1-daylight)+(.205+.60*w)*daylight;
-    f[o+20]=.024+.113*daylight; f[o+21]=.030+.158*daylight; f[o+22]=.043+.240*daylight;
+    f[o+5]=.69*(1-daylight)+(.52+.40*w*w)*daylight;
+    f[o+6]=.96*(1-daylight)+(.22+.62*w*w)*daylight;
+    f[o+20]=.024+.095*daylight; f[o+21]=.030+.140*daylight; f[o+22]=.043+.225*daylight;
     f[o+23]=weather.wetness;
     if(portrait) {
       f[o+3]=3.08; f[o+4]=1; f[o+5]=.98; f[o+6]=.96;

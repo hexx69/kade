@@ -64,14 +64,23 @@ fn wetness(mat: u32, wp: vec3f, n: vec3f, fp: f32, inst: Instance) -> vec2f {
   let w0=amount*mix(.015,1.0,exposed)*(1.0-.28*crown);
   var flow = 0.0;
   if (horiz > 0.0 && resp > 0.5 && exposed > .05) {
-    let q = fbm2(wp.xz * 0.21 + vec2f(13.7, 4.1), fp * 0.21);
-    let q2 = fbm2(wp.xz * 0.83 + vec2f(31.0, 8.0), fp * 0.83);
-    let m = q * 0.72 + q2 * 0.28;
-    let t=.77-.31*F.weather.y+.10*crown;
+    let bend = vec2f(vnoise(wp.xz*.31+7.7),vnoise(wp.xz*.31+41.3))-.5;
+    let q = fbm2(wp.xz * vec2f(.105,.16) + bend*.55 + vec2f(13.7, 4.1), fp * 0.16);
+    let q2 = fbm2(wp.xz * 1.35 + bend*1.6 + vec2f(31.0, 8.0), fp * 1.35);
+    let grit = fbm2(wp.xz * 9.0, fp * 9.0);
+    var gutterLine = 0.0;
+    if(mat==MATERIAL_ASPHALT) {
+      let gp=qrot(qinv(inst.rot),wp-inst.pos);
+      let along=inst.scale.x>inst.scale.z;
+      let side=abs(select(gp.x,gp.z,along))/max(.1,min(inst.scale.x,inst.scale.z));
+      gutterLine=smoothstep(.36,.49,side);
+    }
+    let m = q*.80 + q2*.15 + grit*.05 + gutterLine*.13;
+    let t=.86-.30*F.weather.y+.10*crown;
     let border=smoothstep(t-.09,t+.095,m);
     let longitudinal=vec2f(wp.x*.74,wp.z*.042)+vec2f(7.1,F.time*.045);
     flow=F.weather.z*smoothstep(.64,.82,vnoise(longitudinal))*border*.32;
-    let feather=.09+min(.09,fp*.44);
+    let feather=.055+min(.09,fp*.44);
     pud=smoothstep(t-.024,t+feather,m)*horiz*F.weather.y*exposed;
   }
   let pattern=vnoise(wp.xz*1.9+wp.y*.13);
