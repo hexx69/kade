@@ -11,7 +11,8 @@ const opt = (name, fallback) => { const i = rest.indexOf(`--${name}`); return i 
 const [w, h] = opt("size", "1920x1080").split("x").map(Number);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const profile = mkdtempSync(join(tmpdir(), "kade-chrome-"));
-const chrome = spawn("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [
+// On the test server CHROME names the browser and CHROME_FLAGS adds what its graphics card needs.
+const chrome = spawn(process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", [...(process.env.CHROME_FLAGS ?? "").split(" ").filter(Boolean),
   "--headless=new", "--remote-debugging-port=0", `--user-data-dir=${profile}`, `--window-size=${w},${h}`,
   "--enable-unsafe-webgpu", "--no-first-run", "--no-default-browser-check", "--mute-audio", "--disable-extensions", "about:blank",
 ], { stdio: ["ignore", "ignore", "pipe"] });

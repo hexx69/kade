@@ -19,22 +19,16 @@ export class Garage {
   async kind(name) {
     if (this.kinds.has(name)) return this.kinds.get(name);
     const job = (async () => {
-      const spec = (await this.specs())[name], g = await this.gl.loadAsync(this.base + "garage/" + spec.file), k = { name, spec, near: [], far: [], shade: [], wheel: {}, list: [], hasFar: false }, skins = new Map();
+      const spec = (await this.specs())[name], g = await this.gl.loadAsync(this.base + "melt/garage/" + spec.file), k = { name, spec, near: [], far: [], shade: [], wheel: {}, list: [], hasFar: false };
       const lamp = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 2), 2).setUsage(THREE.DynamicDrawUsage), lampFar = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 2), 2).setUsage(THREE.DynamicDrawUsage); k.lamp = lamp; k.lampFar = lampFar;
-      const skin = (m) => skins.get(m) ?? skins.set(m, (() => {
-        const n = m.name; for (const t of ["map", "normalMap", "roughnessMap"]) if (m[t]) m[t].anisotropy = 8;
-        if (/^glass_/.test(n)) { const q = new THREE.MeshPhysicalNodeMaterial({ color: 0x05080a, roughness: .03, metalness: 0, transparent: true, depthWrite: false }); q.opacityNode = mix(float(.98), float(.55), smoothstep(0, .75, normalView.dot(positionViewDirection).abs())); return q; }
-        m.transmission = 0; m.emissiveIntensity = 1; const l = attribute("lamp"), tint = m.map ? texture(m.map).rgb.mul(1.6).add(.12) : vec3(1);
-        if (/^head_/.test(n)) { const front = step(0, positionGeometry.z); m.emissiveNode = tint.mul(mix(vec3(1, .03, .01).mul(l.y.mul(3).add(l.x.mul(.5))), vec3(1, .90, .72).mul(l.x.mul(7)), front)); if (m.transparent) m.opacity = Math.max(.5, m.opacity); }
-        else if (/^tail_/.test(n)) m.emissiveNode = vec3(1, .03, .012).mul(l.y.mul(3.4).add(l.x.mul(.6))); else if (m.emissiveMap || (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0)) { m.emissive.set(0); m.emissiveMap = null; }
-        return m; })()).get(m);
+      const M = await (this.mats ??= (async () => ({ body: await this.melt.car(true), wheel: await this.melt.car(false), glass: this.melt.glass(), dark: new THREE.MeshBasicNodeMaterial() }))()), skin = (m, wheel) => /glass/.test(m.name) ? M.glass : wheel ? M.wheel : M.body;
       const make = (geo, mat, n, attr) => { const gg = attr ? geo.clone() : geo; if (attr) gg.setAttribute("lamp", attr); const im = new THREE.InstancedMesh(gg, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.receiveShadow = true; im.name = "car:" + name; this.scene.add(im); return im; };
       const meshes = (node) => { const o = []; g.scene.getObjectByName(node)?.traverse((q) => { if (q.isMesh) o.push([q.geometry, q.material]); }); return o; };
-      const seen = (node) => join(meshes(node).map(([q, m]) => [q, skin(m)])), dark = new THREE.MeshBasicNodeMaterial(), whole = (node) => join(meshes(node).filter(([, m]) => !/^glass_/.test(m.name)).map(([q]) => [q, dark]));
+      const seen = (node, wheel) => join(meshes(node).map(([q, m]) => [q, skin(m, wheel)])), whole = (node) => join(meshes(node).filter(([, m]) => !/glass/.test(m.name)).map(([q]) => [new THREE.BufferGeometry().setAttribute("position", q.attributes.position).setIndex(q.index), M.dark]));
       for (const [q, m] of seen("body")) k.near.push(make(q, m, this.max, lamp)); const light = seen("far"); k.hasFar = light.length > 0; for (const [q, m] of light) k.far.push(make(q, m, this.max, lampFar));
       const shade = (list, n) => list.map(([q, m]) => { const im = make(q, m, n); im.castShadow = true; im.receiveShadow = false; im.layers.set(2); return im; }); k.shade = shade(whole(k.hasFar ? "far" : "body"), this.max);
       // wheels: one shape for the left side, one for the right
-      for (const [side, node] of [["L", "wheel_FL"], ["R", "wheel_FR"]]) { k.wheel[side] = seen(node).map(([q, m]) => make(q, m, this.max * 2)); k.wheel[side + "s"] = shade(whole(node), this.max * 2); }
+      for (const [side, node] of [["L", "wheel_FL"], ["R", "wheel_FR"]]) { k.wheel[side] = seen(node, true).map(([q, m]) => make(q, m, this.max * 2)); k.wheel[side + "s"] = shade(whole(node), this.max * 2); }
       return k; })(); this.kinds.set(name, job); const k = await job; this.kinds.set(name, k); return k;
   }
 

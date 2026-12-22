@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kade asset comparison</title>
+<style>
+  body { margin: 20px auto; max-width: 1240px; padding: 0 16px; color: #e8e8e5; background: #212320; font: 15px system-ui, sans-serif; }
+  h1 { font-size: 23px; }
+  h2 { margin: 24px 0 8px; font-size: 17px; }
+  nav { display: flex; flex-wrap: wrap; gap: 12px; }
+  a { color: #bed1bd; }
+  section > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  figure { margin: 0; min-width: 0; }
+  canvas { display: block; width: 100%; height: auto; }
+  figcaption { padding: 7px 0; }
+</style>
+<h1>Kade asset comparison</h1>
+<nav aria-label="Samples"></nav>
+<p id="status" role="status">Initializing WebGPU</p>
+<main></main>
+<script type="module" src="./compare.ts"></script>
+</html>

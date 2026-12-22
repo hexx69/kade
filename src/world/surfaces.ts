@@ -1,7 +1,7 @@
 // @ts-nocheck
 // Surfaces: ground laid in world metres, and the treatment that gives flat photographed facades real depth.
 import * as THREE from "three/webgpu";
-import { Fn, float, vec2, vec3, vec4, texture, uv, positionWorld, positionView, normalView, normalWorldGeometry, normalMap, mix, smoothstep, dot, max, min, abs, clamp, sin, step, dFdx, dFdy, fract, floor, mx_noise_float, mx_fractal_noise_float, time, cameraPosition, normalize, transformNormalToView, select, hash, uniform, renderGroup, instanceIndex } from "three/tsl";
+import { Fn, float, vec2, vec3, vec4, texture, uv, positionWorld, positionView, normalView, normalWorldGeometry, normalMap, mix, smoothstep, dot, max, min, abs, clamp, sin, step, dFdx, dFdy, fract, floor, mx_noise_float, mx_fractal_noise_float, time, cameraPosition, normalize, transformNormalToView, select, hash, uniform, renderGroup, instanceIndex, attribute, positionViewDirection } from "three/tsl";
 
 export const P = positionWorld;
 export class Surfaces {
@@ -34,6 +34,16 @@ export class Surfaces {
     // at night most rooms are lit, each in its own colour; shops more often and brighter
     const id = texture(holes, u0).b.mul(255).add(.5).floor(), room = id.add(floor(u0.x).mul(17)).add(floor(u0.y).mul(31)).add(float(instanceIndex).mul(7.3)), dice = fract(sin(room.mul(12.9898)).mul(43758.5453)), dice2 = fract(sin(room.mul(78.233)).mul(12543.123)), shop = step(120.5, id).mul(step(id, 180.5)), lampOn = mix(step(.52, dice), step(.22, dice), shop), tone = mix(vec3(1, .50, .17), vec3(1, .76, .48), dice2), body = dot(wall.rgb, vec3(.3, .59, .11)).mul(1.8).add(.16);
     n.emissiveNode = tone.mul(body).mul(glassy).mul(lampOn).mul(mix(float(3.4), float(4.6), shop)).mul(dice2.mul(.7).add(.5)).mul(this.night); return n; }
+
+  /** Our own houses: tiled surface, times the colour baked into the shape, times baked shade. Every house differs a little in tone. */
+  nyc(m) { this.houseSkins ??= new Map(); if (this.houseSkins.has(m.name)) return this.houseSkins.get(m.name); const out = this.house_(m); this.houseSkins.set(m.name, out); return out; }
+  house_(m) { const n = m.name, tone = hash(instanceIndex.add(3)), vc = attribute("color", "vec4"), u1 = attribute("uv1", "vec2"), dice = fract(sin(u1.x.mul(91.7).add(float(instanceIndex).mul(3.17))).mul(43758.5)), dice2 = fract(dice.mul(17.3));
+    if (/glass/.test(n)) { const g = new THREE.MeshPhysicalNodeMaterial({ color: 0x0a0e10, roughness: .04, metalness: 0, transparent: true, depthWrite: false }), f = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(4); g.opacityNode = mix(mix(float(.60), float(.30), u1.y), float(.97), f); return g; }
+    const q = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }); const l = this.house?.[n], pic = (f, srgb) => f ? this.tex("buildings/tex/" + f, srgb, true, { flipY: false }) : null; if (l) { q.map = pic(l.map, true); q.normalMap = pic(l.normal, false); q.roughnessMap = pic(l.arm, false); q.normalScale.set(l.strength ?? 1, l.strength ?? 1); } const base = q.map ? texture(q.map).rgb : vec3(1), foot = smoothstep(2.6, 0, P.y.add(mx_noise_float(P.mul(vec3(.9, .6, .9))).mul(.9))), shade = vc.a.mul(.75).add(.25);
+    q.colorNode = base.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(vc.rgb).mul(shade).mul(/brick|stone|paint/.test(n) ? tone.mul(.30).add(.84) : 1).mul(float(1).sub(foot.mul(.28))); q.aoNode = vc.a;
+    if (/room/.test(n)) { q.emissiveNode = base.mul(vc.rgb).add(.10).mul(mix(vec3(1, .52, .20), vec3(1, .78, .50), dice2)).mul(step(mix(float(.50), float(.12), u1.y), dice)).mul(mix(float(1.5), float(1.2), u1.y)).mul(this.night); }
+    else if (/interior/.test(n)) q.emissiveNode = base.mul(vc.rgb).mul(vec3(1, .74, .46)).mul(this.night.mul(1.1).add(.16));
+    return q; }
 
   /** Any other piece: its own material, a little dirtier at the foot. */
   plain(m, o = {}) { if (o.glow === "off") { m.emissive?.set(0); m.emissiveMap = null; m.transparent = false; m.alphaTest = 0; m.opacity = 1; } if (m.map) m.map.anisotropy = 8; m.envMapIntensity = o.env ?? 1; if (m.transparent && o.cut !== false) { m.transparent = false; m.alphaTest = .4; m.side = THREE.DoubleSide; } return m; }

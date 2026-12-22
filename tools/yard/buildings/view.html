@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Kade · Building yard</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; background: #22292b; color: #ece5d7; font: 14px system-ui,sans-serif }
+  canvas { display: block; width: 100vw; height: 100vh }
+  header { position: fixed; top: 16px; left: 16px; padding: 10px 13px; background: #1a201fee; border: 1px solid #535c55; display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+  select, button { background: #303934; color: inherit; border: 1px solid #657163; padding: 4px 8px }
+  output { position: fixed; bottom: 15px; left: 15px; background: #1a201fee; padding: 5px 10px }
+</style>
+</head>
+<body>
+<canvas aria-label="Building kit inspection"></canvas>
+<header>
+<label>Building <select id="building"></select></label>
+<label>View <select id="mode"><option value="row">Across the street</option><option value="pavement">Pavement · 4 m</option><option value="shop">Shop · 2 m</option><option value="lod">Near / mid / far</option><option value="corner">Corner return · 4 m</option><option value="roof">Above and behind</option></select></label>
+<label>Light <select id="light"><option value="day">Low sun</option><option value="night">Night</option></select></label>
+<button id="previous" type="button" aria-label="Previous building">‹</button>
+<button id="next" type="button" aria-label="Next building">›</button>
+</header>
+<output id="status">Loading building kit…</output>
+<script type="module" src="./view.mjs"></script>
+</body>
+</html>
