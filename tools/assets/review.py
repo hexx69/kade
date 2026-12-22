@@ -170,7 +170,7 @@ def lamp(name, location, target, energy, rgb, size):
     aim(obj, target)
 
 
-def street(target, location, lens, outfile, night=True, width=780, height=530, samples=16, match=None):
+def street(target, location, lens, outfile, night=True, width=780, height=530, samples=16, match=None, dry_ground=False):
     scene = bpy.context.scene
     wet = bpy.data.materials.new('Rain-speckled asphalt')
     wet.use_nodes = True
@@ -188,6 +188,10 @@ def street(target, location, lens, outfile, night=True, width=780, height=530, s
     links.new(noise.outputs['Fac'], ramp.inputs[0])
     links.new(ramp.outputs[0], shader.inputs['Roughness'])
     shader.inputs['Base Color'].default_value = (.025,.022,.019,1)
+    if dry_ground:
+        links.remove(shader.inputs['Roughness'].links[0])
+        shader.inputs['Roughness'].default_value = .87
+        shader.inputs['Base Color'].default_value = (.12,.115,.105,1)
     ground = box((0,-.052,0),(180,.10,180),wet,0)
     scene.world = bpy.data.worlds.new('Weak blue sky')
     scene.world.use_nodes = True

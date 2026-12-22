@@ -10,7 +10,12 @@ struct Node {
 }
 struct Job { count: u32, first: u32, root: u32, reset: u32, pad: vec4u }
 struct State { offset: vec3f, p0: f32, velocity: vec3f, p1: f32 }
-struct Predicted { skinnedAnchor: vec3f, p0: f32, p: vec3f, p1: f32, previous: vec3f, p2: f32 }
+struct Predicted {
+  skinnedAnchor: vec3f, p0: f32,
+  p: vec3f, p1: f32,
+  previous: vec3f, p2: f32,
+  anchorVelocity: vec3f, p3: f32,
+}
 struct LooseOutput { current: vec4f, previous: vec4f }
 @group(1) @binding(0) var<storage,read> nodes: array<Node>;
 @group(1) @binding(1) var<storage,read> jobs: array<Job>;
@@ -45,20 +50,28 @@ fn predict(@builtin(global_invocation_id) gid:vec3u) {
   let p=skinnedAnchor(n,root);
   let dt=clamp(F.dt,.004,.032);
   var old=state[k];
-  if(checkReset(job,root) || n.leash<=.001) { old=State(vec3f(0),0,vec3f(0),0); }
+  let reset=checkReset(job,root);
+  if(reset || n.leash<=.001) { old=State(vec3f(0),0,vec3f(0),0); }
   let resistance=mix(11.0,17.0,F.weather.x)*n.softness;
   let air=wind(p,F.time)*1.65*n.softness;
   let gravity=vec3f(0,-9.81*(.28+.20*F.weather.x),0);
   var velocity=old.velocity*exp(-dt*resistance)+(gravity+air)*dt;
-  // Let the coat lag an accelerating body even when the skinned anchors move this frame.
-  let oldTarget=projected[k].skinnedAnchor;
-  if(!checkReset(job,root)) {
-    velocity-=clamp((p-oldTarget)*.28,vec3f(-.25),vec3f(.25))/sqrt(dt);
+  var anchorVelocity=vec3f(0);
+  if(!reset) {
+    let prior=projected[k];
+    let displacement=p-prior.skinnedAnchor;
+    let measured=clamp(displacement/dt,vec3f(-4),vec3f(4));
+    anchorVelocity=mix(prior.anchorVelocity,measured,1.0-exp(-dt*34.0));
+    // Predict in the moving anchor's reference frame. The momentum change
+    // drives follow-through when a turn starts or ends.
+    let inertia=select(.44,.34,n.softness>1.5);
+    velocity-=(anchorVelocity-prior.anchorVelocity)*inertia*n.leash;
+    velocity-=displacement*(.28/sqrt(dt));
   }
   let leash=n.leash*.12;
   let offset=old.offset+velocity*dt;
   let capped=offset*min(1.0,leash/max(length(offset),1e-5));
-  projected[k]=Predicted(p,0,p+capped,0,old.offset,0);
+  projected[k]=Predicted(p,0,p+capped,0,old.offset,0,anchorVelocity,0);
 }
 
 fn projectCapsules(pos:vec3f, root:u32) -> vec3f {

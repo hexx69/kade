@@ -7,8 +7,9 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from stock_surfaces import scan
 from convert import CONTRACT, GAME, convert
-from decals import stain
+from decals import scans, stain
 from facades import PREFIX, tagged
 from lod_pass import lod_stream
 from pack import Pack, VERT, publish, read, require
@@ -27,9 +28,21 @@ def periodic_tile(atlas, tile, x, y):
     atlas.paste(Image.fromarray(wrap),(x,y))
 
 
+def resize_maps(image, size):
+    # Alpha stores AO or metalness here. Filter it independently from RGB.
+    return Image.merge('RGBA', tuple(b.resize(size,Image.Resampling.LANCZOS) for b in image.split()))
+
+
+def orange_brown():
+    a,b = scan('red_brick')
+    rgb = np.asarray(a).copy()
+    rgb[:,:,:3] = np.clip(rgb[:,:,:3]*np.array((.88,.94,.99)),0,255)
+    return Image.fromarray(rgb),b
+
+
 def varied(color, packed, number):
-    color = np.array(color.resize((INNER,INNER),Image.Resampling.LANCZOS))
-    packed = np.array(packed.resize((INNER,INNER),Image.Resampling.LANCZOS))
+    color = np.array(resize_maps(color,(INNER,INNER)))
+    packed = np.array(resize_maps(packed,(INNER,INNER)))
     y,x = np.mgrid[0:INNER,0:INNER]/(INNER-1)
     envelope = np.sin(np.pi*x)**2 * np.sin(np.pi*y)**2
     weather = envelope*(.52*np.sin(2*np.pi*(2*x+y+.17*number)) +
@@ -99,18 +112,49 @@ def remap(level, cell, metres):
 
 def repair(size):
     w,h = size
-    alpha = Image.new('L',size)
-    draw = ImageDraw.Draw(alpha)
-    draw.polygon(((16,39),(w//3,24),(w-42,31),(w-19,67),(w-32,h-31),
-                  (w//2,h-16),(21,h-28),(24,h//2)),fill=213)
-    color = Image.new('RGBA',size,(109,100,86,0))
-    pixels = color.load()
-    for y in range(h):
-        for x in range(w):
-            grit = round(7*math.sin(1.72*x+.53*y)+4*math.sin(.81*x+2.17*y))
-            pixels[x,y] = (109+grit,100+grit,86+grit,0)
-    color.putalpha(alpha.filter(ImageFilter.GaussianBlur(4)))
-    return color,Image.new('RGBA',size,(128,128,216,0))
+    # Resample the actual orange-brown clay at the same 75 mm course pitch as
+    # the wall. Expose repointing along mortar joints and chipped brick edges.
+    crop_w, crop_h = round(1024*.94/1.50), round(1024*.52/1.50)
+    a,b = orange_brown()
+    def region(im):
+        wrap = Image.new('RGBA',(2048,1024))
+        wrap.paste(im,(0,0))
+        wrap.paste(im,(1024,0))
+        return resize_maps(wrap.crop((0,1024-crop_h,crop_w,1024)),size)
+    a,b = region(a),region(b)
+    x,y = np.meshgrid(np.linspace(-1,1,w),np.linspace(-1,1,h))
+    ragged = .11*np.sin(13*x+16*y)+.065*np.cos(26*y-6*x)
+    edge = np.clip((1-np.hypot(1.12*x+.28*y,1.24*y)+ragged)*3,0,1)
+    cavity = 1-np.asarray(a.getchannel('A'),dtype=float)/255
+    rgba = np.asarray(a).copy()
+    grout = np.clip((cavity-.13)*3.1,0,.55)
+    rgba[:,:,:3] = rgba[:,:,:3]*(1-grout[:,:,None]) + np.array([145,135,122])*grout[:,:,None]
+    rgba[:,:,3] = edge*edge*(3-2*edge)*(42+190*grout)
+    return Image.fromarray(rgba),b
+
+
+def plaster_crack(size):
+    source, _ = scans('cracked_concrete',size,False)
+    a = Image.new('RGBA',size,(91,79,67,0))
+    a.putalpha(source.getchannel('A').point(lambda x: round(x*.50)).filter(
+        ImageFilter.GaussianBlur(.65)))
+    return a,Image.new('RGBA',size,(128,128,216,0))
+
+
+def tag(size):
+    a = Image.new('RGBA',size)
+    d = ImageDraw.Draw(a)
+    w,h = size
+    strokes = (
+        ((.16,.69),(.27,.26),(.24,.62),(.39,.38),(.23,.63),(.39,.71)),
+        ((.39,.67),(.52,.29),(.55,.64),(.42,.56),(.58,.49)),
+        ((.60,.68),(.69,.30),(.78,.40),(.73,.57),(.60,.68),(.85,.60)),
+        ((.24,.77),(.58,.73),(.85,.67)),
+    )
+    for stroke in strokes:
+        d.line([(round(w*x),round(h*y)) for x,y in stroke],
+               fill=(36,37,44,133),width=max(2,h//25),joint='curve')
+    return a.filter(ImageFilter.GaussianBlur(.55)),Image.new('RGBA',size,(128,128,195,0))
 
 
 def build(directory, picture):
@@ -120,6 +164,19 @@ def build(directory, picture):
     result = Pack()
     metres = {}
     sources = []
+    previous_ids = {m['name']: m['id'] for m in manifest['catalog']}
+    reserved = set(previous_ids.values())
+    next_id = max([FIRST-1]+[i for n,i in previous_ids.items() if i >= FIRST and
+                            (n.endswith('-variation') or n.startswith('decal/masonry-'))])+1
+
+    def stable_id(label):
+        nonlocal next_id
+        if label in previous_ids:
+            return previous_ids[label]
+        while next_id in reserved:
+            next_id += 1
+        reserved.add(next_id)
+        return next_id
     for item in manifest['packs']:
         path = directory/Path(item['url']).name
         index,blob = read(path.read_bytes(),CONTRACT)
@@ -130,6 +187,9 @@ def build(directory, picture):
             cell = FINISHES[m['id']]
             metres[m['id']] = surface['metres']
             maps = [channel(surface,blob,k) for k in ('a','b')]
+            if m['id']==GAME['BRICK']:
+                maps = orange_brown()
+                metres[m['id']] = 20*.075
             tint,normal = varied(*maps,list(FINISHES).index(m['id']))
             periodic_tile(color,tint,*cell)
             periodic_tile(packed,normal,*cell)
@@ -140,24 +200,28 @@ def build(directory, picture):
             ids = {part['material'] for level in levels for part in level['parts']}
             if len(ids)==1 and next(iter(ids)) in FINISHES:
                 sources.append((definition,next(iter(ids)),[lod_stream(level,blob) for level in levels]))
-    for j,(definition,mid,levels) in enumerate(sources):
+    for definition,mid,levels in sources:
         meta = {k:v for k,v in definition.items() if k!='lods'}
-        meta.update(id=FIRST+j,name=meta['name']+'-variation' if '@' in meta['name'] else meta['name']+'@red-brick-variation')
+        name = meta['name']+'-variation' if '@' in meta['name'] else meta['name']+'@red-brick-variation'
+        meta.update(id=stable_id(name),name=name)
         result.mesh(meta,[remap(level,FINISHES[mid],metres[mid]) for level in levels])
     decal = tagged('Wall weather decals',253)
     recipes = (
-        ('masonry-grime-large',3.8,1.7,(522,522,492,145),lambda size:stain('SurfaceImperfections001',size,False)),
-        ('masonry-leak-large',1.45,3.25,(522,677,492,164),lambda size:stain('Leaking001',size,True)),
-        ('masonry-repair-large',1.65,1.15,(522,851,492,163),repair),
+        ('masonry-grime-large',3.8,1.7,(522,522,228,105),lambda size:stain('SurfaceImperfections001',size,False)),
+        ('masonry-leak-large',1.45,3.25,(522,645,492,119),lambda size:stain('Leaking001',size,True)),
+        ('masonry-repair-large',.94,.52,(522,781,322,231),repair),
+        ('masonry-rust-run',.37,1.5,(861,781,151,130),lambda size:stain('Leaking001',size,True,rust=True)),
+        ('masonry-tag',.88,.46,(861,929,151,81),tag),
+        ('masonry-plaster-crack',.98,.44,(770,522,244,105),plaster_crack),
     )
-    for j,(name,width,height,rect,build_map) in enumerate(recipes,len(sources)):
+    for name,width,height,rect,build_map in recipes:
         x,y,w,h = rect
         a,b = build_map((w,h))
         color.paste(a,(x,y))
         packed.paste(b,(x,y))
         verts = [(-width/2,0,0),(-width/2,height,0),(width/2,height,0),(width/2,0,0)]
         uv = [((x+u*w)/1024,(y+v*h)/1024) for u,v in ((0,1),(0,0),(1,0),(1,1))]
-        convert(result,'decal/'+name,FIRST+j,[[mesh(verts,[(0,1,2,3)],decal,False,uv)]],origin=(0,0,0))
+        convert(result,'decal/'+name,stable_id('decal/'+name),[[mesh(verts,[(0,1,2,3)],decal,False,uv)]],origin=(0,0,0))
     result.surface(SID,'Scanned masonry finish variations and large weather marks',1,color,packed)
     result.material(SID,SID)
     result.material(253,SID,kind='masked')

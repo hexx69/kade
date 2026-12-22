@@ -222,14 +222,19 @@ function cascade(index: number, lx: number, ly: number, lz: number): void {
   const distance = half * 2.5;
   viewFromYawPitch(view, x + lx * distance, y + ly * distance, z + lz * distance, Math.atan2(lx, lz), -Math.asin(ly));
   const texel = 2 * half / c.q.shadowRes;
+  // At low sun angles a square light-space texel covers a long strip of street.
+  // Fit the near maps more tightly along that axis and blend to the next map at the edge.
+  const verticalScale = index<2 ? Math.max(.53,Math.min(1,ly*2.0)) : 1;
+  const texelY = texel * verticalScale;
   view[12] = Math.round(view[12] / texel) * texel;
-  view[13] = Math.round(view[13] / texel) * texel;
+  view[13] = Math.round(view[13] / texelY) * texelY;
   orthoReversed(proj, half, 0, distance * 2);
+  proj[5] /= verticalScale;
   const matrix = O.cascadeVP + index * 16;
   mul(f, proj, view, 0, 0, matrix);
   planesFromVP(f, O.cascadePlanes + index * 24, f, matrix);
   const i = O.cascadeInfo + index * 4;
-  f[i] = texel; f[i+1] = half; f[i+2] = splits[index]; f[i+3] = 1 / c.q.shadowRes;
+  f[i] = texel; f[i+1] = half; f[i+2] = splits[index]; f[i+3] = texelY;
 }
 
 function frame(now: number): void {

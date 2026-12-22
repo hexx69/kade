@@ -5,32 +5,12 @@
       "bytes": 5597712
     },
     {
-      "url": "/packs/surfaces-dcbde50184550dd6.kpk",
-      "bytes": 5597712
-    },
-    {
-      "url": "/packs/surfaces-19d6142dee6a2ca4.kpk",
-      "bytes": 2798864
-    },
-    {
       "url": "/packs/rocketbox-dog-c9ad40caec9ef804.kpk",
       "bytes": 2924304
     },
     {
-      "url": "/packs/block-decals-13fa4a9712e104da.kpk",
-      "bytes": 2803984
-    },
-    {
-      "url": "/packs/block-lods-ab18c50532362fad.kpk",
-      "bytes": 4277212
-    },
-    {
       "url": "/packs/block-lods-a6ba9a89763dcbd5.kpk",
       "bytes": 2939512
-    },
-    {
-      "url": "/packs/round2-facades-c417d0f64bc4f4af.kpk",
-      "bytes": 2803224
     },
     {
       "url": "/packs/round2-facades-6d65d4e186843faa.kpk",
@@ -51,10 +31,6 @@
     {
       "url": "/packs/round2-final-budget-8d71483623d510bf.kpk",
       "bytes": 3531292
-    },
-    {
-      "url": "/packs/round2-final-budget-0199f3fd89c610ae.kpk",
-      "bytes": 3795096
     },
     {
       "url": "/packs/round2-final-budget-371e33a8717110d9.kpk",
@@ -109,28 +85,12 @@
       "bytes": 2878448
     },
     {
-      "url": "/packs/round2-hardware-atlases-1e9400f75d6ac07f.kpk",
-      "bytes": 7683600
-    },
-    {
-      "url": "/packs/round2-hardware-atlases-76462287014d6f5e.kpk",
-      "bytes": 6163984
-    },
-    {
       "url": "/packs/round2-hardware-atlases-d115e4b1b07eae73.kpk",
       "bytes": 4496400
     },
     {
       "url": "/packs/round2-hardware-atlases-92e3200c70faae2d.kpk",
       "bytes": 3848464
-    },
-    {
-      "url": "/packs/round2-street-7eb926f28a832ff6.kpk",
-      "bytes": 7207696
-    },
-    {
-      "url": "/packs/round2-details-a9fa48830e79cce0.kpk",
-      "bytes": 4999440
     },
     {
       "url": "/packs/round2-hat-c0c6ac918d859d2d.kpk",
@@ -141,8 +101,48 @@
       "bytes": 7286016
     },
     {
-      "url": "/packs/masonry-variation-f628ee96afa0f8a6.kpk",
-      "bytes": 2963984
+      "url": "/packs/block-decals-7556926c008dd3ac.kpk",
+      "bytes": 2803728
+    },
+    {
+      "url": "/packs/round4-geometry-8190f8025f1928c4.kpk",
+      "bytes": 3308596
+    },
+    {
+      "url": "/packs/round4-geometry-a9a146a181696f51.kpk",
+      "bytes": 3866216
+    },
+    {
+      "url": "/packs/round4-geometry-8ff77bfd8cd0b7f1.kpk",
+      "bytes": 4674032
+    },
+    {
+      "url": "/packs/round4-geometry-a392089003ddd6f2.kpk",
+      "bytes": 4615436
+    },
+    {
+      "url": "/packs/round4-geometry-1854d746b1587ff7.kpk",
+      "bytes": 6560436
+    },
+    {
+      "url": "/packs/round4-geometry-d34758d6c8790af0.kpk",
+      "bytes": 4322764
+    },
+    {
+      "url": "/packs/round4-masonry-9a30b64d6c5299a2.kpk",
+      "bytes": 5597712
+    },
+    {
+      "url": "/packs/round4-masonry-bf1fa6431cc69557.kpk",
+      "bytes": 2798864
+    },
+    {
+      "url": "/packs/round4-masonry-6f3e74ec5a10fcb6.kpk",
+      "bytes": 2803224
+    },
+    {
+      "url": "/packs/masonry-variation-06010c8c1d3dc51a.kpk",
+      "bytes": 2932240
     }
   ],
   "catalog": [
@@ -162,96 +162,6 @@
       ]
     },
     {
-      "id": 606,
-      "name": "decal/concrete-crack",
-      "category": "prop",
-      "min": [
-        -1.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        1.0,
-        2.0,
-        -0.0
-      ]
-    },
-    {
-      "id": 607,
-      "name": "decal/wall-leak",
-      "category": "prop",
-      "min": [
-        -0.4000000059604645,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        0.4000000059604645,
-        1.2000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 608,
-      "name": "decal/ground-stain",
-      "category": "prop",
-      "min": [
-        -0.550000011920929,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        0.550000011920929,
-        0.800000011920929,
-        -0.0
-      ]
-    },
-    {
-      "id": 609,
-      "name": "decal/leaf-litter",
-      "category": "prop",
-      "min": [
-        -0.44999998807907104,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        0.44999998807907104,
-        0.6000000238418579,
-        -0.0
-      ]
-    },
-    {
-      "id": 610,
-      "name": "decal/fly-poster",
-      "category": "prop",
-      "min": [
-        -0.20999999344348907,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        0.20999999344348907,
-        0.5899999737739563,
-        -0.0
-      ]
-    },
-    {
-      "id": 398,
-      "name": "street/street-lamp-01/main",
-      "category": "prop",
-      "min": [
-        -0.3523607850074768,
-        -2.9955743229947984e-05,
-        -0.19328635931015015
-      ],
-      "max": [
-        0.35236695408821106,
-        3.8705971240997314,
-        0.19328634440898895
-      ]
-    },
-    {
       "id": 408,
       "name": "prop/sofa-02/main",
       "category": "prop",
@@ -264,51 +174,6 @@
         0.9126414060592651,
         0.7094846367835999,
         0.4088784751224518
-      ]
-    },
-    {
-      "id": 876,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01@cream-brick",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.000000476837158,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 878,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01@cream-brick",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 880,
-      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01@cream-brick",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.000000476837158,
-        3.000000476837158,
-        -0.0
       ]
     },
     {
@@ -489,381 +354,6 @@
         0.8964900970458984,
         1.4111875295639038,
         2.190125793991089
-      ]
-    },
-    {
-      "id": 368,
-      "name": "facade/modular-urban-apartments-facade/door-centered-large-01",
-      "category": "building",
-      "min": [
-        0.4599952697753906,
-        0.0,
-        -0.20000004768371582
-      ],
-      "max": [
-        2.540001153945923,
-        2.809999942779541,
-        0.24000000953674316
-      ]
-    },
-    {
-      "id": 369,
-      "name": "facade/modular-urban-apartments-facade/door-centered-small-02",
-      "category": "building",
-      "min": [
-        0.9400005340576172,
-        9.5367431640625e-07,
-        -0.029999949038028717
-      ],
-      "max": [
-        2.061542510986328,
-        2.263265609741211,
-        0.20000018179416656
-      ]
-    },
-    {
-      "id": 370,
-      "name": "facade/modular-urban-apartments-facade/cornice-standard-standard-01",
-      "category": "building",
-      "min": [
-        -1.2122042363750227e-17,
-        -3.814697322468419e-07,
-        -0.03999999910593033
-      ],
-      "max": [
-        3.0,
-        0.19999966621398935,
-        -0.0
-      ]
-    },
-    {
-      "id": 371,
-      "name": "facade/modular-urban-apartments-facade/cornice-standard-corner-large-01",
-      "category": "building",
-      "min": [
-        -2.384185791015625e-07,
-        -1.4305115314527939e-07,
-        -0.04000008478760719
-      ],
-      "max": [
-        3.0399999618530273,
-        0.20000038146972665,
-        3.0
-      ]
-    },
-    {
-      "id": 372,
-      "name": "facade/modular-urban-apartments-facade/crown-standard-standard-01",
-      "category": "building",
-      "min": [
-        -1.0051384379039519e-05,
-        0.0,
-        -0.33000001311302185
-      ],
-      "max": [
-        3.000021457672119,
-        0.75,
-        0.09999996423721313
-      ]
-    },
-    {
-      "id": 373,
-      "name": "facade/modular-urban-apartments-facade/dado-door-centered-large-01",
-      "category": "building",
-      "min": [
-        -1.9073486328125e-06,
-        0.0,
-        -0.0400003120303154
-      ],
-      "max": [
-        2.999998092651367,
-        0.5,
-        0.03999999165534973
-      ]
-    },
-    {
-      "id": 374,
-      "name": "facade/modular-urban-apartments-facade/dado-standard-standard-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.040000032633543015
-      ],
-      "max": [
-        3.0,
-        0.5,
-        -0.0
-      ]
-    },
-    {
-      "id": 375,
-      "name": "facade/modular-urban-apartments-facade/wall-door-centered-large-01",
-      "category": "building",
-      "min": [
-        -9.5367431640625e-07,
-        0.0,
-        -4.3711395392165286e-08
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 376,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.000000476837158,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 377,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-03",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -7.890565978385666e-11
-      ],
-      "max": [
-        3.000000476837158,
-        3.0,
-        0.18000012636184692
-      ]
-    },
-    {
-      "id": 378,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-03",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -1.6798660240624486e-08
-      ],
-      "max": [
-        3.0,
-        3.0,
-        0.1800001561641693
-      ]
-    },
-    {
-      "id": 379,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 380,
-      "name": "facade/modular-urban-apartments-facade/wall-door-centered-small-02",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 381,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 382,
-      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.000000476837158,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 383,
-      "name": "facade/modular-urban-apartments-facade/wall-standard-corner-large-01",
-      "category": "building",
-      "min": [
-        0.0,
-        -7.864133262560814e-19,
-        -1.3113418617649586e-07
-      ],
-      "max": [
-        3.0000009536743164,
-        3.000000476837158,
-        3.000000476837158
-      ]
-    },
-    {
-      "id": 384,
-      "name": "facade/modular-urban-apartments-facade/wall-pier-standard-01",
-      "category": "building",
-      "min": [
-        -0.1263866424560547,
-        0.0,
-        -0.051388274878263474
-      ],
-      "max": [
-        0.125,
-        3.0,
-        -0.0
-      ]
-    },
-    {
-      "id": 385,
-      "name": "facade/modular-urban-apartments-facade/base-standard-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.20000000298023224
-      ],
-      "max": [
-        3.0,
-        0.75,
-        -0.0
-      ]
-    },
-    {
-      "id": 386,
-      "name": "facade/modular-urban-apartments-facade/window-centered-large-01",
-      "category": "building",
-      "min": [
-        0.4399909973144531,
-        -2.384185791015625e-07,
-        -0.1500074714422226
-      ],
-      "max": [
-        2.560009002685547,
-        2.299999713897705,
-        0.24000000953674316
-      ]
-    },
-    {
-      "id": 387,
-      "name": "facade/modular-urban-apartments-facade/window-centered-large-03",
-      "category": "building",
-      "min": [
-        0.630000114440918,
-        0.4530000686645508,
-        -0.040474262088537216
-      ],
-      "max": [
-        2.369999885559082,
-        2.1376380920410156,
-        0.164400115609169
-      ]
-    },
-    {
-      "id": 388,
-      "name": "facade/modular-urban-apartments-facade/window-centered-double-01",
-      "category": "building",
-      "min": [
-        0.18999099731445312,
-        -2.384185791015625e-07,
-        -0.1500074714422226
-      ],
-      "max": [
-        2.810009002685547,
-        2.299999713897705,
-        0.24000000953674316
-      ]
-    },
-    {
-      "id": 389,
-      "name": "facade/modular-urban-apartments-facade/window-centered-double-03",
-      "category": "building",
-      "min": [
-        0.3299999237060547,
-        0.4530000686645508,
-        -0.040474262088537216
-      ],
-      "max": [
-        2.6700000762939453,
-        2.1376380920410156,
-        0.21440011262893677
-      ]
-    },
-    {
-      "id": 390,
-      "name": "facade/modular-urban-apartments-facade/window-centered-small-01",
-      "category": "building",
-      "min": [
-        0.9399900436401367,
-        -2.384185791015625e-07,
-        -0.1500074714422226
-      ],
-      "max": [
-        2.060009002685547,
-        2.299999713897705,
-        0.24000000953674316
-      ]
-    },
-    {
-      "id": 885,
-      "name": "facade/modular-urban-apartments-facade/window-room-curtains",
-      "category": "building",
-      "min": [
-        0.5199999809265137,
-        0.05000007152557373,
-        0.26194125413894653
-      ],
-      "max": [
-        2.4800000190734863,
-        2.3499999046325684,
-        0.6806536912918091
-      ]
-    },
-    {
-      "id": 886,
-      "name": "facade/modular-urban-apartments-facade/window-room-blinds",
-      "category": "building",
-      "min": [
-        0.5,
-        0.05000007152557373,
-        0.210999995470047
-      ],
-      "max": [
-        2.5,
-        2.3499999046325684,
-        0.6574999690055847
       ]
     },
     {
@@ -1671,261 +1161,6 @@
       "bodyType": "f-average"
     },
     {
-      "id": 399,
-      "name": "street/fire-hydrant/main",
-      "category": "prop",
-      "min": [
-        -0.13292138278484344,
-        -0.00026447870186530054,
-        -0.19121567904949188
-      ],
-      "max": [
-        0.1417785406112671,
-        0.8009064793586731,
-        0.12658753991127014
-      ]
-    },
-    {
-      "id": 400,
-      "name": "street/fire-hydrant/main@dirty",
-      "category": "prop",
-      "min": [
-        -0.13292141258716583,
-        -0.00026447870186530054,
-        -0.1912069022655487
-      ],
-      "max": [
-        0.14177851676940917,
-        0.7997552752494812,
-        0.12653666734695435
-      ]
-    },
-    {
-      "id": 403,
-      "name": "prop/metal-trash-can/main",
-      "category": "prop",
-      "min": [
-        -0.5983218531608582,
-        -0.6496385335922241,
-        -0.2977532744407654
-      ],
-      "max": [
-        0.18701808154582977,
-        0.2565218205833435,
-        0.2808606956481934
-      ]
-    },
-    {
-      "id": 404,
-      "name": "prop/metal-trash-can/main@dirty",
-      "category": "prop",
-      "min": [
-        -0.32175135612487793,
-        -0.00011442185495980084,
-        -0.2989709973335266
-      ],
-      "max": [
-        0.4601999819278717,
-        0.9063253402709961,
-        0.2780267894268036
-      ]
-    },
-    {
-      "id": 416,
-      "name": "street/modular-electric-cables/cable-straight-medium",
-      "category": "prop",
-      "min": [
-        -0.022584164142608637,
-        -4.857935165247795e-10,
-        -0.02593706175684929
-      ],
-      "max": [
-        0.0225841835141182,
-        0.20976622402668,
-        0.00021447699691634625
-      ]
-    },
-    {
-      "id": 417,
-      "name": "street/modular-electric-cables/cable-mount",
-      "category": "prop",
-      "min": [
-        -0.02258417010307312,
-        -0.009766268730163563,
-        -0.025870446115732193
-      ],
-      "max": [
-        0.022584175691008568,
-        0.009766173362731945,
-        0.00021447669132612646
-      ]
-    },
-    {
-      "id": 418,
-      "name": "street/modular-electric-cables/cable-straight-long",
-      "category": "prop",
-      "min": [
-        -0.022584176063537603,
-        -4.2450790105341696e-10,
-        -0.02593706175684929
-      ],
-      "max": [
-        0.022584193944931025,
-        0.6097662448883057,
-        0.00021447699691634625
-      ]
-    },
-    {
-      "id": 419,
-      "name": "street/modular-electric-cables/cable-turn-long",
-      "category": "prop",
-      "min": [
-        -0.2225841760635376,
-        -0.0072754439897835255,
-        -0.025870265439152718
-      ],
-      "max": [
-        9.354094800073653e-06,
-        0.2097662091255188,
-        0.0002144360914826393
-      ]
-    },
-    {
-      "id": 420,
-      "name": "street/modular-electric-cables/cable-bridge-1",
-      "category": "prop",
-      "min": [
-        -0.02258416712284088,
-        -6.604194641102179e-06,
-        -0.045611005276441574
-      ],
-      "max": [
-        0.022584182396531108,
-        0.20976622104644777,
-        0.00021447664767038077
-      ]
-    },
-    {
-      "id": 421,
-      "name": "street/modular-electric-cables/cable-3way-junction",
-      "category": "prop",
-      "min": [
-        -0.18307409500122074,
-        -0.0014375925529748201,
-        -0.029397092759609222
-      ],
-      "max": [
-        0.006055555772036314,
-        0.20976616144180293,
-        0.00030128529760986567
-      ]
-    },
-    {
-      "id": 422,
-      "name": "street/modular-electric-cables/cable-double-alt-long",
-      "category": "prop",
-      "min": [
-        -0.05076541900634757,
-        -5.029697769387553e-10,
-        -0.022126194089651108
-      ],
-      "max": [
-        0.04896734282374382,
-        0.6148392558097839,
-        0.0008720136829651892
-      ]
-    },
-    {
-      "id": 410,
-      "name": "street/modular-electricity-poles/connection-small-01",
-      "category": "prop",
-      "min": [
-        -0.34999990463256836,
-        -0.36596351861953735,
-        -0.42612069845199585
-      ],
-      "max": [
-        0.34999990463256836,
-        0.14160718917846715,
-        0.4261208772659302
-      ]
-    },
-    {
-      "id": 411,
-      "name": "street/modular-electricity-poles/pole",
-      "category": "prop",
-      "min": [
-        -0.07711915969848615,
-        0.0,
-        -0.07914576679468155
-      ],
-      "max": [
-        0.0762707710266115,
-        6.000027179718018,
-        0.07627079635858536
-      ]
-    },
-    {
-      "id": 412,
-      "name": "street/modular-electricity-poles/pole-large",
-      "category": "prop",
-      "min": [
-        -0.07484083175659162,
-        0.0,
-        -0.07392486184835434
-      ],
-      "max": [
-        0.07906026840209979,
-        7.0000224113464355,
-        0.08150143921375275
-      ]
-    },
-    {
-      "id": 413,
-      "name": "street/modular-electricity-poles/pole-small",
-      "category": "prop",
-      "min": [
-        -0.0699999809265135,
-        0.0,
-        -0.08911047875881195
-      ],
-      "max": [
-        0.08441515266895294,
-        5.0,
-        0.07251203060150146
-      ]
-    },
-    {
-      "id": 414,
-      "name": "street/modular-electricity-poles/transformer-01",
-      "category": "prop",
-      "min": [
-        -0.1099475622177124,
-        -0.23000619316101067,
-        -0.15995565056800842
-      ],
-      "max": [
-        0.4433581829071045,
-        0.38231971359252936,
-        0.13935132324695587
-      ]
-    },
-    {
-      "id": 415,
-      "name": "street/modular-electricity-poles/main",
-      "category": "prop",
-      "min": [
-        -0.5999999046325684,
-        -0.030684465542435646,
-        -0.4417049288749695
-      ],
-      "max": [
-        0.5999999046325684,
-        6.130000114440918,
-        0.4392450451850891
-      ]
-    },
-    {
       "id": 391,
       "name": "facade/modular-fire-escape/modular-fire-escape-railing-middle",
       "category": "building",
@@ -2133,186 +1368,6 @@
         0.5400000810623169,
         2.3999757766723633,
         0.0010000001639127731
-      ]
-    },
-    {
-      "id": 976,
-      "name": "prop/cardboard-box-01/main",
-      "category": "prop",
-      "min": [
-        -0.19362805783748627,
-        0.0,
-        -0.25793521106243134
-      ],
-      "max": [
-        0.19371397793293,
-        0.3417995423078537,
-        0.25793521106243134
-      ]
-    },
-    {
-      "id": 977,
-      "name": "prop/milk-crate/main",
-      "category": "prop",
-      "min": [
-        -0.14962388575077057,
-        -2.724349087657174e-06,
-        -0.20634262263774872
-      ],
-      "max": [
-        0.14962388575077057,
-        0.26417213678359985,
-        0.20634262263774872
-      ]
-    },
-    {
-      "id": 978,
-      "name": "prop/crate/main",
-      "category": "prop",
-      "min": [
-        -0.4126364588737488,
-        0.0,
-        -0.2046789899468422
-      ],
-      "max": [
-        0.4126364588737488,
-        0.3496182831004262,
-        0.20447687059640884
-      ]
-    },
-    {
-      "id": 979,
-      "name": "vehicle/street-bike/main",
-      "category": "vehicle",
-      "min": [
-        -0.3899897336959839,
-        -0.00045502185821533203,
-        -0.9427844882011414
-      ],
-      "max": [
-        0.3899897336959839,
-        1.0833110809326172,
-        0.9424999952316284
-      ]
-    },
-    {
-      "id": 980,
-      "name": "street/metered-parking-sign/main",
-      "category": "prop",
-      "min": [
-        -0.2199999988079071,
-        0.0,
-        -0.025500000454485416
-      ],
-      "max": [
-        0.2199999988079071,
-        2.200000047683716,
-        0.025500000454485416
-      ]
-    },
-    {
-      "id": 981,
-      "name": "street/parking-meter/main",
-      "category": "prop",
-      "min": [
-        -0.0949999988079071,
-        0.0,
-        -0.06700000166893005
-      ],
-      "max": [
-        0.0949999988079071,
-        1.225000023841858,
-        0.06700000166893005
-      ]
-    },
-    {
-      "id": 982,
-      "name": "prop/newspaper-box/main",
-      "category": "prop",
-      "min": [
-        -0.2549999952316284,
-        0.0,
-        -0.234499990940094
-      ],
-      "max": [
-        0.2549999952316284,
-        1.0299999415874481,
-        0.234499990940094
-      ]
-    },
-    {
-      "id": 996,
-      "name": "animal/city-pigeon/main",
-      "category": "prop",
-      "min": [
-        -0.4209517538547516,
-        -0.0003026723861694336,
-        -0.9547593593597412
-      ],
-      "max": [
-        0.419182151556015,
-        1.7555876970291138,
-        0.9577972292900085
-      ]
-    },
-    {
-      "id": 997,
-      "name": "prop/laundry-line/main",
-      "category": "prop",
-      "min": [
-        -1.3300000429153442,
-        -0.00045474921353161335,
-        -0.23000000417232513
-      ],
-      "max": [
-        1.3300000429153442,
-        1.8310036659240723,
-        0.23000000417232513
-      ]
-    },
-    {
-      "id": 998,
-      "name": "decal/yard-night-bus-poster",
-      "category": "prop",
-      "min": [
-        -0.17499999701976776,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        0.17499999701976776,
-        0.5299999713897705,
-        -0.0
-      ]
-    },
-    {
-      "id": 999,
-      "name": "decal/yard-fix-it-sticker",
-      "category": "prop",
-      "min": [
-        -0.05999999865889549,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        0.05999999865889549,
-        0.09000000357627869,
-        -0.0
-      ]
-    },
-    {
-      "id": 1000,
-      "name": "decal/yard-chalk-mark",
-      "category": "prop",
-      "min": [
-        -0.1550000011920929,
-        0.0,
-        -0.1899999976158142
-      ],
-      "max": [
-        0.1550000011920929,
-        0.0,
-        0.1899999976158142
       ]
     },
     {
@@ -2534,8 +1589,218 @@
       ]
     },
     {
-      "id": 1016,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01@cream-brick-variation",
+      "id": 606,
+      "name": "decal/concrete-crack",
+      "category": "prop",
+      "min": [
+        -1.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        1.0,
+        2.0,
+        -0.0
+      ]
+    },
+    {
+      "id": 607,
+      "name": "decal/wall-leak",
+      "category": "prop",
+      "min": [
+        -0.4000000059604645,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.4000000059604645,
+        1.2000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 608,
+      "name": "decal/ground-stain",
+      "category": "prop",
+      "min": [
+        -0.550000011920929,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.550000011920929,
+        0.800000011920929,
+        -0.0
+      ]
+    },
+    {
+      "id": 609,
+      "name": "decal/leaf-litter",
+      "category": "prop",
+      "min": [
+        -0.44999998807907104,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.44999998807907104,
+        0.6000000238418579,
+        -0.0
+      ]
+    },
+    {
+      "id": 610,
+      "name": "decal/fly-poster",
+      "category": "prop",
+      "min": [
+        -0.20999999344348907,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.20999999344348907,
+        0.5899999737739563,
+        -0.0
+      ]
+    },
+    {
+      "id": 398,
+      "name": "street/street-lamp-01/main",
+      "category": "prop",
+      "min": [
+        -0.3530295193195343,
+        -2.9955743229947984e-05,
+        -0.19328635931015015
+      ],
+      "max": [
+        0.35236695408821106,
+        3.8706271648406982,
+        0.19328634440898895
+      ]
+    },
+    {
+      "id": 368,
+      "name": "facade/modular-urban-apartments-facade/door-centered-large-01",
+      "category": "building",
+      "min": [
+        0.4599952697753906,
+        0.0,
+        -0.20000004768371582
+      ],
+      "max": [
+        2.540001153945923,
+        2.809999942779541,
+        0.24000000953674316
+      ]
+    },
+    {
+      "id": 369,
+      "name": "facade/modular-urban-apartments-facade/door-centered-small-02",
+      "category": "building",
+      "min": [
+        0.9400005340576172,
+        9.5367431640625e-07,
+        -0.029999949038028717
+      ],
+      "max": [
+        2.061542510986328,
+        2.263265609741211,
+        0.20000018179416656
+      ]
+    },
+    {
+      "id": 370,
+      "name": "facade/modular-urban-apartments-facade/cornice-standard-standard-01",
+      "category": "building",
+      "min": [
+        -1.2122042363750227e-17,
+        -3.814697322468419e-07,
+        -0.03999999910593033
+      ],
+      "max": [
+        3.0,
+        0.19999966621398935,
+        -0.0
+      ]
+    },
+    {
+      "id": 371,
+      "name": "facade/modular-urban-apartments-facade/cornice-standard-corner-large-01",
+      "category": "building",
+      "min": [
+        -2.384185791015625e-07,
+        -1.4305115314527939e-07,
+        -0.04000008478760719
+      ],
+      "max": [
+        3.0399999618530273,
+        0.20000038146972665,
+        3.0
+      ]
+    },
+    {
+      "id": 372,
+      "name": "facade/modular-urban-apartments-facade/crown-standard-standard-01",
+      "category": "building",
+      "min": [
+        -1.0051384379039519e-05,
+        0.0,
+        -0.33000001311302185
+      ],
+      "max": [
+        3.000021457672119,
+        0.75,
+        0.09999996423721313
+      ]
+    },
+    {
+      "id": 373,
+      "name": "facade/modular-urban-apartments-facade/dado-door-centered-large-01",
+      "category": "building",
+      "min": [
+        -1.9073486328125e-06,
+        0.0,
+        -0.0400003120303154
+      ],
+      "max": [
+        2.999998092651367,
+        0.5,
+        0.03999999165534973
+      ]
+    },
+    {
+      "id": 374,
+      "name": "facade/modular-urban-apartments-facade/dado-standard-standard-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.040000032633543015
+      ],
+      "max": [
+        3.0,
+        0.5,
+        -0.0
+      ]
+    },
+    {
+      "id": 375,
+      "name": "facade/modular-urban-apartments-facade/wall-door-centered-large-01",
+      "category": "building",
+      "min": [
+        -9.5367431640625e-07,
+        0.0,
+        -4.3711395392165286e-08
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 376,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01",
       "category": "building",
       "min": [
         0.0,
@@ -2549,8 +1814,38 @@
       ]
     },
     {
-      "id": 1017,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01@cream-brick-variation",
+      "id": 377,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-03",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -7.890565978385666e-11
+      ],
+      "max": [
+        3.000000476837158,
+        3.0,
+        0.18000012636184692
+      ]
+    },
+    {
+      "id": 378,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-03",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -1.6798660240624486e-08
+      ],
+      "max": [
+        3.0,
+        3.0,
+        0.1800001561641693
+      ]
+    },
+    {
+      "id": 379,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-01",
       "category": "building",
       "min": [
         0.0,
@@ -2564,8 +1859,668 @@
       ]
     },
     {
-      "id": 1018,
-      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01@cream-brick-variation",
+      "id": 380,
+      "name": "facade/modular-urban-apartments-facade/wall-door-centered-small-02",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 381,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 382,
+      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.000000476837158,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 383,
+      "name": "facade/modular-urban-apartments-facade/wall-standard-corner-large-01",
+      "category": "building",
+      "min": [
+        0.0,
+        -7.864133262560814e-19,
+        -1.3113418617649586e-07
+      ],
+      "max": [
+        3.0000009536743164,
+        3.000000476837158,
+        3.000000476837158
+      ]
+    },
+    {
+      "id": 384,
+      "name": "facade/modular-urban-apartments-facade/wall-pier-standard-01",
+      "category": "building",
+      "min": [
+        -0.1263866424560547,
+        0.0,
+        -0.051388274878263474
+      ],
+      "max": [
+        0.125,
+        3.0,
+        -0.0
+      ]
+    },
+    {
+      "id": 385,
+      "name": "facade/modular-urban-apartments-facade/base-standard-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.20000000298023224
+      ],
+      "max": [
+        3.0,
+        0.75,
+        -0.0
+      ]
+    },
+    {
+      "id": 386,
+      "name": "facade/modular-urban-apartments-facade/window-centered-large-01",
+      "category": "building",
+      "min": [
+        0.4399909973144531,
+        -2.384185791015625e-07,
+        -0.1500074714422226
+      ],
+      "max": [
+        2.560009002685547,
+        2.299999713897705,
+        0.2400025874376297
+      ]
+    },
+    {
+      "id": 387,
+      "name": "facade/modular-urban-apartments-facade/window-centered-large-03",
+      "category": "building",
+      "min": [
+        0.630000114440918,
+        0.4530000686645508,
+        -0.040474262088537216
+      ],
+      "max": [
+        2.369999885559082,
+        2.1376380920410156,
+        0.164400115609169
+      ]
+    },
+    {
+      "id": 388,
+      "name": "facade/modular-urban-apartments-facade/window-centered-double-01",
+      "category": "building",
+      "min": [
+        0.18999099731445312,
+        -2.384185791015625e-07,
+        -0.1500074714422226
+      ],
+      "max": [
+        2.810009002685547,
+        2.299999713897705,
+        0.24000000953674316
+      ]
+    },
+    {
+      "id": 389,
+      "name": "facade/modular-urban-apartments-facade/window-centered-double-03",
+      "category": "building",
+      "min": [
+        0.3299999237060547,
+        0.4530000686645508,
+        -0.040474262088537216
+      ],
+      "max": [
+        2.6700000762939453,
+        2.1376380920410156,
+        0.21440011262893677
+      ]
+    },
+    {
+      "id": 390,
+      "name": "facade/modular-urban-apartments-facade/window-centered-small-01",
+      "category": "building",
+      "min": [
+        0.9399900436401367,
+        -2.384185791015625e-07,
+        -0.1500074714422226
+      ],
+      "max": [
+        2.060009002685547,
+        2.299999713897705,
+        0.24000181257724762
+      ]
+    },
+    {
+      "id": 885,
+      "name": "facade/modular-urban-apartments-facade/window-room-curtains",
+      "category": "building",
+      "min": [
+        0.5199999809265137,
+        0.05000007152557373,
+        0.26194125413894653
+      ],
+      "max": [
+        2.4800000190734863,
+        2.3499999046325684,
+        0.6806536912918091
+      ]
+    },
+    {
+      "id": 886,
+      "name": "facade/modular-urban-apartments-facade/window-room-blinds",
+      "category": "building",
+      "min": [
+        0.5,
+        0.05000007152557373,
+        0.210999995470047
+      ],
+      "max": [
+        2.5,
+        2.3499999046325684,
+        0.6574999690055847
+      ]
+    },
+    {
+      "id": 399,
+      "name": "street/fire-hydrant/main",
+      "category": "prop",
+      "min": [
+        -0.13292138278484344,
+        -0.00047912707668729126,
+        -0.19121567904949188
+      ],
+      "max": [
+        0.1417785406112671,
+        0.8009064793586731,
+        0.12658753991127014
+      ]
+    },
+    {
+      "id": 400,
+      "name": "street/fire-hydrant/main@dirty",
+      "category": "prop",
+      "min": [
+        -0.13292141258716583,
+        -0.00047912707668729126,
+        -0.19121567904949188
+      ],
+      "max": [
+        0.14177851676940917,
+        0.7997552752494812,
+        0.12658753991127014
+      ]
+    },
+    {
+      "id": 403,
+      "name": "prop/metal-trash-can/main",
+      "category": "prop",
+      "min": [
+        -0.5983218550682068,
+        -0.6496385335922241,
+        -0.2977532744407654
+      ],
+      "max": [
+        0.18701808154582977,
+        0.2565218205833435,
+        0.2808606956481934
+      ]
+    },
+    {
+      "id": 404,
+      "name": "prop/metal-trash-can/main@dirty",
+      "category": "prop",
+      "min": [
+        -0.32175135612487793,
+        -0.00011442185495980084,
+        -0.2989709973335266
+      ],
+      "max": [
+        0.4601999819278717,
+        0.9063253402709961,
+        0.2780267894268036
+      ]
+    },
+    {
+      "id": 416,
+      "name": "street/modular-electric-cables/cable-straight-medium",
+      "category": "prop",
+      "min": [
+        -0.022584164142608637,
+        -4.857935165247795e-10,
+        -0.02593706175684929
+      ],
+      "max": [
+        0.0225841835141182,
+        0.20976622402668,
+        0.00021447699691634625
+      ]
+    },
+    {
+      "id": 417,
+      "name": "street/modular-electric-cables/cable-mount",
+      "category": "prop",
+      "min": [
+        -0.02258417010307312,
+        -0.009766268730163563,
+        -0.025870446115732193
+      ],
+      "max": [
+        0.022584175691008568,
+        0.009766173362731945,
+        0.00021447669132612646
+      ]
+    },
+    {
+      "id": 418,
+      "name": "street/modular-electric-cables/cable-straight-long",
+      "category": "prop",
+      "min": [
+        -0.022584176063537603,
+        -4.2450790105341696e-10,
+        -0.02593706175684929
+      ],
+      "max": [
+        0.022584193944931025,
+        0.6097662448883057,
+        0.00021447699691634625
+      ]
+    },
+    {
+      "id": 419,
+      "name": "street/modular-electric-cables/cable-turn-long",
+      "category": "prop",
+      "min": [
+        -0.2225841760635376,
+        -0.0072754439897835255,
+        -0.025870265439152718
+      ],
+      "max": [
+        9.354094800073653e-06,
+        0.2097662091255188,
+        0.0002144360914826393
+      ]
+    },
+    {
+      "id": 420,
+      "name": "street/modular-electric-cables/cable-bridge-1",
+      "category": "prop",
+      "min": [
+        -0.02258416712284088,
+        -6.604194641102179e-06,
+        -0.045611005276441574
+      ],
+      "max": [
+        0.022584182396531108,
+        0.20976622104644777,
+        0.00021447664767038077
+      ]
+    },
+    {
+      "id": 421,
+      "name": "street/modular-electric-cables/cable-3way-junction",
+      "category": "prop",
+      "min": [
+        -0.18307409500122074,
+        -0.0014375925529748201,
+        -0.029397092759609222
+      ],
+      "max": [
+        0.006055555772036314,
+        0.20976616144180293,
+        0.00030128529760986567
+      ]
+    },
+    {
+      "id": 422,
+      "name": "street/modular-electric-cables/cable-double-alt-long",
+      "category": "prop",
+      "min": [
+        -0.05076541900634757,
+        -5.029697769387553e-10,
+        -0.022126194089651108
+      ],
+      "max": [
+        0.04896734282374382,
+        0.6148392558097839,
+        0.0008720136829651892
+      ]
+    },
+    {
+      "id": 410,
+      "name": "street/modular-electricity-poles/connection-small-01",
+      "category": "prop",
+      "min": [
+        -0.34999990463256836,
+        -0.36596351861953735,
+        -0.42612069845199585
+      ],
+      "max": [
+        0.34999990463256836,
+        0.14160718917846715,
+        0.4261208772659302
+      ]
+    },
+    {
+      "id": 411,
+      "name": "street/modular-electricity-poles/pole",
+      "category": "prop",
+      "min": [
+        -0.07711915969848615,
+        0.0,
+        -0.07914576679468155
+      ],
+      "max": [
+        0.0762707710266115,
+        6.000027179718018,
+        0.07627079635858536
+      ]
+    },
+    {
+      "id": 412,
+      "name": "street/modular-electricity-poles/pole-large",
+      "category": "prop",
+      "min": [
+        -0.07484083175659162,
+        0.0,
+        -0.07392486184835434
+      ],
+      "max": [
+        0.07906026840209979,
+        7.0000224113464355,
+        0.08150143921375275
+      ]
+    },
+    {
+      "id": 413,
+      "name": "street/modular-electricity-poles/pole-small",
+      "category": "prop",
+      "min": [
+        -0.0699999809265135,
+        0.0,
+        -0.08911047875881195
+      ],
+      "max": [
+        0.08441515266895294,
+        5.0,
+        0.07251203060150146
+      ]
+    },
+    {
+      "id": 414,
+      "name": "street/modular-electricity-poles/transformer-01",
+      "category": "prop",
+      "min": [
+        -0.1099475622177124,
+        -0.23000619316101067,
+        -0.15995565056800842
+      ],
+      "max": [
+        0.4433581829071045,
+        0.38231971859931946,
+        0.13935132324695587
+      ]
+    },
+    {
+      "id": 415,
+      "name": "street/modular-electricity-poles/main",
+      "category": "prop",
+      "min": [
+        -0.5999999046325684,
+        -0.030684465542435646,
+        -0.4417049288749695
+      ],
+      "max": [
+        0.5999999046325684,
+        6.130000114440918,
+        0.4392450451850891
+      ]
+    },
+    {
+      "id": 976,
+      "name": "prop/cardboard-box-01/main",
+      "category": "prop",
+      "min": [
+        -0.19362805783748627,
+        0.0,
+        -0.25793521106243134
+      ],
+      "max": [
+        0.19371993839740753,
+        0.3417995423078537,
+        0.25793521106243134
+      ]
+    },
+    {
+      "id": 977,
+      "name": "prop/milk-crate/main",
+      "category": "prop",
+      "min": [
+        -0.14962388575077057,
+        -2.724349087657174e-06,
+        -0.20634262263774872
+      ],
+      "max": [
+        0.14962388575077057,
+        0.26417213678359985,
+        0.20634262263774872
+      ]
+    },
+    {
+      "id": 978,
+      "name": "prop/crate/main",
+      "category": "prop",
+      "min": [
+        -0.4126364588737488,
+        0.0,
+        -0.2046789899468422
+      ],
+      "max": [
+        0.4126364588737488,
+        0.3496182858943939,
+        0.20447687059640884
+      ]
+    },
+    {
+      "id": 979,
+      "name": "vehicle/street-bike/main",
+      "category": "vehicle",
+      "min": [
+        -0.3899897336959839,
+        -0.00045502185821533203,
+        -0.9427844882011414
+      ],
+      "max": [
+        0.3899897336959839,
+        1.0833110809326172,
+        0.9424999952316284
+      ]
+    },
+    {
+      "id": 980,
+      "name": "street/metered-parking-sign/main",
+      "category": "prop",
+      "min": [
+        -0.2199999988079071,
+        0.0,
+        -0.025500000454485416
+      ],
+      "max": [
+        0.2199999988079071,
+        2.200000047683716,
+        0.025500000454485416
+      ]
+    },
+    {
+      "id": 981,
+      "name": "street/parking-meter/main",
+      "category": "prop",
+      "min": [
+        -0.0949999988079071,
+        0.0,
+        -0.06700000166893005
+      ],
+      "max": [
+        0.0949999988079071,
+        1.225000023841858,
+        0.06700000166893005
+      ]
+    },
+    {
+      "id": 982,
+      "name": "prop/newspaper-box/main",
+      "category": "prop",
+      "min": [
+        -0.2549999952316284,
+        0.0,
+        -0.234499990940094
+      ],
+      "max": [
+        0.2549999952316284,
+        1.0299999713897705,
+        0.234499990940094
+      ]
+    },
+    {
+      "id": 996,
+      "name": "animal/city-pigeon/main",
+      "category": "prop",
+      "min": [
+        -0.4209517538547516,
+        -0.0007192131015472114,
+        -0.9579216241836548
+      ],
+      "max": [
+        0.419182151556015,
+        1.7556946277618408,
+        0.9577972292900085
+      ]
+    },
+    {
+      "id": 997,
+      "name": "prop/laundry-line/main",
+      "category": "prop",
+      "min": [
+        -1.3300000429153442,
+        -0.00045474921353161335,
+        -0.23000000417232513
+      ],
+      "max": [
+        1.3300000429153442,
+        1.8310036659240723,
+        0.23000000417232513
+      ]
+    },
+    {
+      "id": 998,
+      "name": "decal/yard-night-bus-poster",
+      "category": "prop",
+      "min": [
+        -0.17499999701976776,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.17499999701976776,
+        0.5299999713897705,
+        -0.0
+      ]
+    },
+    {
+      "id": 999,
+      "name": "decal/yard-fix-it-sticker",
+      "category": "prop",
+      "min": [
+        -0.05999999865889549,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.05999999865889549,
+        0.09000000357627869,
+        -0.0
+      ]
+    },
+    {
+      "id": 1000,
+      "name": "decal/yard-chalk-mark",
+      "category": "prop",
+      "min": [
+        -0.1550000011920929,
+        0.0,
+        -0.1899999976158142
+      ],
+      "max": [
+        0.1550000011920929,
+        0.0,
+        0.1899999976158142
+      ]
+    },
+    {
+      "id": 876,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01@cream-brick",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.000000476837158,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 878,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01@cream-brick",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 880,
+      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01@cream-brick",
       "category": "building",
       "min": [
         0.0,
@@ -2774,6 +2729,51 @@
       ]
     },
     {
+      "id": 1016,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01@cream-brick-variation",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.000000476837158,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 1017,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01@cream-brick-variation",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 1018,
+      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01@cream-brick-variation",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.000000476837158,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
       "id": 1032,
       "name": "decal/masonry-grime-large",
       "category": "prop",
@@ -2808,13 +2808,58 @@
       "name": "decal/masonry-repair-large",
       "category": "prop",
       "min": [
-        -0.824999988079071,
+        -0.4699999988079071,
         0.0,
         -0.0
       ],
       "max": [
-        0.824999988079071,
-        1.149999976158142,
+        0.4699999988079071,
+        0.5199999809265137,
+        -0.0
+      ]
+    },
+    {
+      "id": 1035,
+      "name": "decal/masonry-rust-run",
+      "category": "prop",
+      "min": [
+        -0.1850000023841858,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.1850000023841858,
+        1.5,
+        -0.0
+      ]
+    },
+    {
+      "id": 1036,
+      "name": "decal/masonry-tag",
+      "category": "prop",
+      "min": [
+        -0.4399999976158142,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.4399999976158142,
+        0.46000000834465027,
+        -0.0
+      ]
+    },
+    {
+      "id": 1037,
+      "name": "decal/masonry-plaster-crack",
+      "category": "prop",
+      "min": [
+        -0.49000000953674316,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        0.49000000953674316,
+        0.4399999976158142,
         -0.0
       ]
     }

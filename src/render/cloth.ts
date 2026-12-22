@@ -41,7 +41,7 @@ export class Cloth {
     this.graph=d.createBuffer({label:"cloth rest graph",size:GRAPH_CAPACITY*CLOTH_NODE_BYTES,usage});
     this.jobs=d.createBuffer({label:"cloth work items",size:this.upload.byteLength,usage});
     const state=d.createBuffer({label:"cloth state",size:CLOTH_JOBS*CLOTH_JOB_SIZE*32,usage});
-    const projected=d.createBuffer({label:"cloth predicted positions",size:CLOTH_JOBS*CLOTH_JOB_SIZE*48,usage});
+    const projected=d.createBuffer({label:"cloth predicted positions",size:CLOTH_JOBS*CLOTH_JOB_SIZE*64,usage});
     const resources=[this.graph,this.jobs,state,projected,c.b.cloth];
     this.stateGroup=d.createBindGroup({layout:predict.getBindGroupLayout(1),entries:resources.map((buffer,binding)=>({binding,resource:{buffer}}))});
     this.frameGroup=d.createBindGroup({layout,entries:[{binding:0,resource:{buffer:c.b.frame}},{binding:2,resource:{buffer:c.b.instances}}]});

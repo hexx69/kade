@@ -8,42 +8,45 @@
 @group(2) @binding(5) var bounceTex: texture_2d<f32>;
 @group(2) @binding(6) var fogVolume: texture_3d<f32>;
 
-fn cascadeVis(ci: u32, wp: vec3f, n: vec3f, NoL: f32, rot: f32) -> f32 {
+fn cascadeVis(ci: u32, wp: vec3f, n: vec3f, NoL: f32) -> vec2f {
   let info = F.cascadeInfo[ci];
-  let texel = info.x;
-  let off = n * texel * (.4+.95*(1.0-NoL));
+  let texels = info.xw;
+  let off = n * min(texels.x,texels.y) * (.4+.95*(1.0-NoL));
   let c = F.cascadeVP[ci] * vec4f(wp + off, 1.0);
   let uv = vec2f(c.x * 0.5 + 0.5, 0.5 - c.y * 0.5);
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { return 1.0; }
+  let edge = max(abs(c.x),abs(c.y));
+  if (edge>=.99 || c.z<0.0 || c.z>1.0) { return vec2f(1,0); }
+  let coverage = 1.0-smoothstep(.9,.99,edge);
   let depthReference = c.z + .00008;
-  if(F.probeMode==4u) { return textureSampleCompareLevel(shadowMap,smpCmp,uv,ci,depthReference); }
+  if(F.probeMode==4u) { return vec2f(textureSampleCompareLevel(shadowMap,smpCmp,uv,ci,depthReference),coverage); }
   let sc = clamp(vec2i(uv*vec2f(textureDimensions(shadowMap))),vec2i(0),vec2i(textureDimensions(shadowMap))-1);
   let occluder = textureLoad(shadowMap,sc,ci,0);
   let separation = max(0.0,occluder-depthReference)*info.y*5.0;
-  let penumbra = clamp(.65+separation*.017/max(texel,.001),.65,3.4);
+  // The Sun's angular radius is about 0.27 degrees.
+  let penumbra = clamp(vec2f(.60)+separation*.00465/max(texels,vec2f(.001)),vec2f(.60),vec2f(2.35));
   let size = f32(textureDimensions(shadowMap).x);
   var vis = 0.0;
   for (var k = 0u; k < 4u; k++) {
-    let a = f32(k) * 2.39996 + rot;
+    let a = f32(k) * 2.39996 + .37;
     let r = sqrt((f32(k) + 0.5) / 4.0) * penumbra / size;
     vis += textureSampleCompareLevel(shadowMap, smpCmp, uv + vec2f(cos(a), sin(a)) * r, ci, depthReference);
   }
-  return vis / 4.0;
+  return vec2f(vis*.25,coverage);
 }
-fn shadowAt(wp: vec3f, n: vec3f, viewZ: f32, NoL: f32, rot: f32) -> f32 {
+fn shadowAt(wp: vec3f, n: vec3f, viewZ: f32, NoL: f32) -> f32 {
   let cc = F.cascadeCount;
-  if (cc == 0u) { return 1.0; }
-  var ci = cc;
-  for (var k = 0u; k < cc; k++) { if (viewZ < F.cascadeInfo[k].z) { ci = k; break; } }
-  if (ci >= cc) { return 1.0; }
-  var s = cascadeVis(ci, wp, n, NoL, rot);
-  let edge = F.cascadeInfo[ci].z;
-  let bl = smoothstep(edge * 0.86, edge, viewZ);
-  if (bl > 0.0) {
-    if (ci + 1u < cc) { s = mix(s, cascadeVis(ci + 1u, wp, n, NoL, rot), bl); }
-    else { s = mix(s, 1.0, bl); }
+  var shadowed = 0.0;
+  var remaining = 1.0;
+  for (var ci = 0u; ci < cc; ci++) {
+    let split = F.cascadeInfo[ci].z;
+    if (viewZ>=split) { continue; }
+    let tap = cascadeVis(ci,wp,n,NoL);
+    let weight = tap.y*(1.0-smoothstep(split*.86,split,viewZ));
+    shadowed += (1.0-tap.x)*weight*remaining;
+    remaining *= 1.0-weight;
+    if (remaining<.001) { break; }
   }
-  return s;
+  return 1.0-shadowed;
 }
 
 fn sampleHalf(frag: vec2f, viewZ: f32, tex: texture_2d<f32>) -> vec4f {
@@ -102,7 +105,7 @@ fn diffuseScreen(frag:vec2f,viewZ:f32) -> vec4f {
   return vec4f(bounced/max(bounceWeights,1e-4),(ao+.008)/(aoWeights+.008));
 }
 
-fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f, rough: f32, surface: Surf, rad: vec3f) -> vec3f {
+fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f, rough: f32, surface: Surf, rad: vec3f, specWeight: f32) -> vec3f {
   let H = normalize(V+L+vec3f(.00001));
   let clear=surface.clear;
   let sss=surface.sss;
@@ -138,7 +141,7 @@ fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f,
     fiberSpec=(vec3f(.011)*lobeA+rootTint*lobeB*.040)*NoL*surface.fiber+
       rootTint*rootTint*forward*surface.fiber;
   }
-  return (diff+spec+fiberSpec)*rad;
+  return (diff+spec*specWeight+fiberSpec)*rad;
 }
 
 @fragment
@@ -175,7 +178,6 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let frag = in.pos.xy;
   let uv = frag / F.renderSize;
   let viewZ = linZ(in.pos.z);
-  let rot = .37;
   let halfPixel=clamp(vec2i(frag/F.effectStep),vec2i(0),vec2i(F.halfSize)-1);
   let contact=textureLoad(aoTex,halfPixel,0);
   let contactValid=F.screenEnabled>.5 && finite4(contact) && contact.y>0.0 &&
@@ -190,9 +192,13 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let keyRad = lookv(1u, em).rgb * sd.w;
   var col = vec3f(0.0);
   let NoLk = sat(dot(si.n, Lk));
+  // Dry aggregate breaks up the coherent binder highlight. Water fills the
+  // cavities and restores the continuous specular surface.
+  let asphaltSpec = mix(.13,1.0,max(smoothstep(.25,.88,S.wet),S.puddle));
+  let specWeight = select(1.0,asphaltSpec,id==MATERIAL_ASPHALT);
   if (NoLk > 0.0 || S.sss > 0.0 || S.fiber > .1) {
-    let sh = shadowAt(in.wpos,si.n,viewZ,NoLk,rot)*select(1.0,mix(.33,1.0,contact.b),contactValid);
-    col += lightContrib(N, V, Lk, NoV, diffC, f0, rough,S,keyRad*sh*select(cloudSun(in.wpos,Lk),1.0,F.portrait>.5));
+    let sh = shadowAt(in.wpos,si.n,viewZ,NoLk)*select(1.0,mix(.33,1.0,contact.b),contactValid);
+    col += lightContrib(N, V, Lk, NoV, diffC, f0, rough,S,keyRad*sh*select(cloudSun(in.wpos,Lk),1.0,F.portrait>.5),specWeight);
   }
 
   // clustered lights
@@ -216,7 +222,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     }
     let rad = l.color * (l.intensity * lightFlicker(li, l.flicker) * att * select(pow(1.0-F.daylight,2.0),1.0,F.portrait>.5));
     let shadow = select(1.0,mix(.15,1.0,contact.a),li+1u==localId);
-    col += lightContrib(N,V,Lv,NoV,diffC,f0,max(rough,.08),S,rad*shadow);
+    col += lightContrib(N,V,Lv,NoV,diffC,f0,max(rough,.08),S,rad*shadow,specWeight);
   }
 
   // ambient + screen-space AO

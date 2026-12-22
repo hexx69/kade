@@ -469,3 +469,37 @@ the indicated join faces. The layout-scene pivot is useful for reconstructing gr
 | tools/assets/street_marks.py | KADE street graphics | KADE | Original | 2026-12-22 |
 | tools/assets/sedan_detail.py and tools/assets/sedan_shell.py | KADE sedan trim, upholstery and fitted exterior proxy for the registered Grab3D sedan | KADE and Grab3D | Original / CC0 | 2026-12-22 |
 | tools/assets/masonry_variants.py | KADE finish adjustments and mortar repair artwork, derived from the registered CC0 masonry scans and ambientCG masks listed above | KADE and the scan authors listed above | Original / CC0 | 2026-12-22 |
+
+### Fired-clay masonry and even render
+
+The Poly Haven scans below are CC0. Horizontal mortar spacing measures 14 courses in one dark-red repeat and 20 in each orange-brown and painted repeat. The pack uses a 75 mm course pitch, or 13.33 courses per metre.
+
+| Files in sources/polyhaven | Source | Author | Licence | Verified |
+| --- | --- | --- | --- | --- |
+| sources/polyhaven/red_brick_03/red_brick_03_diff_1k.jpg | https://polyhaven.com/a/red_brick_03 | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/red_brick_03/red_brick_03_nor_gl_1k.jpg | https://polyhaven.com/a/red_brick_03 | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/red_brick_03/red_brick_03_arm_1k.jpg | https://polyhaven.com/a/red_brick_03 | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/red_brick/red_brick_diff_1k.jpg | https://polyhaven.com/a/red_brick | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/red_brick/red_brick_nor_gl_1k.jpg | https://polyhaven.com/a/red_brick | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/red_brick/red_brick_arm_1k.jpg | https://polyhaven.com/a/red_brick | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/painted_worn_brick/painted_worn_brick_diff_1k.jpg | https://polyhaven.com/a/painted_worn_brick | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/painted_worn_brick/painted_worn_brick_nor_gl_1k.jpg | https://polyhaven.com/a/painted_worn_brick | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/painted_worn_brick/painted_worn_brick_arm_1k.jpg | https://polyhaven.com/a/painted_worn_brick | Dimitrios Savva | CC0 | 2026-12-22 |
+| sources/polyhaven/plastered_wall_04/plastered_wall_04_diff_1k.jpg | https://polyhaven.com/a/plastered_wall_04 | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/plastered_wall_04/plastered_wall_04_nor_gl_1k.jpg | https://polyhaven.com/a/plastered_wall_04 | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/plastered_wall_04/plastered_wall_04_arm_1k.jpg | https://polyhaven.com/a/plastered_wall_04 | Rob Tuytel | CC0 | 2026-12-22 |
+| tools/assets/masonry_variants.py | Repointed fired clay and KADE tag | KADE and Rob Tuytel | Original / CC0 | 2026-12-22 |
+
+Lower East Side photo references for colour, bond, mortar contrast, painted surfaces and street-scale repetition. These are review references.
+
+- [97 Orchard Street front](https://commons.wikimedia.org/wiki/File:97_Orchard_Street_Front.jpg)
+- [97 Orchard Street rear](https://commons.wikimedia.org/wiki/File:97_Orchard_Street_back_exterior.jpg)
+- [143 Allen Street](https://commons.wikimedia.org/wiki/File:143_Allen_Street.jpg)
+
+The 3 m facade review compares bed-joint contrast against 143 Allen Street, the soot-darkened rear of 97 Orchard, and the warmer front of 97 Orchard. At 30 m, the dark red keeps the shallow horizontal banding of the rear wall, and the orange-brown approaches the warmer front without the white mortar contrast at Allen Street. The cream preserves the horizontal joints at 3 m and reads as a continuous painted surface at street scale. For a local painted-masonry reference, see the white side wall in the Grand Street survey. The plaster is an even render with separate crack and runoff marks.
+
+- [Grand Street survey, Lower East Side Preservation Initiative, p. 20](https://lespi-nyc.org/wp-content/uploads/2022/12/LES_Historic_District.pdf#page=20)
+
+The review renders use the packed geometry and textures in Blender. The last pass uses a matte review ground and adjusted glass settings to make the material comparisons easier to read. The standalone rust, tag, plaster crack and large masonry marks are available in the asset catalogue for placement. The repointed patch has a matching course pitch. Align its lower edge to a bed joint when placing it on brick.
+
+The first comparison exposed oversaturated orange, weak cream joints and a repair patch that crossed a window. The next pass muted the clay, restored local contrast in the cream and narrowed the patch to fit between openings. It also corrected independent filtering of the normal-map and metalness channels. The next comparison exposed flat plaster, opaque-looking review panes and distracting ground reflections. The final pass restored plaster mottling, added a separate crack and adjusted the review glass and ground.

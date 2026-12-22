@@ -84,7 +84,7 @@ def scans(slug,size,leaf):
     return a,b
 
 
-def stain(slug,size,leak):
+def stain(slug,size,leak,rust=False):
     folder=DIR/'ambientcg'/slug
     names=sorted(folder.glob('*.jpg'))+sorted(folder.glob('*.png'))
     masks=[n for n in names if any(x in n.name.lower() for x in ('opacity','alpha','mask'))]
@@ -95,12 +95,27 @@ def stain(slug,size,leak):
     raw=read(selected,size,'L')
     if not any(x in selected.name.lower() for x in ('opacity','alpha','mask')):
         raw=ImageOps.invert(raw)
-    raw=ImageOps.autocontrast(raw,cutoff=2)
-    intensity=raw.load()
-    a=Image.new('RGBA',size,(54,43,33,255) if leak else (42,35,29,255))
-    alpha=radial_alpha(size,179 if leak else 166,lambda x,y: intensity[x,y]/255)
+    w,h = size
+    # Keep the scan's feathering and soften faint JPEG/block boundaries.
+    raw = raw.filter(ImageFilter.GaussianBlur(max(.8, min(size)*.012)))
+    intensity = raw.load()
+    peak = 146 if rust else 121 if leak else 96
+
+    def density(x,y):
+        scan = (intensity[x,y]/255)**.85
+        mottling = .77+.15*math.sin(.13*x+.06*y)+.08*math.cos(.079*x-.21*y)
+        if not leak:
+            return scan*mottling
+        downward = y/max(1,h-1)
+        return scan*mottling*(1-.53*downward)
+    alpha=radial_alpha(size,peak,density)
+    shade = (113,50,25) if rust else (60,49,39) if leak else (45,39,35)
+    a=Image.new('RGBA',size,(*shade,0))
     a.putalpha(alpha)
-    return a,Image.new('RGBA',size,(128,128,197,0))
+    rough_path=next((path for path in names if 'roughness' in path.name.lower()),None)
+    rough=read(rough_path,size,'L').point(lambda x: round(170+.18*x)) if rough_path else Image.new('L',size,213)
+    flat=Image.new('L',size,128)
+    return a,Image.merge('RGBA',(flat,flat,rough,Image.new('L',size)))
 
 
 def poster(size):
@@ -114,6 +129,10 @@ def poster(size):
     d.text((31,83),'SATURDAY',fill=(63,54,43,255))
     d.text((31,102),'8 UNTIL NOON',fill=(63,54,43,255))
     d.text((31,133),'TOOLS  BOOKS',fill=(88,69,53,255))
+    # Missing fibres follow the tear instead of drawing hard straight borders.
+    for x,y,r in ((15,43,9),(w-17,105,7),(w-24,h-22,13),(54,h-17,17),(15,h-62,5)):
+        d.polygon(((x-r,y),(x,y-r),(x+r,y-3),(x+2,y+r)), fill=(155,145,118,0))
+    a.putalpha(a.getchannel('A').filter(ImageFilter.GaussianBlur(.75)))
     return a,Image.new('RGBA',size,(128,128,223,0))
 
 
@@ -151,4 +170,4 @@ if __name__=='__main__':
     if args==['stage']:
         stage()
     else:
-        build(Path('out'))
+        build(Path(args[0]) if args else Path('out'))
