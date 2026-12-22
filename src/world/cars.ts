@@ -1,0 +1,86 @@
+// @ts-nocheck
+// Cars. Each stands on four sprung wheels that push against the road (physics engine); nothing here moves a car by formula.
+// All cars of a kind are drawn together. Files come in one standard form from tools/yard/cars.mjs.
+import * as THREE from "three/webgpu";
+import { float, vec3, mix, smoothstep, attribute, positionGeometry, normalView, positionViewDirection, step, texture, uv } from "three/tsl";
+import { RAPIER } from "./physics.ts";
+import { join } from "./kit.ts";
+
+const KEYS = ["FL", "FR", "RL", "RR"], ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+/** What an engine can do. watts: power; grip: how much sideways and forward force a tyre holds, relative to its load; top: m/s. */
+const nature = { polestar: { watts: 330e3, grip: 1.55, top: 64 }, vette: { watts: 340e3, grip: 1.6, top: 78 }, supra: { watts: 240e3, grip: 1.5, top: 70 }, coupe75: { watts: 190e3, grip: 1.4, top: 68 }, sport: { watts: 260e3, grip: 1.55, top: 72 }, fiat126: { watts: 24e3, grip: 1.05, top: 32 }, sedan71: { watts: 185e3, grip: 1.12, top: 52 }, roadjack: { watts: 165e3, grip: 1.12, top: 50 }, bus: { watts: 200e3, grip: .95, top: 26 }, schoolbus: { watts: 170e3, grip: .95, top: 28 }, firetruck: { watts: 300e3, grip: 1, top: 32 } };
+
+export class Garage {
+  constructor(gl, base, scene, physics, max = 24) { this.gl = gl; this.base = base; this.scene = scene; this.physics = physics; this.max = max; this.kinds = new Map(); this.cars = []; this.frustum = new THREE.Frustum(); this.night = { value: 0 };
+    // light on the road in front of every car that drives at night
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), u = uv(), x = u.x.sub(.5).abs().mul(2), y = u.y; m.colorNode = vec3(1, .88, .68).mul(smoothstep(1, 0, x.div(y.mul(.75).add(.3)))).mul(smoothstep(0, .12, y)).mul(smoothstep(1, .25, y)).mul(.34); this.glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(7, 17).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, .03, 8.5), m, 40); this.glow.frustumCulled = false; this.glow.renderOrder = 3; this.glow.count = 0; scene.add(this.glow); }
+  async specs() { return this.table ??= await (await fetch(this.base + "garage/specs.json")).json(); }
+
+  async kind(name) {
+    if (this.kinds.has(name)) return this.kinds.get(name);
+    const job = (async () => {
+      const spec = (await this.specs())[name], g = await this.gl.loadAsync(this.base + "garage/" + spec.file), k = { name, spec, near: [], far: [], shade: [], wheel: {}, list: [], hasFar: false }, skins = new Map();
+      const lamp = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 2), 2).setUsage(THREE.DynamicDrawUsage), lampFar = new THREE.InstancedBufferAttribute(new Float32Array(this.max * 2), 2).setUsage(THREE.DynamicDrawUsage); k.lamp = lamp; k.lampFar = lampFar;
+      const skin = (m) => skins.get(m) ?? skins.set(m, (() => {
+        const n = m.name; for (const t of ["map", "normalMap", "roughnessMap"]) if (m[t]) m[t].anisotropy = 8;
+        if (/^glass_/.test(n)) { const q = new THREE.MeshPhysicalNodeMaterial({ color: 0x05080a, roughness: .03, metalness: 0, transparent: true, depthWrite: false }); q.opacityNode = mix(float(.98), float(.55), smoothstep(0, .75, normalView.dot(positionViewDirection).abs())); return q; }
+        m.transmission = 0; m.emissiveIntensity = 1; const l = attribute("lamp"), tint = m.map ? texture(m.map).rgb.mul(1.6).add(.12) : vec3(1);
+        if (/^head_/.test(n)) { const front = step(0, positionGeometry.z); m.emissiveNode = tint.mul(mix(vec3(1, .03, .01).mul(l.y.mul(3).add(l.x.mul(.5))), vec3(1, .90, .72).mul(l.x.mul(7)), front)); if (m.transparent) m.opacity = Math.max(.5, m.opacity); }
+        else if (/^tail_/.test(n)) m.emissiveNode = vec3(1, .03, .012).mul(l.y.mul(3.4).add(l.x.mul(.6))); else if (m.emissiveMap || (m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0)) { m.emissive.set(0); m.emissiveMap = null; }
+        return m; })()).get(m);
+      const make = (geo, mat, n, attr) => { const gg = attr ? geo.clone() : geo; if (attr) gg.setAttribute("lamp", attr); const im = new THREE.InstancedMesh(gg, mat, n); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; im.count = 0; im.receiveShadow = true; im.name = "car:" + name; this.scene.add(im); return im; };
+      const meshes = (node) => { const o = []; g.scene.getObjectByName(node)?.traverse((q) => { if (q.isMesh) o.push([q.geometry, q.material]); }); return o; };
+      const seen = (node) => join(meshes(node).map(([q, m]) => [q, skin(m)])), dark = new THREE.MeshBasicNodeMaterial(), whole = (node) => join(meshes(node).filter(([, m]) => !/^glass_/.test(m.name)).map(([q]) => [q, dark]));
+      for (const [q, m] of seen("body")) k.near.push(make(q, m, this.max, lamp)); const light = seen("far"); k.hasFar = light.length > 0; for (const [q, m] of light) k.far.push(make(q, m, this.max, lampFar));
+      const shade = (list, n) => list.map(([q, m]) => { const im = make(q, m, n); im.castShadow = true; im.receiveShadow = false; im.layers.set(2); return im; }); k.shade = shade(whole(k.hasFar ? "far" : "body"), this.max);
+      // wheels: one shape for the left side, one for the right
+      for (const [side, node] of [["L", "wheel_FL"], ["R", "wheel_FR"]]) { k.wheel[side] = seen(node).map(([q, m]) => make(q, m, this.max * 2)); k.wheel[side + "s"] = shade(whole(node), this.max * 2); }
+      return k; })(); this.kinds.set(name, job); const k = await job; this.kinds.set(name, k); return k;
+  }
+
+  async add(name, x, z, yaw, y = 0) { const kind = await this.kind(name); if (kind.list.length >= this.max) return null; const c = new Car(this.physics, kind, name, x, y, z, yaw); kind.list.push(c); this.cars.push(c); return c; }
+
+  /** Write this frame's positions. Detailed bodies only for cars that are near and in view. */
+  draw(camera, player) {
+    this.pm ??= new THREE.Matrix4(); this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const ball = this.ball ??= new THREE.Sphere(), e = camera.position, gm = this.gm ??= new THREE.Matrix4(); let g = 0; for (const c of this.cars) { if (c.ai) c.head = this.night.value > .3 ? 1 : 0; if (c.head > .5 && c !== player && g < 40 && Math.hypot(c.pos.x - e.x, c.pos.z - e.z) < 150) { gm.copy(c.matrix); gm.elements[12] += c.fwd.x * c.length / 2; gm.elements[14] += c.fwd.z * c.length / 2; this.glow.setMatrixAt(g++, gm); } } this.glow.count = g; this.glow.visible = g > 0; if (g) this.glow.instanceMatrix.needsUpdate = true;
+    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0, s = 0, t = 0; for (const c of k.list) { c.pose(); const p = c.pos, d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 260) continue; ball.center.copy(p); ball.radius = c.length * .62; const seen = this.frustum.intersectsSphere(ball), on = Math.max(c.head, this.night.value * (c.driven ? 1 : 0));
+        if (seen) { const fine = !k.hasFar || d < 34 || c === player; const list = fine ? k.near : k.far, i = fine ? n++ : f++, a = fine ? k.lamp : k.lampFar; for (const im of list) im.setMatrixAt(i, c.matrix); a.setXY(i, on, c.brakeLight); }
+        if (d < 110) { for (const im of k.shade) im.setMatrixAt(s, c.matrix); }
+        if (d < 95) { for (const q of ["L", "R"]) for (const l of [k.wheel[q], k.wheel[q + "s"]]) for (const im of l) { im.setMatrixAt(t * 2, c.wheel["F" + q]); im.setMatrixAt(t * 2 + 1, c.wheel["R" + q]); } t++; } if (d < 110) s++; }
+      const done = (l, c) => { for (const im of l) { im.count = c; im.visible = c > 0; if (c) im.instanceMatrix.needsUpdate = true; } }; done(k.near, n); done(k.far, f); done(k.shade, s); for (const q in k.wheel) done(k.wheel[q], t * 2); if (n) k.lamp.needsUpdate = true; if (f) k.lampFar.needsUpdate = true; } }
+}
+
+export class Car {
+  constructor(physics, kind, name, x, y, z, yaw) {
+    const S = kind.spec, B = S.box, w = physics.world; this.physics = physics; this.kind = kind; this.name = name; this.spec = S; this.kg = S.kg; this.length = B[5] - B[2]; this.width = B[3] - B[0]; this.height = B[4];
+    this.n = { watts: S.kg * 65, grip: 1.2, top: 45, ...nature[name] }; this.gas = 0; this.turn = 0; this.hand = false; this.stop = 0; this.head = 0; this.brakeLight = 0; this.driven = false; this.v = 0; this.rpm = 0; this.idle = 0;
+    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + .02, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setAngularDamping(.35).setCcdEnabled(true));
+    // the shape that hits things, and the weight, kept low as in a real car
+    const bottom = Math.min(...KEYS.map((k) => S.wheels[k].r)) * .62, mid = B[1] < bottom ? bottom : B[1], belt = B[4] * .62, hz = this.length / 2 - .04, hx = this.width / 2 - .08; const part = (hy, cy, sz, cz, sx) => w.createCollider(RAPIER.ColliderDesc.roundCuboid(Math.max(.05, sx - .06), Math.max(.03, hy - .06), sz - .06, .06).setTranslation(0, cy, cz).setDensity(0).setFriction(.25).setRestitution(.12), this.body);
+    const tall = B[4] > 2; part((belt - mid) / 2, (belt + mid) / 2, hz, 0, hx); part((B[4] - belt) / 2, (B[4] + belt) / 2, tall ? hz - .1 : hz * .52, tall ? 0 : -hz * .12, hx * .84); const L = this.length, W = this.width, H = B[4], cy = tall ? H * .32 : Math.min(.5, H * .36);
+    this.body.setAdditionalMassProperties(S.kg, { x: 0, y: cy, z: 0 }, { x: S.kg * (L * L + H * H) / 12 * 1.05, y: S.kg * (L * L + W * W) / 12 * 1.05, z: S.kg * (W * W + H * H) / 12 * 1.35 }, { x: 0, y: 0, z: 0, w: 1 }, true);
+    const v = this.car = w.createVehicleController(this.body); v.indexUpAxis = 1; v.setIndexForwardAxis = 2; const k = tall ? 34 : 30, sag = 9.81 / (4 * k), rest = .30; this.rest = rest;
+    KEYS.forEach((key, i) => { const q = S.wheels[key]; v.addWheel({ x: q.at[0], y: q.r + rest - sag, z: q.at[2] }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, rest, q.r); v.setWheelSuspensionStiffness(i, k); v.setWheelSuspensionCompression(i, .55 * 2 * Math.sqrt(k) * .5); v.setWheelSuspensionRelaxation(i, .75 * 2 * Math.sqrt(k) * .5); v.setWheelMaxSuspensionTravel(i, .2); v.setWheelMaxSuspensionForce(i, S.kg * 60); v.setWheelFrictionSlip(i, this.n.grip * (i < 2 ? 1 : 1.04)); v.setWheelSideFrictionStiffness(i, 1); });
+    this.base = S.wheels.FL.at[2] - S.wheels.RL.at[2]; this.hang = KEYS.map(() => rest - sag); this.steer = 0; this.track = physics.track(this.body); this.pos = new THREE.Vector3(x, y, z); this.quat = new THREE.Quaternion(); this.matrix = new THREE.Matrix4(); this.wheel = Object.fromEntries(KEYS.map((q) => [q, new THREE.Matrix4()])); this.one = new THREE.Vector3(1, 1, 1);
+    this.spin = [0, 0, 0, 0]; this.fwd = new THREE.Vector3(); this.tick = (dt) => this.step(dt); physics.before.push(this.tick); this.warm = 90; }
+
+  get asleep() { return this.body.isSleeping(); }
+  step(dt) {
+    if (!this.driven && this.body.isSleeping()) return; const v = this.car, b = this.body, r = b.rotation(), u = b.linvel(), fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), fy = 2 * (r.y * r.z - r.w * r.x), s = u.x * fx + u.y * fy + u.z * fz, a = Math.abs(s); this.v = s;
+    // engine: strong from standing, then limited by its power; holding the opposite way brakes first
+    let push = 0, brake = this.stop, g = this.driven ? this.gas : 0; if (g && s * g < -1.2) { brake = Math.max(brake, Math.abs(g)); g = 0; } if (g > 0) push = Math.min(this.kg * 6.2 * Math.min(1, this.n.grip / 1.3), this.n.watts / Math.max(a, 4)) * g * Math.max(0, 1 - (a / this.n.top) ** 4); else if (g < 0) push = this.kg * 3.2 * g * Math.max(0, 1 - a / 9);
+    const drag = (.42 * s * a + this.kg * (g ? .12 : .75) * Math.sign(s)) * (a > .3 ? 1 : 0); const pull = push - drag, park = !this.driven || (!g && a < .6 && !brake);
+    // steering: wide when slow, narrow when fast; the front wheels never ask for more than the tyres can hold
+    const wide = Math.min(.62, Math.atan(this.base * this.n.grip * 9.81 * .95 / Math.max(9, s * s)) + .035); this.steer += (this.turn * wide - this.steer) * Math.min(1, dt * (Math.abs(this.turn) > .05 ? 6 : 9));
+    v.setWheelSteering(0, this.steer); v.setWheelSteering(1, this.steer); const stopping = brake * this.kg * 9.4 * dt, hold = park ? this.kg * 4 * dt : 0;
+    for (let i = 0; i < 4; i++) { const front = i < 2; v.setWheelEngineForce(i, front ? 0 : pull / 2); v.setWheelBrake(i, Math.max(hold / 4, stopping * (front ? .31 : .19), this.hand && !front ? this.kg * 5 * dt / 2 : 0)); v.setWheelFrictionSlip(i, this.n.grip * (front ? 1 : this.hand ? .55 : 1.04)); }
+    v.updateVehicle(dt, undefined, undefined, (c) => c.parent()?.handle !== b.handle && !c.isSensor());
+    this.brakeLight = this.driven && (brake > .05 || this.hand) ? 1 : 0; const still = a < .06 && Math.abs(b.angvel().y) < .02 && !this.driven; this.idle = still ? this.idle + dt : 0; if (this.idle > 1.2) { b.sleep(); this.idle = 0; }
+    // gears only matter for the sound
+    const top = this.n.top, gears = [0, .14, .25, .39, .56, .76, 1.05]; let q = 1; while (q < 6 && a > gears[q] * top) q++; const lo = gears[q - 1] * top, t = (a - lo * .7) / (gears[q] * top - lo * .7); this.rpm += ((.15 + .85 * Math.max(0, Math.min(1, t))) * (g ? 1 : .8) - this.rpm) * Math.min(1, dt * 8);
+    let load = 0; for (let i = 0; i < 4; i++) { this.hang[i] = v.wheelSuspensionLength(i) ?? this.rest; this.spin[i] = v.wheelRotation(i) ?? 0; load += v.wheelIsInContact(i) ? 1 : 0; } this.onGround = load; const sx = fz, sz = -fx, side = u.x * sx + u.z * sz; this.slide = load > 1 ? Math.abs(side) : 0; }
+
+  pose() { this.physics.pose(this.track, this.pos, this.quat); this.matrix.compose(this.pos, this.quat, this.one); const m = Car.m ??= new THREE.Matrix4(), e = Car.e ??= new THREE.Euler(), q = Car.q ??= new THREE.Quaternion(), p = Car.p ??= new THREE.Vector3(); KEYS.forEach((k, i) => { const w = this.spec.wheels[k], c = this.car.wheelChassisConnectionPointCs(i); p.set(w.at[0], c.y - this.hang[i], w.at[2]); e.set(this.spin[i], i < 2 ? this.steer : 0, 0, "YXZ"); m.compose(p, q.setFromEuler(e), this.one); this.wheel[k].multiplyMatrices(this.matrix, m); }); this.yaw = Math.atan2(2 * (this.quat.x * this.quat.z + this.quat.w * this.quat.y), 1 - 2 * (this.quat.x ** 2 + this.quat.y ** 2)); this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+  /** Put the car somewhere else, at rest. */
+  move(x, y, z, yaw) { const b = this.body; b.setTranslation({ x, y: y + .05, z }, true); b.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); for (const s of [this.track.a, this.track.b]) { s.p = { x, y, z }; s.q = { ...b.rotation() }; } this.track.still = false; }
+}

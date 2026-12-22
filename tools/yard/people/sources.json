@@ -1,0 +1,33 @@
+{
+  "revision": "0943055db6ec570bcef9f2c8b41c9e5467c808f9",
+  "people": {
+    "woman_1": "Adults/Female_Adult_01",
+    "woman_2": "Adults/Female_Adult_04",
+    "woman_3": "Adults/Female_Adult_08",
+    "woman_4": "Adults/Female_Adult_11",
+    "woman_5": "Adults/Female_Adult_14",
+    "woman_6": "Professions/Business_Female_04",
+    "woman_7": "Professions/Construction_Female_01",
+    "man_1": "Adults/Male_Adult_05",
+    "man_2": "Adults/Male_Adult_08",
+    "man_3": "Adults/Male_Adult_12",
+    "man_4": "Adults/Male_Adult_18",
+    "man_5": "Professions/Business_Male_04",
+    "man_6": "Professions/Construction_Male_02",
+    "player": "Adults/Male_Adult_04"
+  },
+  "motions": {
+    "idle_1": "static/m_idle_breathe_01",
+    "idle_2": "static/f_idle_breathe_02",
+    "walk_f": "xy/f_walk_neutral_01",
+    "walk_m": "xy/m_walk_neutral_01",
+    "run": "xy/m_run_neutral_01",
+    "sprint": "xy/m_run_fast_01",
+    "talk_1": "static/m_gestic_talk_neutral_01",
+    "talk_2": "static/f_gestic_talk_relaxed_01",
+    "phone": "static/m_cell_phone_listen_01",
+    "sit": "static/m_sit_chair_breathe_01",
+    "turn_l": "xyz/m_turn_left_90",
+    "turn_r": "xyz/m_turn_right_90"
+  }
+}
