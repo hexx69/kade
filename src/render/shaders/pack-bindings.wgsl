@@ -16,8 +16,9 @@ fn hairCoverage(alpha:f32,pos:vec2f,footprint:f32,lash:f32) -> bool {
   // The texture contains coverage, not an opaque surface with a translucent tint.
   // A stable screen-space sequence integrates the partially covered edge in TAA.
   let noise=ign(pos,F.frame);
-  let threshold=mix(mix(.22,.80,noise),mix(.49,.72,noise),lash);
-  return alpha >= threshold - min(footprint*.65,.045);
+  let strandCoverage=smoothstep(.075,.96,alpha+min(footprint*.65,.045));
+  let lashCoverage=smoothstep(.44,.86,alpha);
+  return noise < mix(strandCoverage,lashCoverage,lash);
 }
 
 fn cutout(material: u32, uv: vec2f, footprint: f32) -> f32 {

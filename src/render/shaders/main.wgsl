@@ -114,7 +114,12 @@ fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f,
   let wrapped=vec3f(
     sat((ndl+.20)/1.20),sat((ndl+.155)/1.155),sat((ndl+.119)/1.119)
   );
-  let wrap=mix(vec3f(NoL),wrapped,clamp(sss,0.0,1.0));
+  var wrap=mix(vec3f(NoL),wrapped,clamp(sss,0.0,1.0));
+  if(surface.fiber>.8) {
+    let along=dot(surface.fiberAxis,L);
+    let across=sqrt(sat(1.0-along*along));
+    wrap=vec3f(across*(.45+.16*ndl));
+  }
   if (wrap.r <= 0.0 && sss <= .001 && surface.fiber < .1) { return vec3f(0.0); }
   let NoH = sat(dot(N, H));
   let VoH = sat(dot(V, H));
@@ -192,12 +197,16 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let keyRad = lookv(1u, em).rgb * sd.w;
   var col = vec3f(0.0);
   let NoLk = sat(dot(si.n, Lk));
-  // Dry aggregate breaks up the coherent binder highlight. Water fills the
-  // cavities and restores the continuous specular surface.
-  let asphaltSpec = mix(.13,1.0,max(smoothstep(.25,.88,S.wet),S.puddle));
-  let specWeight = select(1.0,asphaltSpec,id==MATERIAL_ASPHALT);
+  // Dry aggregate breaks up the coherent surface highlight. Water fills
+  // the cavities and restores the continuous specular surface.
+  let drySpec = select(select(1.0,.18,id==MATERIAL_PAVEMENT || id==MATERIAL_CONCRETE),.13,id==MATERIAL_ASPHALT);
+  let specWeight = mix(drySpec,1.0,max(smoothstep(.25,.88,S.wet),S.puddle));
   if (NoLk > 0.0 || S.sss > 0.0 || S.fiber > .1) {
-    let sh = shadowAt(in.wpos,si.n,viewZ,NoLk)*select(1.0,mix(.33,1.0,contact.b),contactValid);
+    let shadow=shadowAt(in.wpos,si.n,viewZ,NoLk);
+    // Light transmitted between strands gives the thin cards a softer
+    // terminator than the opaque geometry represented in the shadow map.
+    let strandTransmission=select(0.0,(.24+.32*S.edge)*(1.0-in.skinZone.w),S.fiber>.8);
+    let sh=mix(shadow,1.0,strandTransmission)*select(1.0,mix(.33,1.0,contact.b),contactValid);
     col += lightContrib(N, V, Lk, NoV, diffC, f0, rough,S,keyRad*sh*select(cloudSun(in.wpos,Lk),1.0,F.portrait>.5),specWeight);
   }
 
@@ -240,7 +249,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let stableAmbient=ambientTint*mix(1.0,1.36,S.fill);
   col+=diffC*stableAmbient*personFill;
   if(S.fiber>.8) {
-    let grazing=pow(1.0-NoV,2.0)*.18+.12;
+    let grazing=pow(1.0-NoV,2.0)*.19+.16;
     let strandFill=mix(stableAmbient,vec3f(luma(stableAmbient)),.65);
     col+=strandFill*sqrt(max(diffC,vec3f(.0002)))*grazing*personFill*.28;
   }

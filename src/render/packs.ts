@@ -402,7 +402,7 @@ export class Packs {
           this.rigWords[count*8] = root + 1;
           this.rigFloats[count*8 + 2] = Math.max(0, Math.min(1, recipe.dirt));
           this.rigFloats[count*8 + 5] = 1;
-          this.rigWords[count*8 + 6] = hasHair;
+          this.rigWords[count*8 + 6] = hasHair | (mesh.slot === "hair" ? 2 : 0);
           if (!accessory) this.cloth?.choose(root, count, part.mesh, distance);
           count++;
         }

@@ -40,6 +40,11 @@ fn checkReset(job:Job,root:u32) -> bool {
   return job.reset!=0u || F.historyValid<.5 || (instances[root].flags&FLAG_NO_INTERPOLATE)!=0u;
 }
 
+fn looseEdge(n:Node) -> f32 {
+  let hem=smoothstep(.88,.96,n.p.y)*(1.0-smoothstep(1.10,1.19,n.p.y));
+  return select(hem,f32(n.softness>1.5),n.softness!=1.0);
+}
+
 @compute @workgroup_size(64)
 fn predict(@builtin(global_invocation_id) gid:vec3u) {
   let job=jobs[gid.y];
@@ -52,7 +57,7 @@ fn predict(@builtin(global_invocation_id) gid:vec3u) {
   var old=state[k];
   let reset=checkReset(job,root);
   if(reset || n.leash<=.001) { old=State(vec3f(0),0,vec3f(0),0); }
-  let resistance=mix(11.0,17.0,F.weather.x)*n.softness;
+  let resistance=mix(11.0,17.0,F.weather.x)*n.softness*mix(1.0,.78,looseEdge(n));
   let air=wind(p,F.time)*1.65*n.softness;
   let gravity=vec3f(0,-9.81*(.28+.20*F.weather.x),0);
   var velocity=old.velocity*exp(-dt*resistance)+(gravity+air)*dt;
@@ -130,7 +135,8 @@ fn constrain(@builtin(global_invocation_id) gid:vec3u) {
   for(var i=0u;i<2u;i++) {
     update+=projectLink(n,data,base,job.first,(n.bend>>(i*10u))&1023u,.002*n.softness,dt);
   }
-  let anchorStrength=1.0-exp(-dt*mix(11.0,35.0,F.weather.x)*(1.0-.58*n.leash));
+  let anchorRate=mix(11.0,35.0,F.weather.x)*(1.0-.58*n.leash)*mix(1.0,.70,looseEdge(n));
+  let anchorStrength=1.0-exp(-dt*anchorRate);
   var p=mix(data.p+update*.37,data.skinnedAnchor,anchorStrength);
   p=projectCapsules(p,root);
   let delta=p-data.skinnedAnchor;

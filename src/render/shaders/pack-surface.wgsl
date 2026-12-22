@@ -151,5 +151,12 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   // Atlas detail already contains the fabric weave and skin normals. Its mip
   // footprint sets the cutoff, so a second procedural pattern would alias.
   s.n=normalize(s.n+t*mapped.x+bt*mapped.y);
+  if (kind==4u && v.skinZone.x>1.0) {
+    // Hair slots are anchored at the head. Blend away the large normal
+    // discontinuities across the flat cards, leaving lashes on their own normals.
+    let scalpCentre=i.inst.pos+qrot(i.inst.rot,vec3f(0,.044,.009));
+    let outward=unitOr(i.wp-scalpCentre,s.n);
+    s.n=unitOr(mix(s.n,outward,.78*(1.0-v.skinZone.w)),s.n);
+  }
   return s;
 }
