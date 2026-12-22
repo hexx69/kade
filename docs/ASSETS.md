@@ -29,6 +29,8 @@ It needs from the engine: mesh ids from `MESH_ASSET_BASE`, textured materials, s
 ## Register
 Source files are licensed per item. Poly Haven asset pages link to the CC0 license.
 
+The 2K house and street-furniture texture editions use the existing CC0 Poly Haven sources: [asphalt_02](https://polyhaven.com/a/asphalt_02), [red_brick_03](https://polyhaven.com/a/red_brick_03), [plastered_wall_04](https://polyhaven.com/a/plastered_wall_04), and [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal). Cream brick and weathered steel are KADE color treatments of those source images.
+
 | File | Source URL or project source | Author | Licence | Verified |
 | --- | --- | --- | --- | --- |
 | public/audio/city.{webm,m4a} | https://freesound.org/people/Colonnades/sounds/805343/ | Colonnades | CC0 | 2026-12-22 |
@@ -785,3 +787,16 @@ The models are CC BY; the real makes behind some of them are trademarks, so badg
 - `mercflyer`: [(FREE) Merc Hovercar](https://sketchfab.com/3d-models/free-merc-hovercar-oFfjKlslHqXgtKdKqEtpffmSv6h) by Lionsharp Studios, CC Attribution-ShareAlike
 - `bike`: [Yamaha 500 custom motorbike](https://sketchfab.com/3d-models/yamaha-500-custom-motorbike-48919202c90e4a4096714eaadf6769a3) by Yakpower, CC Attribution
 - `wreck`: [Destroyed Car 03 / Backrooms Car (Gameready ver)](https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402) by Renafox, CC Attribution
+
+## Street interaction fixtures
+
+- [Arms props](../src/world/arms.ts) are original procedural meshes authored for Kade. The grip, blade, bat, bottle, four invented firearms and fist stand-in use simple geometry and shared materials. No external models or textures are used.
+- [Arms audio](../src/world/arms.ts) generates its samples from shaped noise and sine waves in WebAudio. The echo uses three delay taps. No sound recordings are used.
+- [Interaction effects](../src/world/interaction-fx.ts) use a shared box mesh and generated colors. The [software rendering fixture](../tools/tests/interactions.html) uses original primitives for its car, poles, sidewalk and prop stand.
+
+## Original planted trees and hero haircut
+
+| Asset | Source | Licence |
+| --- | --- | --- |
+| Young London plane, mature London plane, honey locust, street pin oak, Callery pear, silver linden, park pin oak, inkberry | [Tree source and atlas credits](../tools/assets/trees/CREDITS.md) | Original KADE work |
+| Hero tapered scalp and layered strand cards | [Hero asset source](../tools/assets/hero/README.md) | Original KADE work on Microsoft Rocketbox MIT base |

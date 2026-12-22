@@ -1,14 +1,99 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kade</title><link rel="icon" href="data:,"><style>
-html,body{margin:0;height:100%;background:#0b0c0e;overflow:hidden}canvas{display:block;position:fixed;inset:0}
-#h{position:fixed;left:28px;bottom:24px;font:300 13px/1.4 "Helvetica Neue",system-ui;color:#fffc;letter-spacing:.02em;text-shadow:0 1px 8px #0009;transition:opacity 1s;z-index:2}
-#credits{position:fixed;right:28px;bottom:24px;font:300 11px "Helvetica Neue",system-ui;color:#fff6;text-decoration:none;z-index:2}
-#load{position:fixed;inset:0;z-index:5;background:#0b0c0e url(/load.jpg) center/cover;transition:opacity 1.3s;color:#fff;font:300 14px "Helvetica Neue",system-ui}
-#load:before{content:"";position:absolute;inset:0;background:linear-gradient(#0000 45%,#000c)}
-#load p{position:absolute;left:40px;right:40px;bottom:58px;margin:0;letter-spacing:.02em}#line{position:absolute;left:40px;right:40px;bottom:40px;height:2px;background:#fff3}#p{height:100%;background:#ffd9a6;transform-origin:0 0;transform:scaleX(0);transition:transform .25s}
-</style></head><body><div id="load"><p id="doing">Loading</p><div id="line"><div id="p"></div></div></div><div id="h"></div><a id="credits" href="/credits.html">credits</a>
-<script>performance.setResourceTimingBufferSize(3000);if(!navigator.gpu){document.getElementById("doing").textContent="This game needs WebGPU. Please open it in Chrome, Edge or another current Chromium browser."}addEventListener("error",e=>{const d=document.getElementById("doing");if(d)d.textContent="Something went wrong while loading: "+(e.message||"a file is missing")});addEventListener("unhandledrejection",e=>{const d=document.getElementById("doing");if(d)d.textContent="Something went wrong while loading: "+(e.reason&&e.reason.message||e.reason)})</script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--ink:#111512;--paper:#eee5ce;--dim:#b8af9a;--amber:#ffd37b;--rule:#605b4b;--mono:ui-monospace,"Courier New",monospace;--display:"Arial Black","Helvetica Neue",Arial,sans-serif;--gutter:clamp(24px,5vw,150px)}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--paper);font-family:system-ui,sans-serif}canvas{display:block}body>canvas{position:fixed;inset:0}[hidden]{display:none!important}
+#load{position:fixed;inset:0;z-index:15;display:grid;grid-template-rows:auto 1fr auto;gap:20px;padding:clamp(22px,5vh,100px) var(--gutter);background:#191d16;color:var(--paper);transition:opacity .95s ease}
+#load.is-leaving{opacity:0;pointer-events:none}
+.kade-mast,.kade-foot{border-top:1px solid var(--rule);padding-top:15px;display:flex;justify-content:space-between;gap:20px;color:var(--dim);font:600 clamp(10px,1vw,19px)/1.5 var(--mono);letter-spacing:.14em;text-transform:uppercase}
+.kade-mast b{color:var(--amber);font-weight:600}
+.kade-composition{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr);align-items:center;gap:clamp(26px,5vw,140px)}
+.kade-copy{position:relative;z-index:1}
+.kade-copy h1{margin:0 0 .12em -.06em;font:950 clamp(76px,14.2vw,410px)/.81 var(--display);letter-spacing:-.067em;text-transform:uppercase}
+.kade-place{margin:0;font:600 clamp(11px,1.15vw,21px)/1.45 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--amber)}
+.kade-survey{margin:0;position:relative;min-width:0;color:var(--dim);}
+.kade-survey svg{width:100%;max-height:60vh;display:block;overflow:visible;animation:survey-hover 14s ease-in-out infinite alternate}
+.kade-survey figcaption{margin:.2em 0 0;text-align:right;font:600 clamp(9px,.85vw,14px)/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.kade-survey text{font:700 5px var(--mono);letter-spacing:1px;fill:#e0cfa9}
+.parcel{fill:#34382a;stroke:#8c7951;stroke-width:.55}.parcel.D{fill:#483924}.parcel.P{fill:#383f2c}.parcel.G{fill:#4c3e27}
+.lot{stroke:#b29962;stroke-width:.4;fill:#8a754d}.lake{fill:#243b36;stroke:#acb17c;stroke-width:.7}.garage{fill:var(--amber)}.roads,.shore,.registration{fill:none;stroke:#b59a65;stroke-width:.45}.shore{opacity:.36}.service{fill:none;stroke:#a3946c;stroke-width:.38;stroke-dasharray:2 2}.quay{fill:#57533a;stroke:#a69361;stroke-width:.55}
+#survey-sweep{transform:scaleX(.13);transform-box:fill-box;transform-origin:left center;}
+.kade-foot{align-items:end;min-height:62px}.kade-progress{width:min(53vw,1100px);min-width:0}.kade-stage{display:flex;justify-content:space-between;gap:18px;margin-bottom:10px}.kade-stage #doing{color:var(--paper);letter-spacing:.025em;text-transform:none;font:600 clamp(13px,1.15vw,20px)/1.3 system-ui,sans-serif}
+#line{height:2px;background:#706446;overflow:hidden}#p{height:100%;background:var(--amber);transform:scaleX(0);transform-origin:left;transition:transform .3s ease}
+#kade-tip{margin:0;text-align:right;letter-spacing:.045em;text-transform:none;max-width:40ch}
+#kade-enter,#kade-retry{border:1px solid var(--amber);background:transparent;color:var(--amber);padding:.55em .9em;cursor:pointer;font:inherit;letter-spacing:inherit;text-transform:uppercase}
+#kade-enter{font-size:clamp(13px,1.32vw,22px);padding:.7em 1em;color:#191d16;background:var(--amber)}
+@keyframes survey-hover{from{transform:translateY(-3px)}to{transform:translateY(3px)}}
+#kade-enter:focus-visible,#kade-retry:focus-visible{outline:2px solid var(--paper);outline-offset:4px}#load[data-phase=error] #line,#load[data-phase=error] #kade-percent,#load[data-phase=error] #kade-tip{display:none}
+#h,#credits{position:fixed;z-index:2;bottom:22px;color:var(--paper);font:13px system-ui}#h{left:24px}#credits{right:24px}
+@media(max-width:800px) and (min-height:530px){.kade-composition{grid-template-columns:1fr;align-content:center;gap:25px}.kade-copy h1{font-size:clamp(73px,19vw,145px)}.kade-survey{width:min(100%,540px);margin:auto}.kade-survey svg{max-height:35vh}}
+@media(max-width:510px){.kade-mast,.kade-foot{gap:12px}.kade-foot{align-items:start;flex-direction:column}.kade-progress{width:100%}#kade-tip{text-align:left}}
+@media(prefers-reduced-motion:reduce){#load,#p{transition:none}.kade-survey svg{animation:none}}
+</style>
+</head>
+<body>
+<main id="load" data-phase="loading" aria-labelledby="kade-title">
+<header class="kade-mast"><b>Waterfront district</b></header>
+<div class="kade-composition">
+<div class="kade-copy"><h1 id="kade-title">Kade</h1><p class="kade-place">New York Harbor · 2026</p></div>
+<figure class="kade-survey">
+<!-- survey start -->
+<svg viewBox="-22 -24 377.6 272.2" aria-hidden="true">
+<defs><pattern id="survey-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M12 0H0V12" fill="none" stroke="#a99577" stroke-opacity=".23" stroke-width=".45"/></pattern><clipPath id="survey-reveal"><rect id="survey-sweep" x="-24" y="-24" width="381.6" height="272.2"/></clipPath></defs>
+<rect x="-20" y="-20" width="373.6" height="264.2" fill="url(#survey-grid)"/>
+<path class="shore" d="M-20 187.2h36m12 0h52m16 0h47m16 0h93m12 0H353.6M-20 194.2h42m12 0h48m16 0h51m16 0h86m12 0H353.6M-20 201.2h48m12 0h44m16 0h55m16 0h79m12 0H353.6M-20 208.2h54m12 0h40m16 0h59m16 0h72m12 0H353.6M-20 215.2h60m12 0h36m16 0h63m16 0h65m12 0H353.6M-20 222.2h66m12 0h32m16 0h67m16 0h58m12 0H353.6"/>
+<path class="quay" d="M-20 166.2H353.6v13H-20Z"/>
+<path class="roads" d="M5.7 -14V166.2M109.10000000000001 -14V166.2M224.50000000000003 -14V166.2M-12 5.7H345.6M-12 83.10000000000001H345.6M327.90000000000003 -14V166.2M-12 160.5H345.6"/>
+<rect x="11.4" y="11.4" width="92" height="66" class="parcel S"/><rect x="114.80000000000001" y="11.4" width="104" height="66" class="parcel P"/><rect x="230.20000000000002" y="11.4" width="92" height="66" class="parcel D"/><rect x="11.4" y="88.80000000000001" width="92" height="66" class="parcel G"/><rect x="114.80000000000001" y="88.80000000000001" width="104" height="66" class="parcel S"/><rect x="230.20000000000002" y="88.80000000000001" width="92" height="66" class="parcel S"/>
+<g clip-path="url(#survey-reveal)" class="survey-detail"><path class="lot" d="M16.4 16.4h12v12h-12zM30.4 16.4h9v15h-9zM41.4 16.4h6v15h-6zM49.4 16.4h12v12h-12zM63.4 16.4h9v15h-9zM74.4 16.4h6v15h-6zM82.4 16.4h12v12h-12zM16.4 59.4h7v13h-7zM26.4 60.4h10v12h-10zM39.4 58.4h13v14h-13zM55.4 64.4h7v8h-7zM65.4 65.4h10v7h-10zM78.4 63.4h13v9h-13zM235.20000000000002 16.4h7v14h-7zM245.20000000000002 16.4h10v13h-10zM258.20000000000005 16.4h13v15h-13zM274.20000000000005 16.4h7v9h-7zM284.20000000000005 16.4h10v8h-10zM297.20000000000005 16.4h13v10h-13zM235.20000000000002 57.4h11v15h-11zM250.20000000000002 64.4h11v8h-11zM265.20000000000005 60.4h11v12h-11zM280.20000000000005 56.4h11v16h-11zM295.20000000000005 63.4h11v9h-11zM310.20000000000005 59.4h8v13h-8zM16.4 93.80000000000001h10v13h-10zM29.4 93.80000000000001h13v15h-13zM45.4 93.80000000000001h7v9h-7zM55.4 93.80000000000001h10v8h-10zM68.4 93.80000000000001h13v10h-13zM84.4 93.80000000000001h7v15h-7zM52.4 132.8h14v17h-14zM70.4 136.8h14v13h-14zM88.4 140.8h11v9h-11zM119.80000000000001 93.80000000000001h12v14h-12zM133.8 93.80000000000001h9v17h-9zM144.8 93.80000000000001h6v17h-6zM152.8 93.80000000000001h12v14h-12zM166.8 93.80000000000001h9v17h-9zM177.8 93.80000000000001h6v17h-6zM185.8 93.80000000000001h12v14h-12zM199.8 93.80000000000001h9v17h-9zM119.80000000000001 134.8h7v15h-7zM129.8 135.8h10v14h-10zM142.8 133.8h13v16h-13zM158.8 139.8h7v10h-7zM168.8 140.8h10v9h-10zM181.8 138.8h13v11h-13zM197.8 133.8h7v16h-7zM207.8 134.8h7v15h-7zM235.20000000000002 93.80000000000001h14v15h-14zM253.20000000000002 93.80000000000001h14v11h-14zM271.20000000000005 93.80000000000001h14v7h-14zM289.20000000000005 93.80000000000001h14v14h-14zM307.20000000000005 93.80000000000001h11v10h-11zM235.20000000000002 133.8h9v16h-9zM246.20000000000002 133.8h6v16h-6zM254.20000000000002 136.8h12v13h-12zM268.20000000000005 133.8h9v16h-9zM279.20000000000005 133.8h6v16h-6zM287.20000000000005 136.8h12v13h-12zM301.20000000000005 133.8h9v16h-9zM312.20000000000005 133.8h6v16h-6z"/><path class="service" d="M16.4 44.4H98.4M235.20000000000002 44.4H317.20000000000005M16.4 121.80000000000001H98.4M119.80000000000001 121.80000000000001H213.8M235.20000000000002 121.80000000000001H317.20000000000005"/><polygon points="197.46,45.40 197.89,46.68 198.03,47.99 197.81,49.31 197.18,50.58 196.16,51.79 194.80,52.88 193.17,53.86 191.38,54.72 189.50,55.50 187.58,56.20 185.65,56.86 183.70,57.47 181.70,58.03 179.63,58.49 177.46,58.82 175.23,58.96 172.98,58.88 170.80,58.55 168.76,58.00 166.92,57.27 165.32,56.44 163.93,55.59 162.69,54.80 161.47,54.13 160.16,53.60 158.65,53.22 156.86,52.93 154.79,52.66 152.48,52.33 150.05,51.87 147.64,51.23 145.43,50.39 143.56,49.34 142.12,48.13 141.18,46.80 140.73,45.40 140.73,43.98 141.10,42.57 141.79,41.20 142.74,39.88 143.92,38.63 145.34,37.46 147.00,36.40 148.92,35.49 151.09,34.75 153.46,34.24 155.97,33.96 158.52,33.91 161.00,34.05 163.34,34.33 165.47,34.66 167.39,34.95 169.14,35.14 170.80,35.19 172.47,35.07 174.25,34.83 176.20,34.53 178.32,34.24 180.59,34.06 182.92,34.07 185.19,34.30 187.30,34.78 189.16,35.48 190.72,36.37 191.99,37.39 193.02,38.47 193.88,39.59 194.65,40.71 195.40,41.84 196.14,42.99 196.85,44.17" class="lake"/><text x="119.80000000000001" y="22.4">PARK</text><path class="garage" d="M19.4 135.8h10v10h-10z"/><text x="34.4" y="143.8">GARAGE</text></g>
+<text x="286.6" y="219.2">EAST RIVER</text>
+<path d="M-13 -16h6m-3-3v6 M340.6 -16h6m-3-3v6 M-13 236.2h6m-3-3v6 M340.6 236.2h6m-3-3v6" class="registration"/>
+</svg>
+<!-- survey end -->
+<figcaption>District plan &nbsp; / &nbsp; North ↑</figcaption>
+</figure>
+</div>
+<footer class="kade-foot">
+<div class="kade-progress" id="kade-progress"><div class="kade-stage"><span id="doing" role="status">Checking graphics support</span><span id="kade-percent" aria-hidden="true">0%</span></div><div id="line" role="progressbar" aria-label="Loading district" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="p"></div></div></div>
+<button id="kade-enter" type="button" hidden>Press any key</button>
+<button id="kade-retry" type="button" hidden>Retry</button>
+<p id="kade-tip">On the waterfront, a parking ticket counts as a receipt.</p>
+</footer>
+</main>
+<div id="h"></div><a id="credits" href="/credits.html">Credits</a>
+<script>
+const title = document.getElementById("kade-title");
+document.title = title.textContent;
+performance.setResourceTimingBufferSize(3000);
+const cover = document.getElementById("load");
+function bootError(message) {
+  if (!cover.isConnected || cover.dataset.phase === "error" || cover.dataset.phase === "playing") return;
+  cover.dataset.phase = "error";
+  document.getElementById("doing").textContent = message;
+  document.getElementById("kade-enter").hidden = true;
+  document.getElementById("kade-progress").hidden = false;
+  document.getElementById("kade-retry").hidden = false;
+}
+document.getElementById("kade-retry").onclick = () => location.reload();
+window.addEventListener("error", (event) => {
+  if (event.target === window || event.target instanceof HTMLScriptElement)
+    bootError("Loading failed. " + (event.message || "A game file could not be loaded."));
+}, true);
+window.addEventListener("unhandledrejection", (event) => bootError("Loading failed. " + (event.reason?.message || event.reason || "Try again.")));
+</script>
 <script type="module">
-// The graphics card may need a moment after the browser starts; without it the game would fall back to an old, slow mode.
-let card=null;for(let i=0;i<40&&navigator.gpu&&!card;i++){card=await navigator.gpu.requestAdapter({powerPreference:"high-performance"}).catch(()=>null);if(!card)await new Promise(r=>setTimeout(r,250))}
-if(card)await import("/src/world/world.ts");else document.getElementById("doing").textContent="Your browser does not give this page access to the graphics card (WebGPU). Please try a current Chrome or Edge.";
-</script></body></html>
+let card = null;
+for (let i = 0; i < 40 && navigator.gpu && !card; i++) {
+  card = await navigator.gpu.requestAdapter({powerPreference:"high-performance"}).catch(() => null);
+  if (!card) await new Promise(resolve => setTimeout(resolve, 250));
+}
+if (card) await import("/src/world/world.ts");
+else bootError("WebGPU is unavailable. Try a current version of Chrome or Edge with hardware acceleration enabled.");
+</script>
+</body>
+</html>

@@ -1,0 +1,872 @@
+import "./ui.css";
+import { setFull } from "./immerse.ts";
+import { cost, fields, format, loadSettings, localSettings, legacyWorldSettings, presets, recommendQuality, resetSettings, saveSettings } from "./settings.ts";
+import type { Quality, QualityMeasurement, Section, Settings } from "./settings.ts";
+import { createMap } from "./map.ts";
+import type { CityLayout, CityPlan, MapFrame } from "./map.ts";
+
+import { actions, actionNames, createKeys } from "./keys.ts";
+import type { Action, Device, Keys } from "./keys.ts";
+import { createSave, slots } from "./save.ts";
+import type { SaveSystem } from "./save.ts";
+import { createDistrict } from "./district.ts";
+import type { DistrictData } from "./district.ts";
+import { makePanel, makePhone, makeSavePanel, makeShop, makeWheel, moneyLabel } from "./panels.ts";
+import type { PhoneState, ShopState, WeaponItem } from "./panels.ts";
+
+export type { Settings } from "./settings.ts";
+export type { CityLayout, CityPlan, MapPoint } from "./map.ts";
+
+export interface GameUIOptions {
+  plan: CityPlan;
+  lay: CityLayout;
+  /** Called during a resume gesture. Reacquire pointer lock here if appropriate. */
+  onResume(): void;
+  /** Reset to the garage. The menu resumes play when this returns. */
+  onRestart(): void;
+  /** Optional hook to clear keys and suspend audio when entering pause. */
+  onPause?(): void;
+  /** Change world settings immediately. The same object is reused throughout. */
+  apply(settings: Readonly<Settings>, changed?: keyof Settings): void;
+  /** Called in the first accepted input gesture, before ready resolves. */
+  sound?: { start(): void | Promise<void> };
+  /** Return the world canvas, or render and return it for a WebGPU capture. */
+  capture?(): HTMLCanvasElement | void;
+  supportedSettings?: readonly (keyof Settings)[];
+  /** Run a short representative world render at the baseline settings. */
+  measureQuality?(): Promise<QualityMeasurement>;
+  inputContext?(): "foot" | "drive";
+  district?: DistrictData;
+  weapons?: { items(): readonly WeaponItem[]; active(): number; equip(slot: number): void; timeScale(scale: number): void };
+  shop?(action: "buy" | "equip", id: string): ShopState | Promise<ShopState>;
+  phone?: { read(): PhoneState; contact?(id: string): void };
+  saving?: { player: string; newGame(): void; autosave?: boolean };
+}
+
+export interface UIFrame extends MapFrame {
+  readonly speedKmh?: number;
+  readonly gear?: string | number;
+  readonly street?: string;
+  readonly fps?: number;
+  readonly subtitle?: string;
+  readonly health?: number; readonly armour?: number; readonly stamina?: number;
+  readonly wanted?: number; readonly money?: number;
+  readonly ammunition?: number; readonly reserve?: number;
+}
+
+export interface GameUI {
+  /** Supply measured overall progress and the current loading stage. */
+  progress(part: number, text: string): void;
+  /** Reveals the entry prompt and resolves once accepted. Call once startup is complete. */
+  ready(): Promise<void>;
+  /** Show a context action while available. Pass an empty string to clear. */
+  hint(text: string, action?: Action): void;
+  readonly keys: Keys;
+  readonly save?: SaveSystem;
+  autosave(): Promise<void>;
+  district(data: DistrictData): void;
+  shop(state: ShopState): void;
+  outcome(kind: "arrested" | "down", resume: () => void): void;
+  /** Pass a reusable state and traffic array from the world loop. */
+  frame(state: UIFrame): void;
+  readonly paused: boolean;
+  readonly settings: Readonly<Settings>;
+  /** Show a terminal startup error with a reload action. */
+  fail(text: string): void;
+  /** Remove input handlers and timers when disposing the world. */
+  dispose(): void;
+}
+
+
+type Page = "pause" | "settings" | "controls" | "credits" | "restart" | "reset";
+const sectionNames = Object.keys(fields) as Section[];
+const speedText = Array.from({ length: 401 }, (_, speed) => String(speed));
+const fpsText = Array.from({ length: 401 }, (_, fps) => `${fps} FPS`);
+const limitNumber = (value: number) => Math.min(400, Math.max(0, Math.round(value) || 0));
+
+export function createUI(game: GameUIOptions): GameUI {
+  const settings = loadSettings();
+  const cover = document.querySelector<HTMLElement>("#load")!;
+  const doing = document.querySelector<HTMLElement>("#doing")!;
+  const bar = document.querySelector<HTMLElement>("#p")!;
+  const line = document.querySelector<HTMLElement>("#line")!;
+  const percent = document.querySelector<HTMLElement>("#kade-percent")!;
+  const sweep = document.querySelector<SVGRectElement>("#survey-sweep")!;
+  const tip = document.querySelector<HTMLElement>("#kade-tip")!;
+  const enter = document.querySelector<HTMLButtonElement>("#kade-enter")!;
+  const retry = document.querySelector<HTMLButtonElement>("#kade-retry")!;
+  const loadingProgress = document.querySelector<HTMLElement>("#kade-progress")!;
+  const events = new AbortController();
+  const { signal } = events;
+  const supported = new Set<keyof Settings>([...localSettings,...(game.supportedSettings??legacyWorldSettings)]);
+  if (game.saving && game.saving.autosave!==false) supported.add("autosave");
+  supported.add("routeColour");
+  const availableSections=sectionNames.filter(section=>fields[section].some(field=>supported.has(field.key)));
+  const keys=createKeys(signal,()=>started&&!paused,()=>game.inputContext?.()??"foot");
+  const tips = () => [
+    `${keys.label("forward")} ${keys.label("left")} ${keys.label("backward")} ${keys.label("right")} to move. ${keys.label("vehicle")} to borrow a car.`,
+    "On the waterfront, a parking ticket counts as a receipt.",
+    `${keys.label("jump")} jumps on foot. ${keys.label("handbrake")} pulls the handbrake in a car.`,
+    "Everybody knows a shortcut. Nobody knows who owns it.",
+    `${keys.label("map")} opens the district map. ${keys.label("camera")} changes your view.`,
+    `${keys.label("clean")} hides the display. ${keys.label("photo")} takes a photo.`,
+  ];
+  document.body.classList.add("kade-ui");
+  document.body.insertAdjacentHTML("beforeend", `
+    <div class="kade-hud" hidden>
+      <div class="kade-location" aria-live="polite"></div>
+      <div class="kade-nav"><span aria-hidden="true">N ↑</span><canvas aria-label="District map"></canvas></div>
+      <div class="kade-speed" hidden><div><b>0</b><small>KM/H</small></div><span aria-label="Gear"></span></div>
+      <div class="kade-context" role="status"></div>
+      <div class="kade-subtitle" hidden></div>
+      <div class="kade-fps" hidden></div>
+      <div class="kade-vitals" hidden><label>Health <meter min="0" max="100"></meter></label><label>Armour <meter min="0" max="100"></meter></label><label>Stamina <meter min="0" max="100"></meter></label></div>
+      <div class="kade-ledger" hidden><span data-cash></span><span data-ammo></span><span data-pursuit></span></div>
+    </div>
+    <dialog class="kade-menu" aria-labelledby="kade-menu-title">
+      <div class="kade-menu-sheet">
+        <header class="kade-menu-mast"><span class="kade-menu-game"></span><button type="button" data-action="resume">Resume <kbd>Esc</kbd></button></header>
+        <div class="kade-menu-body">
+          <nav aria-label="Pause menu">
+            <button type="button" data-action="resume">Resume</button>
+            <button type="button" data-page="settings">Settings</button>
+            <button type="button" data-action="district">District map</button>
+            ${game.saving?'<button type="button" data-action="saves">Saved games</button>':""}
+            <button type="button" data-page="controls">Controls</button>
+            <button type="button" data-page="credits">Credits</button>
+            <button type="button" data-page="restart">Restart at the garage</button>
+          </nav>
+          <section class="kade-menu-panel"></section>
+        </div>
+      </div>
+    </dialog><p class="kade-save-sign" role="status" hidden></p>`);
+  const hud = document.querySelector<HTMLElement>(".kade-hud")!;
+  const map = createMap(hud.querySelector("canvas")!, game.plan, game.lay);
+  const nav = hud.querySelector<HTMLElement>(".kade-nav")!;
+  const locationLabel = hud.querySelector<HTMLElement>(".kade-location")!;
+  const speed = hud.querySelector<HTMLElement>(".kade-speed")!;
+  const speedNumber = speed.querySelector("b")!;
+  const gear = speed.querySelector("span")!;
+  const context = hud.querySelector<HTMLElement>(".kade-context")!;
+  const subtitles = hud.querySelector<HTMLElement>(".kade-subtitle")!;
+  const fps = hud.querySelector<HTMLElement>(".kade-fps")!;
+  const dialog = document.querySelector<HTMLDialogElement>(".kade-menu")!;
+  const menuNav = dialog.querySelector("nav")!;
+  const panel = dialog.querySelector<HTMLElement>(".kade-menu-panel")!;
+  dialog.querySelector(".kade-menu-game")!.textContent = document.querySelector("#kade-title")?.textContent ?? document.title;
+
+  const saveSign=document.querySelector<HTMLElement>(".kade-save-sign")!;
+  const menuSaveSign=saveSign.cloneNode() as HTMLElement;dialog.append(menuSaveSign);
+  let saveSignTimer=0;
+  const save=game.saving&&createSave(game.saving.player,text=>{
+    clearTimeout(saveSignTimer);
+    for(const indicator of [saveSign,menuSaveSign]){indicator.textContent=text;indicator.hidden=false;}
+    if(text!=="Saving…")saveSignTimer=window.setTimeout(()=>{saveSign.hidden=true;menuSaveSign.hidden=true;},2300);
+  });
+  const resumeKey=dialog.querySelector("kbd")!;
+  const vitals=hud.querySelector<HTMLElement>(".kade-vitals")!;
+  const meters=vitals.querySelectorAll("meter");
+  const ledger=hud.querySelector<HTMLElement>(".kade-ledger")!;
+  const cash=hud.querySelector<HTMLElement>("[data-cash]")!,ammo=hud.querySelector<HTMLElement>("[data-ammo]")!,pursuit=hud.querySelector<HTMLElement>("[data-pursuit]")!;
+  let lastCash:number|undefined,lastAmmo:number|undefined,lastReserve:number|undefined,lastWanted:number|undefined;
+  const district=createDistrict(dialog,game.lay,closeExtra);
+  if(game.district)district.data(game.district);
+  const shop=game.shop&&makeShop(dialog,closeExtra,game.shop);
+  const phone=game.phone&&makePhone(dialog,closeExtra,app=>{
+    if(app==="map")openExtra("district");
+    if(app==="settings"){clearExtra();hud.hidden=true;setPage("settings");}
+    if(app==="camera"){screenshot();closeExtra();}
+  },game.phone.contact);
+  const saves=save&&makeSavePanel(dialog,save,closeExtra,closeExtra);
+  const defeat=makePanel(dialog,"Run ended",closeExtra,"kade-defeat");
+  let extra: "district"|"shop"|"phone"|"saves"|"defeat"|undefined;
+  let outcomeResume:(()=>void)|undefined;
+  const wheel=game.weapons&&makeWheel(document.body,slot=>game.weapons?.equip(slot));
+  let wheelOpen=false,wheelInput:"key"|"pad"="key",wheelCode="",skipUnlock=false;
+  let captureBinding:{action:Action;device:Device}|undefined;
+  let padNeutral=false;
+  let measuredNote="";
+  try { measuredNote=localStorage.getItem("kade.quality.note")??""; } catch { /* Session only. */ }
+  let titleSlot: import("./save.ts").SaveSlot|undefined,titleSelection=false,entering=false;
+  const titleChoices=document.createElement("div");
+  titleChoices.className="kade-title-choices";titleChoices.hidden=true;
+  const continueButton=document.createElement("button"),newButton=document.createElement("button"),titleError=document.createElement("span");
+  continueButton.textContent="Continue";newButton.textContent="New game";titleError.setAttribute("role","status");
+  titleChoices.append(continueButton,newButton,titleError);enter.after(titleChoices);
+  const routeColours={Amber:"#ffd37b",Blue:"#92d9ff",White:"#fff4da"};
+  let hintAction:Action|undefined;
+  let page: Page = "pause", section: Section = "Picture";
+  let paused = false, clean = false, started = false, waiting = false, hadPointerLock = false;
+  let readyPromise: Promise<void> | undefined, finishReady: (() => void) | undefined;
+  let lastProgress = 0, tipIndex = 0;
+  let lastHint = "", lastStreet = "", streetUntil = 0, lastMap = -Infinity;
+  let lastX = Infinity, lastZ = Infinity, lastHeading = Infinity, mapUntil = 0;
+  let lastSpeed = -1, lastGear: UIFrame["gear"], lastFps = -1, lastSubtitle = "";
+  tip.textContent=tips()[0];
+  const tipTimer = window.setInterval(() => {
+    const lines=tips();
+    tipIndex = (tipIndex + 1) % lines.length;
+    tip.textContent = lines[tipIndex];
+  }, 8000);
+
+  function setPage(next: Page, focus = true): void {
+    captureBinding=undefined;
+    page = next;
+    resumeKey.textContent=keys.label("pause");
+    dialog.dataset.page = page;
+    for (const button of menuNav.querySelectorAll<HTMLButtonElement>("button[data-page]")) {
+      if (button.dataset.page === page || (page === "reset" && button.dataset.page === "settings")) button.setAttribute("aria-current", "page");
+      else button.removeAttribute("aria-current");
+    }
+    switch (page) {
+      case "pause":
+        panel.innerHTML = '<h2 id="kade-menu-title">Paused</h2>';
+        if (focus) menuNav.querySelector("button")?.focus();
+        return;
+      case "settings":
+        panel.innerHTML = `<h2 id="kade-menu-title">Settings</h2>
+          <div class="kade-tabs" aria-label="Settings categories">${availableSections.map(name =>
+            `<button type="button" data-section="${name}" aria-pressed="${name === section}">${name}</button>`).join("")}</div>
+          <p class="kade-measure" hidden></p><div class="kade-fields"></div>
+          <div class="kade-panel-foot"><button type="button" data-page="reset">Reset settings</button><span>Changes save automatically</span></div>`;
+        drawFields();
+        if (focus) panel.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
+        return;
+      case "controls":
+        panel.innerHTML='<h2 id="kade-menu-title">Controls</h2><div class="kade-bind-status"><p class="kade-bind-message" role="status"></p><button data-action="cancel-binding" hidden>Cancel binding</button></div><div class="kade-bind-row kade-bind-head"><span>Action</span><span>Keyboard / mouse</span><span>Gamepad</span></div><div class="kade-bind-list"></div><button data-action="reset-bindings">Reset bindings</button>';
+        drawBindings();
+        break;
+      case "credits":
+        panel.innerHTML = `<h2 id="kade-menu-title">Credits</h2>
+          <div class="kade-prose"><p>An original open-world game set on the New York waterfront.</p>
+          <p>The district survey was drawn from the game’s city plan.</p><a href="/credits.html" target="_blank" rel="noopener">Asset credits <span aria-hidden="true">↗</span></a></div>`;
+        break;
+      case "restart":
+        panel.innerHTML = `<h2 id="kade-menu-title">Restart at the garage?</h2>
+          <div class="kade-prose"><p>Return to the starting point in the district.</p>
+          <div class="kade-actions"><button type="button" data-page="pause">Cancel</button><button type="button" data-action="restart">Restart</button></div></div>`;
+        break;
+      case "reset":
+        panel.innerHTML = `<h2 id="kade-menu-title">Reset settings?</h2>
+          <div class="kade-prose"><p>Restore the default picture, city, camera, audio and accessibility settings.</p>
+          <div class="kade-actions"><button type="button" data-page="settings">Cancel</button><button type="button" data-action="reset">Reset settings</button></div></div>`;
+        break;
+    }
+    if (focus) (panel.querySelector<HTMLElement>("button, a") ?? menuNav.querySelector<HTMLElement>("[aria-current=page]"))?.focus();
+  }
+
+  function drawFields(): void {
+    const list = panel.querySelector(".kade-fields")!;
+    list.innerHTML = "";
+    for (const field of fields[section]) {
+      if (!supported.has(field.key)) continue;
+      const row = document.createElement("div");
+      row.className = "kade-setting";
+      row.innerHTML = `<label for="kade-setting-${field.key}">${field.label}</label>
+        <p id="kade-help-${field.key}">${field.description}</p>
+        <div class="kade-setting-control"></div><span class="kade-cost" aria-label="Estimated performance cost"></span>`;
+      const wrap = row.querySelector(".kade-setting-control")!;
+      let input: HTMLInputElement | HTMLSelectElement;
+      if (field.range) {
+        input = document.createElement("input");
+        input.type = "range";
+        [input.min, input.max, input.step] = field.range.map(String);
+        wrap.append(input, document.createElement("output"));
+      } else {
+        const select = document.createElement("select");
+        for (const [value, label] of field.options!) select.add(new Option(label, String(value)));
+        input = select;
+        wrap.append(input);
+      }
+      input.id = `kade-setting-${field.key}`;
+      input.setAttribute("aria-describedby", `kade-help-${field.key}`);
+      input.addEventListener("input", () => {
+        const value = input instanceof HTMLInputElement ? input.valueAsNumber : field.options![input.selectedIndex][0];
+        Object.assign(settings, { [field.key]: value });
+        if (field.key === "quality") {
+          setPreset(value as Quality);
+          measuredNote="";
+          try {localStorage.removeItem("kade.quality.note");}catch{/* Session only. */}
+        }
+        if (field.key === "display") changeFullscreen(value==="Fullscreen");
+        refreshFields();
+        commitSettings(field.key);
+      });
+      list.append(row);
+    }
+    refreshFields();
+  }
+
+  function setPreset(value:Quality){
+    settings.quality=value;
+    const preset=presets[value];
+    for(const key of Object.keys(preset) as (keyof typeof preset)[]){
+      if(supported.has(key))Object.assign(settings,{[key]:preset[key]});
+    }
+  }
+
+  function changeFullscreen(enabled:boolean){
+    const pending=setFull(enabled);
+    void pending?.catch(()=>{ settings.display=document.fullscreenElement?"Fullscreen":"Window"; if(page==="settings")refreshFields();commitSettings("display"); });
+  }
+  document.addEventListener("fullscreenchange",()=>{
+    settings.display=document.fullscreenElement?"Fullscreen":"Window";
+    if(page==="settings")refreshFields();
+    commitSettings("display");
+  },{signal});
+
+  function drawBindings(){
+    const list=panel.querySelector(".kade-bind-list")!;
+    list.replaceChildren();
+    for(const action of actionNames){
+      const row=document.createElement("div"), title=document.createElement("span");
+      row.className="kade-bind-row";title.textContent=actions[action][0];row.append(title);
+      for(const device of ["key","pad"] as const){
+        const edit=document.createElement("button");
+        edit.type="button";edit.textContent=keys.label(action,device);
+        edit.setAttribute("aria-label",`${actions[action][0]}, ${device==="key"?"keyboard or mouse":"gamepad"}: ${edit.textContent}`);
+        edit.onclick=()=>{
+          captureBinding={action,device};padNeutral=false;
+          panel.querySelector<HTMLButtonElement>("[data-action=cancel-binding]")!.hidden=false;
+          panel.querySelector(".kade-bind-message")!.textContent=device==="key"?"Press a key, click a mouse button, or scroll. Backspace clears.":"Press a gamepad button or move the left stick. Backspace clears.";
+        };
+        row.append(edit);
+      }
+      list.append(row);
+    }
+  }
+
+  function assignBinding(code:string){
+    if(!captureBinding)return;
+    const {action,device}=captureBinding;
+    const conflict=keys.conflicts(action,device,code);
+    const message=panel.querySelector(".kade-bind-message")!;
+    if(code.startsWith("Wheel")&&action==="wheel"){message.textContent="Choose an input you can hold.";return;}
+    if(conflict.length){message.textContent="Already used by "+conflict.map(item=>actions[item][0]).join(", ")+". Choose another input.";return;}
+    if(!keys.assign(action,device,code)){message.textContent="That input is unavailable. Choose another.";return;}
+    captureBinding=undefined;
+    panel.querySelector<HTMLButtonElement>("[data-action=cancel-binding]")!.hidden=true;
+    drawBindings();
+    panel.querySelectorAll(".kade-bind-list .kade-bind-row")[actionNames.indexOf(action)]?.querySelectorAll("button")[device==="key"?0:1]?.focus();
+    message.textContent="Binding saved.";
+    tip.textContent=tips()[tipIndex];
+    resumeKey.textContent=keys.label("pause");
+    refreshHint();
+  }
+
+  function refreshHint(){context.textContent=lastHint&&hintAction?keys.label(hintAction)+"  "+lastHint:lastHint;}
+
+  function refreshFields(): void {
+    const note=panel.querySelector<HTMLElement>(".kade-measure");
+    if(note){note.hidden=section!=="Picture"||!measuredNote;note.textContent=measuredNote;}
+    for (const field of fields[section]) {
+      if (!supported.has(field.key)) continue;
+      const input = panel.querySelector<HTMLInputElement | HTMLSelectElement>(`#kade-setting-${field.key}`)!;
+      const value = settings[field.key];
+      input.value = String(value);
+      if (input instanceof HTMLInputElement) {
+        const label = format(field, Number(value));
+        input.setAttribute("aria-valuetext", label);
+        input.nextElementSibling!.textContent = label;
+      }
+      const estimate = cost(field, settings);
+      const badge = input.parentElement!.nextElementSibling!;
+      badge.textContent = estimate;
+      badge.setAttribute("data-cost", estimate);
+      badge.setAttribute("aria-label", `Estimated performance cost: ${estimate.toLowerCase()}`);
+    }
+  }
+
+  function applyLocal(){
+    subtitles.dataset.size=settings.subtitleSize;
+    hud.dataset.vision=settings.colourVision;
+    const colour=routeColours[settings.routeColour]??routeColours.Amber;
+    dialog.style.setProperty("--route-colour",colour);
+    nav.hidden=!settings.hudMap;
+    context.hidden=!settings.hudHints;
+  }
+
+  function commitSettings(changed?: keyof Settings): void {
+    saveSettings(settings);
+    applyLocal();
+    game.apply(settings, changed);
+    fps.hidden = !settings.showFps || lastFps < 0;
+    subtitles.hidden = !settings.subtitles || !lastSubtitle;
+  }
+
+  let audioStarted=false;
+  function startAudio(){
+    if(audioStarted)return;audioStarted=true;
+    try {void Promise.resolve(game.sound?.start()).catch(error=>console.warn("Unable to start game audio",error));}
+    catch(error){console.warn("Unable to start game audio",error);}
+  }
+  function begin(): void {
+    if (!waiting || cover.dataset.phase === "error") return;
+    waiting = false;
+    started = true;
+    cover.dataset.phase = "playing";
+    cover.classList.add("is-leaving");
+    cover.inert = true;
+    hud.hidden = clean;
+    window.setTimeout(() => { cover.hidden = true; }, 1000);
+    startAudio();
+    finishReady?.();
+    game.onResume();
+  }
+
+  function clearExtra(){
+    district.close();shop?.close();phone?.close();saves?.close();defeat.node.hidden=true;
+    extra=undefined;delete dialog.dataset.extra;
+    dialog.querySelector("#kade-extra-title")?.removeAttribute("id");
+    dialog.setAttribute("aria-labelledby","kade-menu-title");
+  }
+  function openExtra(next:NonNullable<typeof extra>,state?:ShopState){
+    if(!started)return;
+    if(wheelOpen)closeWheel(false);
+    clearExtra();
+    extra=next;dialog.dataset.extra=next;
+    const title={district:district.element,shop:shop?.element,phone:phone?.element,saves:saves?.element,defeat:defeat.node}[next]?.querySelector("h2");
+    if(title){title.id="kade-extra-title";dialog.setAttribute("aria-labelledby",title.id);}
+    hud.hidden=next!=="phone"||clean;
+    if(!paused){
+      paused=true;keys.clear();game.onPause?.();
+      if(document.pointerLockElement)document.exitPointerLock();
+      dialog.showModal();
+    }
+    if(next==="district")district.open();
+    if(next==="shop"&&state)shop?.open(state);
+    if(next==="phone"&&game.phone)phone?.open(game.phone.read());
+    if(next==="saves")saves?.open();
+    if(next==="defeat"){defeat.node.hidden=false;defeat.body.querySelector("button")?.focus();}
+  }
+  function closeExtra(){
+    const continuation=outcomeResume;
+    outcomeResume=undefined;
+    clearExtra();
+    continuation?.();
+    if(paused)togglePause();
+  }
+  function openWheel(device:"key"|"pad",code:string){
+    if(!wheel||!game.weapons||wheelOpen||paused)return;
+    wheelOpen=true;wheelInput=device;wheelCode=code;
+    wheel.open(game.weapons.items(),game.weapons.active());
+    game.weapons.timeScale(.22);
+    if(document.pointerLockElement){skipUnlock=true;document.exitPointerLock();}
+  }
+  function closeWheel(commit:boolean,relock=true){
+    if(!wheelOpen)return;
+    wheelOpen=false;wheel?.close(commit);game.weapons?.timeScale(1);
+    if(relock)game.onResume();
+  }
+  function togglePause(): void {
+    if (!started) return;
+    if (paused) {
+      if(extra)clearExtra();
+      paused = false;
+      dialog.close();
+      hud.hidden = clean;
+      game.onResume();
+      return;
+    }
+    if(wheelOpen)closeWheel(false,false);
+    keys.clear();
+    paused = true;
+    hud.hidden = true;
+    game.onPause?.();
+    if (document.pointerLockElement) document.exitPointerLock();
+    dialog.showModal();
+    setPage("pause");
+  }
+
+  function back(): void {
+    if (extra) closeExtra();
+    else if (page === "pause") togglePause();
+    else setPage(page === "reset" ? "settings" : "pause");
+  }
+
+  function screenshot(): void {
+    const source = game.capture?.() ?? document.querySelector<HTMLCanvasElement>("body > canvas");
+    if (!source) return;
+    source.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `waterfront-${new Date().toISOString().replace(/[:.]/g, "-")}.png`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+    });
+  }
+
+  function moveFocus(direction: number, group: ParentNode = dialog): void {
+    const items = [...group.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], select, input, summary, [tabindex="0"]')].filter(item=>item.getClientRects().length>0);
+    if (!items.length) return;
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    items[(index < 0 ? 0 : index + direction + items.length) % items.length]?.focus();
+  }
+
+  function enterNew(){game.saving?.newGame();begin();}
+  enter.addEventListener("click", enterNew, { signal });
+  newButton.onclick=enterNew;
+  continueButton.onclick=async()=>{
+    if(titleSlot===undefined||entering)return;
+    entering=true;startAudio();
+    try{await save?.load(titleSlot);begin();}
+    catch(error){titleError.textContent=error instanceof Error?error.message:"Could not load this save.";}
+    finally{entering=false;}
+  };
+  document.addEventListener("pointerlockchange", () => {
+    const locked = document.pointerLockElement !== null;
+    if(!locked&&skipUnlock)skipUnlock=false;
+    else if (hadPointerLock && !locked && started && !paused && !wheelOpen) togglePause();
+    hadPointerLock = locked;
+  }, { signal });
+  dialog.addEventListener("keydown",event=>event.stopPropagation(),{signal});
+  let lastEscape=-Infinity;
+  dialog.addEventListener("cancel", event => { event.preventDefault(); if(performance.now()-lastEscape>180)back(); }, { signal });
+  dialog.addEventListener("click", event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (!button) return;
+    if (button.dataset.page) setPage(button.dataset.page as Page);
+    if (button.dataset.section) {
+      section = button.dataset.section as Section;
+      for (const tab of panel.querySelectorAll<HTMLButtonElement>("[data-section]")) {
+        tab.setAttribute("aria-pressed", String(tab === button));
+      }
+      drawFields();
+    }
+    if(button.dataset.action==="district")openExtra("district");
+    if(button.dataset.action==="saves")openExtra("saves");
+    if(button.dataset.action==="cancel-binding"){captureBinding=undefined;button.hidden=true;panel.querySelector(".kade-bind-message")!.textContent="Binding unchanged.";panel.querySelector<HTMLButtonElement>(".kade-bind-list button")?.focus();}
+    if(button.dataset.action==="reset-bindings"){keys.reset();captureBinding=undefined;drawBindings();resumeKey.textContent=keys.label("pause");refreshHint();panel.querySelector<HTMLButtonElement>("[data-action=reset-bindings]")?.focus();}
+    if (button.dataset.action === "resume") togglePause();
+    if (button.dataset.action === "restart") { game.onRestart(); togglePause(); }
+    if (button.dataset.action === "reset") {
+      resetSettings(settings);
+      if(document.fullscreenElement)changeFullscreen(false);
+      measuredNote="";
+      try{localStorage.removeItem("kade.quality.note");}catch{/* Session only. */}
+      commitSettings();
+      setPage("settings");
+    }
+  }, { signal });
+
+  window.addEventListener("keydown", event => {
+    if(event.isComposing||event.metaKey)return;
+    if(captureBinding){
+      if(event.target instanceof HTMLButtonElement&&event.target.dataset.action==="cancel-binding"&&event.code==="Enter"){event.preventDefault();event.target.click();return;}
+      event.preventDefault();event.stopImmediatePropagation();
+      if(event.code==="Backspace")assignBinding("");
+      else if(captureBinding.device==="key")assignBinding(event.code);
+      return;
+    }
+    if(waiting&&!titleSelection&&cover.dataset.phase!=="error"&&!event.repeat&&event.code!=="Tab"&&
+      !["Shift","Control","Alt","Meta"].includes(event.key)){
+      event.preventDefault();event.stopImmediatePropagation();enterNew();return;
+    }
+    if(waiting&&titleSelection&&!event.repeat&&(event.code==="Enter"||event.code==="Space")&&
+      event.target instanceof HTMLButtonElement&&titleChoices.contains(event.target)){
+      event.preventDefault();event.stopImmediatePropagation();event.target.click();return;
+    }
+    if(!started)return;
+    if(keys.matches("pause",event.code)||(paused&&event.code==="Escape")){
+      if(event.code==="Escape")lastEscape=performance.now();
+      event.preventDefault();event.stopImmediatePropagation();
+      if(!event.repeat){if(extra)closeExtra();else togglePause();}
+      return;
+    }
+    if(paused){
+      if(!event.repeat&&((extra==="district"&&keys.matches("map",event.code))||(extra==="phone"&&keys.matches("phone",event.code)))){
+        event.preventDefault();closeExtra();return;
+      }
+      const target=event.target;
+      if(target instanceof HTMLButtonElement&&(event.code==="Enter"||event.code==="Space")){
+        event.preventDefault();if(!event.repeat)target.click();return;
+      }
+      if(target instanceof HTMLElement&&menuNav.contains(target)&&(event.code==="ArrowDown"||event.code==="ArrowUp")){
+        event.preventDefault();moveFocus(event.code==="ArrowDown"?1:-1,menuNav);
+      }
+      return;
+    }
+    if(event.ctrlKey&&event.code!=="ControlLeft"&&event.code!=="ControlRight"||event.altKey&&event.code!=="AltLeft"&&event.code!=="AltRight")return;
+    const code=event.code;
+    const action=(["clean","photo","map","phone","wheel"] as const).find(action=>keys.matches(action,code));
+    if(!action){
+      if(!wheelOpen&&game.weapons&&!event.repeat){
+        for(let i=0;i<8;i++){
+          if(keys.matches(("weapon"+(i+1)) as Action,code)&&game.weapons.items()[i]?.available){
+            event.preventDefault();event.stopImmediatePropagation();game.weapons.equip(i);return;
+          }
+        }
+      }
+      return;
+    }
+    if((action==="phone"&&!phone)||(action==="wheel"&&(!wheel||game.inputContext?.()==="drive")))return;
+    event.preventDefault();event.stopImmediatePropagation();
+    if(event.repeat)return;
+    runAction(action,"key",code);
+  },{capture:true,signal});
+  window.addEventListener("keyup",event=>{
+    if(wheelOpen&&wheelInput==="key"&&event.code===wheelCode){event.preventDefault();closeWheel(true);}
+  },{capture:true,signal});
+  window.addEventListener("blur",()=>closeWheel(false,false),{signal});
+  window.addEventListener("mousedown",event=>{
+    if(captureBinding?.device==="key"&&!(event.target instanceof Element&&event.target.closest("[data-action=cancel-binding]"))){event.preventDefault();event.stopImmediatePropagation();assignBinding("Mouse"+event.button);}
+    else if(started&&!paused&&!wheelOpen&&(event.target instanceof HTMLCanvasElement||document.pointerLockElement)){
+      const code="Mouse"+event.button;
+      const action=(["clean","photo","map","phone","wheel","pause"] as const).find(action=>keys.matches(action,code));
+      if(action){event.preventDefault();event.stopImmediatePropagation();runAction(action,"key",code);}
+    }
+  },{capture:true,signal});
+  window.addEventListener("mouseup",event=>{if(wheelOpen&&wheelInput==="key"&&wheelCode==="Mouse"+event.button)closeWheel(true);},{signal});
+  window.addEventListener("contextmenu",event=>{if(captureBinding||started&&!paused)event.preventDefault();},{signal});
+  window.addEventListener("wheel",event=>{
+    if(!event.deltaY)return;
+    const code=event.deltaY>0?"WheelDown":"WheelUp";
+    if(captureBinding?.device==="key"){event.preventDefault();assignBinding(code);return;}
+    if(!started||paused||wheelOpen)return;
+    const action=(["clean","photo","map","phone","pause"] as const).find(action=>keys.matches(action,code));
+    if(action){event.preventDefault();runAction(action,"key",code);return;}
+    if(game.weapons&&(keys.matches("nextWeapon",code)||keys.matches("previousWeapon",code))){
+      const direction=keys.matches("nextWeapon",code)?1:-1;
+      const inventory=game.weapons.items(), index=game.weapons.active();
+      for(let i=1;i<=8;i++){
+        const next=(index+i*direction+16)%8;
+        if(inventory[next]?.available){game.weapons.equip(next);break;}
+      }
+    }
+  },{passive:false,signal});
+
+  function runAction(action:"clean"|"photo"|"map"|"phone"|"wheel"|"pause",device:"key"|"pad",code=""){
+    if(action==="clean"){clean=!clean;hud.hidden=clean;}
+    if(action==="photo")screenshot();
+    if(action==="map")openExtra("district");
+    if(action==="phone"&&phone)openExtra("phone");
+    if(action==="wheel"&&game.inputContext?.()!=="drive")openWheel(device,code);
+    if(action==="pause"){if(extra)closeExtra();else togglePause();}
+  }
+
+  function adjust(direction: number): void {
+    const item = document.activeElement;
+    if (item instanceof HTMLInputElement && item.type === "range") {
+      if (direction > 0) item.stepUp(); else item.stepDown();
+    } else if (item instanceof HTMLSelectElement) {
+      item.selectedIndex = Math.max(0, Math.min(item.length - 1, item.selectedIndex + direction));
+    } else if (item instanceof HTMLButtonElement && item.dataset.section) {
+      const tabs = panel.querySelector(".kade-tabs");
+      if (tabs) moveFocus(direction, tabs);
+      return;
+    } else return;
+    item.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  let previousPad = 0, repeatAt = 0;
+  const gamepadTimer = window.setInterval(() => {
+    const pads = navigator.getGamepads?.();
+    let pad: Gamepad | null = null;
+    for (let i = 0; pads && i < pads.length; i++) if (pads[i]?.connected) { pad = pads[i]; break; }
+    keys.pollPad(pad);
+    if (!pad) { previousPad=0; if(wheelOpen&&wheelInput==="pad")closeWheel(false,false);return; }
+    if(captureBinding?.device==="pad"){
+      const index=pad.buttons.findIndex(button=>button.pressed);
+      if(!padNeutral){if(index<0&&Math.abs(pad.axes[0])<.35&&Math.abs(pad.axes[1])<.35)padNeutral=true;return;}
+      if(index>=0)assignBinding("Pad"+index);
+      else if(Math.abs(pad.axes[0])>.65)assignBinding(pad.axes[0]>0?"PadRight":"PadLeft");
+      else if(Math.abs(pad.axes[1])>.65)assignBinding(pad.axes[1]>0?"PadDown":"PadUp");
+      return;
+    }
+    if(wheelOpen&&wheelInput==="pad"){
+      if(!keys.bind("wheel"))closeWheel(true);
+      else wheel?.stick(pad.axes[2]??0,-(pad.axes[3]??0));
+      return;
+    }
+    const pressed = (button: number) => pad.buttons[button]?.pressed;
+    const bits = Number(pressed(0)) | (Number(pressed(1)) << 1) | (Number(pressed(9)) << 2)
+      | (Number(pressed(12) || pad.axes[1] < -.6) << 3) | (Number(pressed(13) || pad.axes[1] > .6) << 4)
+      | (Number(pressed(14) || pad.axes[0] < -.6) << 5) | (Number(pressed(15) || pad.axes[0] > .6) << 6) | (Number(pressed(5)) << 7);
+    const edge = bits & ~previousPad;
+    previousPad = bits;
+    // Standard Gamepad API input does not grant browser audio or pointer-lock activation.
+    if (!started) return;
+    if(keys.pressed("pause","pad")){runAction("pause","pad");return;}
+    if(!paused){
+      for(const action of ["map","phone","photo","clean","wheel"] as const){
+        if(keys.pressed(action,"pad")){runAction(action,"pad");return;}
+      }
+      return;
+    }
+    if (edge & 2) { back(); return; }
+    if ((edge & 128) && extra==="district") {moveFocus(1);return;}
+    if (edge & 1) {
+      const active = document.activeElement;
+      if(active instanceof SVGElement&&extra==="district")active.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+      else if (active instanceof HTMLElement && active.matches("button,a,summary,input[type=checkbox]")) active.click();
+      return;
+    }
+    const directions = bits & 120;
+    const now = performance.now();
+    if (!directions || (!(edge & 120) && now < repeatAt)) return;
+    repeatAt = now + (edge & 120 ? 310 : 105);
+    if(extra==="district"&&document.activeElement instanceof SVGElement){
+      const key=directions&8?"ArrowUp":directions&16?"ArrowDown":directions&32?"ArrowLeft":"ArrowRight";
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown",{key,bubbles:true}));return;
+    }
+    if (directions & 8) moveFocus(-1);
+    else if (directions & 16) moveFocus(1);
+    else adjust(directions & 32 ? -1 : 1);
+  }, 50);
+
+  function progress(part: number, message: string): void {
+    if (cover.dataset.phase !== "loading") return;
+    const next = Number.isFinite(part) ? Math.max(lastProgress, Math.min(1, part)) : lastProgress;
+    lastProgress = next;
+    const value = String(Math.floor(next * 100));
+    if (doing.textContent !== message) doing.textContent = message;
+    percent.textContent = value + "%";
+    line.setAttribute("aria-valuenow", value);
+    bar.style.transform = `scaleX(${next})`;
+    sweep.style.transform = `scaleX(${.13 + next * .87})`;
+  }
+
+  applyLocal();
+  game.apply(settings);
+  let readySetup:Promise<void>|undefined;
+  async function reveal(){
+    if(game.measureQuality&&supported.has("quality")&&!measuredNote&&settings.quality==="Auto"){
+      progress(.97,"Measuring picture performance");
+      try{
+        let timer=0;
+        const deadline=new Promise<undefined>(resolve=>{timer=window.setTimeout(resolve,3500);});
+        const sample=await Promise.race([game.measureQuality(),deadline]).finally(()=>clearTimeout(timer));
+        const selected=sample&&recommendQuality(sample);
+        if(sample&&selected&&settings.quality==="Auto"){
+          setPreset(selected);if(supported.has("autoSharpness")) settings.autoSharpness=true;
+          measuredNote=`${selected} recommended from ${Math.round(sample.fps)} fps over ${sample.sampleCount} sample frames.`;
+          try{localStorage.setItem("kade.quality.note",measuredNote);}catch{/* Session only. */}
+          commitSettings("quality");
+        }
+      }catch{/* Keep automatic defaults if the benchmark fails. */}
+    }
+    if(save){
+      try{const list=await save.list();titleSlot=list.filter(item=>item.status==="ready").sort((a,b)=>(b.savedAt??0)-(a.savedAt??0))[0]?.slot;}
+      catch{/* New game remains available if storage is unavailable. */}
+    }
+    if(signal.aborted||cover.dataset.phase==="error")return;
+    progress(1,"District ready");cover.dataset.phase="ready";waiting=true;
+    clearInterval(tipTimer);loadingProgress.hidden=true;
+    titleSelection=!!save;
+    if(titleSelection){titleChoices.hidden=false;continueButton.disabled=titleSlot===undefined;(continueButton.disabled?newButton:continueButton).focus({preventScroll:true});}
+    else{enter.hidden=false;enter.focus({preventScroll:true});}
+  }
+  return {
+    progress,
+    ready() {
+      if (readyPromise) return readyPromise;
+      readyPromise = new Promise<void>(resolve => { finishReady = resolve; });
+      if (cover.dataset.phase === "error") { clearInterval(tipTimer); return readyPromise; }
+      readySetup??=reveal();
+      return readyPromise;
+    },
+    fail(message) {
+      if (started) return;
+      waiting = false;
+      clearInterval(tipTimer);
+      cover.dataset.phase = "error";
+      doing.textContent = message;
+      loadingProgress.hidden = false;
+      enter.hidden = true;titleChoices.hidden=true;
+      retry.hidden = false;
+    },
+    keys,
+    save,
+    async autosave(){if(save&&game.saving?.autosave!==false&&settings.autosave)await save.save(slots[0]);},
+    district(data){district.data(data);supported.add("routeColour");},
+    shop(state){if(shop)openExtra("shop",state);},
+    outcome(kind,resume){
+      if(!started)return;
+      outcomeResume=resume;
+      defeat.title.textContent=kind==="arrested"?"Taken in":"Run ended";
+      const button=document.createElement("button");button.textContent="Continue";button.onclick=closeExtra;
+      defeat.body.replaceChildren(button);openExtra("defeat");
+    },
+    hint(value,action) {
+      if (value === lastHint&&action===hintAction) return;
+      lastHint = value;hintAction=action;
+      refreshHint();
+      context.classList.toggle("is-visible", !!value);
+    },
+    frame(state) {
+      if (!started) return;
+      district.refresh(state);
+      if (paused || clean) return;
+      if(wheelOpen&&wheelInput==="pad"){const axis=keys.axis();wheel?.stick(axis.lookX,-axis.lookY);}
+      const hp=state.health, ar=state.armour, stamina=state.stamina;
+      vitals.hidden=!settings.hudVitals||(hp===undefined&&ar===undefined&&stamina===undefined);
+      if(!vitals.hidden){
+        for(let i=0;i<3;i++){
+          const value=i===0?hp:i===1?ar:stamina;
+          meters[i].parentElement!.hidden=value===undefined;
+          if(value!==undefined&&meters[i].value!==value)meters[i].value=value;
+        }
+      }
+      cash.hidden=!settings.hudMoney||state.money===undefined;
+      ammo.hidden=!settings.hudAmmo||state.ammunition===undefined;
+      pursuit.hidden=!settings.hudWanted||!state.wanted;
+      ledger.hidden=cash.hidden&&ammo.hidden&&pursuit.hidden;
+      if(state.money!==lastCash){lastCash=state.money;if(lastCash!==undefined)cash.textContent=moneyLabel(lastCash);}
+      if(state.ammunition!==lastAmmo||state.reserve!==lastReserve){
+        lastAmmo=state.ammunition;lastReserve=state.reserve;
+        if(lastAmmo!==undefined)ammo.textContent=`${lastAmmo} / ${lastReserve??0} rounds`;
+      }
+      if(state.wanted!==lastWanted){lastWanted=state.wanted;if(lastWanted)pursuit.textContent=`Pursuit level ${lastWanted}`;}
+      const now = performance.now();
+      if (state.street !== undefined && state.street !== lastStreet) {
+        lastStreet = state.street;
+        locationLabel.textContent = lastStreet;
+        streetUntil = lastStreet ? now + 3700 : 0;
+      }
+      locationLabel.classList.toggle("is-visible", settings.hudStreet && now < streetUntil);
+      if (now - lastMap >= 100) {
+        lastMap = now;
+        if (Math.abs(state.x - lastX) > .15 || Math.abs(state.z - lastZ) > .15 || Math.abs(state.heading - lastHeading) > .08) {
+          lastX = state.x; lastZ = state.z; lastHeading = state.heading;
+          mapUntil = now + 4500;
+        }
+        nav.classList.toggle("is-idle", now >= mapUntil);
+        const activeRoute=district.route;
+        if (activeRoute.length) nav.classList.remove("is-idle");
+        if (settings.hudMap&&(now<mapUntil||activeRoute.length)) map(state,activeRoute,routeColours[settings.routeColour]);
+      }
+      speed.hidden = !settings.hudSpeed||state.speedKmh === undefined;
+      if (state.speedKmh !== undefined) {
+        const next = limitNumber(Math.abs(state.speedKmh));
+        if (next !== lastSpeed) { lastSpeed = next; speedNumber.textContent = speedText[next]; }
+        if (state.gear !== lastGear) {
+          lastGear = state.gear;
+          gear.textContent = state.gear === undefined ? "" : String(state.gear);
+        }
+        speed.classList.toggle("is-idle", next === 0 && now >= mapUntil);
+      }
+      const subtitle = state.subtitle ?? "";
+      if (subtitle !== lastSubtitle) { lastSubtitle = subtitle; subtitles.textContent = subtitle; }
+      subtitles.hidden = !settings.subtitles || !subtitle;
+      fps.hidden = !settings.showFps || state.fps === undefined;
+      if (settings.showFps && state.fps !== undefined) {
+        const next = limitNumber(state.fps);
+        if (next !== lastFps) { lastFps = next; fps.textContent = fpsText[next]; }
+      }
+    },
+    get paused() { return paused || !started; },
+    settings,
+    dispose() {
+      clearInterval(tipTimer);
+      clearInterval(gamepadTimer);clearTimeout(saveSignTimer);
+      wheel?.element.remove();saveSign.remove();titleChoices.remove();
+      if(wheelOpen)closeWheel(false,false);
+      events.abort();
+      dialog.remove();
+      hud.remove();
+      document.body.classList.remove("kade-ui");
+    },
+  };
+}

@@ -1,0 +1,1862 @@
+[
+  {
+    "name": "traffic-signal",
+    "size": [
+      7.4812,
+      6.433983,
+      0.84
+    ],
+    "sizeClass": "large",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.24,
+        0,
+        -0.24
+      ],
+      [
+        0.24,
+        6.1,
+        0.24
+      ]
+    ],
+    "bounds": [
+      [
+        -0.48,
+        0.0,
+        -0.42
+      ],
+      [
+        7.0012,
+        6.433983,
+        0.42
+      ]
+    ],
+    "triangles": {
+      "near": 2648,
+      "mid": 1004,
+      "far": 288
+    },
+    "nodes": {
+      "near": {
+        "head_1/red": 4,
+        "head_1/amber": 5,
+        "head_1/green": 6,
+        "head_2/red": 8,
+        "head_2/amber": 9,
+        "head_2/green": 10,
+        "walk": 11,
+        "hand": 12
+      },
+      "mid": {
+        "head_1/red": 14,
+        "head_1/amber": 15,
+        "head_1/green": 16,
+        "head_2/red": 18,
+        "head_2/amber": 19,
+        "head_2/green": 20,
+        "walk": 21,
+        "hand": 22
+      },
+      "far": {
+        "head_1/red": 24,
+        "head_1/amber": 25,
+        "head_1/green": 26,
+        "head_2/red": 28,
+        "head_2/amber": 29,
+        "head_2/green": 30,
+        "walk": 31,
+        "hand": 32
+      }
+    },
+    "bytes": 293832
+  },
+  {
+    "name": "cobra-lamp",
+    "size": [
+      0.43,
+      8.5,
+      2.405
+    ],
+    "sizeClass": "large",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.3,
+        0,
+        -0.34
+      ],
+      [
+        0.3,
+        8.1,
+        0.34
+      ]
+    ],
+    "bounds": [
+      [
+        -0.215,
+        0.0,
+        -0.215
+      ],
+      [
+        0.215,
+        8.5,
+        2.19
+      ]
+    ],
+    "triangles": {
+      "near": 1076,
+      "mid": 420,
+      "far": 148
+    },
+    "nodes": {
+      "near": {
+        "lamp": 3
+      },
+      "mid": {
+        "lamp": 4
+      },
+      "far": {
+        "lamp": 5
+      }
+    },
+    "bytes": 135424
+  },
+  {
+    "name": "fire-hydrant",
+    "size": [
+      0.5,
+      0.77,
+      0.59
+    ],
+    "sizeClass": "small",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.25,
+        0.0,
+        -0.295
+      ],
+      [
+        0.25,
+        0.77,
+        0.295
+      ]
+    ],
+    "bounds": [
+      [
+        -0.25,
+        0.0,
+        -0.295
+      ],
+      [
+        0.25,
+        0.77,
+        0.295
+      ]
+    ],
+    "triangles": {
+      "near": 1473,
+      "mid": 368,
+      "far": 58
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 186452
+  },
+  {
+    "name": "wire-litter-basket",
+    "size": [
+      0.59,
+      0.782,
+      0.59
+    ],
+    "sizeClass": "medium",
+    "weight": 24,
+    "collisionBox": [
+      [
+        -0.295,
+        0.0,
+        -0.295
+      ],
+      [
+        0.295,
+        0.782,
+        0.295
+      ]
+    ],
+    "bounds": [
+      [
+        -0.295,
+        0.0,
+        -0.295
+      ],
+      [
+        0.295,
+        0.782,
+        0.295
+      ]
+    ],
+    "triangles": {
+      "near": 1868,
+      "mid": 388,
+      "far": 56
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 164020
+  },
+  {
+    "name": "news-box-ochre",
+    "size": [
+      0.55,
+      1.0405,
+      0.518
+    ],
+    "sizeClass": "medium",
+    "weight": 41,
+    "collisionBox": [
+      [
+        -0.275,
+        0.0,
+        -0.243
+      ],
+      [
+        0.275,
+        1.0405,
+        0.275
+      ]
+    ],
+    "bounds": [
+      [
+        -0.275,
+        0.0,
+        -0.243
+      ],
+      [
+        0.275,
+        1.0405,
+        0.275
+      ]
+    ],
+    "triangles": {
+      "near": 480,
+      "mid": 96,
+      "far": 48
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 57848
+  },
+  {
+    "name": "news-box-oxide",
+    "size": [
+      0.55,
+      1.0405,
+      0.518
+    ],
+    "sizeClass": "medium",
+    "weight": 41,
+    "collisionBox": [
+      [
+        -0.275,
+        0.0,
+        -0.243
+      ],
+      [
+        0.275,
+        1.0405,
+        0.275
+      ]
+    ],
+    "bounds": [
+      [
+        -0.275,
+        0.0,
+        -0.243
+      ],
+      [
+        0.275,
+        1.0405,
+        0.275
+      ]
+    ],
+    "triangles": {
+      "near": 480,
+      "mid": 96,
+      "far": 48
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 57848
+  },
+  {
+    "name": "news-box-green",
+    "size": [
+      0.55,
+      1.0405,
+      0.518
+    ],
+    "sizeClass": "medium",
+    "weight": 41,
+    "collisionBox": [
+      [
+        -0.275,
+        0.0,
+        -0.243
+      ],
+      [
+        0.275,
+        1.0405,
+        0.275
+      ]
+    ],
+    "bounds": [
+      [
+        -0.275,
+        0.0,
+        -0.243
+      ],
+      [
+        0.275,
+        1.0405,
+        0.275
+      ]
+    ],
+    "triangles": {
+      "near": 480,
+      "mid": 96,
+      "far": 48
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 57848
+  },
+  {
+    "name": "letter-box",
+    "size": [
+      0.56,
+      1.24,
+      0.5975
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.28,
+        0.0,
+        -0.255
+      ],
+      [
+        0.28,
+        1.24,
+        0.3425
+      ]
+    ],
+    "bounds": [
+      [
+        -0.28,
+        0.0,
+        -0.255
+      ],
+      [
+        0.28,
+        1.24,
+        0.3425
+      ]
+    ],
+    "triangles": {
+      "near": 480,
+      "mid": 144,
+      "far": 68
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 59592
+  },
+  {
+    "name": "parking-meter",
+    "size": [
+      0.21,
+      1.4,
+      0.224
+    ],
+    "sizeClass": "small",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.105,
+        0.0,
+        -0.096
+      ],
+      [
+        0.105,
+        1.4,
+        0.128
+      ]
+    ],
+    "bounds": [
+      [
+        -0.105,
+        0.0,
+        -0.096
+      ],
+      [
+        0.105,
+        1.4,
+        0.128
+      ]
+    ],
+    "triangles": {
+      "near": 368,
+      "mid": 96,
+      "far": 44
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 42148
+  },
+  {
+    "name": "locked-bicycle",
+    "size": [
+      1.848,
+      0.99299,
+      0.5615
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.924,
+        0.0,
+        -0.21
+      ],
+      [
+        0.924,
+        0.99299,
+        0.3515
+      ]
+    ],
+    "bounds": [
+      [
+        -0.924,
+        0.0,
+        -0.21
+      ],
+      [
+        0.924,
+        0.99299,
+        0.3515
+      ]
+    ],
+    "triangles": {
+      "near": 2260,
+      "mid": 944,
+      "far": 156
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 259684
+  },
+  {
+    "name": "utility-cabinet",
+    "size": [
+      0.86,
+      1.33,
+      0.45
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.43,
+        0.0,
+        -0.225
+      ],
+      [
+        0.43,
+        1.33,
+        0.225
+      ]
+    ],
+    "bounds": [
+      [
+        -0.43,
+        0.0,
+        -0.225
+      ],
+      [
+        0.43,
+        1.33,
+        0.225
+      ]
+    ],
+    "triangles": {
+      "near": 4404,
+      "mid": 1130,
+      "far": 190
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 411284
+  },
+  {
+    "name": "fire-alarm-post",
+    "size": [
+      0.32,
+      1.7475,
+      0.3465
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.16,
+        0.0,
+        -0.145
+      ],
+      [
+        0.16,
+        1.7475,
+        0.2015
+      ]
+    ],
+    "bounds": [
+      [
+        -0.16,
+        0.0,
+        -0.145
+      ],
+      [
+        0.16,
+        1.7475,
+        0.2015
+      ]
+    ],
+    "triangles": {
+      "near": 560,
+      "mid": 160,
+      "far": 80
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 57008
+  },
+  {
+    "name": "bus-shelter",
+    "size": [
+      3.68,
+      2.58,
+      1.66
+    ],
+    "sizeClass": "large",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -1.84,
+        0.0,
+        -0.8
+      ],
+      [
+        1.84,
+        2.58,
+        0.86
+      ]
+    ],
+    "bounds": [
+      [
+        -1.84,
+        0.0,
+        -0.8
+      ],
+      [
+        1.84,
+        2.58,
+        0.86
+      ]
+    ],
+    "triangles": {
+      "near": 1080,
+      "mid": 312,
+      "far": 192
+    },
+    "nodes": {
+      "near": {
+        "poster_1": 3,
+        "poster_2": 4
+      },
+      "mid": {
+        "poster_1": 5,
+        "poster_2": 6
+      },
+      "far": {
+        "poster_1": 7,
+        "poster_2": 8
+      }
+    },
+    "bytes": 143072
+  },
+  {
+    "name": "park-bench",
+    "size": [
+      1.78,
+      0.83,
+      0.6
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.89,
+        0.0,
+        -0.3
+      ],
+      [
+        0.89,
+        0.83,
+        0.3
+      ]
+    ],
+    "bounds": [
+      [
+        -0.89,
+        0.0,
+        -0.3
+      ],
+      [
+        0.89,
+        0.83,
+        0.3
+      ]
+    ],
+    "triangles": {
+      "near": 750,
+      "mid": 470,
+      "far": 76
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 114328
+  },
+  {
+    "name": "park-railing",
+    "size": [
+      2.406,
+      1.092,
+      0.082
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -1.203,
+        0.0,
+        -0.041
+      ],
+      [
+        1.203,
+        1.092,
+        0.041
+      ]
+    ],
+    "bounds": [
+      [
+        -1.203,
+        0.0,
+        -0.041
+      ],
+      [
+        1.203,
+        1.092,
+        0.041
+      ]
+    ],
+    "triangles": {
+      "near": 744,
+      "mid": 156,
+      "far": 96
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 82108
+  },
+  {
+    "name": "tree-guard",
+    "size": [
+      1.502,
+      0.588,
+      1.464
+    ],
+    "sizeClass": "large",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.751,
+        0.0,
+        -0.751
+      ],
+      [
+        0.751,
+        0.588,
+        0.713
+      ]
+    ],
+    "bounds": [
+      [
+        -0.751,
+        0.0,
+        -0.751
+      ],
+      [
+        0.751,
+        0.588,
+        0.713
+      ]
+    ],
+    "triangles": {
+      "near": 1728,
+      "mid": 324,
+      "far": 36
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 166936
+  },
+  {
+    "name": "tree-pit",
+    "size": [
+      1.5,
+      0.08,
+      1.5
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.75,
+        0.0,
+        -0.75
+      ],
+      [
+        0.75,
+        0.08,
+        0.75
+      ]
+    ],
+    "bounds": [
+      [
+        -0.75,
+        0.0,
+        -0.75
+      ],
+      [
+        0.75,
+        0.08,
+        0.75
+      ]
+    ],
+    "triangles": {
+      "near": 2372,
+      "mid": 60,
+      "far": 60
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 217280
+  },
+  {
+    "name": "cellar-hatch",
+    "size": [
+      1.54,
+      0.113,
+      1.02
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.77,
+        0.0,
+        -0.51
+      ],
+      [
+        0.77,
+        0.113,
+        0.51
+      ]
+    ],
+    "bounds": [
+      [
+        -0.77,
+        0.0,
+        -0.51
+      ],
+      [
+        0.77,
+        0.113,
+        0.51
+      ]
+    ],
+    "triangles": {
+      "near": 680,
+      "mid": 60,
+      "far": 36
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 67648
+  },
+  {
+    "name": "sidewalk-grate",
+    "size": [
+      1.23,
+      0.054,
+      0.86
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.615,
+        0.0,
+        -0.43
+      ],
+      [
+        0.615,
+        0.054,
+        0.43
+      ]
+    ],
+    "bounds": [
+      [
+        -0.615,
+        0.0,
+        -0.43
+      ],
+      [
+        0.615,
+        0.054,
+        0.43
+      ]
+    ],
+    "triangles": {
+      "near": 1596,
+      "mid": 216,
+      "far": 60
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 153692
+  },
+  {
+    "name": "manhole-cover",
+    "size": [
+      0.77,
+      0.054,
+      0.77
+    ],
+    "sizeClass": "small",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.385,
+        -0.054,
+        -0.385
+      ],
+      [
+        0.385,
+        0.0,
+        0.385
+      ]
+    ],
+    "bounds": [
+      [
+        -0.385,
+        -0.054,
+        -0.385
+      ],
+      [
+        0.385,
+        0.0,
+        0.385
+      ]
+    ],
+    "triangles": {
+      "near": 1360,
+      "mid": 360,
+      "far": 74
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 142900
+  },
+  {
+    "name": "kerb-ramp",
+    "size": [
+      2.04,
+      0.16,
+      1.42
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -1.02,
+        0.0,
+        -0.89
+      ],
+      [
+        1.02,
+        0.16,
+        0.53
+      ]
+    ],
+    "bounds": [
+      [
+        -1.02,
+        0.0,
+        -0.89
+      ],
+      [
+        1.02,
+        0.16,
+        0.53
+      ]
+    ],
+    "triangles": {
+      "near": 1814,
+      "mid": 68,
+      "far": 14
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 137832
+  },
+  {
+    "name": "construction-barrier",
+    "size": [
+      1.98,
+      0.82,
+      0.6
+    ],
+    "sizeClass": "medium",
+    "weight": 460,
+    "collisionBox": [
+      [
+        -0.99,
+        0.0,
+        -0.3
+      ],
+      [
+        0.99,
+        0.82,
+        0.3
+      ]
+    ],
+    "bounds": [
+      [
+        -0.99,
+        0.0,
+        -0.3
+      ],
+      [
+        0.99,
+        0.82,
+        0.3
+      ]
+    ],
+    "triangles": {
+      "near": 4799,
+      "mid": 1150,
+      "far": 194
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 331484
+  },
+  {
+    "name": "traffic-cone",
+    "size": [
+      0.382,
+      0.705,
+      0.382
+    ],
+    "sizeClass": "small",
+    "weight": 3,
+    "collisionBox": [
+      [
+        -0.191,
+        0.0,
+        -0.191
+      ],
+      [
+        0.191,
+        0.705,
+        0.191
+      ]
+    ],
+    "bounds": [
+      [
+        -0.191,
+        0.0,
+        -0.191
+      ],
+      [
+        0.191,
+        0.705,
+        0.191
+      ]
+    ],
+    "triangles": {
+      "near": 520,
+      "mid": 192,
+      "far": 48
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 46292
+  },
+  {
+    "name": "traffic-drum",
+    "size": [
+      0.632,
+      1.01,
+      0.632
+    ],
+    "sizeClass": "small",
+    "weight": 10,
+    "collisionBox": [
+      [
+        -0.316,
+        0.0,
+        -0.316
+      ],
+      [
+        0.316,
+        1.01,
+        0.316
+      ]
+    ],
+    "bounds": [
+      [
+        -0.316,
+        0.0,
+        -0.316
+      ],
+      [
+        0.316,
+        1.01,
+        0.316
+      ]
+    ],
+    "triangles": {
+      "near": 486,
+      "mid": 234,
+      "far": 53
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 50452
+  },
+  {
+    "name": "dumpster",
+    "size": [
+      2.16,
+      1.331,
+      1.228
+    ],
+    "sizeClass": "large",
+    "weight": 217,
+    "collisionBox": [
+      [
+        -1.08,
+        0.0,
+        -0.595
+      ],
+      [
+        1.08,
+        1.331,
+        0.633
+      ]
+    ],
+    "bounds": [
+      [
+        -1.08,
+        0.0,
+        -0.595
+      ],
+      [
+        1.08,
+        1.331,
+        0.633
+      ]
+    ],
+    "triangles": {
+      "near": 1712,
+      "mid": 292,
+      "far": 72
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 167532
+  },
+  {
+    "name": "rubbish-bag-1",
+    "size": [
+      0.55,
+      0.52,
+      0.44
+    ],
+    "sizeClass": "small",
+    "weight": 7,
+    "collisionBox": [
+      [
+        -0.275,
+        0.0,
+        -0.22
+      ],
+      [
+        0.275,
+        0.52,
+        0.22
+      ]
+    ],
+    "bounds": [
+      [
+        -0.275,
+        0.0,
+        -0.22
+      ],
+      [
+        0.275,
+        0.52,
+        0.22
+      ]
+    ],
+    "triangles": {
+      "near": 1480,
+      "mid": 379,
+      "far": 78
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 149824
+  },
+  {
+    "name": "rubbish-bag-2",
+    "size": [
+      0.57,
+      0.41,
+      0.56
+    ],
+    "sizeClass": "small",
+    "weight": 9,
+    "collisionBox": [
+      [
+        -0.285,
+        0.0,
+        -0.28
+      ],
+      [
+        0.285,
+        0.41,
+        0.28
+      ]
+    ],
+    "bounds": [
+      [
+        -0.285,
+        0.0,
+        -0.28
+      ],
+      [
+        0.285,
+        0.41,
+        0.28
+      ]
+    ],
+    "triangles": {
+      "near": 1480,
+      "mid": 379,
+      "far": 78
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 147664
+  },
+  {
+    "name": "rubbish-bag-3",
+    "size": [
+      0.44,
+      0.63,
+      0.41
+    ],
+    "sizeClass": "small",
+    "weight": 8,
+    "collisionBox": [
+      [
+        -0.22,
+        0.0,
+        -0.205
+      ],
+      [
+        0.22,
+        0.63,
+        0.205
+      ]
+    ],
+    "bounds": [
+      [
+        -0.22,
+        0.0,
+        -0.205
+      ],
+      [
+        0.22,
+        0.63,
+        0.205
+      ]
+    ],
+    "triangles": {
+      "near": 1480,
+      "mid": 379,
+      "far": 78
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 148492
+  },
+  {
+    "name": "rubbish-bag-4",
+    "size": [
+      0.68,
+      0.35,
+      0.52
+    ],
+    "sizeClass": "small",
+    "weight": 6,
+    "collisionBox": [
+      [
+        -0.34,
+        0.0,
+        -0.26
+      ],
+      [
+        0.34,
+        0.35,
+        0.26
+      ]
+    ],
+    "bounds": [
+      [
+        -0.34,
+        0.0,
+        -0.26
+      ],
+      [
+        0.34,
+        0.35,
+        0.26
+      ]
+    ],
+    "triangles": {
+      "near": 1480,
+      "mid": 379,
+      "far": 78
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 144924
+  },
+  {
+    "name": "rubbish-pile",
+    "size": [
+      1.32,
+      0.63,
+      1.04
+    ],
+    "sizeClass": "medium",
+    "weight": 30,
+    "collisionBox": [
+      [
+        -0.66,
+        0.0,
+        -0.5
+      ],
+      [
+        0.66,
+        0.63,
+        0.54
+      ]
+    ],
+    "bounds": [
+      [
+        -0.66,
+        0.0,
+        -0.5
+      ],
+      [
+        0.66,
+        0.63,
+        0.54
+      ]
+    ],
+    "triangles": {
+      "near": 2956,
+      "mid": 760,
+      "far": 156
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 302936
+  },
+  {
+    "name": "cardboard-boxes",
+    "size": [
+      0.975,
+      0.5935,
+      0.55
+    ],
+    "sizeClass": "medium",
+    "weight": 6,
+    "collisionBox": [
+      [
+        -0.48,
+        -0.0,
+        -0.29
+      ],
+      [
+        0.495,
+        0.5935,
+        0.26
+      ]
+    ],
+    "bounds": [
+      [
+        -0.48,
+        -0.0,
+        -0.29
+      ],
+      [
+        0.495,
+        0.5935,
+        0.26
+      ]
+    ],
+    "triangles": {
+      "near": 2106,
+      "mid": 462,
+      "far": 132
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 198332
+  },
+  {
+    "name": "planter",
+    "size": [
+      0.73,
+      0.58,
+      0.73
+    ],
+    "sizeClass": "small",
+    "weight": 54,
+    "collisionBox": [
+      [
+        -0.365,
+        0.0,
+        -0.365
+      ],
+      [
+        0.365,
+        0.58,
+        0.365
+      ]
+    ],
+    "bounds": [
+      [
+        -0.365,
+        0.0,
+        -0.365
+      ],
+      [
+        0.365,
+        0.58,
+        0.365
+      ]
+    ],
+    "triangles": {
+      "near": 1442,
+      "mid": 384,
+      "far": 74
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 128684
+  },
+  {
+    "name": "hot-dog-cart",
+    "size": [
+      2.18,
+      2.58,
+      1.5478
+    ],
+    "sizeClass": "large",
+    "weight": 136,
+    "collisionBox": [
+      [
+        -1.01,
+        0.0,
+        -1.0039
+      ],
+      [
+        1.17,
+        2.58,
+        0.5439
+      ]
+    ],
+    "bounds": [
+      [
+        -1.01,
+        0.0,
+        -1.0039
+      ],
+      [
+        1.17,
+        2.58,
+        0.5439
+      ]
+    ],
+    "triangles": {
+      "near": 3781,
+      "mid": 936,
+      "far": 269
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 452276
+  },
+  {
+    "name": "scaffold-shed-bay",
+    "size": [
+      3.066,
+      3.21,
+      2.2
+    ],
+    "sizeClass": "large",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -1.533,
+        0.0,
+        -1.1
+      ],
+      [
+        1.533,
+        3.21,
+        1.1
+      ]
+    ],
+    "bounds": [
+      [
+        -1.533,
+        0.0,
+        -1.1
+      ],
+      [
+        1.533,
+        3.21,
+        1.1
+      ]
+    ],
+    "triangles": {
+      "near": 1068,
+      "mid": 296,
+      "far": 84
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 120500
+  },
+  {
+    "name": "roof-water-tank",
+    "size": [
+      2.36,
+      4.63,
+      2.36
+    ],
+    "sizeClass": "large",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -1.18,
+        0.0,
+        -1.18
+      ],
+      [
+        1.18,
+        4.63,
+        1.18
+      ]
+    ],
+    "bounds": [
+      [
+        -1.18,
+        0.0,
+        -1.18
+      ],
+      [
+        1.18,
+        4.63,
+        1.18
+      ]
+    ],
+    "triangles": {
+      "near": 2512,
+      "mid": 748,
+      "far": 256
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 244304
+  },
+  {
+    "name": "roof-ventilator",
+    "size": [
+      0.763073,
+      0.636,
+      0.758187
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.382206,
+        0.0,
+        -0.378083
+      ],
+      [
+        0.380867,
+        0.636,
+        0.380104
+      ]
+    ],
+    "bounds": [
+      [
+        -0.382206,
+        0.0,
+        -0.378083
+      ],
+      [
+        0.380867,
+        0.636,
+        0.380104
+      ]
+    ],
+    "triangles": {
+      "near": 1852,
+      "mid": 364,
+      "far": 56
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 158296
+  },
+  {
+    "name": "window-air-conditioner",
+    "size": [
+      0.6,
+      0.385,
+      0.56
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.3,
+        0.0,
+        -0.28
+      ],
+      [
+        0.3,
+        0.385,
+        0.28
+      ]
+    ],
+    "bounds": [
+      [
+        -0.3,
+        0.0,
+        -0.28
+      ],
+      [
+        0.3,
+        0.385,
+        0.28
+      ]
+    ],
+    "triangles": {
+      "near": 4800,
+      "mid": 1160,
+      "far": 193
+    },
+    "nodes": {
+      "near": {},
+      "mid": {},
+      "far": {}
+    },
+    "bytes": 497280
+  },
+  {
+    "name": "blade-sign-1",
+    "size": [
+      1.005,
+      0.65,
+      0.1195
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.065,
+        0.0,
+        -0.0305
+      ],
+      [
+        0.94,
+        0.65,
+        0.089
+      ]
+    ],
+    "bounds": [
+      [
+        -0.065,
+        0.0,
+        -0.0305
+      ],
+      [
+        0.94,
+        0.65,
+        0.089
+      ]
+    ],
+    "triangles": {
+      "near": 400,
+      "mid": 112,
+      "far": 64
+    },
+    "nodes": {
+      "near": {
+        "sign": 3
+      },
+      "mid": {
+        "sign": 4
+      },
+      "far": {
+        "sign": 5
+      }
+    },
+    "bytes": 51308
+  },
+  {
+    "name": "blade-sign-2",
+    "size": [
+      1.005,
+      0.65,
+      0.1195
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.065,
+        0.0,
+        -0.0305
+      ],
+      [
+        0.94,
+        0.65,
+        0.089
+      ]
+    ],
+    "bounds": [
+      [
+        -0.065,
+        0.0,
+        -0.0305
+      ],
+      [
+        0.94,
+        0.65,
+        0.089
+      ]
+    ],
+    "triangles": {
+      "near": 536,
+      "mid": 192,
+      "far": 92
+    },
+    "nodes": {
+      "near": {
+        "sign": 3
+      },
+      "mid": {
+        "sign": 4
+      },
+      "far": {
+        "sign": 5
+      }
+    },
+    "bytes": 67920
+  },
+  {
+    "name": "blade-sign-3",
+    "size": [
+      0.865,
+      0.65,
+      0.122
+    ],
+    "sizeClass": "medium",
+    "weight": "fixed",
+    "collisionBox": [
+      [
+        -0.065,
+        0.0,
+        -0.033
+      ],
+      [
+        0.8,
+        0.65,
+        0.089
+      ]
+    ],
+    "bounds": [
+      [
+        -0.065,
+        0.0,
+        -0.033
+      ],
+      [
+        0.8,
+        0.65,
+        0.089
+      ]
+    ],
+    "triangles": {
+      "near": 416,
+      "mid": 104,
+      "far": 64
+    },
+    "nodes": {
+      "near": {
+        "sign": 3
+      },
+      "mid": {
+        "sign": 4
+      },
+      "far": {
+        "sign": 5
+      }
+    },
+    "bytes": 52984
+  }
+]

@@ -38,7 +38,7 @@ for avatar in sorted(avatars):
     name = avatar.split("/")[-1]
     wanted.extend([f"{base}/Export/{name}.fbx", f"{base}/{name}.png"])
     wanted.extend(path for path in files if path.startswith(f"{base}/Textures/") and
-                  re.search(r"_(?:(?:head|body|glasses)_(?:color|normal|specular)|opacity_color)\.(?:tga|png|jpg)$", path, re.I))
+                  re.search(r"_(?:[a-z0-9_]+_(?:color|normal|specular)|opacity_color)\.(?:tga|png|jpg)$", path, re.I))
 if not selected or "motions" in selected:
     for motion in MANIFEST["motions"].values():
         kind, name = motion["source"].split("/")
@@ -53,5 +53,5 @@ def download(path):
     if path.endswith(".fbx"):
         print(path, flush=True)
 
-with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
     list(pool.map(download, wanted))

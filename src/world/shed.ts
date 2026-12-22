@@ -3,10 +3,10 @@
 import * as THREE from "three/webgpu";
 import { Fn, float, vec2, vec3, vec4, color, texture, uv, positionWorld, normalWorld, normalMap, mix, smoothstep, clamp, pow, dot, max, mx_noise_float, mx_fractal_noise_float, hash, instanceIndex, positionLocal } from "three/tsl";
 import { join } from "./kit.ts";
-export async function shed({ melt, world, gl, manager, base, physics, at, night }) {
+export async function shed({ melt, world, gl, manager, base, physics, at, night, packedTextures }) {
 const scene = new THREE.Group(), lights = [], tl = new THREE.TextureLoader(manager), cache = new Map(); scene.position.set(...at); scene.updateMatrixWorld(true);
 const stuff = await melt.prop(), gltf = (n) => cache.get(n) ?? cache.set(n, gl.loadAsync(`${base}melt/models/${n}/${n}.glb`).then((g) => { g.scene.traverse((o) => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.material = stuff; if (n.startsWith("rollershutter_door")) { const c = o.geometry.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * .74, c.getY(i) * .73, c.getZ(i) * .69); } }); return g.scene; })).get(n);
-const tex = (n, k, metres, srgb) => { const t = tl.load(`${base}tex/${n}/${k}-1k.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const tex = (n, k, metres, srgb) => { const path = `tex/${n}/${k}-1k.jpg`; const t = packedTextures?.get(path)?.clone() ?? tl.load(base + path); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 const set = (n, m) => ({ d: tex(n, "diff", m, true), n: tex(n, "nor", m), r: tex(n, "arm", m) });
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ran = (a, b) => a + (b - a) * rnd();
 // ---- materials ----------------------------------------------------------------------------------------------------------------

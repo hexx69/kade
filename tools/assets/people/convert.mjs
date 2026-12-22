@@ -204,7 +204,7 @@ async function person(label, source, shouldWrite = true) {
       if (!filename) return null;
       const extension = kind === 'mask' ? 'png' : 'jpg';
       const encoded = join(scratch, [label, filename, kind, extension].join('.'));
-      execFileSync(join(scratch, 'venv/bin/python'), [join(here, 'textures.py'), join(base, 'Textures', filename), encoded, kind, label === 'player' ? '1024' : '512']);
+      execFileSync(process.env.KADE_PEOPLE_PYTHON ?? join(scratch, 'venv/bin/python'), [join(here, 'textures.py'), join(base, 'Textures', filename), encoded, kind, kind === 'normal' || kind === 'roughness' ? '512' : '1024']);
       return document.createTexture(filename).setImage(await readFile(encoded))
         .setMimeType(extension === 'png' ? 'image/png' : 'image/jpeg');
     }

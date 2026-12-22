@@ -8,7 +8,7 @@
     "check": "tsc --noEmit",
     "build": "vite build",
     "preview": "vite preview",
-    "ship": "node --max-old-space-size=5000 tools/ship.mjs"
+    "ship": "node --max-old-space-size=1024 tools/ship.mjs"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

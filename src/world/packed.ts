@@ -10,12 +10,12 @@ interface TextureOptions {
   anisotropy?: number;
 }
 
-export async function makeLoaders(renderer: WebGPURenderer, manager: LoadingManager) {
+export async function makeLoaders(renderer: WebGPURenderer, manager: LoadingManager, base = "/city/") {
   await renderer.init();
   // GLTFLoader uses the worker-backed decoder when it exposes decodeGltfBufferAsync.
   MeshoptDecoder.useWorkers(1);
   const ktx2 = new KTX2Loader(manager)
-    .setTranscoderPath("/yard-packed/basis/")
+    .setTranscoderPath(base + "basis/")
     .setWorkerLimit(2)
     .detectSupport(renderer);
 
@@ -35,7 +35,7 @@ export async function makeLoaders(renderer: WebGPURenderer, manager: LoadingMana
   function loadStack(group: "cars" | "people" | "people-n" | "trees" | "props") {
     const cached = stacks.get(group);
     if (cached) return cached;
-    const pending = loadTexture(`/yard-packed/melt/${group}.ktx2`, {
+    const pending = loadTexture(`${base}melt/${group}.ktx2`, {
       srgb: group !== "people-n",
       repeat: true,
       anisotropy: 4,
@@ -53,5 +53,22 @@ export async function makeLoaders(renderer: WebGPURenderer, manager: LoadingMana
     return pending;
   }
 
-  return { gl, loadTexture, loadStack, ktx2 };
+  async function preloadTextures() {
+    const textures = new Map<string, Awaited<ReturnType<typeof loadTexture>>>();
+    const response = await fetch(base + "textures.json");
+    // Older city builds have no packed texture manifest.
+    if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) return textures;
+    const entries = Object.entries(await response.json() as Record<string, { path: string; srgb: boolean }>);
+    let next = 0;
+    async function preload() {
+      while (next < entries.length) {
+        const [name, { path, srgb }] = entries[next++];
+        textures.set(name, await loadTexture(base + path, { srgb }));
+      }
+    }
+    await Promise.all([preload(), preload()]);
+    return textures;
+  }
+
+  return { gl, loadTexture, loadStack, preloadTextures, ktx2 };
 }

@@ -91,8 +91,25 @@ def prepare(source, work, maximum, flip, cutoff):
     levels = write_mips(image, work, cutoff, has_alpha and bool(cutoff))
     print(json.dumps({"before": before, "after": size, "levels": levels}))
 
+def source_layers(work, size, cutoff, manifest):
+    files = json.loads(Path(manifest).read_text())
+    paths = []
+    for index, filename in enumerate(files):
+        if filename:
+            with Image.open(filename) as original:
+                image = original.convert("RGBA" if cutoff else "RGB")
+                image.info.clear()
+                image = image.resize((size, size), Image.Resampling.LANCZOS)
+        else:
+            image = Image.new("RGB", (size, size), (128, 128, 255))
+        paths.extend(write_mips(image, work / str(index), cutoff, bool(cutoff)))
+    print(json.dumps(paths))
 
-if sys.argv[1] == "stack":
+
+if sys.argv[1] == "layers":
+    _, _, work, size, cutoff, manifest = sys.argv
+    source_layers(Path(work), int(size), float(cutoff), manifest)
+elif sys.argv[1] == "stack":
     _, _, work, size, layers, cutoff, *files = sys.argv
     stack(Path(work), int(size), int(layers), float(cutoff), files)
 else:

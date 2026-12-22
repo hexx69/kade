@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hero motion review</title>
+<style>
+  body { margin: 0; background: #171a1d; font: 14px system-ui; color: white; }
+  canvas { display: block; }
+  form { position: absolute; z-index: 1; top: 12px; left: 12px; display: flex; gap: 12px; align-items: center; padding: 10px; background: #181d23eb; }
+  select, button { font: inherit; }
+</style>
+<form>
+  <label>Camera <select id="angle"><option>back</option><option>side</option><option>front</option></select></label>
+  <label>Speed <select id="rate"><option value="1">Real time</option><option value=".25">Quarter speed</option></select></label>
+  <label>Light <select id="light"><option>day</option><option>evening</option><option>night</option></select></label>
+  <label>Action <select id="action"><option value="">Street sequence</option></select></label>
+  <button type="button" id="restart">Restart</button>
+  <output id="status" aria-live="polite">Loading model, motion and WebGPU shaders</output>
+</form>
+<script type="module" src="./view.ts"></script>
+</html>

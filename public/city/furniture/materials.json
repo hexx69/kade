@@ -1,0 +1,78 @@
+{
+  "painted_metal": {
+    "source": "https://polyhaven.com/a/rusty_painted_metal",
+    "license": "CC0",
+    "size": [
+      1024,
+      1024
+    ],
+    "metresPerRepeat": 1.8,
+    "diff": "tex/weathered_steel_diff_1k.jpg",
+    "nor_gl": "tex/rusty_painted_metal_nor_gl_1k.jpg",
+    "arm": "tex/rusty_painted_metal_arm_1k.jpg"
+  },
+  "street_surface": {
+    "source": "https://polyhaven.com/a/plastered_wall_04",
+    "license": "CC0",
+    "size": [
+      1024,
+      1024
+    ],
+    "metresPerRepeat": 2.4,
+    "diff": "tex/plastered_wall_04_diff_1k.jpg",
+    "nor_gl": "tex/plastered_wall_04_nor_gl_1k.jpg",
+    "arm": "tex/plastered_wall_04_arm_1k.jpg"
+  },
+  "glazing": {
+    "baseColorFactor": [
+      0.82,
+      0.92,
+      0.95,
+      0.26
+    ],
+    "roughness": 0.22,
+    "alphaMode": "BLEND"
+  },
+  "lens_red": {
+    "baseColorFactor": [
+      0.95,
+      0.045,
+      0.025,
+      1
+    ],
+    "roughness": 0.29,
+    "emissiveFactor": [
+      0.0228,
+      0.00108,
+      0.0006000000000000001
+    ]
+  },
+  "lens_amber": {
+    "baseColorFactor": [
+      1,
+      0.47,
+      0.055,
+      1
+    ],
+    "roughness": 0.29,
+    "emissiveFactor": [
+      0.024,
+      0.01128,
+      0.00132
+    ]
+  },
+  "lens_green": {
+    "baseColorFactor": [
+      0.055,
+      0.8,
+      0.27,
+      1
+    ],
+    "roughness": 0.29,
+    "emissiveFactor": [
+      0.00132,
+      0.019200000000000002,
+      0.0064800000000000005
+    ]
+  }
+}

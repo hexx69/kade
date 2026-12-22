@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 import { float, vec3, mix, smoothstep, attribute, positionGeometry, normalView, positionViewDirection, step, texture, uv } from "three/tsl";
 import { RAPIER } from "./physics.ts";
 import { join } from "./kit.ts";
+import { QUAY, RIVER } from "./city.ts";
 
 const KEYS = ["FL", "FR", "RL", "RR"], ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 /** What an engine can do. watts: power; grip: how much sideways and forward force a tyre holds, relative to its load; top: m/s. */
@@ -37,7 +38,7 @@ export class Garage {
   /** Write this frame's positions. Detailed bodies only for cars that are near and in view. */
   draw(camera, player) {
     this.pm ??= new THREE.Matrix4(); this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const ball = this.ball ??= new THREE.Sphere(), e = camera.position, gm = this.gm ??= new THREE.Matrix4(); let g = 0; for (const c of this.cars) { if (c.ai) c.head = this.night.value > .3 ? 1 : 0; if (c.head > .5 && c !== player && g < 40 && Math.hypot(c.pos.x - e.x, c.pos.z - e.z) < 150) { gm.copy(c.matrix); gm.elements[12] += c.fwd.x * c.length / 2; gm.elements[14] += c.fwd.z * c.length / 2; this.glow.setMatrixAt(g++, gm); } } this.glow.count = g; this.glow.visible = g > 0; if (g) this.glow.instanceMatrix.needsUpdate = true;
-    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0, s = 0, t = 0; for (const c of k.list) { c.pose(); const p = c.pos, d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 260) continue; ball.center.copy(p); ball.radius = c.length * .62; const seen = this.frustum.intersectsSphere(ball), on = Math.max(c.head, this.night.value * (c.driven ? 1 : 0));
+    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0, s = 0, t = 0; for (const c of k.list) { if (c.off) continue; c.pose(); const p = c.pos, d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 260) continue; ball.center.copy(p); ball.radius = c.length * .62; const seen = this.frustum.intersectsSphere(ball), on = Math.max(c.head, this.night.value * (c.driven ? 1 : 0));
         if (seen) { const fine = !k.hasFar || d < 34 || c === player; const list = fine ? k.near : k.far, i = fine ? n++ : f++, a = fine ? k.lamp : k.lampFar; for (const im of list) im.setMatrixAt(i, c.matrix); a.setXY(i, on, c.brakeLight); }
         if (d < 110) { for (const im of k.shade) im.setMatrixAt(s, c.matrix); }
         if (d < 95) { for (const q of ["L", "R"]) for (const l of [k.wheel[q], k.wheel[q + "s"]]) for (const im of l) { im.setMatrixAt(t * 2, c.wheel["F" + q]); im.setMatrixAt(t * 2 + 1, c.wheel["R" + q]); } t++; } if (d < 110) s++; }
@@ -60,7 +61,7 @@ export class Car {
 
   get asleep() { return this.body.isSleeping(); }
   step(dt) {
-    if (!this.driven && this.body.isSleeping()) return; const v = this.car, b = this.body, r = b.rotation(), u = b.linvel(), fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), fy = 2 * (r.y * r.z - r.w * r.x), s = u.x * fx + u.y * fy + u.z * fz, a = Math.abs(s); this.v = s; if (a > .02) { const l = Math.hypot(fx, fz) || 1; this.fwd.set(fx / l, 0, fz / l); }
+    if (this.off || (!this.driven && this.body.isSleeping())) return; { const t = this.body.translation(); if (t.z > QUAY && t.y < RIVER + .5) { if (!this.wet) { this.wet = 0; this.body.setLinearDamping(2.6); this.body.setAngularDamping(2.4); } this.wet += dt; if (t.y < -7.5) { this.body.sleep(); return; } } } if (this.wet) this.gas = 0; const v = this.car, b = this.body, r = b.rotation(), u = b.linvel(), fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), fy = 2 * (r.y * r.z - r.w * r.x), s = u.x * fx + u.y * fy + u.z * fz, a = Math.abs(s); this.v = s; if (a > .02) { const l = Math.hypot(fx, fz) || 1; this.fwd.set(fx / l, 0, fz / l); }
     // engine: strong from standing, then limited by its power; holding the opposite way brakes first
     let push = 0, brake = this.stop, g = this.driven ? this.gas : 0; if (g && s * g < -1.2) { brake = Math.max(brake, Math.abs(g)); g = 0; } if (g > 0) push = Math.min(this.kg * 6.2 * Math.min(1, this.n.grip / 1.3), this.n.watts / Math.max(a, 4)) * g * Math.max(0, 1 - (a / this.n.top) ** 4); else if (g < 0) push = this.kg * 3.2 * g * Math.max(0, 1 - a / 9);
     const drag = (.42 * s * a + this.kg * (g ? .12 : .75) * Math.sign(s)) * (a > .3 ? 1 : 0); const pull = push - drag, park = !this.driven || (!g && a < .6 && !brake);
@@ -71,10 +72,10 @@ export class Car {
     v.updateVehicle(dt, undefined, undefined, (c) => c.parent()?.handle !== b.handle && !c.isSensor());
     this.brakeLight = this.driven && (brake > .05 || this.hand) ? 1 : 0; const still = a < .06 && Math.abs(b.angvel().y) < .02 && !this.driven; this.idle = still ? this.idle + dt : 0; if (this.idle > 1.2) { b.sleep(); this.idle = 0; }
     // gears only matter for the sound
-    const top = this.n.top, gears = [0, .14, .25, .39, .56, .76, 1.05]; let q = 1; while (q < 6 && a > gears[q] * top) q++; const lo = gears[q - 1] * top, t = (a - lo * .7) / (gears[q] * top - lo * .7); this.rpm += ((.15 + .85 * Math.max(0, Math.min(1, t))) * (g ? 1 : .8) - this.rpm) * Math.min(1, dt * 8);
+    const top = this.n.top, gears = [0, .14, .25, .39, .56, .76, 1.05]; let q = 1; while (q < 6 && a > gears[q] * top) q++; this.gear = q; const lo = gears[q - 1] * top, t = (a - lo * .7) / (gears[q] * top - lo * .7); this.rpm += ((.15 + .85 * Math.max(0, Math.min(1, t))) * (g ? 1 : .8) - this.rpm) * Math.min(1, dt * 8);
     let load = 0; for (let i = 0; i < 4; i++) { this.hang[i] = v.wheelSuspensionLength(i) ?? this.rest; this.spin[i] = v.wheelRotation(i) ?? 0; load += v.wheelIsInContact(i) ? 1 : 0; } this.onGround = load; const sx = fz, sz = -fx, side = u.x * sx + u.z * sz; this.slide = load > 1 ? Math.abs(side) : 0; }
 
   pose() { this.physics.pose(this.track, this.pos, this.quat); this.matrix.compose(this.pos, this.quat, this.one); const m = Car.m ??= new THREE.Matrix4(), e = Car.e ??= new THREE.Euler(), q = Car.q ??= new THREE.Quaternion(), p = Car.p ??= new THREE.Vector3(); KEYS.forEach((k, i) => { const w = this.spec.wheels[k], c = this.car.wheelChassisConnectionPointCs(i); p.set(w.at[0], c.y - this.hang[i], w.at[2]); e.set(this.spin[i], i < 2 ? this.steer : 0, 0, "YXZ"); m.compose(p, q.setFromEuler(e), this.one); this.wheel[k].multiplyMatrices(this.matrix, m); }); this.yaw = Math.atan2(2 * (this.quat.x * this.quat.z + this.quat.w * this.quat.y), 1 - 2 * (this.quat.x ** 2 + this.quat.y ** 2)); this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   /** Put the car somewhere else, at rest. */
-  move(x, y, z, yaw) { const b = this.body; b.setTranslation({ x, y: y + .05, z }, true); b.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); for (const s of [this.track.a, this.track.b]) { s.p = { x, y, z }; s.q = { ...b.rotation() }; } this.track.still = false; }
+  move(x, y, z, yaw) { const b = this.body; if (this.wet) { this.wet = 0; b.setLinearDamping(0); b.setAngularDamping(.35); } b.setTranslation({ x, y: y + .05, z }, true); b.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); for (const s of [this.track.a, this.track.b]) { s.p = { x, y, z }; s.q = { ...b.rotation() }; } this.track.still = false; }
 }

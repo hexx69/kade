@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Street interaction fixture</title>
+<style>
+body { margin: 0; background: #23292b; color: #f0ece0; font: 14px system-ui; }
+aside { position: absolute; left: 24px; top: 18px; pointer-events: none; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+p { margin: 0; }
+</style>
+</head>
+<body>
+<aside><h1>Street interaction fixture</h1><p id="status">Checking the software renderer</p></aside>
+<script type="module">
+import * as T from "three/webgpu";
+import { vec3 } from "three/tsl";
+import RAPIER from "@dimforge/rapier3d-compat";
+import { StreetBreaks } from "../../src/world/break.ts";
+import { Damage, DamageInstances, damageMaterial } from "../../src/world/damage.ts";
+import { weaponModels } from "../../src/world/arms.ts";
+import { InteractionFx } from "../../src/world/interaction-fx.ts";
+
+const status = document.querySelector("#status");
+try {
+  const adapter = await navigator.gpu?.requestAdapter();
+  const info = adapter?.info;
+  if (!info || !(info.isFallbackAdapter || /swiftshader|software/i.test([info.vendor, info.device, info.architecture, info.description].join(" ")))) {
+    throw new Error("No SwiftShader WebGPU adapter " + JSON.stringify(info));
+  }
+  status.textContent = "Opening the SwiftShader device";
+  const device = await adapter.requestDevice();
+  const renderer = new T.WebGPURenderer({ antialias: false, device });
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.prepend(renderer.domElement);
+  status.textContent = "Initializing the renderer";
+  await renderer.init();
+  status.textContent = "Building the fixture";
+  const scene = new T.Scene();
+  scene.background = new T.Color(0x23292b);
+  const camera = new T.PerspectiveCamera(43, innerWidth / innerHeight, .1, 50);
+  camera.position.set(4.1, 3.35, 7.8);
+  camera.lookAt(0, .75, 0);
+  const fill = new T.HemisphereLight(0xe1e8ff, 0xa8967c, 2.0);
+  scene.add(fill);
+  const light = new T.DirectionalLight(0xffdeb5, 2.1);
+  light.position.set(4, 6, 5);
+  scene.add(light);
+  const floor = new T.Mesh(new T.PlaneGeometry(200, 200), new T.MeshStandardMaterial({ color: 0x343c3d }));
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  const mat = new T.MeshStandardNodeMaterial({ color: 0x64746d, metalness: .48, roughness: .7 });
+  const sidewalk = new T.Mesh(new T.BoxGeometry(10, .13, 1.7), mat);
+  sidewalk.position.set(0, .045, -1.6);
+  scene.add(sidewalk);
+
+  await RAPIER.init();
+  const w = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  w.createCollider(RAPIER.ColliderDesc.cuboid(50, .1, 50).setTranslation(0, -.1, 0));
+  const fx = new InteractionFx(scene);
+  const street = new StreetBreaks(w, fx.street);
+  const pole = new T.InstancedMesh(new T.CylinderGeometry(.075, .095, 2.48, 10).translate(0, 1.24, 0), mat, 2);
+  const head = new T.InstancedMesh(new T.BoxGeometry(.33, .13, .20).translate(.10, 2.43, 0), mat, 2);
+  scene.add(pole, head);
+  for (let i = 0; i < 2; i++) {
+    const x = -2 + i * 3.8, z = -1.1;
+    const matrix = new T.Matrix4().makeTranslation(x, .11, z);
+    pole.setMatrixAt(i, matrix);
+    head.setMatrixAt(i, matrix);
+    const collider = w.createCollider(RAPIER.ColliderDesc.cuboid(.08, 1.24, .08).setTranslation(x, 1.35, z));
+    street.register({ id: String(i), kind: "lamp", x, y: .11, z, yaw: 0, hx: .08, hy: 1.24, hz: .08, colliders: [collider], meshes: [[pole, i], [head, i]] });
+    if (i === 0) street.strike(collider.handle, 5200, -.95, .18);
+  }
+
+  const damage = new Damage({ effect: fx.car });
+  const carBody = w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(.35, .08, .95));
+  const car = { body: carBody, length: 2.4, width: 1.3, height: .9 };
+  const damageState = damage.add("fixture", car);
+  damage.hit(car, .89, .46, 2.03, -.68, 0, -.64, 48300);
+  const carMat = new T.MeshStandardNodeMaterial({ metalness: .45, roughness: .56 });
+  carMat.colorNode = vec3(.34, .07, .038);
+  carMat.emissiveNode = vec3(.012, .007, .003);
+  const shape = new T.BoxGeometry(1.3, .46, 2.4, 18, 8, 22).translate(0, .38, 0);
+  const bank = new DamageInstances(1);
+  bank.write(0, damageState);
+  bank.upload();
+  const model = new T.InstancedMesh(shape, damageMaterial(carMat, "body", bank), 1);
+  model.setMatrixAt(0, new T.Matrix4().makeTranslation(.35, .08, .95));
+  scene.add(model);
+
+  const roof = new T.Mesh(new T.BoxGeometry(.99, .30, 1.24), new T.MeshStandardMaterial({ color: 0x243b4b, roughness: .32 }));
+  roof.position.set(.35, .76, .78);
+  scene.add(roof);
+  const tireMaterial = new T.MeshStandardMaterial({ color: 0x151716 });
+  for (const x of [-.27, .97]) for (const z of [.17, 1.75]) {
+    const tire = new T.Mesh(new T.CylinderGeometry(.24, .24, .15, 16), tireMaterial);
+    tire.rotation.z = Math.PI * .5; tire.position.set(x, .25, z);
+    scene.add(tire);
+  }
+  const table = new T.Mesh(new T.BoxGeometry(2, .07, .64), mat);
+  table.position.set(2.57, .84, 1.32);
+  scene.add(table);
+  const models = weaponModels();
+  let i = 0;
+  for (const [key, m] of Object.entries(models)) {
+    if (key === "fists") continue;
+    m.position.set(1.78 + (i++ % 7) * .25, .96, 1.31);
+    m.rotation.y = .36;
+    m.scale.setScalar(.75);
+    scene.add(m);
+  }
+
+  for (let i = 0; i < 19; i++) {
+    w.step();
+    street.step(1 / 60, camera.position.x, camera.position.z, () => true);
+    damage.step(1 / 60);
+    fx.step(1 / 60, camera.position.x, camera.position.y, camera.position.z);
+  }
+  status.textContent = "Compiling the scene";
+  renderer.render(scene, camera);
+  await renderer.backend.device.queue.onSubmittedWorkDone();
+  status.textContent = "SwiftShader WebGPU · pooled pole and debris · instanced dent · original props";
+  window.fixtureView = async (hour) => {
+    fill.intensity = hour === "day" ? 2 : hour === "evening" ? .95 : .53;
+    light.intensity = hour === "day" ? 2.1 : hour === "evening" ? 1.45 : .33;
+    light.color.setHex(hour === "day" ? 0xffdeb5 : hour === "evening" ? 0xfba760 : 0x9fb6df);
+    scene.background.setHex(hour === "day" ? 0x54656f : hour === "evening" ? 0x3f3337 : 0x171f2f);
+    camera.position.set(4.7, 1.78, 7.8);
+    camera.lookAt(.2, .85, 0);
+    renderer.render(scene, camera);
+    await device.queue.onSubmittedWorkDone();
+    status.textContent = hour + " · SwiftShader WebGPU · pooled pole, instanced dent, original props";
+    return hour;
+  };
+  window.fixture = { renderer: "SwiftShader", broken: street.save().broken.length, dentDepth: damageState.dents[4] };
+} catch (error) {
+  console.error(error);
+  status.textContent = error.message;
+  window.fixture = { error: error.message };
+}
+</script>
+</body>
+</html>

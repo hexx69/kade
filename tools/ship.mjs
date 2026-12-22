@@ -1,18 +1,157 @@
-// Collects exactly what the game loads into public/city (tracked by git, built by Vercel) from the raw assets in raw/ (not in git).
-// Shapes are packed with meshopt; pictures are capped at 1024. Usage: node tools/ship.mjs
-import { NodeIO } from "@gltf-transform/core"; import { ALL_EXTENSIONS, EXTMeshoptCompression } from "@gltf-transform/extensions"; import { MeshoptEncoder, MeshoptDecoder } from "meshoptimizer"; import { execFileSync } from "node:child_process"; import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs"; import { dirname } from "node:path";
-await MeshoptEncoder.ready; await MeshoptDecoder.ready; const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder }), R = "raw/", O = "public/city/"; rmSync(O, { recursive: true, force: true }); let from = 0, to = 0, n = 0;
-const place = (p) => { mkdirSync(dirname(O + p), { recursive: true }); return O + p; }, count = (a, b) => { from += statSync(a).size; to += statSync(b).size; n++; };
-const copy = (p) => { const o = place(p); cpSync(R + p, o); count(R + p, o); }, glb = async (p, bare = false) => { const d = await io.read(R + p), o = place(p); if (bare) for (const t of d.getRoot().listTextures()) t.dispose(); for (const m of d.getRoot().listMeshes()) for (const q of m.listPrimitives()) { const a = q.getAttribute("NORMAL"); if (a && a.getArray() instanceof Float32Array) { const s = a.getArray(), t = new Int8Array(a.getCount() * 4), N = new Int16Array(s.length); for (let i = 0; i < s.length; i++) N[i] = Math.round(Math.max(-1, Math.min(1, s[i])) * 32767); a.setArray(N).setNormalized(true); } } d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE }); await io.write(o, d); count(R + p, o); };
-const picture = (p, out = p, max = 1024) => { const o = place(out); execFileSync("sips", ["-Z", String(max), "-s", "formatOptions", "82", R + p, "--out", o], { stdio: "ignore" }); count(R + p, o); };
-const list = (dir, re) => readdirSync(R + dir).filter((f) => re.test(f)).map((f) => dir + "/" + f), code = (f) => readFileSync("src/world/" + f, "utf8");
-for (const f of ["garage", "people", "kit"].flatMap((d) => list("melt/" + d, /\.glb$/))) if (!/vette/.test(f)) await glb(f); for (const d of readdirSync(R + "melt/models")) await glb(`melt/models/${d}/${d}.glb`); for (const f of list("melt", /\.(webp|json)$/)) copy(f);
-for (const f of list("buildings", /\.glb$/)) await glb(f); copy("buildings/index.json"); copy("buildings/materials.json"); { const used = new Set(Object.values(JSON.parse(readFileSync(R + "buildings/materials.json"))).flatMap((m) => [m.map, m.normal, m.arm])); for (const f of used) if (f) copy("buildings/tex/" + f); }
-await glb("kit/downtown.glb"); await glb("people/motions.glb"); copy("people/motions.json"); copy("garage/specs.json"); { const l = JSON.parse(readFileSync(R + "kit/relief/list.json")); copy("kit/relief/list.json"); for (const f of l.list) if (f.startsWith("downtown")) for (const k of ["h", "s", "n"]) copy(`kit/relief/${f}-${k}.png`); }
-for (const t of new Set([...code("city.ts").matchAll(/floor\("([a-z0-9_]+)"/g), ...code("shed.ts").matchAll(/(?:surface|set)\("([a-z0-9_]+)"/g)].map((m) => m[1]).concat("brick_wall_001"))) { picture(`tex/${t}/diff.jpg`, `tex/${t}/diff-1k.jpg`); for (const k of ["nor", "arm"]) picture(`tex/${t}/${k}.jpg`, `tex/${t}/${k}-1k.jpg`, k === "arm" ? 512 : 1024); }
-if (/furniture\//.test(code("catalog.ts")) && existsSync(R + "furniture/index.json")) { for (const f of list("furniture", /\.glb$/)) await glb(f, true); copy("furniture/index.json"); copy("furniture/materials.json"); for (const f of list("furniture/tex", /\.(jpg|png|webp)$/)) copy(f); }
-if (/dirt\(/.test(code("world.ts")) && existsSync(R + "dirt/atlas.json")) for (const f of list("dirt", /^(atlas\.json|paint\.webp|paper\.webp|wear\.webp|.*-lod\.glb)$/)) copy(f);
-for (const f of ["voice-index.json", "voice-webm.bin", "voice-aac.bin"]) { mkdirSync(O + "audio", { recursive: true }); cpSync("raw/audio/" + f, O + "audio/" + f); to += statSync(O + "audio/" + f).size; }
+// Build a complete city tree before replacing the one served by Vite.
+import { NodeIO } from "@gltf-transform/core";
+import { ALL_EXTENSIONS, EXTMeshoptCompression, KHRMeshQuantization, KHRTextureBasisu } from "@gltf-transform/extensions";
+import { MeshoptEncoder, MeshoptDecoder } from "meshoptimizer";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { tmpdir } from "node:os";
+import { texturePacker } from "./assets/pack/ship-textures.mjs";
+
+await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
+  "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder,
+});
+const R = "raw/", meltRoot = process.env.KADE_MELT_INPUT ?? R + "melt";
+const staging = mkdtempSync(join(tmpdir(), "kade-city-"));
+const O = staging + "/city/";
+mkdirSync(O);
+const pack = texturePacker(R, O);
+const place = (path) => {
+  const out = O + path;
+  mkdirSync(dirname(out), { recursive: true });
+  return out;
+};
+const copy = (path) => cpSync(R + path, place(path));
+const list = (directory, pattern, root = R) => readdirSync(root + directory)
+  .filter((name) => pattern.test(name)).map((name) => directory + "/" + name);
+const code = (file) => readFileSync("src/world/" + file, "utf8");
+
+async function glb(path, source = R + path, bare = false) {
+  const document = await io.read(source);
+  const root = document.getRoot();
+  const pictures = root.listTextures();
+  if (bare) {
+    for (const picture of pictures) picture.dispose();
+  } else if (pictures.length) {
+    document.createExtension(KHRTextureBasisu).setRequired(true);
+    for (const picture of pictures) {
+      const roles = document.getGraph().listParentEdges(picture).map((edge) => edge.getName());
+      const srgb = roles.some((role) => /^(baseColor|emissive|specularColor|sheenColor)Texture$/.test(role));
+      const input = join(staging, "embedded-image");
+      writeFileSync(input, picture.getImage());
+      const hero = path === "hero/player.glb";
+      const hair = hero && /opacity|hair/i.test(picture.getName());
+      const head = hero && /head/i.test(picture.getName());
+      const maximum = hero ? (hair ? 1024 : srgb ? 2048 : 1536) : (srgb ? 768 : 512);
+      const bytes = pack.image(input, path.split("/")[0], srgb, maximum,
+        false, hero && srgb && !head && !hair, undefined, hair ? 0.43 : 0);
+      picture.setImage(bytes).setMimeType("image/ktx2").setURI("");
+    }
+  }
+  let quantized = false;
+  for (const mesh of root.listMeshes()) for (const primitive of mesh.listPrimitives()) {
+    const normal = primitive.getAttribute("NORMAL");
+    if (normal?.getArray() instanceof Float32Array) {
+      normal.setArray(Int8Array.from(normal.getArray(), (value) => Math.round(Math.max(-1, Math.min(1, value)) * 127))).setNormalized(true);
+      quantized = true;
+    }
+  }
+  if (quantized) document.createExtension(KHRMeshQuantization).setRequired(true);
+  document.createExtension(EXTMeshoptCompression).setRequired(true)
+    .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+  await io.write(place(path), document);
+}
+
+function libraryPictures(files) {
+  for (const file of files) {
+    const high = file.replace("_1k.", "_2k.");
+    const selected = existsSync(R + high) ? high : file;
+    const srgb = /_diff_/.test(file);
+    // Roofs and distant paint carry less screen detail than brick at eye level.
+    const cap = file.includes("asphalt_02") ? 512
+      : file.includes("red_brick_03") && !file.includes("_arm_") ? (srgb ? 2048 : 1536) : 1024;
+    pack.picture(selected, file, srgb, cap);
+  }
+}
+
+try {
+  mkdirSync(O + "melt");
+  pack.stacks(meltRoot);
+  const meltDirectories = ["garage", "people", "kit"];
+  for (const dir of meltDirectories) for (const file of list(dir, /\.glb$/, meltRoot + "/")) {
+    if (!/vette/.test(file)) await glb("melt/" + file, join(meltRoot, file));
+  }
+  for (const dir of readdirSync(join(meltRoot, "models"))) {
+    const path = `models/${dir}/${dir}.glb`;
+    await glb("melt/" + path, join(meltRoot, path));
+  }
+  for (const file of list("buildings", /\.glb$/)) await glb(file);
+  copy("buildings/index.json");
+  copy("buildings/materials.json");
+  const materialMaps = Object.values(JSON.parse(readFileSync(R + "buildings/materials.json")))
+    .flatMap((material) => [material.map, material.normal, material.arm]).filter(Boolean);
+  libraryPictures([...new Set(materialMaps)].map((file) => "buildings/tex/" + file));
+
+  await glb("kit/downtown.glb");
+  await glb("people/motions.glb");
+  copy("people/motions.json");
+  copy("garage/specs.json");
+  const relief = JSON.parse(readFileSync(R + "kit/relief/list.json"));
+  copy("kit/relief/list.json");
+  for (const surface of relief.list.filter((name) => name.startsWith("downtown"))) {
+    for (const channel of ["h", "s"]) {
+      const path = `kit/relief/${surface}-${channel}.png`;
+      copy(path);
+      const header = readFileSync(R + path);
+      pack.add("relief data", header.length, header.readUInt32BE(16) * header.readUInt32BE(20) * 4);
+    }
+    const path = `kit/relief/${surface}-n.png`;
+    pack.picture(path, path, false, 256);
+  }
+  const names = new Set([
+    ...Array.from(code("city.ts").matchAll(/floor\("([a-z0-9_]+)"/g), (match) => match[1]),
+    ...Array.from(code("shed.ts").matchAll(/(?:surface|set)\("([a-z0-9_]+)"/g), (match) => match[1]),
+    "brick_wall_001",
+  ]);
+  for (const name of names) for (const channel of ["diff", "nor", "arm"]) {
+    const close = /^(?:asphalt_02|brick_wall_001)$/.test(name);
+    const pavement = /^concrete_pavement(?:_03)?$/.test(name);
+    const maximum = channel === "arm" ? (close ? 1024 : 512)
+      : close ? (channel === "nor" ? 1536 : 2048)
+      : pavement && channel === "diff" ? 1536 : /grass|mud_leaves|gravel/.test(name) && channel === "nor" ? 512 : 1024;
+    pack.picture(`tex/${name}/${channel}.jpg`, `tex/${name}/${channel}-1k.jpg`, channel === "diff", maximum, true);
+  }
+  if (existsSync(R + "hero/player.glb")) { await glb("hero/player.glb"); copy("hero/motion.json"); for (const file of list("hero", /(NOTICE|LICENSE)\.md$/)) copy(file); }
+  if (/furniture\//.test(code("catalog.ts")) && existsSync(R + "furniture/index.json")) {
+    for (const file of list("furniture", /\.glb$/)) await glb(file, R + file, true);
+    copy("furniture/index.json");
+    copy("furniture/materials.json");
+    libraryPictures(list("furniture/tex", /_1k\.(jpg|png|webp)$/));
+  }
+  if (/dirt\(/.test(code("world.ts")) && existsSync(R + "dirt/atlas.json")) {
+    for (const file of list("dirt", /^(atlas\.json|paint\.webp|paper\.webp|wear\.webp|.*-lod\.glb)$/)) copy(file);
+  }
+  for (const file of ["voice-index.json", "voice-webm.bin", "voice-aac.bin"]) copy("audio/" + file);
+
+  const stats = pack.report();
+  const disk = readdirSync(O, { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile()).reduce((sum, file) => sum + statSync(join(file.parentPath, file.name)).size, 0);
+  const gpu = Object.values(stats).reduce((sum, group) => sum + group.gpu, 0);
+  console.log(JSON.stringify({ disk, gpu, textures: stats }, null, 2));
+  if (disk > 170e6 || gpu > 450e6) throw new Error("City exceeds its disk or texture memory budget");
+
 { const e = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), all = { ...JSON.parse(readFileSync(R + "cars/credits.json")), ...JSON.parse(readFileSync(R + "kit/credits.json")) }, used = new Set([...readdirSync(O + "melt/garage"), ...readdirSync(O + "melt/kit"), "downtown", "traffic", "service"].map((f) => f.replace(".glb", ""))), rows = Object.entries(all).filter(([k]) => used.has(k)).map(([, c]) => `<li><a href="${e(c.url)}">${e(c.title)}</a> by ${e(c.author)}, ${e(c.license)} 4.0. Changed: converted, simplified, pictures merged, badges removed where possible.</li>`).join("\n");
   writeFileSync("public/credits.html", `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Credits</title><style>body{font:300 15px/1.7 "Helvetica Neue",system-ui;background:#0c0d0e;color:#ddd;max-width:760px;margin:60px auto;padding:0 20px}a{color:#e0a468}</style><h1>Credits</h1><h2>Cars, far towers, street objects, trees</h2><ul>${rows}</ul><h2>People and motions</h2><p><a href="https://github.com/microsoft/Microsoft-Rocketbox">Microsoft Rocketbox</a>, copyright (c) 2020 Microsoft, MIT licence.</p><h2>Houses, street furniture, graffiti and posters</h2><p>Made for this game in Blender, with surfaces and some fittings from <a href="https://polyhaven.com">Poly Haven</a>, CC0.</p><h2>Sky and haze</h2><p>Atmosphere by Prasenjit Nayak, from <a href="https://github.com/StarKnightt/world-taste">world-taste</a>, MIT licence.</p><h2>Voices</h2><p>Spoken by a machine: Kokoro-82M, Apache 2.0.</p><h2>Software</h2><p>three.js, Rapier, meshoptimizer.</p></html>`); }
-console.log(n, "files", Math.round(from / 1e6), "->", Math.round(to / 1e6), "MB");
+
+  const current = "public/city";
+  const previous = join(staging, "previous");
+  if (existsSync(current)) renameSync(current, previous);
+  try {
+    renameSync(staging + "/city", current);
+  } catch (error) {
+    if (existsSync(previous)) renameSync(previous, current);
+    throw error;
+  }
+} finally {
+  rmSync(staging, { recursive: true, force: true });
+}
