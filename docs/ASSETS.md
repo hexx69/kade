@@ -759,3 +759,29 @@ The lid's old 96/255 vertex mask admitted roughly one third of the dark tint. Th
 In the 2 m dry capture, the lid's median screen luma was 59/255 beside asphalt at 80/255. At the opening angle it was 155/255 beside dry asphalt at 112/255, so the grazing highlight remains above the road. The near wet capture was 62/255 beside asphalt at 58/255. The inlet reads as dark iron in the shade and the parked car partly obscures it. Dynamic render scale ranged from 0.50 to 0.55 between captures.
 
 To reproduce the two immutable packs, run `bash tools/run.sh street_materials.py <output> <original hardware pack> <original iron pack>` in the asset build directory, using the original `d115e4b1b07eae73` and `fda859f664473030` pack revisions.
+
+## Cars from Sketchfab (public/yard/cars, fetched by tools/yard/sketchfab.py)
+Only models their makers built or scanned themselves. Not allowed: uploads whose own notes say they come from Forza, Asphalt, Real Racing or similar.
+The models are CC BY; the real makes behind some of them are trademarks, so badges and shapes need changing before any public release.
+
+- `roadjack`: [Roadjack Wagon](https://sketchfab.com/3d-models/roadjack-wagon-2b734bf738dc405998c2074953965cc6) by Martin Trafas, CC Attribution
+- `sedan71`: [Oldsmobile Cutlass Supreme Sedan '71](https://sketchfab.com/3d-models/oldsmobile-cutlass-supreme-sedan-71-78f76d386a4341b0b71745bdc50fd5ab) by Barbo, CC Attribution
+- `coupe75`: [FREE 1975 Porsche 911 (930) Turbo](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e) by Lionsharp Studios, CC Attribution
+- `police`: [Police car](https://sketchfab.com/3d-models/police-car-9166b13b6ae341f4bfc093edb71d74f4) by SpatialNeglect, CC Attribution
+- `farmtruck`: [Farm Truck (Free Raw Scan)](https://sketchfab.com/3d-models/farm-truck-free-raw-scan-1cd8895e61bd40409e70330e9807cd12) by Renafox, CC Attribution
+- `hover`: [(FREE) Cyberpunk Hovercar](https://sketchfab.com/3d-models/free-cyberpunk-hovercar-3205b1075bb44ffc826bce0c2a04d74c) by Lionsharp Studios, CC Attribution-ShareAlike
+- `motorcycle`: [Scifi Motorcycle Project_MX](https://sketchfab.com/3d-models/scifi-motorcycle-project-mx-689d42690adf436fa781aee367d533e3) by JonnyMANSON, CC Attribution
+- `polestar`: [[FREE] Polestar 1](https://sketchfab.com/3d-models/free-polestar-1-4a368c71047c4eb0829525d933752828) by Martin Trafas, CC Attribution
+- `vette`: [Chevrolet Corvette (C7)](https://sketchfab.com/3d-models/chevrolet-corvette-c7-2b509d1bce104224b147c81757f6f43a) by Martin Trafas, CC Attribution
+- `supra`: [Toyota Supra MK IV (1994)](https://sketchfab.com/3d-models/toyota-supra-mk-iv-1994-eb9bb1eb41db431cb078088ae1ce45f8) by Martin Trafas, CC Attribution
+- `kenmeri`: [Nissan Skyline GT-R C110 Kenmeri '73](https://sketchfab.com/3d-models/nissan-skyline-gt-r-c110-kenmeri-73-1a950b81ee274a0eb8014bd84ba047f5) by Martin Trafas, CC Attribution
+- `lincoln`: [Lincoln Continental Mark V](https://sketchfab.com/3d-models/lincoln-continental-mark-v-09587fee473d4b07ac7f10d2a65b47c4) by Barbo, CC Attribution
+- `fiat126`: [Polski Fiat (Fiat 126p)](https://sketchfab.com/3d-models/polski-fiat-fiat-126p-edc1b9d866484e048b4c54d917cca900) by Martin Trafas, CC Attribution
+- `zuk`: [(FREE) Żuk 3D model](https://sketchfab.com/3d-models/free-zuk-3d-model-bb4OJb5V4L0hgYjM3vtGvPB7ZMt) by Lionsharp Studios, CC Attribution
+- `punto`: [(FREE) 1995 Fiat Punto GT](https://sketchfab.com/3d-models/free-1995-fiat-punto-gt-48db6facb4b64e99b60f36b8c01185e1) by Lionsharp Studios, CC Attribution
+- `spitfire`: [Triumph Spitfire MKIII](https://sketchfab.com/3d-models/triumph-spitfire-mkiii-9c5c1a73f65046459051f9d0bf1132a0) by Yakpower, CC Attribution
+- `motorhome`: [FREE GMC Motorhome reimagined low poly](https://sketchfab.com/3d-models/free-gmc-motorhome-reimagined-low-poly-6hiH0iyDqXqtdD9wbqSbyLLhKmz) by Lionsharp Studios, CC Attribution
+- `bulldog`: [Aston Martin Bulldog](https://sketchfab.com/3d-models/aston-martin-bulldog-3342cc8231434f878aaa7fd49bd37987) by Martin Trafas, CC Attribution
+- `mercflyer`: [(FREE) Merc Hovercar](https://sketchfab.com/3d-models/free-merc-hovercar-oFfjKlslHqXgtKdKqEtpffmSv6h) by Lionsharp Studios, CC Attribution-ShareAlike
+- `bike`: [Yamaha 500 custom motorbike](https://sketchfab.com/3d-models/yamaha-500-custom-motorbike-48919202c90e4a4096714eaadf6769a3) by Yakpower, CC Attribution
+- `wreck`: [Destroyed Car 03 / Backrooms Car (Gameready ver)](https://sketchfab.com/3d-models/destroyed-car-03-backrooms-car-gameready-ver-efc4dfe2c7284a64bc9281eb4f61d402) by Renafox, CC Attribution
