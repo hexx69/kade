@@ -218,8 +218,10 @@ function handle(m: ToRender): void {
       lensDuration=Number.isFinite(m.ease)?Math.max(0,Math.min(10,m.ease)):0;
       lensElapsed=0;
       break;
-    case "tune":
-      Object.assign(tune,m.tune);history=false;
+    case "tune": {
+      const {wetness,...changes}=m.tune;
+      if(wetness!==undefined) weather.setWetness(wetness);
+      Object.assign(tune,changes);history=false;
       // The existing debug view selector also works as a console command.
       if(import.meta.env.DEV && m.tune.view==="overdraw" && packs.auditMeshes) {
         try {
@@ -228,6 +230,7 @@ function handle(m: ToRender): void {
         } catch(e) { report("Draw bucket inspection unavailable. "+String(e),false); }
       }
       break;
+    }
     case "chunk":
       if(m.cx===0&&m.cz===0)meterCutLoaded=hasMeterLamp(m.lights);
       statics.add(m.cx,m.cz,m.instances);lights.add(m.cx,m.cz,m.lights);chunksChanged=true;
@@ -466,7 +469,8 @@ function draw(now: number): void {
   post.encodeEffects(enc);
   const steamVisible=reviewPost && meterCutLoaded && era===ERA.PRESENT &&
     Math.hypot(cam.x-steamOrigin[0],cam.y-steamOrigin[1],cam.z-steamOrigin[2])<44;
-  world.encodeMain(enc,reviewPost ? Math.round(c.q.rain*weather.rain) : 0,steamVisible);
+  const drips=reviewPost && meterCutLoaded && era===ERA.PRESENT && weather.gutter>.035;
+  world.encodeMain(enc,reviewPost ? Math.round(c.q.rain*weather.rain) : 0,steamVisible,drips);
   // Give the compositor a command-buffer boundary before publishing a canvas
   // image. The GPU workload can overlap with the previous displayed frame.
   submission[0]=enc.finish();

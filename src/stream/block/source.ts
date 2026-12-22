@@ -34,13 +34,8 @@ export class BlockSource extends AuthoredSource {
             && this.ready.has("facade/second-shift/corner-entry") && shopOpening(piece)) continue;
         const dressed = apartments ? finishMasonry(piece) : piece;
         const isWindow = piece.name.includes("/window-centered-");
-        const [x, y, z] = piece.at;
-        const backdrop = isWindow && (x < 0 || x > 62 || z < 0 || z > 62 || y > 9.2);
-        const loaded = model(backdrop
-          ? { ...dressed, name: "facade/second-shift/window-bay", aliases: [dressed.name],
-            tint: [105, 107, 98] }
-          : piece.name === factoryCornice ? { ...dressed, aliases: [brickCornice] } : dressed);
-        if (isWindow) apartmentWindow(b, piece, loaded, model, backdrop);
+        const loaded = model(piece.name === factoryCornice ? { ...dressed, aliases: [brickCornice] } : dressed);
+        if (isWindow) apartmentWindow(b, piece, loaded, model);
       }
       if (group.tags.includes("intersection") && group.pieces) {
         streetKerbs(b, group.pieces, model);

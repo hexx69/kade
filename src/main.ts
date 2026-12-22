@@ -25,7 +25,10 @@ const marks = find<HTMLTextAreaElement>("marks"), markStatus = find("mark-status
 const audio = cityAudio();
 const params = new URLSearchParams(location.search);
 const mode = params.has("gallery") ? "gallery" : params.has("city") ? "city" : "block";
-const tune: Tune = { hour: mode === "city" ? 22 : 17.5, rain: mode === "city" ? 1 : 0, fog: 1, bounce: 1, exposure: 1, view: "final" };
+const afterRain = { hour: 17.5, rain: 0, wetness: .6 };
+const rainyNight = { hour: 22, rain: 1, wetness: 1 };
+const initialLighting = mode === "block" ? afterRain : mode === "city" ? { hour: 22, rain: 1 } : { hour: 17.5, rain: 0 };
+const tune: Tune = { hour: initialLighting.hour, rain: initialLighting.rain, fog: 1, bounce: 1, exposure: 1, view: "final" };
 const seedParam = params.get("seed");
 const galleryPanel = find("gallery"), galleryStatus = find("gallery-status"), gallerySelect = find<HTMLSelectElement>("gallery-asset");
 const subtitle = find("bark"), opening = find("opening"), walkIn = find<HTMLButtonElement>("walk-in"), hint = find("hint"), notice = find("notice");
@@ -214,7 +217,7 @@ async function shot(index: number): Promise<NonNullable<ReturnType<typeof snapsh
   if (mode !== "city") {
     await Promise.race([Promise.all([packWork, clipWork]), new Promise<void>((resolve) => window.setTimeout(resolve, 5500))]);
     const { hour, rain, ...pose } = blockReviewPose(index);
-    lighting(hour, rain);
+    lighting({ hour, rain, wetness: rain ? rainyNight.wetness : afterRain.wetness });
     return aimReview(pose);
   }
   return aimReview(reviewPose(index, seed, spawn));
@@ -322,7 +325,8 @@ for (const key of ["crowd", "hour", "rain", "fog", "bounce", "exposure"] as cons
     }
   };
 }
-function lighting(hour: number, rain: number): void {
+function lighting(preset: Pick<Tune, "hour" | "rain" | "wetness">): void {
+  const { hour, rain } = preset;
   tune.hour = hour;
   tune.rain = rain;
   for (const key of ["hour", "rain"] as const) {
@@ -330,10 +334,11 @@ function lighting(hour: number, rain: number): void {
     find(key + "-value").textContent = String(tune[key]);
   }
   audio.setRain(rain);
-  sendRender({ type: "tune", tune: { hour, rain } });
+  sendRender({ type: "tune", tune: preset });
 }
-find("late-sun").onclick = find("gallery-day").onclick = () => lighting(17.5, 0);
-find("rainy-night").onclick = find("gallery-night").onclick = () => lighting(22, 1);
+find("late-sun").onclick = find("gallery-day").onclick = () => lighting(afterRain);
+find("dry").onclick = () => lighting({ hour: afterRain.hour, rain: 0, wetness: 0 });
+find("rainy-night").onclick = find("gallery-night").onclick = () => lighting(rainyNight);
 
 function showNotice(message: string): void {
   notice.textContent = message;
@@ -853,7 +858,7 @@ function boot(): void {
       if (mode === "block") { crowd.value = "7"; inputWords[IN.CROWD] = 7; find("crowd-value").textContent = "7"; }
       if (mode === "gallery") { crowd.value = "0"; inputWords[IN.CROWD] = 0; find("crowd-value").textContent = "0"; }
     }
-    lighting(tune.hour, tune.rain);
+    lighting(initialLighting);
     advance();
   } catch (cause) { fatal(cause instanceof Error ? cause.message : String(cause)); }
 }

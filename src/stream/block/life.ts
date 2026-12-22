@@ -83,8 +83,6 @@ function groundMark(model: PlaceMesh, name: string, x: number, y: number, z: num
 export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
   model({ name: "street/parking-meter/main", at: [27.1, .006, 26.12], rotation: [0, .91, 0] });
   model({ name: "street/metered-parking-sign/main", at: [27.51, .006, 26.21], rotation: [0, .17, 0] });
-  model({ name: "street/utility-box-02/main", at: [36.95, .005, 15.81], rotation: [0, -2.91, 0], solid: true,
-    tint: [170, 192, 153] });
   model({ name: "prop/trashbag/main", at: [35.92, .005, 28.04], size: [.36, .38, .45], rotation: [0, 1.11, 0] });
   groundMark(model, "ground-stain", 38.34, .007, 26.19, 1.51, .60, -.11);
   groundMark(model, "concrete-crack", 34.72, .005, 15.58, 1.8, 1.1, 2.03);
@@ -97,7 +95,14 @@ export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
     groundMark(model, "leaf-litter", x + .27, .009, z - .12, w + .67, d + .52, yaw + .27);
   }
   model({ name: "street/street-lamp-01/main", at: [53.98, .003, 24.94], rotation: [0, -Math.PI / 2, 0] });
-  b.light(53.69, 3.70, 24.94, 13.2, .95, .77, .50, 76, 0, -.52, -.72, -.46, .29);
+  b.light(53.69, 3.70, 24.94, 14.2, .95, .77, .50, 91, 0, -.52, -.72, -.46, .47);
+
+  // Faded paint connects the path graph across the north arm of the avenue.
+  for (let stripe = 0; stripe < 10; stripe++) {
+    const shade = 138 + stripe * 17 % 23;
+    b.put(MESH.PLANE, M.CONCRETE, 41.04 + stripe * 1.31, -.147, 15.11 + stripe * .021,
+      .43, 1, 1.95, rgb(shade + 9, shade + 7, shade), 0, .018, 0, 0, 0);
+  }
   model({ name: "street/street-lamp-01/main", at: [40.04, .005, 14.95], rotation: [0, Math.PI / 2, 0],
     collision: { offset: [0, 0, 0], size: [.24, 2.1, .24] } });
   b.light(40.36, 3.70, 14.95, 12.5, 1, .74, .48, 79, 0, .42, -.61, .67, .65);
@@ -108,10 +113,8 @@ export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
 
   // Cinder Street runs nearly parallel to the afternoon light. Plant the
   // casters west of the open strip of road, close to the north kerb.
-  model({ name: "plant/tree-small-02/main", at: [29.39, .004, 16.06], size: [4.91, 5.78, 5.34],
+  model({ name: "plant/tree-small-02/main", at: [25.52, .004, 16.02], size: [4.85, 5.91, 5.12],
     rotation: [0, 1.12, 0], collision: { offset: [0, 0, 0], size: [.33, 2.2, .33] } });
-  model({ name: "plant/tree-small-02/main", at: [22.41, .004, 15.85], size: [4.36, 5.19, 4.74],
-    rotation: [0, -1.22, 0], collision: { offset: [0, 0, 0], size: [.34, 2.2, .34] } });
 }
 
 export function yardLife(b: ChunkBuilder, model: PlaceMesh): void {
@@ -149,7 +152,7 @@ export function yardLife(b: ChunkBuilder, model: PlaceMesh): void {
   for (let i = 0; i < 11; i++) {
     const t = (i + 1) / 12;
     const x = 25.85 + t * 9.1, y = 2.871 - .21 * t - .39 * 4 * t * (1 - t), z = 57.6 - t * 1.05;
-    b.put(MESH.SPHERE, M.NEON, x, y, z, .043, .071, .043, rgb(217, 177, 104), .35);
+    b.put(MESH.CYLINDER, M.NEON, x, y, z, .036, .059, .036, rgb(217, 177, 104), .35);
   }
   b.light(29.11, 2.39, 57.23, 4.65, 1, .65, .27, 18);
 }

@@ -20975,7 +20975,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21018,7 +21018,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21039,7 +21039,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21060,7 +21060,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21081,7 +21081,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21123,7 +21123,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21144,7 +21144,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21165,7 +21165,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21186,7 +21186,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21251,7 +21251,7 @@
       0,
       0
     ],
-    "status": "planned",
+    "status": "ready",
     "note": "Round 5 placement envelope, in metres."
   },
   {
@@ -21507,6 +21507,106 @@
       0.2634270191192627,
       1.5868778228759766,
       0.1273021101951599
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "ready"
+  },
+  {
+    "name": "prop/vegetable-crate/main",
+    "category": "prop",
+    "min": [
+      -0.2549999952316284,
+      7.631490007042885e-05,
+      -0.16972729563713074
+    ],
+    "max": [
+      0.2549999952316284,
+      0.20011118054389954,
+      0.16972732543945312
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "ready"
+  },
+  {
+    "name": "prop/repair-tv/main",
+    "category": "prop",
+    "min": [
+      -0.22000005841255188,
+      0.0,
+      -0.1850000023841858
+    ],
+    "max": [
+      0.2200005203485489,
+      0.38999998569488525,
+      0.1850000023841858
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "ready"
+  },
+  {
+    "name": "prop/repair-tv-small/main",
+    "category": "prop",
+    "min": [
+      -0.17237254977226257,
+      0.0,
+      -0.1769467294216156
+    ],
+    "max": [
+      0.1721516251564026,
+      0.30000001192092896,
+      0.1753418743610382
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "ready"
+  },
+  {
+    "name": "prop/diner-pendant-warm/main",
+    "category": "prop",
+    "min": [
+      -0.1485934555530548,
+      -0.0035250484943389893,
+      -0.15888726711273193
+    ],
+    "max": [
+      0.15090696513652802,
+      0.4300000071525574,
+      0.155725359916687
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "ready"
+  },
+  {
+    "name": "prop/bread-shelf/main",
+    "category": "prop",
+    "min": [
+      -0.29201310873031616,
+      -0.0009373497450724244,
+      -0.1599999964237213
+    ],
+    "max": [
+      0.2920353412628174,
+      0.8500000834465027,
+      0.1599999964237213
     ],
     "pivot": [
       0,

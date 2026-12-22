@@ -22,7 +22,7 @@ fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
   if (mat == MATERIAL_FACADE_OLD) { rough = 0.7; }
   if (mat == MATERIAL_CAR_PAINT) { rough = select(0.3, select(0.4, 0.03, in.part == 1u), in.part < 2u); }
   let ns = snapNormal(inst, n);
-  let wf = wetness(mat, in.wpos, ns, fp, em);
+  let wf = wetness(mat, in.wpos, ns, fp, inst);
   rough = mix(rough, rough * 0.42, wf.y);
   rough = mix(rough, 0.025, wf.x);
   let id = select(inst.material,in.assetMaterial-1u,in.assetMaterial>0u);

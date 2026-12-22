@@ -11,6 +11,7 @@ import swayState from "./shaders/sway-state.wgsl?raw";
 import rainWgsl from "./shaders/rain.wgsl?raw";
 import steamWgsl from "./shaders/steam.wgsl?raw";
 import { STEAM_PUFFS } from "./steam.ts";
+import { DRIP_COUNT, DRIP_FIRST, dripShader } from "./drips.ts";
 import lightsWgsl from "./shaders/lights.wgsl?raw";
 import geomWgsl from "./shaders/geom.wgsl?raw";
 import surfaceWgsl from "./shaders/surface.wgsl?raw";
@@ -152,7 +153,7 @@ export class WorldPasses {
       primitive: { topology: "triangle-list" },
       depthStencil: { format: "depth32float", depthWriteEnabled: false, depthCompare: "greater-equal" },
     }), (v) => (w.skyPipe = v));
-    run("rain",module(c,"rain",rainWgsl,shelterSample).then(mRain=>d.createRenderPipelineAsync({
+    run("rain",module(c,"rain",dripShader,rainWgsl,shelterSample).then(mRain=>d.createRenderPipelineAsync({
       label:"rain",layout:d.createPipelineLayout({bindGroupLayouts:[frame,w.rainLayout]}),
       vertex:{module:mRain,entryPoint:"vs_rain"},
       fragment:{module:mRain,entryPoint:"fs_rain",targets:[{format:HDR_FORMAT,
@@ -325,7 +326,7 @@ export class WorldPasses {
     p.end();
   }
 
-  encodeMain(enc: GPUCommandEncoder, rain: number, steam: boolean): void {
+  encodeMain(enc: GPUCommandEncoder, rain: number, steam: boolean, drips: boolean): void {
     const c = this.c;
     const p = enc.beginRenderPass(this.dMain);
     p.setViewport(0, 0, c.rw, c.rh, 0, 1);
@@ -356,11 +357,12 @@ export class WorldPasses {
       p.setBindGroup(0,this.steamBG);
       p.draw(6,STEAM_PUFFS);
     }
-    if (rain>0 && this.rainPipe) {
+    if ((rain>0 || drips) && this.rainPipe) {
       p.setPipeline(this.rainPipe);
       p.setBindGroup(0,c.frameBG);
       p.setBindGroup(1,this.rainBG);
-      p.draw(6,rain);
+      if(rain>0) p.draw(6,rain);
+      if(drips) p.draw(6,DRIP_COUNT,0,DRIP_FIRST);
     }
     p.end();
   }

@@ -22,13 +22,13 @@ export function apartmentShell(b: ChunkBuilder, at: [number, number, number], si
     rgb(34, 30, 26), 0, 0, 0, 0, 0);
 }
 
-export function apartmentWindow(b: ChunkBuilder, window: Piece, loaded: boolean, model: PlaceMesh, backdrop: boolean): void {
+export function apartmentWindow(b: ChunkBuilder, window: Piece, loaded: boolean, model: PlaceMesh): void {
   const [x, y, z] = window.at;
   const [width, height] = window.size!;
   const yaw = window.rotation?.[1] ?? 0;
   const room = new Frame(x, z, yaw);
   const key = Math.abs(Math.round(x * 11 + y * 17 + z * 37));
-  const furnished = !backdrop && key % 3 !== 1 && z >= 10;
+  const furnished = y <= 9.2 && x >= 0 && x <= 62 && z >= 10 && z <= 62 && key % 3 !== 1;
   const style = key % 5 < 2 ? "curtains" : "blinds";
   const interior = furnished && model({
     name: "facade/modular-urban-apartments-facade/window-room-" + style,
@@ -37,8 +37,10 @@ export function apartmentWindow(b: ChunkBuilder, window: Piece, loaded: boolean,
     rotation: [0, yaw, 0],
   });
   // Pack frames already have transmissive glass. Close shallow rooms even when their trim or decor is unavailable.
-  b.fbox(room, M.CONCRETE, 0, y + height / 2, interior ? .59 : .21,
-    width + .24, height + .29, .06, key % 3 === 0 ? rgb(54, 43, 33) : rgb(31, 31, 30));
+  const back = interior ? .56 : .18;
+  b.put(MESH.PLANE, M.CONCRETE, room.x(0, back), y + height / 2, room.z(0, back),
+    width + .24, 1, height + .29, key % 3 === 0 ? rgb(54, 43, 33) : rgb(31, 31, 30),
+    0, yaw, -Math.PI / 2, 0, 0);
   if (!loaded) glazing(b, room, 0, y + height / 2, width, height);
 }
 
@@ -132,6 +134,13 @@ export function dinerStorefront(b: ChunkBuilder, model: PlaceMesh): void {
   b.box(M.CONCRETE, 25.55, 1.81, 41.98, 18.6, 3.61, .13, rgb(83, 67, 51));
   b.box(M.CONCRETE, 24.8, 1.68, 38.55, 12.7, 3.32, .16, rgb(98, 80, 62));
   b.box(M.CONCRETE, 21.14, 1.81, 36.62, .13, 3.6, 3.85, rgb(66, 53, 44));
+
+  // The patrons' seated clips put their shoes level with the counter foot rail.
+  const rail = new Frame(26.55, 33.77, 0);
+  b.fcylU(rail, M.METAL, 0, .276, 0, .052, 6.45, steel);
+  for (const offset of [-2.83, -1.07, 1.04, 2.87]) {
+    b.fcylV(rail, M.METAL, offset, .25, -.11, .031, .23, steel);
+  }
 
   // Fit out the back counter above the window sill. The painted brick stays visible between the shelves.
   for (const x of [22.44, 25.44, 28.44, 31.44]) model({

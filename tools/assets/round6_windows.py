@@ -8,6 +8,7 @@ import sys
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import closest_point_on_tri
 from PIL import Image, ImageDraw
 
 from convert import CONTRACT, bake, game
@@ -17,6 +18,8 @@ from lod_validate import Geometry
 from pack import VERT, publish, require
 from review import load_stage, reconstruct, street
 from round2 import load
+from round6_collars import available
+from tree_cards import channel
 from shapes import box, clear, mesh
 
 WINDOWS = {'window-centered-large-01':25,'window-centered-small-01':22}
@@ -55,7 +58,7 @@ def matches(source, level, ceiling=.02):
     return error, error <= ceiling
 
 
-def window(definition, blob):
+def window(definition, index, blob, muntin_mid, atlas):
     old=[lod_stream(l,blob) for l in definition['lods']]
     outer=old[0][4][0]
     glass=old[0][4][1]
@@ -68,36 +71,50 @@ def window(definition, blob):
     objects=[]
     for x in (x0,1.5,x1) if large else (x0,x1):
         left,right=(x-.060,x+.060) if math.isclose(x,1.5) else (x,x+.120) if x<1.5 else (x-.120,x)
-        profile=[(left,.240),(left,-.036),(left+.014,-.050),
-                 (right-.014,-.050),(right,-.036),(right,.240)]
+        profile=[(left,.240),(left,-.050),(right,-.050),(right,.240)]
         objects.append(extrude(profile,1,.51,1.79,frame))
-        nose=[(1.79,.24),(1.79,-.056),(1.87,-.081),(1.99,-.124),(2.03,-.122),
-              (2.09,-.08),(2.09,.24)]
-        objects.append(extrude(nose,0,left,right,frame,True))
-    sill=[(.43,.24),(.43,-.075),(.437,-.08),(.503,-.08),(.51,-.075),(.51,.24)]
-    objects.append(extrude(sill,0,x0-.020,x1+.020,frame))
-    base=[(0,.22),(0,-.08),(.020,-.06),(.105,-.06),(.121,-.04),
-          (.33,-.04),(.35,-.06),(.43,-.06),(.43,.22)]
+        # Keep the side plates, leaving the internal section where it joins
+        # the straight upright open.
+        nose=[(1.79,.24),(1.79,-.073),(1.95,-.115),(2.025,-.123),(2.09,-.080),(2.09,.24)]
+        points=[(x1p,y,z) for x1p in (left,right) for y,z in nose]
+        faces=[(i,i+6,i+7,i+1) for i in range(1,4)]
+        faces.extend((tuple(reversed(range(6))),tuple(range(6,12))))
+        objects.append(mesh(points,faces,frame,False,[(i%2,i/12) for i in range(12)]))
+    sill=[(.43,.24),(.43,-.078),(.51,-.078),(.51,.24)]
+    objects.append(extrude(sill,0,x0-.020,x1+.020,frame,True))
+    base=[(0,.22),(0,-.067),(.121,-.040),(.33,-.040),(.43,-.060),(.43,.22)]
     objects.append(extrude(base,0,x0,x1,frame,True))
-    lintel=[(2.09,.24),(2.09,-.107),(2.20,-.12),(2.27,-.12),
-            (2.27,-.15),(2.30,-.15),(2.30,.24)]
-    points=[(1.5+side*(width+(.02 if y<2.2 else .06)),y,z)
+    lintel=[(2.09,.24),(2.09,-.107),(2.245,-.121),(2.27,-.136),(2.30,-.15),(2.30,.24),(2.20,.24)]
+    points=[(1.5+side*(width+(.02 if y<2.27 else .06)),y,z)
             for side in (-1,1) for y,z in lintel]
     n=len(lintel)
-    faces=[(i,n+i,n+i+1,i+1) for i in range(n-1)]
+    faces=[(i,n+i,n+i+1,i+1) for i in range(n-2)]
     faces.extend((tuple(reversed(range(n))),tuple(range(n,2*n))))
     objects.append(mesh(points,faces,frame,False,[(i%2,i/n) for i in range(2*n)]))
+    for left,right in ((x0-.060,x0-.020),(x1+.020,x1+.060)):
+        points=[(left,2.27,.042),(right,2.27,.042),(right,2.27,.240),(left,2.27,.240)]
+        objects.append(mesh(points,[(0,1,2,3)],frame,False,[(0,0),(0,1),(1,1),(1,0)]))
     centres=(1.03,1.97) if large else (1.5,)
     sash_width=.84 if large else .78
     for c in centres:
         left,right=c-sash_width*.5,c+sash_width*.5
-        for bottom,top,z in ((1.2825,2.098,.065),(.4973,1.3127,.121)):
+        for bottom,top,z in ((1.2825,2.098,.065),(.4973,1.3127,.119)):
             # The four short rails form an opening around the original glass.
             points=[(left,bottom,z),(right,bottom,z),(right,top,z),(left,top,z),
                     (left+.072,bottom+.066,z),(right-.072,bottom+.066,z),
                     (right-.072,top-.071,z),(left+.072,top-.071,z)]
             objects.append(mesh(points,[(i,(i+1)%4,(i+1)%4+4,i+4)[::-1] for i in range(4)],
                                 frame,False,[(v[0],v[1]) for v in points]))
+    for c in centres:
+        left,right=c-sash_width*.5,c+sash_width*.5
+        points=[(left,1.3127,.105),(left,1.3127,.148),
+                (right,1.3127,.148),(right,1.3127,.105)]
+        objects.append(mesh(points,[(0,1,2,3)],frame,False,[(0,0),(0,1),(1,1),(1,0)]))
+    for c in centres:
+        left,right=c-sash_width*.5,c+sash_width*.5
+        points=[(left,1.2825,.050),(left,1.2825,.100),
+                (right,1.2825,.100),(right,1.2825,.050)]
+        objects.append(mesh(points,[(0,1,2,3)],frame,False,[(0,0),(0,1),(1,1),(1,0)]))
     # Project source UVs and tangent frames over each retained section.
     rows=list(VERT.iter_unpack(old[0][1]))
     source_points=[Vector(v[:3]) for v in rows]
@@ -114,7 +131,7 @@ def window(definition, blob):
             den=ab.length_squared*ac.length_squared-ab.dot(ac)**2
             for li in poly.loop_indices:
                 p=Vector(game(obj.matrix_world@obj.data.vertices[obj.data.loops[li].vertex_index].co))
-                delta=p-location[0]
+                delta=closest_point_on_tri(p,*location)-location[0]
                 if den>1e-10:
                     v=(ac.length_squared*ab.dot(delta)-ab.dot(ac)*ac.dot(delta))/den
                     w=(ab.length_squared*ac.dot(delta)-ab.dot(ac)*ab.dot(delta))/den
@@ -123,15 +140,78 @@ def window(definition, blob):
                 else:
                     result=rows[match[0]][11:13]
                 uv.data[li].uv=tuple(max(.002,min(.998,c)) for c in result)
+    source_material=next(m for m in index['materials'] if m['id']==outer['material'])
+    source_surface=next(s for s in index['surfaces'] if s['id']==source_material['surface'])
+    original_a,original_b=(channel(source_surface,blob,key) for key in ('a','b'))
+    tile_x,tile_y=(8,8) if large else (520,8)
+    tw,th=496,496
+    albedo,normals=atlas
+    ap,bp=original_a.load(),original_b.load()
+    out_a,out_b=albedo.load(),normals.load()
+    first=centres[0]
+    half=sash_width*.5-.070
+    for j in range(th):
+        y=2.030-(j+.5)/th*.679
+        for i in range(tw):
+            x=first-half+(i+.5)/tw*(2*half)
+            hit,_,triangle,distance=tree.ray_cast(Vector((x,y,-.05)),Vector((0,0,1)),.151)
+            if hit is None:
+                continue
+            ids=source_faces[triangle]
+            p,q,r=(source_points[n] for n in ids)
+            ab,ac,delta=q-p,r-p,hit-p
+            den=ab.length_squared*ac.length_squared-ab.dot(ac)**2
+            if abs(den)<1e-12:
+                continue
+            v=(ac.length_squared*ab.dot(delta)-ab.dot(ac)*ac.dot(delta))/den
+            w=(ab.length_squared*ac.dot(delta)-ab.dot(ac)*ab.dot(delta))/den
+            u0,v0=(rows[ids[0]][ch]+v*(rows[ids[1]][ch]-rows[ids[0]][ch])
+                   +w*(rows[ids[2]][ch]-rows[ids[0]][ch]) for ch in (11,12))
+            pixel=tuple(min(original_a.width-1,max(0,int(p*original_a.width))) for p in (u0,v0))
+            out_a[tile_x+i,tile_y+j]=(*ap[pixel][:3],255)
+            out_b[tile_x+i,tile_y+j]=bp[pixel]
+    material=tagged('Source-baked sash bars',muntin_mid)
+    u0,v0=(tile_x+.5)/1024,(tile_y+.5)/1024
+    u1,v1=(tile_x+tw-.5)/1024,(tile_y+th-.5)/1024
+    for c in centres:
+        points=[(c-half,1.351,.072),(c-half,2.030,.072),(c+half,2.030,.072),(c+half,1.351,.072)]
+        objects.append(mesh(points,[(0,1,2,3)],material,False,[(u0,v1),(u0,v0),(u1,v0),(u1,v1)]))
     baked,_=bake(objects,False,1,screen,1,(0,0,0),definition['min'][1])
     _,verts,_,ix,parts=baked
     indices=list(struct.iter_unpack('<I',old[0][3][glass['firstIndex']*4:]))
     unique=list(dict.fromkeys(i for i, in indices))
-    lookup={i:n+len(verts)//VERT.size for n,i in enumerate(unique)}
-    glass_vertices=b''.join(VERT.pack(*rows[i]) for i in unique)
-    level=(screen,verts+glass_vertices,b'',
-           ix+b''.join(struct.pack('<I',lookup[i]) for i, in indices),
-           parts+[dict(glass,firstIndex=len(ix)//4)])
+    vertex_base=len(verts)//VERT.size
+    glass_vertices=bytearray()
+    glass_faces=bytearray()
+    if large:
+        # The old upper glass used a polygon for every opening. At distance
+        # the new opaque muntins mask a single pane behind each sash.
+        panes=[tuple(rows[j] for j in dict.fromkeys(i for i, in indices[k:k+6]))
+               for k in range(0,len(indices),6)]
+        for centre in centres:
+            for low,high,z in ((1.353,2.027,.0844),(.568,1.242,.1484)):
+                left,right=centre-.345,centre+.345
+                corners=((left,low),(left,high),(right,high),(right,low))
+                upper=z<.10
+                sample=next(pane for pane in panes if
+                            (max(p[1] for p in pane)>1.9 if upper else max(p[1] for p in pane)<1.28)
+                            and abs(sum(p[0] for p in pane)/len(pane)-centre)<.36)
+                xmin,xmax=min(v[0] for v in sample),max(v[0] for v in sample)
+                ymin,ymax=min(v[1] for v in sample),max(v[1] for v in sample)
+                for x,y in corners:
+                    u,v=(xmin if x==left else xmax),(ymin if y==low else ymax)
+                    template=min(sample,key=lambda row:abs(row[0]-u)+abs(row[1]-v))
+                    glass_vertices.extend(VERT.pack(x,y,z,*template[3:]))
+                glass_faces.extend(struct.pack('<6I',*(vertex_base+i for i in (0,1,2,0,2,3))))
+                vertex_base+=4
+    else:
+        for i in unique:
+            x,y,z,*attrs=rows[i]
+            glass_vertices.extend(VERT.pack(x,y,z+.014 if y<1.28 else z,*attrs))
+        lookup={i:n+vertex_base for n,i in enumerate(unique)}
+        glass_faces.extend(b''.join(struct.pack('<I',lookup[i]) for i, in indices))
+    level=(screen,verts+glass_vertices,b'',ix+glass_faces,
+           parts+[dict(glass,firstIndex=len(ix)//4,indexCount=len(glass_faces)//4)])
     error,_=matches(old[0],level)
     print(f'{definition["name"]} {len(level[3])//12} triangles, {error*100:.2f} cm bidirectional error',flush=True)
     return [old[0],old[1],level,old[3]]
@@ -168,22 +248,34 @@ def room(definition,blob):
 
 def build(directory, rooms_only=False):
     packs,replaced=[],[]
-    for path,index,blob in load(directory):
+    baseline=list(load(directory))
+    ids=available(baseline,'materials',CONTRACT['MATERIAL_ASSET_BASE'],256)
+    surfaces=available(baseline,'surfaces',450,65536)
+    for path,index,blob in baseline:
         if not any(m['name'].removeprefix(PREFIX) in INCLUDES for m in index['meshes']):
             continue
-        pack=raw_pack(index,blob)
+        pack=raw_pack(dict(index,materials=list(index['materials'])),blob)
+        atlas,muntin_mid=None,None
+        if not rooms_only and any(m['name'].removeprefix(PREFIX) in WINDOWS for m in index['meshes']):
+            atlas=(Image.new('RGBA',(1024,1024),(84,71,53,0)),
+                   Image.new('RGBA',(1024,1024),(128,128,172,0)))
+            sid,muntin_mid=next(surfaces),next(ids)
+            pack.material(muntin_mid,sid,kind='masked')
         for definition in index['meshes']:
             name=definition['name'].removeprefix(PREFIX)
             levels=[lod_stream(l,blob) for l in definition['lods']]
             if name in ROOMS or (name in WINDOWS and not rooms_only):
                 clear()
-                levels=(window if name in WINDOWS else room)(definition,blob)
+                levels=(window(definition,index,blob,muntin_mid,atlas) if name in WINDOWS else room(definition,blob))
             metadata={k:v for k,v in definition.items() if k!='lods'}
             for level in levels:
                 for row in VERT.iter_unpack(level[1]):
                     metadata['min']=[min(x,y) for x,y in zip(metadata['min'],row[:3])]
                     metadata['max']=[max(x,y) for x,y in zip(metadata['max'],row[:3])]
             pack.mesh(metadata,levels)
+        if atlas is not None:
+            pack.surface(sid,'Source-baked apartment sash bars',1,*atlas,
+                         cutouts=((8,8,496,496),(520,8,496,496)))
         packs.append(pack)
         replaced.append(path.name)
     require(packs,'Window source pack missing')

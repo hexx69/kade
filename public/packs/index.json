@@ -33,6 +33,14 @@
       "bytes": 4913936
     },
     {
+      "url": "/packs/round6-goods-379686333461741a.kpk",
+      "bytes": 3497232
+    },
+    {
+      "url": "/packs/round6-held-1258-c41b2182617d36d7.kpk",
+      "bytes": 3223912
+    },
+    {
       "url": "/packs/round2-facades-6d65d4e186843faa.kpk",
       "bytes": 32648
     },
@@ -43,10 +51,6 @@
     {
       "url": "/packs/round2-final-budget-8d71483623d510bf.kpk",
       "bytes": 3531292
-    },
-    {
-      "url": "/packs/round4-geometry-a9a146a181696f51.kpk",
-      "bytes": 3866216
     },
     {
       "url": "/packs/round4-geometry-1854d746b1587ff7.kpk",
@@ -63,6 +67,10 @@
     {
       "url": "/packs/round5-tyres-198b70ece54af296.kpk",
       "bytes": 6622008
+    },
+    {
+      "url": "/packs/round6-windows-82fb95e3e0cee90a.kpk",
+      "bytes": 3832424
     },
     {
       "url": "/packs/round2-hardware-atlases-d115e4b1b07eae73.kpk",
@@ -163,6 +171,30 @@
     {
       "url": "/packs/round6-reviewed-6be98256080760f6.kpk",
       "bytes": 3508080
+    },
+    {
+      "url": "/packs/round6-goods-937a2e92d8635c41.kpk",
+      "bytes": 3673360
+    },
+    {
+      "url": "/packs/round6-goods-5ad8a460135598e3.kpk",
+      "bytes": 4045072
+    },
+    {
+      "url": "/packs/round6-goods-406b5ce4eec77766.kpk",
+      "bytes": 3722768
+    },
+    {
+      "url": "/packs/round6-goods-339c9863331c36e6.kpk",
+      "bytes": 3555344
+    },
+    {
+      "url": "/packs/round6-goods-b48166dee23a03ea.kpk",
+      "bytes": 3238416
+    },
+    {
+      "url": "/packs/round6-goods-018eebd828343a28.kpk",
+      "bytes": 3816208
     }
   ],
   "catalog": [
@@ -569,6 +601,36 @@
       ]
     },
     {
+      "id": 1253,
+      "name": "prop/diner-menu-board/main",
+      "category": "prop",
+      "min": [
+        -0.22999998927116394,
+        0.0,
+        -0.14000000059604645
+      ],
+      "max": [
+        0.23000000417232513,
+        0.6899999976158142,
+        0.14000000059604645
+      ]
+    },
+    {
+      "id": 1254,
+      "name": "prop/diner-pendant-warm/main",
+      "category": "prop",
+      "min": [
+        -0.1485934555530548,
+        -0.0035250484943389893,
+        -0.15888726711273193
+      ],
+      "max": [
+        0.15090696513652802,
+        0.4300000071525574,
+        0.155725359916687
+      ]
+    },
+    {
       "id": 877,
       "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01@stained-plaster",
       "category": "building",
@@ -686,381 +748,6 @@
         0.8964900970458984,
         1.4111875295639038,
         2.190125793991089
-      ]
-    },
-    {
-      "id": 368,
-      "name": "facade/modular-urban-apartments-facade/door-centered-large-01",
-      "category": "building",
-      "min": [
-        0.4599952697753906,
-        0.0,
-        -0.20000004768371582
-      ],
-      "max": [
-        2.540001153945923,
-        2.809999942779541,
-        0.24000000953674316
-      ]
-    },
-    {
-      "id": 369,
-      "name": "facade/modular-urban-apartments-facade/door-centered-small-02",
-      "category": "building",
-      "min": [
-        0.9400005340576172,
-        9.5367431640625e-07,
-        -0.029999949038028717
-      ],
-      "max": [
-        2.061542510986328,
-        2.263265609741211,
-        0.20000018179416656
-      ]
-    },
-    {
-      "id": 370,
-      "name": "facade/modular-urban-apartments-facade/cornice-standard-standard-01",
-      "category": "building",
-      "min": [
-        -1.2122042363750227e-17,
-        -3.814697322468419e-07,
-        -0.03999999910593033
-      ],
-      "max": [
-        3.0,
-        0.19999966621398935,
-        -0.0
-      ]
-    },
-    {
-      "id": 371,
-      "name": "facade/modular-urban-apartments-facade/cornice-standard-corner-large-01",
-      "category": "building",
-      "min": [
-        -2.384185791015625e-07,
-        -1.4305115314527939e-07,
-        -0.04000008478760719
-      ],
-      "max": [
-        3.0399999618530273,
-        0.20000038146972665,
-        3.0
-      ]
-    },
-    {
-      "id": 372,
-      "name": "facade/modular-urban-apartments-facade/crown-standard-standard-01",
-      "category": "building",
-      "min": [
-        -1.0051384379039519e-05,
-        0.0,
-        -0.33000001311302185
-      ],
-      "max": [
-        3.000021457672119,
-        0.75,
-        0.09999996423721313
-      ]
-    },
-    {
-      "id": 373,
-      "name": "facade/modular-urban-apartments-facade/dado-door-centered-large-01",
-      "category": "building",
-      "min": [
-        -1.9073486328125e-06,
-        0.0,
-        -0.0400003120303154
-      ],
-      "max": [
-        2.999998092651367,
-        0.5,
-        0.03999999165534973
-      ]
-    },
-    {
-      "id": 374,
-      "name": "facade/modular-urban-apartments-facade/dado-standard-standard-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.040000032633543015
-      ],
-      "max": [
-        3.0,
-        0.5,
-        -0.0
-      ]
-    },
-    {
-      "id": 375,
-      "name": "facade/modular-urban-apartments-facade/wall-door-centered-large-01",
-      "category": "building",
-      "min": [
-        -9.5367431640625e-07,
-        0.0,
-        -4.3711395392165286e-08
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 376,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.000000476837158,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 377,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-03",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -7.890565978385666e-11
-      ],
-      "max": [
-        3.000000476837158,
-        3.0,
-        0.18000012636184692
-      ]
-    },
-    {
-      "id": 378,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-03",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -1.6798660240624486e-08
-      ],
-      "max": [
-        3.0,
-        3.0,
-        0.1800001561641693
-      ]
-    },
-    {
-      "id": 379,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 380,
-      "name": "facade/modular-urban-apartments-facade/wall-door-centered-small-02",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 381,
-      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.0,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 382,
-      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.0
-      ],
-      "max": [
-        3.000000476837158,
-        3.000000476837158,
-        -0.0
-      ]
-    },
-    {
-      "id": 383,
-      "name": "facade/modular-urban-apartments-facade/wall-standard-corner-large-01",
-      "category": "building",
-      "min": [
-        0.0,
-        -7.864133262560814e-19,
-        -1.3113418617649586e-07
-      ],
-      "max": [
-        3.0000009536743164,
-        3.000000476837158,
-        3.000000476837158
-      ]
-    },
-    {
-      "id": 384,
-      "name": "facade/modular-urban-apartments-facade/wall-pier-standard-01",
-      "category": "building",
-      "min": [
-        -0.1263866424560547,
-        0.0,
-        -0.051388274878263474
-      ],
-      "max": [
-        0.125,
-        3.0,
-        -0.0
-      ]
-    },
-    {
-      "id": 385,
-      "name": "facade/modular-urban-apartments-facade/base-standard-01",
-      "category": "building",
-      "min": [
-        0.0,
-        0.0,
-        -0.20000000298023224
-      ],
-      "max": [
-        3.0,
-        0.75,
-        -0.0
-      ]
-    },
-    {
-      "id": 386,
-      "name": "facade/modular-urban-apartments-facade/window-centered-large-01",
-      "category": "building",
-      "min": [
-        0.4399909973144531,
-        -2.384185791015625e-07,
-        -0.1500074714422226
-      ],
-      "max": [
-        2.560009002685547,
-        2.299999713897705,
-        0.2400025874376297
-      ]
-    },
-    {
-      "id": 387,
-      "name": "facade/modular-urban-apartments-facade/window-centered-large-03",
-      "category": "building",
-      "min": [
-        0.630000114440918,
-        0.4530000686645508,
-        -0.040474262088537216
-      ],
-      "max": [
-        2.369999885559082,
-        2.1376380920410156,
-        0.164400115609169
-      ]
-    },
-    {
-      "id": 388,
-      "name": "facade/modular-urban-apartments-facade/window-centered-double-01",
-      "category": "building",
-      "min": [
-        0.18999099731445312,
-        -2.384185791015625e-07,
-        -0.1500074714422226
-      ],
-      "max": [
-        2.810009002685547,
-        2.299999713897705,
-        0.24000000953674316
-      ]
-    },
-    {
-      "id": 389,
-      "name": "facade/modular-urban-apartments-facade/window-centered-double-03",
-      "category": "building",
-      "min": [
-        0.3299999237060547,
-        0.4530000686645508,
-        -0.040474262088537216
-      ],
-      "max": [
-        2.6700000762939453,
-        2.1376380920410156,
-        0.21440011262893677
-      ]
-    },
-    {
-      "id": 390,
-      "name": "facade/modular-urban-apartments-facade/window-centered-small-01",
-      "category": "building",
-      "min": [
-        0.9399900436401367,
-        -2.384185791015625e-07,
-        -0.1500074714422226
-      ],
-      "max": [
-        2.060009002685547,
-        2.299999713897705,
-        0.24000181257724762
-      ]
-    },
-    {
-      "id": 885,
-      "name": "facade/modular-urban-apartments-facade/window-room-curtains",
-      "category": "building",
-      "min": [
-        0.5199999809265137,
-        0.05000007152557373,
-        0.26194125413894653
-      ],
-      "max": [
-        2.4800000190734863,
-        2.3499999046325684,
-        0.6806536912918091
-      ]
-    },
-    {
-      "id": 886,
-      "name": "facade/modular-urban-apartments-facade/window-room-blinds",
-      "category": "building",
-      "min": [
-        0.5,
-        0.05000007152557373,
-        0.210999995470047
-      ],
-      "max": [
-        2.5,
-        2.3499999046325684,
-        0.6574999690055847
       ]
     },
     {
@@ -1721,6 +1408,381 @@
         0.11467868089675903,
         0.6600000262260437,
         0.33000004291534424
+      ]
+    },
+    {
+      "id": 368,
+      "name": "facade/modular-urban-apartments-facade/door-centered-large-01",
+      "category": "building",
+      "min": [
+        0.4599952697753906,
+        0.0,
+        -0.20000004768371582
+      ],
+      "max": [
+        2.540001153945923,
+        2.809999942779541,
+        0.24000000953674316
+      ]
+    },
+    {
+      "id": 369,
+      "name": "facade/modular-urban-apartments-facade/door-centered-small-02",
+      "category": "building",
+      "min": [
+        0.9400005340576172,
+        9.5367431640625e-07,
+        -0.029999949038028717
+      ],
+      "max": [
+        2.061542510986328,
+        2.263265609741211,
+        0.20000018179416656
+      ]
+    },
+    {
+      "id": 370,
+      "name": "facade/modular-urban-apartments-facade/cornice-standard-standard-01",
+      "category": "building",
+      "min": [
+        -1.2122042363750227e-17,
+        -3.814697322468419e-07,
+        -0.03999999910593033
+      ],
+      "max": [
+        3.0,
+        0.19999966621398935,
+        -0.0
+      ]
+    },
+    {
+      "id": 371,
+      "name": "facade/modular-urban-apartments-facade/cornice-standard-corner-large-01",
+      "category": "building",
+      "min": [
+        -2.384185791015625e-07,
+        -1.4305115314527939e-07,
+        -0.04000008478760719
+      ],
+      "max": [
+        3.0399999618530273,
+        0.20000038146972665,
+        3.0
+      ]
+    },
+    {
+      "id": 372,
+      "name": "facade/modular-urban-apartments-facade/crown-standard-standard-01",
+      "category": "building",
+      "min": [
+        -1.0051384379039519e-05,
+        0.0,
+        -0.33000001311302185
+      ],
+      "max": [
+        3.000021457672119,
+        0.75,
+        0.09999996423721313
+      ]
+    },
+    {
+      "id": 373,
+      "name": "facade/modular-urban-apartments-facade/dado-door-centered-large-01",
+      "category": "building",
+      "min": [
+        -1.9073486328125e-06,
+        0.0,
+        -0.0400003120303154
+      ],
+      "max": [
+        2.999998092651367,
+        0.5,
+        0.03999999165534973
+      ]
+    },
+    {
+      "id": 374,
+      "name": "facade/modular-urban-apartments-facade/dado-standard-standard-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.040000032633543015
+      ],
+      "max": [
+        3.0,
+        0.5,
+        -0.0
+      ]
+    },
+    {
+      "id": 375,
+      "name": "facade/modular-urban-apartments-facade/wall-door-centered-large-01",
+      "category": "building",
+      "min": [
+        -9.5367431640625e-07,
+        0.0,
+        -4.3711395392165286e-08
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 376,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.000000476837158,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 377,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-large-03",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -7.890565978385666e-11
+      ],
+      "max": [
+        3.000000476837158,
+        3.0,
+        0.18000012636184692
+      ]
+    },
+    {
+      "id": 378,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-03",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -1.6798660240624486e-08
+      ],
+      "max": [
+        3.0,
+        3.0,
+        0.1800001561641693
+      ]
+    },
+    {
+      "id": 379,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-double-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 380,
+      "name": "facade/modular-urban-apartments-facade/wall-door-centered-small-02",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 381,
+      "name": "facade/modular-urban-apartments-facade/wall-window-centered-small-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.0,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 382,
+      "name": "facade/modular-urban-apartments-facade/wall-standard-standard-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "max": [
+        3.000000476837158,
+        3.000000476837158,
+        -0.0
+      ]
+    },
+    {
+      "id": 383,
+      "name": "facade/modular-urban-apartments-facade/wall-standard-corner-large-01",
+      "category": "building",
+      "min": [
+        0.0,
+        -7.864133262560814e-19,
+        -1.3113418617649586e-07
+      ],
+      "max": [
+        3.0000009536743164,
+        3.000000476837158,
+        3.000000476837158
+      ]
+    },
+    {
+      "id": 384,
+      "name": "facade/modular-urban-apartments-facade/wall-pier-standard-01",
+      "category": "building",
+      "min": [
+        -0.1263866424560547,
+        0.0,
+        -0.051388274878263474
+      ],
+      "max": [
+        0.125,
+        3.0,
+        -0.0
+      ]
+    },
+    {
+      "id": 385,
+      "name": "facade/modular-urban-apartments-facade/base-standard-01",
+      "category": "building",
+      "min": [
+        0.0,
+        0.0,
+        -0.20000000298023224
+      ],
+      "max": [
+        3.0,
+        0.75,
+        -0.0
+      ]
+    },
+    {
+      "id": 386,
+      "name": "facade/modular-urban-apartments-facade/window-centered-large-01",
+      "category": "building",
+      "min": [
+        0.4399909973144531,
+        -2.384185791015625e-07,
+        -0.1500074714422226
+      ],
+      "max": [
+        2.560009002685547,
+        2.299999713897705,
+        0.2400025874376297
+      ]
+    },
+    {
+      "id": 387,
+      "name": "facade/modular-urban-apartments-facade/window-centered-large-03",
+      "category": "building",
+      "min": [
+        0.630000114440918,
+        0.4530000686645508,
+        -0.040474262088537216
+      ],
+      "max": [
+        2.369999885559082,
+        2.1376380920410156,
+        0.164400115609169
+      ]
+    },
+    {
+      "id": 388,
+      "name": "facade/modular-urban-apartments-facade/window-centered-double-01",
+      "category": "building",
+      "min": [
+        0.18999099731445312,
+        -2.384185791015625e-07,
+        -0.1500074714422226
+      ],
+      "max": [
+        2.810009002685547,
+        2.299999713897705,
+        0.24000000953674316
+      ]
+    },
+    {
+      "id": 389,
+      "name": "facade/modular-urban-apartments-facade/window-centered-double-03",
+      "category": "building",
+      "min": [
+        0.3299999237060547,
+        0.4530000686645508,
+        -0.040474262088537216
+      ],
+      "max": [
+        2.6700000762939453,
+        2.1376380920410156,
+        0.21440011262893677
+      ]
+    },
+    {
+      "id": 390,
+      "name": "facade/modular-urban-apartments-facade/window-centered-small-01",
+      "category": "building",
+      "min": [
+        0.9399900436401367,
+        -2.384185791015625e-07,
+        -0.1500074714422226
+      ],
+      "max": [
+        2.060009002685547,
+        2.299999713897705,
+        0.24000181257724762
+      ]
+    },
+    {
+      "id": 885,
+      "name": "facade/modular-urban-apartments-facade/window-room-curtains",
+      "category": "building",
+      "min": [
+        0.5199999809265137,
+        0.05000007152557373,
+        0.26194125413894653
+      ],
+      "max": [
+        2.4800000190734863,
+        2.3499999046325684,
+        0.6806536912918091
+      ]
+    },
+    {
+      "id": 886,
+      "name": "facade/modular-urban-apartments-facade/window-room-blinds",
+      "category": "building",
+      "min": [
+        0.5,
+        0.05000007152557373,
+        0.210999995470047
+      ],
+      "max": [
+        2.5,
+        2.3499999046325684,
+        0.6575000286102295
       ]
     },
     {
@@ -3560,6 +3622,201 @@
       "eraMask": 1,
       "slot": "outfit",
       "bodyType": "f-average"
+    },
+    {
+      "id": 1243,
+      "name": "prop/fruit-crate/main",
+      "category": "prop",
+      "min": [
+        -0.25404682755470276,
+        0.0006984805222600698,
+        -0.169281005859375
+      ],
+      "max": [
+        0.25404682755470276,
+        0.22441817820072174,
+        0.16860651969909668
+      ]
+    },
+    {
+      "id": 1244,
+      "name": "prop/vegetable-crate/main",
+      "category": "prop",
+      "min": [
+        -0.2549999952316284,
+        7.631490007042885e-05,
+        -0.16972729563713074
+      ],
+      "max": [
+        0.2549999952316284,
+        0.20011118054389954,
+        0.16972732543945312
+      ]
+    },
+    {
+      "id": 1245,
+      "name": "prop/flower-bucket/main",
+      "category": "prop",
+      "min": [
+        -0.30093708634376526,
+        -0.0022549270652234554,
+        -0.2808660417795181
+      ],
+      "max": [
+        0.319811075925827,
+        0.37017881870269775,
+        0.267812579870224
+      ]
+    },
+    {
+      "id": 1246,
+      "name": "prop/stacked-drinks/main",
+      "category": "prop",
+      "min": [
+        -0.23316943645477295,
+        -3.183316584909335e-05,
+        -0.1377945989370346
+      ],
+      "max": [
+        0.2353031188249588,
+        0.24164050817489624,
+        0.13818009197711945
+      ]
+    },
+    {
+      "id": 1247,
+      "name": "prop/barber-chair/main",
+      "category": "prop",
+      "min": [
+        -0.36500000953674316,
+        0.0,
+        -0.4350000321865082
+      ],
+      "max": [
+        0.3694009780883789,
+        1.1399999856948853,
+        0.4350000321865082
+      ]
+    },
+    {
+      "id": 1248,
+      "name": "prop/barber-mirror-shelf/main",
+      "category": "prop",
+      "min": [
+        -0.3782741129398346,
+        9.333479101769626e-05,
+        -0.11498874425888062
+      ],
+      "max": [
+        0.3782741129398346,
+        0.9700460433959961,
+        0.11498874425888062
+      ]
+    },
+    {
+      "id": 1249,
+      "name": "prop/repair-phone/main",
+      "category": "prop",
+      "min": [
+        -0.10999999940395355,
+        -0.003552512265741825,
+        -0.08955046534538269
+      ],
+      "max": [
+        0.10999999940395355,
+        0.40000003576278687,
+        0.08987966179847717
+      ]
+    },
+    {
+      "id": 1250,
+      "name": "prop/repair-cables/main",
+      "category": "prop",
+      "min": [
+        -0.19500009715557098,
+        3.346656285430072e-12,
+        -0.09004778042435646
+      ],
+      "max": [
+        0.19500009715557098,
+        0.04502342193489284,
+        0.09000002965331078
+      ]
+    },
+    {
+      "id": 1251,
+      "name": "prop/repair-tv/main",
+      "category": "prop",
+      "min": [
+        -0.22000005841255188,
+        0.0,
+        -0.1850000023841858
+      ],
+      "max": [
+        0.2200005203485489,
+        0.38999998569488525,
+        0.1850000023841858
+      ]
+    },
+    {
+      "id": 1252,
+      "name": "prop/repair-tv-small/main",
+      "category": "prop",
+      "min": [
+        -0.17237254977226257,
+        0.0,
+        -0.1769467294216156
+      ],
+      "max": [
+        0.1721516251564026,
+        0.30000001192092896,
+        0.1753418743610382
+      ]
+    },
+    {
+      "id": 1255,
+      "name": "prop/kettle-grill/main",
+      "category": "prop",
+      "min": [
+        -0.34688669443130493,
+        -0.0020910799503326416,
+        -0.3423413038253784
+      ],
+      "max": [
+        0.3450000286102295,
+        0.9092594385147095,
+        0.33940622210502625
+      ]
+    },
+    {
+      "id": 1256,
+      "name": "prop/bread-shelf/main",
+      "category": "prop",
+      "min": [
+        -0.29201310873031616,
+        -0.0009373497450724244,
+        -0.1599999964237213
+      ],
+      "max": [
+        0.2920353412628174,
+        0.8500000834465027,
+        0.1599999964237213
+      ]
+    },
+    {
+      "id": 1257,
+      "name": "prop/diner-napkin-holder/main",
+      "category": "prop",
+      "min": [
+        -0.08500000089406967,
+        0.0,
+        -0.05249999649822712
+      ],
+      "max": [
+        0.08500000089406967,
+        0.17000000178813934,
+        0.05251881666481495
+      ]
     }
   ],
   "looks": [

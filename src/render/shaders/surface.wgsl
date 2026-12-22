@@ -32,24 +32,34 @@ fn planar(n: vec3f, p: vec3f) -> Pf {
 }
 
 // x = puddle coverage, y = overall wet film. Used by the prepass and the main pass so both agree.
-fn wetness(mat: u32, wp: vec3f, n: vec3f, fp: f32, em: f32) -> vec2f {
+fn wetness(mat: u32, wp: vec3f, n: vec3f, fp: f32, inst: Instance) -> vec2f {
   let amount=F.weather.x;
   if (amount<.003 && F.weather.y<.003) { return vec2f(0); }
-  let exposed=precipitationExposure(wp,n);
-  let w0=amount*mix(.015,1.0,exposed);
   let resp = materials[mat].a.z;
+  if(resp<=0.0) { return vec2f(0); }
+  let exposed=surfaceExposure(wp,n);
   var pud = 0.0;
   let horiz = smoothstep(0.75, 0.95, n.y);
+  var crown=0.0;
+  if(mat==MATERIAL_ASPHALT && horiz>.01 && F.rainAmount<.82) {
+    let p=qrot(qinv(inst.rot),wp-inst.pos);
+    let runsX=inst.scale.x>inst.scale.z;
+    let lateral=select(p.x,p.z,runsX);
+    let width=max(.1,min(inst.scale.x,inst.scale.z));
+    crown=(1.0-smoothstep(.09,.47,abs(lateral)/width))*(1.0-F.rainAmount);
+  }
+  let w0=amount*mix(.015,1.0,exposed)*(1.0-.28*crown);
   var flow = 0.0;
   if (horiz > 0.0 && resp > 0.5 && exposed > .05) {
     let q = fbm2(wp.xz * 0.21 + vec2f(13.7, 4.1), fp * 0.21);
     let q2 = fbm2(wp.xz * 0.83 + vec2f(31.0, 8.0), fp * 0.83);
     let m = q * 0.72 + q2 * 0.28;
-    let t=.79-.33*F.weather.y;
+    let t=.77-.31*F.weather.y+.10*crown;
     let border=smoothstep(t-.09,t+.095,m);
     let longitudinal=vec2f(wp.x*.74,wp.z*.042)+vec2f(7.1,F.time*.045);
     flow=F.weather.z*smoothstep(.64,.82,vnoise(longitudinal))*border*.32;
-    pud=smoothstep(t,t+.075,m)*horiz*F.weather.y*exposed;
+    let feather=.09+min(.09,fp*.44);
+    pud=smoothstep(t-.024,t+feather,m)*horiz*F.weather.y*exposed;
   }
   let pattern=vnoise(wp.xz*1.9+wp.y*.13);
   let spots=smoothstep(1.0-w0*2.4,1.08-w0*2.4,pattern);
@@ -66,21 +76,23 @@ fn ripples(p: vec2f, y: f32, fp: f32) -> vec2f {
   if (fade <= 0.0) { return vec2f(0.0); }
   let cell = floor(p * 3.2);
   var g = vec2f(0.0);
-  for (var j = -1; j <= 1; j++) {
-    for (var i = -1; i <= 1; i++) {
-      if(abs(i)+abs(j)>1 || (F.effectStep>2.5 && (i!=0 || j!=0))) { continue; }
-      let c = cell + vec2f(f32(i), f32(j));
-      let h = hash32(c);
-      if (h.z < 0.35) { continue; }
-      let center=(c+mix(h.xy,vec2f(.29)+h.xy*.42,select(0.0,1.0,F.effectStep>2.5)))/3.2;
-      let life = fract(F.time * (0.7 + 0.5 * h.z) + h.z * 9.0 + h.x * 3.0);
-      let d = distance(p, center);
-      let R=life*select(.20,.094,F.effectStep>2.5);
-      let ring = (d - R) / 0.014;
-      let amp = (1.0 - life) * (1.0 - life);
-      let e = exp(-ring * ring);
-      let dh = amp * e * (-2.0 * ring * cos(ring * 2.4) - 2.4 * sin(ring * 2.4)) / 0.014;
-      g += (p - center) / max(d, 1e-3) * dh;
+  if (rain > .004) {
+    for (var j = -1; j <= 1; j++) {
+      for (var i = -1; i <= 1; i++) {
+        if(abs(i)+abs(j)>1 || (F.effectStep>2.5 && (i!=0 || j!=0))) { continue; }
+        let c = cell + vec2f(f32(i), f32(j));
+        let h = hash32(c);
+        if (h.z < 0.35) { continue; }
+        let center=(c+mix(h.xy,vec2f(.29)+h.xy*.42,select(0.0,1.0,F.effectStep>2.5)))/3.2;
+        let life = fract(F.time * (0.7 + 0.5 * h.z) + h.z * 9.0 + h.x * 3.0);
+        let d = distance(p, center);
+        let R=life*select(.20,.094,F.effectStep>2.5);
+        let ring = (d - R) / 0.014;
+        let amp = (1.0 - life) * (1.0 - life);
+        let e = exp(-ring * ring);
+        let dh = amp * e * (-2.0 * ring * cos(ring * 2.4) - 2.4 * sin(ring * 2.4)) / 0.014;
+        g += (p - center) / max(d, 1e-3) * dh;
+      }
     }
   }
   let wind=normalize(F.wind.xy+vec2f(.0001));
@@ -549,7 +561,7 @@ fn evalSurface(i: SIn) -> Surf {
     default: {}
   }
   // wetness: darker, glossier, with puddles that mirror the street
-  let wf = wetness(mat, i.wp, i.ns, i.fp, i.em);
+  let wf = wetness(mat, i.wp, i.ns, i.fp, i.inst);
   s.puddle = wf.x; s.wet = wf.y;
   // procedural height to normal
   var nn = i.n;

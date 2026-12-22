@@ -284,18 +284,23 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let R = reflect(-V, N);
   var rr = R;
   let skySpec=skyColor(vec3f(rr.x,max(rr.y,-.05),rr.z),em,false);
-  let envS=mix(skySpec,vec3f(luma(skySpec)),S.fiber*.62);
+  let roadSky=select(0.0,sat(S.wet)*smoothstep(.35,.85,si.n.y),id==MATERIAL_ASPHALT)*(1.0-F.daylight);
+  let wetEnv=mix(skySpec,max(skySpec,ambTop*.59),roadSky);
+  let envS=mix(wetEnv,vec3f(luma(wetEnv)),S.fiber*.62);
   var ssr = vec4f(0.0);
   if (F.screenEnabled>.5 && F.ssrSteps > 0u && F.frame > 1u && rough < 0.75) {
     // ripples on puddles distort the lookup a little
     ssr = sampleHalf(frag + (N.xz - si.n.xz) * 600.0 * S.puddle, viewZ, ssrTex);
   }
+  if(materialKind==6u) { ssr*=mix(1.0,.53,smoothstep(.31,.55,rough)); }
   let specOcc = sat(pow(NoV + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
   let environmentWeight=mix(1.0,mix(.038,.13,aoT*aoT),smoothstep(.31,.79,S.fiber));
-  let spec=(ssr.rgb+envS*(1.0-ssr.a)*mix(.35,1.0,sat(R.y*4.0)))*envBRDF(f0,rough,NoV)*specOcc*environmentWeight;
+  let skyAtHorizon=mix(.35,.76,roadSky);
+  let spec=(ssr.rgb+envS*(1.0-ssr.a)*mix(skyAtHorizon,1.0,sat(R.y*4.0)))*envBRDF(f0,rough,NoV)*specOcc*environmentWeight;
   col += spec;
   if (S.clear > 0.0) {
-    col += (ssr.rgb + envS * (1.0 - ssr.a)) * envBRDF(vec3f(0.04), 0.06, NoV) * S.clear * 0.6 * specOcc * (1.0 - S.metal);
+    let coat=mix(envBRDF(vec3f(.04),.06,NoV),vec3f(.04+.96*pow(1.0-NoV,5.0)),f32(materialKind==6u));
+    col += (ssr.rgb + envS * (1.0 - ssr.a)) * coat * S.clear * 0.6 * specOcc * (1.0 - S.metal);
   }
   col += S.emis;
   let indirect = screenDiffuse.rgb;

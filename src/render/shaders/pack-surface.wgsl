@@ -6,6 +6,10 @@ fn textureReady(id: u32) -> bool {
   return id < MATERIAL_SLOTS && (packMaterials[id].flags&1u)!=0u;
 }
 
+fn horizontalPaint(n: vec3f) -> f32 {
+  return smoothstep(.58,.94,n.y);
+}
+
 fn packBase(i: SIn, id: u32) -> Surf {
   var s=Surf();
   let fallback=min(i.inst.material,MATERIAL_COUNT-1u);
@@ -13,7 +17,7 @@ fn packBase(i: SIn, id: u32) -> Surf {
   s.n=i.n; s.ao=1.0; s.f0=.04; s.alpha=1.0;
   s.albedo=m.b.rgb; s.rough=m.a.x; s.metal=m.a.y;
   let surface=select(fallback,id,id<MATERIAL_COUNT);
-  let wet=wetness(surface,i.wp,i.ns,i.fp,i.em);
+  let wet=wetness(surface,i.wp,i.ns,i.fp,i.inst);
   s.puddle=wet.x; s.wet=wet.y;
   if(s.puddle>.012 && i.ns.y>.7) {
     let r=ripples(i.wp.xz,i.wp.y,i.fp);
@@ -33,8 +37,12 @@ fn samplePackRoughness(id: u32, v: VOut, i: SIn, footprint: f32, wet: vec2f) -> 
   else { rough=textureSampleLevel(largeB,smpRepeat,uv,i32(m.layer),lod).b; }
   if(kind==5u) { rough=max(.62,rough); }
   if(kind==2u) { rough=max(.065,rough*.55); }
-  if(id==MATERIAL_CONCRETE || id==MATERIAL_BRICK || id==MATERIAL_PAVEMENT || id==MATERIAL_ASPHALT) { rough=max(.70,rough); }
-  return mix(clamp(rough*m.roughness,.045,1.0)*mix(1.0,.60,wet.y),.032,wet.x);
+  if(id==MATERIAL_CONCRETE || id==MATERIAL_BRICK || id==MATERIAL_PAVEMENT) { rough=max(.70,rough); }
+  if(id==MATERIAL_ASPHALT) { rough=max(.83,rough); }
+  let film=select(.60,.40,id==MATERIAL_ASPHALT);
+  var result=mix(clamp(rough*m.roughness,.045,1.0)*mix(1.0,film,wet.y),.032,wet.x);
+  if(kind==6u) { result=max(result,mix(.22,.52,horizontalPaint(i.n))); }
+  return result;
 }
 
 fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
@@ -88,7 +96,8 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   if (porous) { rough=max(rough,select(.70,.83,id==MATERIAL_ASPHALT)); }
   let normalVariance=clamp(dot(b.rg-.5,b.rg-.5)*.62,0.0,.12);
   rough=sqrt(min(rough*rough+normalVariance,1.0));
-  s.rough=mix(rough*mix(1.0,select(.49,.67,porous),s.wet),.025,s.puddle);
+  let filmRoughness=select(select(.49,.67,porous),.40,id==MATERIAL_ASPHALT);
+  s.rough=mix(rough*mix(1.0,filmRoughness,s.wet),.025,s.puddle);
   if(kind==3u || kind==5u){
     // A garment's dirt preference is shared by the look. Only painted wear
     // weights may apply it to skin, where the cloth noise reads as square blemishes.
@@ -104,6 +113,14 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     s.rough=mix(s.rough,max(.21,s.rough*.64),clothWet);
   }
   s.metal=select(b.a,0.0,porous || kind==3u || kind==4u || kind==5u);
+  if(kind==6u) {
+    let top=horizontalPaint(i.n);
+    let dust=top*(.42+.58*vnoise(uv*47.0))*(1.0-.82*sat(s.wet));
+    s.albedo=mix(s.albedo,s.albedo*.88+vec3f(.032,.026,.021),dust*.32);
+    s.rough=max(s.rough,mix(.22,.52,top)+dust*.045);
+    s.clear=mix(.85,.49,dust);
+    s.metal*=mix(1.0,.55,top);
+  }
   s.emis += a.rgb * m.emission;
   if (kind == 1u || kind == 4u || v.decal!=0u) { s.alpha = a.a; }
   if (kind == 2u) {
@@ -140,7 +157,8 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   }
   let t = select(v.assetTangent.xyz,pf.T,m.world>.5);
   let bt = select(cross(i.n,t)*v.assetTangent.w,pf.B,m.world>.5);
-  let mapWeight=select(select(.72,.32,porous),.43,kind==4u||kind==3u)*mix(1.0,.16,s.puddle);
+  let roadFlatten=select(1.0,mix(1.0,.53,s.wet),id==MATERIAL_ASPHALT);
+  let mapWeight=select(select(.72,.32,porous),.43,kind==4u||kind==3u)*mix(1.0,.16,s.puddle)*roadFlatten;
   let mapped=(b.rg*2.0-1.0)*mapWeight;
   if (porous) { s.n=normalize(mix(i.n,s.n,.12+s.puddle*.65)); }
   if (kind==3u) {
