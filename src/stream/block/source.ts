@@ -6,7 +6,8 @@ import { dressMasonry, finishMasonry } from "./masonry.ts";
 import { apartmentShell, apartmentWindow, dinerStorefront } from "./interiors.ts";
 import { BlockBuilder } from "./builder.ts";
 import { SET_YAW, setPoint } from "./orientation.ts";
-import { closeServiceCut, streetKerbs, westLoadingDock } from "./street.ts";
+import { kerbLife, northShops, shopOpening, yardLife } from "./life.ts";
+import { closeNorthAvenue, closeServiceCut, streetKerbs, westLoadingDock } from "./street.ts";
 import { readLayout, type Piece } from "./schema.ts";
 import scene from "./layout.json" with { type: "json" };
 import shots from "./shots.json" with { type: "json" };
@@ -23,17 +24,32 @@ export class BlockSource extends AuthoredSource {
     b.era = ERA.PRESENT;
     if (cx !== 0 || cz !== 0) return b.finish();
     const actors = [];
+    const factoryCornice = "facade/modular-factory-facade/cornice02-standard-standard-01";
+    const brickCornice = "facade/modular-urban-apartments-facade/cornice-standard-standard-01";
     const model = (piece: Piece) => this.piece(b, piece);
     for (const group of approval.places) {
       const apartments = group.tags.includes("apartments");
       for (const piece of group.pieces ?? []) {
-        const loaded = model(apartments ? finishMasonry(piece) : piece);
+        if (apartments && this.ready.has("facade/second-shift/window-bay")
+            && this.ready.has("facade/second-shift/corner-entry") && shopOpening(piece)) continue;
+        const dressed = apartments ? finishMasonry(piece) : piece;
+        const loaded = model(piece.name === factoryCornice ? { ...dressed, aliases: [brickCornice] } : dressed);
         if (piece.name.includes("/window-centered-")) apartmentWindow(b, piece, loaded, model);
       }
-      if (group.tags.includes("intersection") && group.pieces) streetKerbs(b, group.pieces);
+      if (group.tags.includes("intersection") && group.pieces) {
+        streetKerbs(b, group.pieces);
+        kerbLife(b, model);
+      }
       if (group.tags.includes("diner")) dinerStorefront(b, model);
-      if (apartments) dressMasonry(model);
-      if (group.tags.includes("closure")) westLoadingDock(b, model);
+      if (apartments) {
+        dressMasonry(b, model);
+        if (this.ready.has("facade/second-shift/window-bay") && this.ready.has("facade/second-shift/corner-entry")) northShops(b, model);
+      }
+      if (group.tags.includes("yard")) yardLife(b, model);
+      if (group.tags.includes("closure")) {
+        westLoadingDock(b, model);
+        closeNorthAvenue(model);
+      }
       if (group.tags.includes("alley")) closeServiceCut(b, model);
       for (const decal of group.decals ?? []) this.piece(b, decal);
       for (const actor of group.actors ?? []) actors.push({ ...actor, at: setPoint(actor.at), yaw: actor.yaw + SET_YAW });

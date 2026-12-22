@@ -186,6 +186,23 @@ fn cloudSun(p: vec3f, sun: vec3f) -> f32 {
 
 fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
   if(F.portrait>.5) { return vec3f(.18+.10*max(dir.y,0.0)); }
+  let sd = lookv(0u, m);
+  let sun = normalize(sd.xyz);
+  var day = vec3f(0);
+  if(F.daylight>.001) {
+    day=atmosphere(dir,sun,clouds);
+    if (clouds && dir.y > .025 && F.daylight > .05) {
+      let plane=dir.xz/(dir.y+.075);
+      let lowUV=(F.camPos.xz+plane*(620.0-F.camPos.y))*.0036-F.wind.xy*(F.time*.013);
+      let curl=cloudsLow(lowUV);
+      let lowColor=mix(vec3f(.43,.46,.49),vec3f(.78,.73,.64),curl)*(.90+.22*dot(dir,sun));
+      day=mix(day,lowColor,curl*smoothstep(.045,.18,dir.y)*.72);
+      let highUV=plane*vec2f(1.1,12.7)-F.wind.xy*(F.time*.014);
+      let veil=smoothstep(.62,.9,vnoise(highUV)*.62+vnoise(highUV*2.2+5.7)*.38);
+      day=mix(day,vec3f(.70,.72,.74),veil*.24*smoothstep(.07,.20,dir.y));
+    }
+    if(F.daylight>=1.0){return day;}
+  }
   let zen = lookv(2u, m);
   let hor = lookv(3u, m);
   let up = clamp(dir.y, -1.0, 1.0);
@@ -201,23 +218,9 @@ fn skyColor(dir: vec3f, m: f32, clouds: bool) -> vec3f {
     c *= mix(0.55, 1.35, lit) * (1.0 + 0.6 * exp(-up * 3.0) * lit);
   }
   // diffuse moon behind the cloud deck
-  let sd = lookv(0u, m);
-  let md = sat(dot(dir, normalize(sd.xyz)));
+  let md = sat(dot(dir,sun));
   c += lookv(1u, m).rgb * (pow(md, 220.0) * 0.5 + pow(md, 14.0) * 0.03) * sd.w * 0.5;
   if (F.daylight<.001) { return c; }
-  let sun = normalize(sd.xyz);
-  let daySky = atmosphere(dir,sun,clouds);
-  var day = daySky;
-  if (clouds && dir.y > .025 && F.daylight > .05) {
-    let plane=dir.xz/(dir.y+.075);
-    let lowUV=(F.camPos.xz+plane*(620.0-F.camPos.y))*.0036-F.wind.xy*(F.time*.013);
-    let curl=cloudsLow(lowUV);
-    let lowColor=mix(vec3f(.43,.46,.49),vec3f(.78,.73,.64),curl)*(.90+.22*dot(dir,sun));
-    day=mix(day,lowColor,curl*smoothstep(.045,.18,dir.y)*.72);
-    let highUV=plane*vec2f(1.1,12.7)-F.wind.xy*(F.time*.014);
-    let veil=smoothstep(.62,.9,vnoise(highUV)*.62+vnoise(highUV*2.2+5.7)*.38);
-    day=mix(day,vec3f(.70,.72,.74),veil*.24*smoothstep(.07,.20,dir.y));
-  }
   return mix(c,day,F.daylight);
 }
 

@@ -43,6 +43,14 @@ commands place the original FBX maps and decoded KPK under the same camera and
 lighting, with both models in the shared rest pose. Verify the comparisons in
 `review/`, copy the versioned pack files, then replace the live index last.
 
+On the build server, run `bash tools/run.sh neck_fit.py <stage>` after the
+final Rocketbox LOD pass. It fits every head and outfit in the staged release
+to a shared, torso-weighted collar rim for its body type. Then run
+`bash tools/run.sh neck_review.py <stage> <contact-sheet.png>`. The review
+rasterizes each compatible pair at every head and outfit LOD combination in
+five views and three poses. It counts uncovered pixels inside the projected
+opening and visible skin from below the fitted rim.
+
 The dog uses its source standing pose. Animation needs a separate quadruped rig
 contract, locomotion clips and four-foot contact handling. The 15-bone human
 contract cannot represent it.

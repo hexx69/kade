@@ -187,10 +187,6 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let contact=textureLoad(aoTex,halfPixel,0);
   let contactValid=F.screenEnabled>.5 && finite4(contact) && contact.y>0.0 &&
     abs(contact.y-viewZ)<.08+.025*viewZ;
-  let contactId=textureLoad(bounceTex,halfPixel,0).a;
-  var localId=0u;
-  if(contactValid && finite1(contactId)) {localId=u32(clamp(contactId,0.0,f32(F.lightCount)));}
-
   // key light (moon / dominant light) with cascaded shadows
   let sd = lookv(0u, em);
   let Lk = normalize(sd.xyz);
@@ -207,31 +203,42 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     // terminator than the opaque geometry represented in the shadow map.
     let strandTransmission=select(0.0,(.24+.32*S.edge)*(1.0-in.skinZone.w),S.fiber>.8);
     let sh=mix(shadow,1.0,strandTransmission)*select(1.0,mix(.33,1.0,contact.b),contactValid);
-    col += lightContrib(N, V, Lk, NoV, diffC, f0, rough,S,keyRad*sh*select(cloudSun(in.wpos,Lk),1.0,F.portrait>.5),specWeight);
+    if(sh>.0001) {
+      let cloud=select(cloudSun(in.wpos,Lk),1.0,F.portrait>.5);
+      col+=lightContrib(N,V,Lk,NoV,diffC,f0,rough,S,keyRad*sh*cloud,specWeight);
+    }
   }
 
   // clustered lights
-  let ci = clusterOf(uv, viewZ);
-  let cnt=select(clusterCount[ci],0u,F.probeMode==3u);
-  for (var k = 0u; k < cnt; k++) {
-    let li = clusterIdx[ci * CL_MAXL + k];
-    let l = lights[li];
-    let toL = l.pos - in.wpos;
-    let d2 = dot(toL, toL);
-    let d = sqrt(d2);
-    if (d >= l.range) { continue; }
-    let Lv = toL / max(d, 1e-4);
-    let x = d / l.range;
-    let win = sat(1.0 - x * x * x * x);
-    var att = win * win / (d2 + 0.3);
-    if (l.cosOuter > -0.99) {
-      let cd = dot(-Lv, normalize(l.dir));
-      let sp = smoothstep(l.cosOuter, mix(l.cosOuter, 1.0, 0.35), cd);
-      att *= sp * sp;
+  let lampStrength=select((1.0-F.daylight)*(1.0-F.daylight),1.0,F.portrait>.5);
+  if(lampStrength>0.0 && F.lightCount>0u && F.probeMode!=3u) {
+    let ci=clusterOf(uv,viewZ);
+    let cnt=clusterCount[ci];
+    var localId=0u;
+    if(contactValid && cnt>0u) {
+      let contactId=textureLoad(bounceTex,halfPixel,0).a;
+      if(finite1(contactId)){localId=u32(clamp(contactId,0.0,f32(F.lightCount)));}
     }
-    let rad = l.color * (l.intensity * lightFlicker(li, l.flicker) * att * select(pow(1.0-F.daylight,2.0),1.0,F.portrait>.5));
-    let shadow = select(1.0,mix(.15,1.0,contact.a),li+1u==localId);
-    col += lightContrib(N,V,Lv,NoV,diffC,f0,max(rough,.08),S,rad*shadow,specWeight);
+    for (var k = 0u; k < cnt; k++) {
+      let li = clusterIdx[ci * CL_MAXL + k];
+      let l = lights[li];
+      let toL = l.pos - in.wpos;
+      let d2 = dot(toL, toL);
+      let d = sqrt(d2);
+      if (d >= l.range) { continue; }
+      let Lv = toL / max(d, 1e-4);
+      let x = d / l.range;
+      let win = sat(1.0 - x * x * x * x);
+      var att = win * win / (d2 + 0.3);
+      if (l.cosOuter > -0.99) {
+        let cd = dot(-Lv, normalize(l.dir));
+        let sp = smoothstep(l.cosOuter, mix(l.cosOuter, 1.0, 0.35), cd);
+        att *= sp * sp;
+      }
+      let rad=l.color*(l.intensity*lightFlicker(li,l.flicker)*att*lampStrength);
+      let shadow = select(1.0,mix(.15,1.0,contact.a),li+1u==localId);
+      col += lightContrib(N,V,Lv,NoV,diffC,f0,max(rough,.08),S,rad*shadow,specWeight);
+    }
   }
 
   // ambient + screen-space AO

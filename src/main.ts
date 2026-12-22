@@ -850,7 +850,7 @@ function boot(): void {
     if (mode === "city") { crowd.value = "32"; inputWords[IN.CROWD] = 32; find("crowd-value").textContent = "32"; }
     if (mode !== "city") {
       switchEra.textContent = "2226 · Later";
-      if (mode === "block") { crowd.value = "2"; inputWords[IN.CROWD] = 2; find("crowd-value").textContent = "2"; }
+      if (mode === "block") { crowd.value = "7"; inputWords[IN.CROWD] = 7; find("crowd-value").textContent = "7"; }
       if (mode === "gallery") { crowd.value = "0"; inputWords[IN.CROWD] = 0; find("crowd-value").textContent = "0"; }
     }
     lighting(tune.hour, tune.rain);

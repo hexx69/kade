@@ -1,3 +1,5 @@
+import { ChunkBuilder, rgb } from "../gen/builder.ts";
+import { MATERIAL, MESH } from "../../shared/contract.ts";
 import type { Piece } from "./schema.ts";
 
 const brick = "facade/modular-urban-apartments-facade/";
@@ -9,17 +11,18 @@ const sections = [
 
 export function finishMasonry(piece: Piece): Piece {
   if (!piece.name.startsWith("facade/modular-") || piece.material !== "BRICK") return piece;
-  const [x, , z] = piece.at;
+  const [x, y, z] = piece.at;
+  const variant = Math.abs(Math.round(x * 17 + y * 97 + z * 23)) % 5 < 2 ? "-variation" : "";
   if (z < 12.55 && x >= 10.35 && x <= 35.04) {
-    return { ...piece, variant: "stained-plaster", tint: [216, 209, 186] };
+    return { ...piece, variant: "stained-plaster" + variant, tint: [216, 209, 186] };
   }
   if (x >= 7.79 && x < 16.16 && z >= 30.78 && z < 60.4) {
-    return { ...piece, variant: "cream-brick", tint: [193, 197, 179] };
+    return { ...piece, variant: "cream-brick" + variant, tint: [193, 197, 179] };
   }
-  return piece;
+  return variant ? { ...piece, variant: "red-brick-variation" } : piece;
 }
 
-export function dressMasonry(model: (piece: Piece) => boolean): void {
+export function dressMasonry(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
   for (const {x, z, yaw, height} of sections) {
     for (let base = .15; base < height; base += 3) model({
       name: brick + "wall-pier-standard-01",
@@ -28,6 +31,31 @@ export function dressMasonry(model: (piece: Piece) => boolean): void {
       rotation: [0, yaw, 0],
       tint: [145, 130, 108],
     });
+  }
+  for (const [x, y, z, w, h, yaw, kind] of [
+    [24.03, 17.47, 12.44, 3.04, 1.34, Math.PI, "masonry-grime-large"],
+    [31.68, 17.62, 12.44, 3.54, 1.32, Math.PI, "masonry-grime-large"],
+    [28.73, 10.22, 12.45, 1.29, 3.01, Math.PI, "masonry-leak-large"],
+    [22.65, 6.91, 12.44, .93, 2.86, Math.PI, "masonry-leak-large"],
+    [20.42, 3.15, 12.45, .94, .52, Math.PI, "masonry-repair-large"],
+    [27.14, .93, 12.44, 1.10, .52, Math.PI, "masonry-tag"],
+    [35.71, 1.14, 12.45, .72, .46, Math.PI, "masonry-plaster-crack"],
+    [12.24, 7.81, 30.77, 2.65, 1.19, 0, "masonry-grime-large"],
+    [9.94, 5.01, 30.77, .37, 1.5, 0, "masonry-rust-run"],
+    [12.19, 2.86, 30.77, .31, 1.33, 0, "masonry-rust-run"],
+    [8.74, .59, 30.77, .78, .46, 0, "masonry-repair-large"],
+  ] as const) model({ name: "decal/" + kind, at: [x,y,z], size: [w,h,.018], rotation: [0,yaw,0] });
+
+  // Distant practicals sit behind selected panes and make a sparse pattern across storeys.
+  for (const [x, y, z, yaw] of [
+    [11.89, 4.64, 12.33, Math.PI], [21.13, 7.55, 12.33, Math.PI],
+    [27.29, 10.46, 12.33, Math.PI], [33.45, 4.64, 12.33, Math.PI],
+    [14.97, 13.34, 12.33, Math.PI], [30.37, 16.26, 12.33, Math.PI],
+    [6.29, 4.37, 30.85, 0], [11.97, 7.27, 30.83, 0],
+    [14.75, 10.18, 30.83, 0], [3.11, 13.01, 30.85, 0],
+  ]) {
+    b.put(MESH.PLANE, MATERIAL.NEON, x, y, z, .61, 1, .68, rgb(156, 128, 83),
+      .29, yaw, Math.PI / 2, 0);
   }
   for (const [x, z, yaw] of [[3.113, 30.33, 0], [14.75, 30.35, 0], [33.45, 12.91, Math.PI]]) {
     model({

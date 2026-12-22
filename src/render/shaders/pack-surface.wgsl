@@ -62,7 +62,10 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   }
   let tint = unpack4x8unorm(i.inst.tint).rgb;
   let tintMask=select(v.assetAux.z,1.0,m.world>.5)*max(m.tintable,v.kit.w);
-  let rainCloth=select(0.0,precipitationExposure(i.wp,i.ns)*F.weather.x*.21,kind==3u||kind==5u);
+  var rainCloth=0.0;
+  if(F.weather.x>.003 && (kind==3u || kind==5u)) {
+    rainCloth=precipitationExposure(i.wp,i.ns)*F.weather.x*.21;
+  }
   let clothWet=select(sat(v.kit.y+rainCloth),0.0,kind==4u);
   let wet=select(mix(1.0,.63,max(s.wet,clothWet))*mix(1.0,.48,s.puddle),1.0,kind==4u);
   // Dielectric scans keep their measured base color. Mild anti-aliasing of
@@ -72,10 +75,13 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   let albedo = mix(a.rgb,s.albedo/max(wet,.14),detailFade);
   let scanned = albedo*mix(vec3f(1),tint,tintMask)*wet;
   let facade = id==MATERIAL_FACADE_OLD || id==MATERIAL_FACADE_FUTURE;
-  let wear = vnoise(i.wp.xz*.58+vec2f(4.7,9.2));
-  let stain = smoothstep(.61,.86,wear)*.20*m.world;
-  let runoff=smoothstep(.60,.84,vnoise(vec2f(dot(i.wp,pf.T)*5.0,i.wp.y*.26)))*.14*m.world*(1.0-abs(i.ns.y));
-  s.albedo = mix(scanned,s.albedo,select(0.0,max(s.clear,.2),facade))*vec3f(1.0-stain-runoff,1.0-stain*1.08-runoff,1.0-stain*1.18-runoff);
+  s.albedo=mix(scanned,s.albedo,select(0.0,max(s.clear,.2),facade));
+  if(m.world>.5) {
+    let wear=vnoise(i.wp.xz*.58+vec2f(4.7,9.2));
+    let stain=smoothstep(.61,.86,wear)*.20;
+    let runoff=smoothstep(.60,.84,vnoise(vec2f(dot(i.wp,pf.T)*5.0,i.wp.y*.26)))*.14*(1.0-abs(i.ns.y));
+    s.albedo*=vec3f(1.0-stain-runoff,1.0-stain*1.08-runoff,1.0-stain*1.18-runoff);
+  }
   s.ao = mix(max(a.a,.5),v.assetAux.x,select(1.0,0.0,v.assetMaterial==0u));
   var rough=clamp(b.b*m.roughness,.04,1.0);
   if (porous) { rough=max(rough,select(.70,.83,id==MATERIAL_ASPHALT)); }
@@ -88,9 +94,12 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     var wearMask=v.assetAux.y;
     if(kind==5u){wearMask=max(wearMask,smoothstep(.53,.84,vnoise(uv*92.0)));}
     let dirtMask=v.kit.x*wearMask;
-    let bloodMask=v.kit.z*smoothstep(.38,.67,vnoise(uv*39.0+13.7));
     s.albedo=mix(s.albedo,s.albedo*vec3f(.61,.52,.40),dirtMask);
-    s.albedo=mix(s.albedo,vec3f(.18,.022,.013),bloodMask);
+    if(v.kit.z>0.0) {
+      var bloodCoverage=v.assetAux.y;
+      if(kind==5u){bloodCoverage=smoothstep(.38,.67,vnoise(uv*39.0+13.7));}
+      s.albedo=mix(s.albedo,vec3f(.18,.022,.013),v.kit.z*bloodCoverage);
+    }
     s.rough=mix(s.rough,max(.21,s.rough*.64),clothWet);
   }
   s.metal=select(b.a,0.0,porous || kind==3u || kind==4u || kind==5u);

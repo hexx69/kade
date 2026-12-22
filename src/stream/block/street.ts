@@ -39,9 +39,9 @@ export function streetKerbs(b: ChunkBuilder, pieces: readonly Piece[]): void {
 export function westLoadingDock(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
   const yaw = -Math.PI / 2;
   const facade = "facade/modular-urban-apartments-facade/";
-  for (let bay = 0; bay < 6; bay++) {
+  for (let bay = 0; bay < 8; bay++) {
     const z = 14 + bay * 3;
-    const upper = bay >= 3 ? 3 : 6;
+    const upper = bay >= 6 ? 9 : bay >= 3 ? 3 : 6;
     for (let y = 0; y <= upper; y += 3) {
       model({
         name: facade + "wall-standard-standard-01",
@@ -56,18 +56,39 @@ export function westLoadingDock(b: ChunkBuilder, model: (piece: Piece) => boolea
       size: [3.01, .55, .48],
       rotation: [0, yaw, 0],
     });
-    if (bay >= 1 && bay <= 4) model({
+    if (bay === 1 || bay === 4) model({
       name: "facade/rollershutter-door/main",
       at: [-3.11, -.15, z],
-      size: [2.56, 2.74, .16],
+      size: [2.56, bay === 1 ? 2.74 : 2.37, .16],
       rotation: [0, yaw, 0],
+      tint: bay === 1 ? [131, 116, 92] : [102, 123, 113],
+    });
+    if (bay === 2) model({
+      name: facade + "door-centered-large-01",
+      at: [-3.11, -.15, z + .16],
+      size: [1.75, 2.55, .16],
+      rotation: [0, yaw, 0],
+      tint: [126, 105, 86],
+    });
+    if (bay === 5 || bay === 7) model({
+      name: "decal/masonry-leak-large",
+      at: [-3.316, 2.31, z],
+      size: [1.49, 3.01, .018],
+      rotation: [0, yaw, 0],
+    });
+    if (bay === 3) model({
+      name: "street/modular-chainlink-fence/modular-chainlink-fence-door-gate",
+      at: [-3.05, -.15, z],
+      size: [2.37, 2.21, .09],
+      rotation: [0, yaw, 0],
+      tint: [122, 119, 104],
     });
   }
   // The drive to the loading dock continues behind the fenced playable road.
   b.box(MATERIAL.ASPHALT, -1.85, -.34, 21.2, 3.7, .37, 18.5, rgb(73, 71, 65));
 
   // A low rear extension closes the bright slit at pavement height before the taller block.
-  for (const x of [2.78, 5.79, 8.80]) {
+  for (const x of [-3.24, -.23, 2.78, 5.79, 8.80]) {
     for (const y of [0, 2.77]) {
       model({
         name: facade + "wall-standard-standard-01",
@@ -85,6 +106,30 @@ export function westLoadingDock(b: ChunkBuilder, model: (piece: Piece) => boolea
   }
   b.box(MATERIAL.CONCRETE, 5.78, 5.44, 10.22, 9.05, .2, 3.25, rgb(58, 53, 48));
   b.box(MATERIAL.PAVEMENT, 5.64, -.2, 12.86, 9.43, .38, 3.13, rgb(104, 97, 88));
+}
+
+export function closeNorthAvenue(model: (piece: Piece) => boolean): void {
+  const kit = "facade/modular-urban-apartments-facade/";
+  for (let bay = 0; bay < 6; bay++) {
+    const x = 39.75 + bay * 3;
+    const z = bay < 2 ? -4.1 : -5.2;
+    const storeys = bay < 2 ? 2 : 3;
+    const variant = bay < 2 ? "cream-brick" : "red-brick-variation";
+    for (let storey = 0; storey < storeys; storey++) {
+      const y = storey * 3;
+      model({ name: kit + "wall-standard-standard-01", at: [x, y, z], size: [3.03, 3.02, .12],
+        rotation: [0, Math.PI, 0], variant });
+      if (storey < 1) continue;
+      model({ name: kit + "window-centered-small-01", at: [x, y + .65, z + .064], size: [1.1, 1.91, .15],
+        rotation: [0, Math.PI, 0], tint: [111, 102, 97] });
+    }
+    model({ name: kit + "crown-standard-standard-01", at: [x, storeys * 3 - .24, z],
+      size: [3.02, .35, .4], rotation: [0, Math.PI, 0], variant });
+  }
+  for (let bay = 0; bay < 7; bay++) model({
+    name: "street/modular-chainlink-fence/modular-chainlink-fence-double",
+    at: [41.35 + bay * 1.9, -.15, 2.95], rotation: [0, Math.PI, 0],
+  });
 }
 
 export function closeServiceCut(b: ChunkBuilder, model: (piece: Piece) => boolean): void {

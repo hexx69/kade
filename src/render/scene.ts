@@ -151,6 +151,7 @@ export class LightStore {
 
 // ---- snapshot reading and interpolation ----------------------------------------------------------------------------------
 const TABLE = 16384; // entity hash table, power of two, > 2 * MAX_DYNAMIC
+const TRANSFORM_WORDS = 10;
 
 export interface CamState {
   x: number; y: number; z: number; yaw: number; pitch: number; fov: number;
@@ -170,6 +171,8 @@ export class Snapshots {
   private scratchU = new Uint32Array(this.bufA.byteLength / 4);
   private scratchF = new Float32Array(this.scratchU.buffer);
   private prevIndex = new Int32Array(MAX_DYNAMIC);
+  private rendered = new Float32Array(MAX_DYNAMIC * TRANSFORM_WORDS);
+  private rendering = new Float32Array(MAX_DYNAMIC * TRANSFORM_WORDS);
   private tabKey = new Uint32Array(TABLE);
   private tabVal = new Int32Array(TABLE);
   private lastSeq = -1;
@@ -184,14 +187,12 @@ export class Snapshots {
   readonly prevOutU = new Uint32Array(this.prevOut);
   count = 0;
   readonly cam: CamState = { x: 0, y: 3, z: 0, yaw: 0, pitch: 0, fov: 1, px: 0, py: 3, pz: 0 };
-  readonly prevCam: CamState = { x: 0, y: 3, z: 0, yaw: 0, pitch: 0, fov: 1, px: 0, py: 3, pz: 0 };
   era: number = ERA.PRESENT;
   eraBlend = 0;
   player = new Float32Array(3);
   simTime = 0;
   stepMs = 0;
   people = 0;
-  private lastDisplay = 0;
   private lastCutSeq = -1;
   private lastSplashSeq = -1;
   private splashAt = 0;
@@ -225,7 +226,8 @@ export class Snapshots {
   update(now: number): boolean {
     const seq = Atomics.load(this.ctrl, SNAP_CONTROL.SEQ);
     if (seq === 0 && this.lastSeq < 0) return false;
-    if (seq !== this.lastSeq) {
+    const sameSnapshot=seq===this.lastSeq;
+    if (!sameSnapshot) {
       const skipped = this.lastSeq >= 0 ? seq - this.lastSeq : 0;
       if (!this.copyLatest()) return false;
       this.indexEntities();
@@ -242,11 +244,8 @@ export class Snapshots {
     const display = now + this.clockOffset - 1 / TICK_HZ;
     let alpha = (display - t0) / (t1 - t0);
     alpha = Math.min(Math.max(alpha, 0), 1.0);
-    let ap = (this.lastDisplay - t0) / (t1 - t0);
-    ap = Math.min(Math.max(ap, -0.5), 1.0);
-    this.lastDisplay = display;
-    if (!this.haveTwo) { alpha = 1; ap = 1; }
-    this.interpolate(alpha, ap);
+    if (!this.haveTwo) alpha=1;
+    this.interpolate(alpha,sameSnapshot);
     return true;
   }
 
@@ -290,7 +289,7 @@ export class Snapshots {
     }
   }
 
-  private interpolate(alpha: number, alphaPrev: number): void {
+  private interpolate(alpha: number, sameSnapshot: boolean): void {
     const cF = this.curF, cU = this.curU, pF = this.prevF;
     const n = Math.min(cU[H.COUNT], MAX_DYNAMIC);
     this.count = n;
@@ -301,21 +300,40 @@ export class Snapshots {
       const w = i * INSTANCE_WORDS;
       // copy everything, then overwrite the transform
       for (let k = 0; k < INSTANCE_WORDS; k++) { ou[w + k] = cU[c + k]; pou[w + k] = cU[c + k]; }
-      if (j < 0 || (cU[c + I.FLAGS] & FLAG.NO_INTERPOLATE) !== 0) continue;
-      const p = SNAP_HEADER_WORDS + j * INSTANCE_WORDS;
-      this.lerpTransform(pF, p, cF, c, alpha, o, w);
-      this.lerpTransform(pF, p, cF, c, alphaPrev, po, w);
+      const interpolate=j>=0 && (cU[c+I.FLAGS]&FLAG.NO_INTERPOLATE)===0;
+      if(interpolate) {
+        const p=SNAP_HEADER_WORDS+j*INSTANCE_WORDS;
+        this.lerpTransform(pF,p,cF,c,alpha,o,w);
+      }
+      // Motion points to the transforms actually displayed by the previous
+      // frame, including the 33 ms interval in Cinematic.
+      const priorIndex=sameSnapshot?i:j;
+      const hasPrior=this.haveTwo && priorIndex>=0 && cU[c+I.ENTITY]!==0 &&
+        (cU[c+I.FLAGS]&FLAG.NO_INTERPOLATE)===0;
+      const before=priorIndex*TRANSFORM_WORDS, after=i*TRANSFORM_WORDS;
+      for(let k=0;k<3;k++) {
+        this.rendering[after+k]=o[w+I.POS+k];
+        this.rendering[after+3+k]=o[w+I.SCALE+k];
+        po[w+I.POS+k]=hasPrior?this.rendered[before+k]:o[w+I.POS+k];
+        po[w+I.SCALE+k]=hasPrior?this.rendered[before+3+k]:o[w+I.SCALE+k];
+      }
+      for(let k=0;k<4;k++) {
+        this.rendering[after+6+k]=o[w+I.ROT+k];
+        po[w+I.ROT+k]=hasPrior?this.rendered[before+6+k]:o[w+I.ROT+k];
+      }
     }
+    const lastRendered=this.rendered;
+    this.rendered=this.rendering;
+    this.rendering=lastRendered;
     // camera
     const h0 = this.prevF, h1 = this.curF;
     const jump = Math.hypot(h1[H.CAM_POS] - h0[H.CAM_POS], h1[H.CAM_POS + 1] - h0[H.CAM_POS + 1], h1[H.CAM_POS + 2] - h0[H.CAM_POS + 2]) > 3.5 ||
       Math.abs(lerpAngle(h0[H.CAM_YAW], h1[H.CAM_YAW], 1) - h0[H.CAM_YAW]) > .65 ||
       Math.abs(h1[H.CAM_PITCH] - h0[H.CAM_PITCH]) > .65 || Math.abs(h1[H.CAM_FOV] - h0[H.CAM_FOV]) > .12;
-    const a = jump ? 1 : alpha, ap = jump ? 1 : alphaPrev;
+    const a = jump ? 1 : alpha;
     this.cut = jump && this.lastCutSeq !== this.lastSeq;
     if (this.cut) this.lastCutSeq = this.lastSeq;
     this.camAt(this.cam, a);
-    this.camAt(this.prevCam, ap);
     this.era = this.curU[H.ERA];
     this.eraBlend = h1[H.ERA_BLEND];
     this.player[0] = h0[H.PLAYER_POS] + (h1[H.PLAYER_POS] - h0[H.PLAYER_POS]) * a;

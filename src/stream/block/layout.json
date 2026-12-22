@@ -28,8 +28,7 @@
         {"name":"prop/cardboard-box-01/main", "at":[39.14, 0.006, 28.63], "rotation":[0, 0.44, 0]},
         {"name":"prop/milk-crate/main", "at":[38.72, 0.006, 28.98], "rotation":[0, 0.85, 0], "aliases":["prop/industrial-pastic-container/main"]},
         {"name":"prop/cardboard-box-01/main", "at":[38.27, 0.006, 30.15], "rotation":[0, -0.19, 0]},
-        {"name":"vehicle/street-bike/main", "at":[36.64, 0.005, 29.12], "rotation":[0, 0.15, 0]},
-        {"name":"vehicle/street-bike/main", "at":[19.04, 0.005, 29.78], "rotation":[0, -0.25, 0]},
+        {"name":"vehicle/street-bike/main", "at":[35.71, 0.005, 31.06], "rotation":[0, 0.15, 0]},
         {"name":"vehicle/1970s-sedan", "at":[16.92, -0.15, 18.04], "rotation":[0, -1.56, 0], "tint":[181, 164, 133], "solid":true},
         {"name":"vehicle/covered-car/main", "at":[39.09, -0.15, 24.09], "size":[1.79, 1.41, 4.38], "rotation":[0, 1.72, 0], "solid":true},
         {"name":"prop/potted-plant-02/main", "at":[34.18, 0.006, 30.31], "size":[0.65, 0.77, 0.62], "rotation":[0, 0.53, 0]},
@@ -69,7 +68,8 @@
         {"at":[11.9, 6.0, 30.76], "to":[15.88, 5.98, 30.61], "sag":0.16}
       ],
       "actors": [
-        {"at":[38.78, 0.009, 29.81], "yaw":2.07, "clip":"WORK", "look":18, "seed":855}
+        {"at": [22.25, 0.008, 13.92], "yaw": 2.2, "clip": "WORK", "look": 18, "seed": 855},
+        {"at": [34.28, -0.14, 24.11], "yaw": 0.9, "clip": "WORK", "look": 14, "seed": 2573}
       ]
     },
     {
@@ -1415,8 +1415,10 @@
         {"name":"decal/wall-leak", "at":[6.4, 4.55, 30.828], "size":[0.67, 1.49, 0.016]}
       ],
       "actors": [
-        {"at":[12.46, 0.01, 29.85], "yaw":0.31, "clip":"PHONE", "look":3, "seed":339},
-        {"at":[9.28, 0.01, 29.78], "yaw":-0.58, "clip":"SMOKE", "look":9, "seed":370}
+        {"at": [14.55, 0.014, 12.92], "yaw": -2.79, "clip": "SMOKE", "look": 9, "seed": 370},
+        {"at": [2.8, 0.3, 30.38], "yaw": 2.8, "clip": "SIT_TALK", "look": 3, "seed": 339},
+        {"at": [3.51, 0.3, 30.33], "yaw": -2.83, "clip": "SIT", "look": 13, "seed": 1243},
+        {"at": [29.83, 0.02, 13.06], "yaw": -0.53, "clip": "LEAN", "look": 15, "seed": 2319}
       ],
       "colliders": [
         {"at":[4.7, 0, 42.93], "size":[6.35, 18.32, 24.17]},
@@ -1514,8 +1516,8 @@
         {"name":"prop/old-tyre/main", "at":[24.39, 0.01, 27.29], "size":[0.63, 0.23, 0.64], "rotation":[0, 0.22, 0], "solid":true}
       ],
       "actors": [
-        {"at":[24.33, -0.15, 24.28], "yaw":-1.60, "clip":"PHONE", "look":7, "seed":812},
-        {"at":[29.13, -0.14, 25.52], "yaw":3.06, "clip":"LEAN", "look":8, "seed":731}
+        {"at": [23.74, -0.15, 25.02], "yaw": -2.18, "clip": "ANGRY", "look": 7, "seed": 812},
+        {"at": [24.66, 0.01, 25.66], "yaw": 0.96, "clip": "TALK", "look": 8, "seed": 731}
       ]
     },
     {
@@ -1620,7 +1622,7 @@
       "actors": [
         {"at":[29.0, -0.015, 56.14], "yaw":-0.12, "clip":"SIT_TALK", "look":2, "seed":2005},
         {"at":[27.23, -0.018, 54.92], "yaw":-2.14, "clip":"SIT", "look":12, "seed":2026},
-        {"at":[30.05, 0.008, 55.02], "yaw":-1.04, "clip":"LISTEN", "look":6, "seed":2043}
+        {"at":[30.05, 0.008, 54.79], "yaw":2.29, "clip":"LISTEN", "look":6, "seed":2043}
       ],
       "colliders": [
         {"at":[24.78, 0, 58.95], "size":[17.55, 1.51, 0.25]},
@@ -2408,11 +2410,7 @@
       "name": "Census Trees",
       "tags": ["trees", "sidewalk", "shade"],
       "pieces": [
-        {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[9.83, 0.005, 17.15], "size":[7.5, 10.4, 6.55], "rotation":[0, 0.26, 0], "collision":{"offset":[0, 0, 0], "size":[0.35, 2, 0.35]}},
-        {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[20.65, 0.005, 17.16], "size":[7.04, 10.24, 6.84], "rotation":[0, -0.42, 0], "collision":{"offset":[0, 0, 0], "size":[0.38, 2, 0.38]}},
         {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[26.86, 0.005, 28.91], "size":[3.12, 5.5, 2.87], "rotation":[0, 1.48, 0], "collision":{"offset":[0, 0, 0], "size":[0.16, 2, 0.16]}},
-        {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[40.75, 0.005, 10.02], "size":[4.95, 6.53, 4.3], "rotation":[0, -0.24, 0], "collision":{"offset":[0, 0, 0], "size":[0.23, 2, 0.23]}},
-        {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[61.99, 0.005, 28.82], "size":[2.9, 5.0, 2.84], "rotation":[0, 0.68, 0], "collision":{"offset":[0, 0, 0], "size":[0.13, 2, 0.13]}},
         {"name":"plant/island-tree-01/main", "at":[37.31, 0.008, 16.05], "size":[5.45, 6.17, 5.35], "rotation":[0, 0.71, 0], "collision":{"offset":[0, 0, 0], "size":[0.39, 2, 0.39]}, "aliases":["plant/tree-small-02/main"]}
       ]
     }
