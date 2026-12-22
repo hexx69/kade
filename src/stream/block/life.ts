@@ -45,35 +45,41 @@ export function northShops(b: ChunkBuilder, model: PlaceMesh): void {
       rotation: [0, Math.PI, 0], tint: windowTint,
     });
 
-    // The barber's chair keeps the lower window open. Grocery and repair stock
-    // sit against the shallow backing, where they read from the opposite kerb.
-    for (const height of [.62, 1.17, 1.82]) {
-      if (title === "SPLIT ENDS") continue;
-      b.box(M.PAINTED_METAL, window, height, 12.04, 2.50, .042, .23, paint);
-      const items = title === "WHOLE DEBTS"
-        ? ["stacked-drinks", height < 1 ? "fruit-crate" : "stacked-drinks"]
-        : ["repair-phone", "repair-cables"];
-      items.forEach((name, i) => model({
-        name: "prop/" + name + "/main", at: [window + i * .83 - .52, height + .022, 12.07],
-        rotation: [0, i ? -.18 : .12, 0],
-      }));
-      model({ name: "prop/cardboard-box-01/main", at: [window - 1.03, height + .025, 12.07],
-        size: [.26, .22, .22], rotation: [0, .08, 0], tint: windowTint });
+    // Keep the barber's station open and leave a full-height bay for bread.
+    if (title !== "SPLIT ENDS") for (const y of [.62, 1.17, 1.82]) {
+      const grocery = title === "WHOLE DEBTS";
+      b.box(M.PAINTED_METAL, window - (grocery ? .31 : 0), y, 12.08,
+        grocery ? 1.77 : 2.5, .042, .39, paint);
     }
     b.light(window, 2.29, 12.59, 4.2, title === "WHOLE DEBTS" ? .79 : 1, .81, .56, 17,
       0, 0, -.66, .75, .22);
     b.light(window, 2.24, 12.27, 2.20, 1, .84, .60, 12);
   }
-  model({ name: "prop/barber-chair/main", at: [11.63, .015, 11.96], rotation: [0, .67, 0] });
-  model({ name: "prop/barber-pole/main", at: [13.48, 1.67, 12.56] });
-  model({ name: "prop/barber-mirror-shelf/main", at: [12.38, .87, 11.92], rotation: [0, Math.PI, 0] });
-  for (const [x, z, yaw] of [[22.84, 13.18, .22], [23.15, 13.28, -.42], [24.65, 13.14, .63]]) {
+  const stock = "prop/";
+  for (const [name, x, y, z, yaw] of [
+    ["barber-chair", 11.47, .015, 12, .48],
+    ["barber-mirror-shelf", 12.59, .84, 12.04, Math.PI],
+    ["bread-shelf", 25.17, .355, 12.15, Math.PI],
+    ["fruit-crate", 23.90, .642, 12.13, -2.97],
+    ["vegetable-crate", 23.40, 1.192, 11.99, -2.89],
+    ["stacked-drinks", 24.29, 1.192, 12.15, 2.98],
+    ["stacked-drinks", 23.51, 1.842, 12.13, Math.PI],
+    ["repair-tv", 33.81, .642, 12.12, 2.9],
+    ["repair-tv-small", 32.66, 1.192, 12.12, -2.8],
+    ["repair-phone", 33.72, 1.842, 12.12, Math.PI],
+    ["repair-cables", 32.68, .642, 12.15, -2.76],
+    ["repair-cables", 34.31, 1.192, 12.14, 2.76],
+  ] as const) {
+    model({ name: stock + name + "/main", at: [x, y, z], rotation: [0, yaw, 0] });
+  }
+  const repairSill = new Frame(33.14, 12.56, 0);
+  b.fbox(repairSill, M.PAINTED_METAL, 0, 1.075, 0, 1.08, .048, .25, rgb(82, 93, 88));
+  for (const x of [-.34, .34]) b.fbox(repairSill, M.METAL, x, 1.01, -.06, .031, .12, .10, rgb(86, 81, 72));
+  for (const [x, z, yaw] of [[22.63, 13.02, .22], [23.29, 13.14, -.42]]) {
     model({ name: "prop/flower-bucket/main", at: [x, .005, z], rotation: [0, yaw, 0], solid: true });
   }
-  model({ name: "prop/crate/main", at: [23.44, .005, 13.29], rotation: [0, .09, 0], solid: true });
-  model({ name: "prop/fruit-crate/main", aliases: ["prop/crate/main"], at: [24.30, .005, 13.30], rotation: [0, -.18, 0], solid: true });
-  model({ name: "prop/milk-crate/main", at: [24.29, .356, 13.30], rotation: [0, .12, 0] });
-  model({ name: "prop/cardboard-box-01/main", at: [22.65, .005, 13.47], rotation: [0, -.28, 0], solid: true });
+  model({ name: "prop/fruit-crate/main", aliases: ["prop/crate/main"], at: [24.10, .005, 13.33], rotation: [0, -.18, 0], solid: true });
+  model({ name: "prop/cardboard-box-01/main", at: [24.65, .005, 13.23], rotation: [0, -.28, 0], solid: true });
 }
 
 function groundMark(model: PlaceMesh, name: string, x: number, y: number, z: number, w: number, d: number, yaw = 0): void {
@@ -110,7 +116,7 @@ export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
   b.light(40.36, 3.70, 14.95, 12.5, 1, .74, .48, 79, 0, .42, -.61, .67, .65);
   b.light(40.36, 3.63, 14.95, 5.9, 1, .72, .48, 12);
   b.light(36.82, 2.86, 28.62, 7.7, 1, .53, .27, 27, 0, .46, -.74, -.49, .44);
-  model({ name: "prop/slatted-bench/main", at: [39.46, .003, 15.94], rotation: [0, -2.95, 0], solid: true });
+  model({ name: "prop/slatted-bench/main", at: [39.27, .003, 15.75], rotation: [0, -2.95, 0], solid: true });
   model({ name: "street/kerb-inlet/main", at: [37.63, -.35, 25.53], rotation: [0, Math.PI, 0] });
 
   // Cinder Street runs nearly parallel to the afternoon light. Plant the
@@ -131,7 +137,7 @@ export function yardLife(b: ChunkBuilder, model: PlaceMesh): void {
   }
   model({ name: "prop/laundry-line/main", at: [25.1, .02, 57.85], rotation: [0, -.17, 0] });
   model({ name: "prop/metal-trash-can/main", variant: "dirty", at: [33.41, .01, 57.37], rotation: [0, .95, 0] });
-  model({ name: "prop/milk-crate/main", at: [32.9, .014, 56.98], rotation: [0, .27, 0] });
+  model({ name: "prop/kettle-grill/main", at: [31.86, .005, 56.57], rotation: [0, -.98, 0], solid: true });
   model({ name: "prop/cardboard-box-01/main", at: [33.23, .014, 56.7], rotation: [0, -.39, 0] });
   model({ name: "decal/yard-night-bus-poster", at: [31.19, .69, 58.901], size: [.36, .54, .018] });
   model({ name: "decal/masonry-tag", at: [32.12, .40, 58.902], size: [.75, .34, .018] });

@@ -85,6 +85,8 @@ export interface PackIndex {
 /** public/packs/index.json: load in order. `catalog` lets the world generator place things without opening packs. */
 export interface PackManifest {
   packs: { url: string; bytes: number }[];
+  /** How many packs, from the front, the opening view needs. The game starts once these are drawable; the rest streams in during play. */
+  first?: number;
   /** A look is usable once every one of its meshes is loaded. Without looks, each complete character is its own look. */
   looks?: PackLook[];
   catalog: { id: number; name: string; category: PackMesh["category"]; min: number[]; max: number[]; eraMask?: number }[];

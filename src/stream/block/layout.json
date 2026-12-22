@@ -67,8 +67,8 @@
         {"at":[11.9, 6.0, 30.76], "to":[15.88, 5.98, 30.61], "sag":0.16}
       ],
       "actors": [
-        {"at": [22.25, 0.008, 13.92], "yaw": 2.2, "clip": "WORK", "look": 18, "seed": 855},
-        {"at": [39.48, 0.004, 16.04], "yaw": -2.93, "clip": "SIT_TALK", "look": 14, "seed": 2573, "requires":"prop/slatted-bench/main"}
+        {"at": [22.25, 0.008, 13.92], "yaw": 2.2, "clip": "WORK", "look": 21, "seed": 855},
+        {"at": [39.30, -0.045, 15.78], "yaw": -2.95, "clip": "SLEEP", "look": 13, "seed": 2573, "requires":"prop/slatted-bench/main"}
       ]
     },
     {
@@ -1481,8 +1481,8 @@
         {"name":"prop/diner-stool/main", "at":[29.65, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]}
       ],
       "actors": [
-        {"at":[33.73, 0.008, 29.28], "yaw":1.03, "clip":"LOOK_AROUND", "look":4, "seed":623},
-        {"at":[28.75, 0.012, 32.37], "yaw":3.06, "clip":"WORK", "look":11, "seed":101},
+        {"at":[33.14, 0.008, 13.01], "yaw":0.02, "clip":"LEAN_SILL", "look":22, "seed":623, "requires":"facade/second-shift/window-bay"},
+        {"at":[28.35, 0.012, 32.73], "yaw":3.11, "clip":"HAND_OVER", "look":23, "seed":101},
         {"at":[33.77, 0.012, 33.25], "yaw":1.57, "clip":"SIT_TALK", "look":20, "seed":129, "requires":"prop/diner-booth/main"},
         {"at":[32.59, 0.012, 33.74], "yaw":-1.57, "clip":"SIT", "look":5, "seed":438, "requires":"prop/diner-booth/main"},
         {"at":[24.64, 0.3, 34.23], "yaw":0.06, "clip":"SIT_TALK", "look":16, "seed":832, "requires":"prop/diner-stool/main"},
@@ -1586,6 +1586,7 @@
         {"name":"prop/crate/main", "aliases":["prop/crate"], "at":[30.92, 0.003, 55.74], "size":[0.48, 0.39, 0.42], "rotation":[0, 0.24, 0], "solid":true},
         {"name":"prop/boombox/main", "at":[30.89, 0.39, 55.74], "size":[0.45, 0.25, 0.18], "rotation":[0, -0.16, 0]},
         {"name":"plant/jacaranda-tree/main", "aliases":["plant/tree-small-02/main"], "at":[25.49, 0.004, 55.47], "size":[6.46, 7.12, 6.33], "rotation":[0, -0.37, 0], "collision":{"offset":[0, 0, 0], "size":[0.46, 2.2, 0.46]}},
+        {"name":"animal/city-pigeon/main", "at":[29.49, 0.005, 55.26], "size":[0.15, 0.29, 0.31], "rotation":[0, -0.93, 0]},
         {"name":"animal/dog-german-shepard/main", "at":[28.23, 0.005, 55.10], "size":[0.39, 0.55, 0.84], "rotation":[0, 0.74, 0]},
         {"name":"vehicle/covered-car/main", "at":[19.25, 0.005, 49.13], "size":[1.91, 1.46, 4.56], "rotation":[0, 0.19, 0], "solid":true},
         {"name":"facade/modular-urban-apartments-facade/wall-standard-standard-01", "at":[17.468, 0.0, 58.95], "size":[2.925, 1.51, 0.072], "material":"BRICK"},
@@ -1619,7 +1620,7 @@
       "actors": [
         {"at":[29.02, 0.002, 56.14], "yaw":-0.12, "clip":"SIT_TALK", "look":2, "seed":2005},
         {"at":[27.23, -0.002, 54.92], "yaw":-2.14, "clip":"SIT", "look":12, "seed":2026},
-        {"at":[30.05, 0.008, 54.79], "yaw":2.29, "clip":"LISTEN", "look":6, "seed":2043}
+        {"at":[30.05, 0.008, 54.79], "yaw":2.29, "clip":"FEED_BIRDS", "look":6, "seed":2043}
       ],
       "colliders": [
         {"at":[24.78, 0, 58.95], "size":[17.55, 1.51, 0.25]},

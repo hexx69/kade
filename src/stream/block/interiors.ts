@@ -163,7 +163,7 @@ export function dinerStorefront(b: ChunkBuilder, model: PlaceMesh): void {
     model({ name: "prop/cardboard-box-01/main", at: [x, y, 37.97] });
   }
   model({ name: "prop/diner-coffee-machine/main", at: [28.91, .895, 37.69], rotation: [0, Math.PI, 0] });
-  model({ name: "prop/diner-menu-board/main", at: [26.59, 1.82, 38.22], rotation: [0, Math.PI, 0] });
+  model({ name: "prop/diner-menu-board/main", at: [26.59, .895, 37.84], rotation: [0, .11, 0] });
   for (const [x, y, z, yaw] of [
     [29.37, .895, 37.65, -.31], [29.49, .895, 37.78, 1.09],
     [24.94, 1.194, 33.53, .33], [27.37, 1.194, 33.54, -1.38],
@@ -173,8 +173,11 @@ export function dinerStorefront(b: ChunkBuilder, model: PlaceMesh): void {
   b.light(27.41, 2.78, 36.5, 5.3, 1, .68, .42, 28, 0, 0, -.36, .933, .61);
 
   for (const [x, z] of [[22.0, 32.33], [25.0, 33.05], [28.7, 33.05], [33.17, 32.55]]) {
-    const pendant = model({ name: "prop/diner-pendant/main", at: [x, 2.28, z] });
-    if (pendant) b.sph(M.NEON, x, 2.28, z, .13, rgb(210, 158, 89), 1.1);
+    const warmPendant = model({ name: "prop/diner-pendant-warm/main", at: [x, 2.28, z] });
+    if (warmPendant) b.cable(x, 2.69, z, x, 3.61, z, 0, 1, .013, enamel);
+    else if (model({ name: "prop/diner-pendant/main", at: [x, 2.28, z] })) {
+      b.sph(M.NEON, x, 2.28, z, .13, rgb(210, 158, 89), 1.1);
+    }
     b.light(x, 2.26, z, 5.8, 1, .68, .41, 30, 0, 0, -1, 0, .32);
     b.light(x, 2.17, z, 3.3, 1, .72, .51, 7.5);
   }
