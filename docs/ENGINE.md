@@ -96,3 +96,9 @@ set pose targets and strengths; they never set transforms. Physics takes over on
 ## Simulation level of detail
 Near: full behaviour, perception and collision. Mid: path following, no perception. Far: position along a lane or
 pavement only. Promotion and demotion happen off-screen where possible, with a fixed per-tick budget.
+
+## Measuring must not cost frames (found 2026-12-22)
+Resolving, copying and mapping GPU timestamps every other frame made Smooth miss 7.3% of its frames (55.6/s). With only that switched off, the same scene presented
+59.98/s with 0.03% missed over 60 s (headless Chrome, 55% scale). An empty page held 60.00. Rules: no GPU readback in normal play; measure with presented frames; use
+timestamps only in tests or while the overlay is open. Always compare a performance fault with an empty page first, and suspect the instruments before the picture.
+All sustained results before this date were taken with the readback running and understate what the engine can do.
