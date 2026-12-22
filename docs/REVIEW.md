@@ -39,3 +39,5 @@ A builder's own tests never replace these. **A visible oddity is a bug with a ca
 A task is finished when the gates pass, not when its report says so.
 6. **No twins:** no two equal looks within 25 m in view: right after an early start, half way through loading, and at the end. (Found 2026-12-22: three identical men
    in the opening, because only two looks were loaded when choices were made for life. After each asset publication run `python3 -I scripts/order-packs.py`.)
+7. **Shaders compile on the GPU:** `scripts/gpu.sh <who> node src/render/harness/shader-check.mjs` exits 0. `pnpm check` does not read WGSL (a build that typechecked did not
+   start on 2026-12-22). Run it before reporting any renderer change as done and before every release.

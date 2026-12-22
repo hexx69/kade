@@ -10,6 +10,7 @@ import voxelGrid from "./shaders/voxel-grid.wgsl?raw";
 import voxelReflection from "./shaders/voxel-reflection.wgsl?raw";
 import probeSample from "./shaders/probe-sample.wgsl?raw";
 import screenCode from "./shaders/screen.wgsl?raw";
+import { Lens } from "./lens.ts";
 
 interface Pass<T> { layout: GPUBindGroupLayout; pipeline: T }
 type Raster = Pass<GPURenderPipeline>;
@@ -20,7 +21,9 @@ export class Post {
   private readonly c: Ctx;
   private readonly voxels: Voxels;
   private screen?: Compute;
+  private lens?: Lens;
   get hasScreen(): boolean { return this.screen!==undefined; }
+  get hasLens(): boolean { return this.lens!==undefined; }
   private bloom!: Raster;
   private down!: Raster;
   private up!: Raster;
@@ -64,14 +67,15 @@ export class Post {
     };
     const bloomShader = module(c, "bloom", bloomCode);
     const bloomEntries: BglEntry[] = [[0,F,"t2"],[1,F,"sr"]];
-    [p.screen, p.bloom, p.down, p.up, p.exposure, p.composite] = await Promise.all([
+    [p.screen, p.bloom, p.down, p.up, p.exposure, p.composite, p.lens] = await Promise.all([
       compute("screen", voxelGrid + "\n" + screenCode + "\n" + probeSample + "\n" + voxelReflection, [[0,C,"t2d"],[1,C,"t2"],[2,C,"t2"],[3,C,"t2"],[4,C,"st2:rgba16float"],[5,C,"st2:rgba16float"],[6,C,"st2:rgba16float"],[7,C,"sr"],[8,C,"sr"],[9,C,"sr"],[10,C,"sr"]]).catch(e=>{c.report("Ambient occlusion and reflections disabled: "+String(e),false);return undefined;}),
       raster("fs_down0", bloomShader, bloomEntries),
       raster("fs_down", bloomShader, bloomEntries),
       raster("fs_up", bloomShader, bloomEntries, HDR_FORMAT, true),
       compute("expose", exposureCode, [[0,C,"t2"],[1,C,"sw"]]),
       raster("fs_composite",module(c,"temporal present",taaCode,compositeCode),
-        [[0,F,"t2"],[1,F,"t2d"],[2,F,"t2"],[3,F,"t2"],[4,F,"t2"],[5,F,"sr"]],c.gpu.format,false,true),
+        [[0,F,"t2"],[1,F,"t2d"],[2,F,"t2"],[3,F,"t2"],[4,F,"t2"],[5,F,"sr"],[6,F,"t2"]],c.gpu.format,false,true),
+      Lens.create(c).catch(error=>{c.report("Depth of field disabled: "+String(error),false);return undefined;}),
     ]);
     p.rebuild();
     return p;
@@ -79,6 +83,7 @@ export class Post {
 
   rebuild(): void {
     const c = this.c, t = c.t;
+    this.lens?.rebuild();
     const group = (layout: GPUBindGroupLayout, ...resources: GPUBindingResource[]) =>
       c.device.createBindGroup({ layout, entries: resources.map((resource, binding) => ({ binding, resource })) });
     const desc = (view: GPUTextureView, loadOp: GPULoadOp = "clear"): GPURenderPassDescriptor =>
@@ -89,7 +94,7 @@ export class Post {
       if(this.screen) this.screenBG[i] = group(this.screen.layout, t.depthView, t.nrView, hist, t.velView, t.aoView, t.ssrView, t.bounceView, {buffer:this.voxels.grid}, {buffer:this.voxels.probes[i]}, {buffer:c.b.clusterCount}, {buffer:c.b.clusterIdx});
       this.bloomBG[i]=group(this.bloom.layout,hist,expo);
       this.exposureBG[i]=group(this.exposure.layout,t.hdrView,expo);
-      this.compositeBG[i]=group(this.composite.layout,t.hdrView,t.depthView,t.velView,hist,t.bloomView[0],expo);
+      this.compositeBG[i]=group(this.composite.layout,t.hdrView,t.depthView,t.velView,hist,t.bloomView[0],expo,this.lens?.view??t.aoView);
       this.outputD[i]={
         colorAttachments:[{view:cur,clearValue:clear,loadOp:"clear",storeOp:"store"},this.output],
         timestampWrites:c.ts.both[PASS.composite],
@@ -127,7 +132,7 @@ export class Post {
     p.end();
   }
 
-  encodeFinish(enc: GPUCommandEncoder, bloom: boolean): void {
+  encodeFinish(enc: GPUCommandEncoder, bloom: boolean, lens: boolean): void {
     const c = this.c, i = c.parity;
     const e = enc.beginComputePass(this.exposureD);
     e.setPipeline(this.exposure.pipeline);
@@ -140,6 +145,7 @@ export class Post {
       for(let m=1;m<c.q.bloomMips;m++) this.draw(enc,this.bloomD[m],this.down,this.levelBG[m-1]);
       for(let m=c.q.bloomMips-1;m>0;m--) this.draw(enc,this.upD[m-1],this.up,this.levelBG[m]);
     }
+    if(lens)this.lens?.encode(enc);
     this.output.view = c.gpu.context.getCurrentTexture().createView();
     this.draw(enc, this.outputD[i], this.composite, this.compositeBG[i]);
   }

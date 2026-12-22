@@ -39,7 +39,7 @@ def project(points, view):
     return result
 
 
-def raster(projected, faces, depth, pixels, colour, attrs=None, texture=None):
+def raster(projected, faces, depth, pixels, colour, attrs=None, texture=None, light=None):
     for face in faces:
         corners = projected[face]
         x, y = corners[:, :2].T
@@ -69,8 +69,17 @@ def raster(projected, faces, depth, pixels, colour, attrs=None, texture=None):
                 pixels[y0:y1, x0:x1][hit] = np.where(values[:, 0] < -.0005, 3, colour)
             else:
                 xy = np.clip((values[:, :2] * texture.shape[0]).astype(int), 0, texture.shape[0]-1)
-                shade = np.clip(.78 + values[:,2:] @ np.array([-.15, .29, -.28]), .49, 1.2)
-                pixels[y0:y1, x0:x1][hit] = np.clip(texture[xy[:,1],xy[:,0],:3]*shade[:,None], 0, 255)
+                base = texture[xy[:,1],xy[:,0],:3]
+                if light is None:
+                    shade = np.clip(.78 + values[:,2:] @ np.array([-.15, .29, -.28]), .49, 1.2)
+                    shaded = base*shade[:,None]
+                else:
+                    normals = values[:,2:]
+                    normals = normals/np.maximum(np.linalg.norm(normals,axis=1,keepdims=True),.001)
+                    shade = .30 + .70*np.clip(normals @ light,0,1)
+                    linear = (base/255)**2.2
+                    shaded = 255*(linear*shade[:,None])**(1/2.2)
+                pixels[y0:y1, x0:x1][hit] = np.clip(shaded,0,255)
 
 
 def read_kit(directory):

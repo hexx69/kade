@@ -23,6 +23,8 @@ export class Timing {
   private mapped: (()=>void)[] = [];
   private rejected: (()=>void)[] = [];
   private pendingSlot = -1;
+  private generation = 0;
+  private readonly slotGeneration = new Uint32Array(RING);
   /** Smoothed total GPU milliseconds and per-pass milliseconds. */
   gpuMs = 0;
   readonly passMs = new Float32Array(PASS.COUNT);
@@ -34,8 +36,6 @@ export class Timing {
   private readonly drawCapacity: number;
   private readonly decals: Uint8Array;
   private readonly cards: Uint8Array;
-  /** Set true when a new measurement arrived since the last controller step. */
-  fresh = false;
 
   constructor(device:GPUDevice,enabled:boolean,profile:boolean,decals:Uint8Array,cards:Uint8Array) {
     this.drawCapacity=decals.length;
@@ -62,30 +62,46 @@ export class Timing {
     }
   }
 
-  /** Called after all passes were encoded and before finish(). Copies timestamps and camera draw counts into a free ring slot. */
-  resolve(enc: GPUCommandEncoder, args: GPUBuffer): void {
+  resetMeasurements(): void {
+    this.generation++;
+    this.gpuMs = 0;
+    this.visible = 0;
+    this.passMs.fill(0);
+    this.triangles.fill(0);
+    this.maskedTriangles.fill(0);
+  }
+
+  /** Copies timestamps and camera draw counts into a free ring slot before finish(). */
+  resolve(enc: GPUCommandEncoder, args: GPUBuffer): boolean {
     let slot = -1;
     for (let i = 0; i < RING; i++) if (!this.busy[i]) { slot = i; break; }
-    if (slot < 0) return;
+    if (slot < 0) return false;
     if (this.enabled && this.querySet && this.resolveBuf) {
       enc.resolveQuerySet(this.querySet, 0, PASS.COUNT * 2, this.resolveBuf, 0);
       enc.copyBufferToBuffer(this.resolveBuf, 0, this.ring[slot], 0, QUERY_BYTES);
     }
     enc.copyBufferToBuffer(args,0,this.ring[slot],QUERY_BYTES,this.drawBytes);
     this.busy[slot] = true;
+    this.slotGeneration[slot] = this.generation;
     this.pendingSlot = slot;
+    return true;
   }
 
-  /** Called right after queue.submit(). */
-  mapPending(): void {
+  /** Maps outside rAF after the submission containing the copy completes. */
+  readonly mapPending = (): void => {
     const slot = this.pendingSlot;
     if (slot < 0) return;
     this.pendingSlot = -1;
     void this.ring[slot].mapAsync(GPUMapMode.READ).then(this.mapped[slot],this.rejected[slot]);
-  }
+  };
 
   private read(slot: number): void {
     const buf=this.ring[slot];
+    if(this.slotGeneration[slot]!==this.generation) {
+      buf.unmap();
+      this.busy[slot]=false;
+      return;
+    }
     const ab = buf.getMappedRange();
     if (this.enabled) {
       const u = new Uint32Array(ab, 0, PASS.COUNT * 4);
@@ -99,7 +115,7 @@ export class Timing {
         if (i === PASS.composite) total1 = e;
       }
       const tot = total1 > total0 && total0 > 0 ? (total1 - total0) / 1e6 : 0;
-      if (tot > 0 && tot < 500) { this.gpuMs = this.gpuMs === 0 ? tot : this.gpuMs + (tot - this.gpuMs) * 0.15; this.fresh = true; }
+      if (tot > 0 && tot < 500) this.gpuMs = this.gpuMs === 0 ? tot : this.gpuMs + (tot - this.gpuMs) * 0.15;
     }
     const a=new Uint32Array(ab,QUERY_BYTES,this.drawCapacity*5*(this.profile?NUM_VIEWS:1));
     let vis = 0;
@@ -122,7 +138,7 @@ export class Timing {
   }
 }
 
-/** Uses rendered-frame cadence for pressure and fresh GPU queries for available headroom. */
+/** Tracks render-slot cadence without requiring GPU telemetry. */
 export class ScaleController {
   scale: number;
   fixed = 0;
@@ -132,8 +148,6 @@ export class ScaleController {
   private elapsed = 0;
   private frames = 0;
   private misses = 0;
-  private gpuTotal = 0;
-  private gpuSamples = 0;
   private pressured = 0;
   private stable = 0;
 
@@ -152,11 +166,11 @@ export class ScaleController {
   }
 
   reset(): void {
-    this.elapsed = this.frames = this.misses = this.gpuTotal = this.gpuSamples = 0;
+    this.elapsed = this.frames = this.misses = 0;
     this.pressured = this.stable = 0;
   }
 
-  step(dt: number, gpuMs: number, fresh: boolean): boolean {
+  step(dt: number): boolean {
     if (this.fixed > 0) {
       const changed = this.scale !== this.fixed;
       this.scale = this.fixed;
@@ -169,17 +183,11 @@ export class ScaleController {
     this.elapsed += dt;
     this.frames++;
     this.misses += Math.max(0, Math.round(dt / this.period) - 1);
-    if (fresh && gpuMs > 0) {
-      this.gpuTotal += gpuMs;
-      this.gpuSamples++;
-    }
     if (this.elapsed < 1500) return false;
     const dropRate = this.misses / (this.frames + this.misses);
-    const gpu = this.gpuSamples ? this.gpuTotal / this.gpuSamples : 0;
-    const nearBudget = gpu === 0 || gpu >= this.period * .60;
-    this.pressured = dropRate > .032 && nearBudget ? this.pressured + 1 : 0;
-    this.stable = dropRate < .008 && (gpu === 0 || gpu < this.period * .64) ? this.stable + 1 : 0;
-    this.elapsed = this.frames = this.misses = this.gpuTotal = this.gpuSamples = 0;
+    this.pressured = dropRate > .032 ? this.pressured + 1 : 0;
+    this.stable = dropRate < .008 ? this.stable + 1 : 0;
+    this.elapsed = this.frames = this.misses = 0;
 
     let next = this.scale;
     if (this.pressured >= 2) next = Math.max(this.minimum, this.scale - 1 / 16);

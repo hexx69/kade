@@ -13,10 +13,13 @@ const stats = new SharedArrayBuffer(STATS_WORDS * 4);
 const sf = new Float32Array(snap), su = new Uint32Array(snap), ctrl = new Int32Array(snap, 0, SNAP_CONTROL_WORDS);
 const readings = new Float32Array(stats);
 const portrait=params.get("portrait");
-const worker = portrait ? new Worker(new URL("./portrait-worker.ts",import.meta.url),{type:"module"}) : params.has("post")
+const shaderCheck=params.has("shader-check");
+const worker = shaderCheck ? new Worker(new URL("./shader-worker.ts",import.meta.url),{type:"module"})
+  : portrait ? new Worker(new URL("./portrait-worker.ts",import.meta.url),{type:"module"}) : params.has("post")
   ? new Worker(new URL("../worker.ts", import.meta.url), { type: "module" })
   : new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
 const errors: string[] = [];
+let rendererReady=false;
 const hero = params.has("hero");
 const loadedAssets: number[] = [];
 const shot = Number(params.get("shot")) || 1;
@@ -226,7 +229,11 @@ worker.onmessage = ({ data }: MessageEvent<FromRender>) => {
     }
   }
   if (data.type === "error") { errors.push(data.message); status.value = data.message; console.error(data.message); }
-  if (data.type === "ready") { status.value = ""; post({type:"start"}); }
+  if (data.type === "ready") {
+    rendererReady=true;
+    status.value = "";
+    if(!shaderCheck)post({type:"start"});
+  }
 };
 worker.onerror = e => { errors.push(e.message); console.error(e.message); };
 const surface = canvas.transferControlToOffscreen();
@@ -260,6 +267,7 @@ tick();
 setInterval(tick,1000/sampleRate);
 addEventListener("resize",resize);
 Object.assign(window, {
+  shaderCheckStatus: () => ({ready:rendererReady,errors}),
   reviewStats: () => ({error:errors,assets:loadedAssets,knownPacks,acknowledgedPacks,replayDuration:replay?.duration??0,
     replayTime,...Object.fromEntries(Object.entries(S).map(([k,v]) => [k,readings[v]]))}),
   reviewTune: (value:Partial<Tune>) => post({type:"tune",tune:value}),

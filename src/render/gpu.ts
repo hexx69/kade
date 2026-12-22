@@ -12,6 +12,9 @@ export interface Gpu {
 
 export class FatalError extends Error {}
 
+let reportShaders=false;
+export function reportCompiledShaders():void { reportShaders=true; }
+
 export async function initGpu(
   canvas: OffscreenCanvas,
   report: (message: string, fatal: boolean) => void,
@@ -64,5 +67,6 @@ export async function compile(device: GPUDevice, label: string, code: string): P
     if (m.type === "error") { errors++; console.error(text); } else console.warn(text);
   }
   if (errors) throw new FatalError(`Shader ${label} failed to compile (${errors} errors); see console.`);
+  if (reportShaders) console.info("Compiled shader", label);
   return module;
 }

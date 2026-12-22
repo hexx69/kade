@@ -121,6 +121,8 @@ let meterCutLoaded=false;
 let drawAudit:DrawAudit|undefined;
 let running = false;
 let paused=false;
+let gpuTimingRequested=false;
+const TIMING_INTERVAL=30;
 let immediateLookChanges=true,instantLookChanges=false;
 let visualTime=0;
 let lensFocus=5,lensStrength=0;
@@ -237,7 +239,20 @@ function handle(m: ToRender): void {
         updatePerformanceBudget(c.q);
       }
       break;
-    case "pause": paused=m.paused; break;
+    case "pause":
+      if(paused!==m.paused) {
+        paused=m.paused;
+        c.ts.resetMeasurements();
+        stats[S.GPU_MS]=0;
+      }
+      break;
+    case "gpuTiming":
+      if(gpuTimingRequested!==m.enabled) {
+        gpuTimingRequested=m.enabled;
+        c.ts.resetMeasurements();
+        stats[S.GPU_MS]=0;
+      }
+      break;
     case "lookChanges":
       immediateLookChanges=m.immediate;
       instantLookChanges=m.instant===true;
@@ -352,8 +367,7 @@ function draw(now: number): void {
     world.rebuild(); post.rebuild(); hiz?.rebuild(); old.destroy();
     history = false;
   }
-  const scaleChanged=scaler.step(dt,c.ts.gpuMs,c.ts.fresh);
-  c.ts.fresh = false;
+  const scaleChanged=scaler.step(dt);
   c.scale = scaler.scale;
   c.rw = Math.max(1, Math.round(c.outW * c.scale));
   c.rh = Math.max(1, Math.round(c.outH * c.scale));
@@ -397,7 +411,8 @@ function draw(now: number): void {
   lensFocus=lensFromFocus+(lensGoalFocus-lensFromFocus)*ease;
   lensStrength=lensFromStrength+(lensGoalStrength-lensFromStrength)*ease;
   f[O.transmission]=+world.hasGlass;
-  f[O.lensFocus]=lensFocus;f[O.lensStrength]=lensStrength;
+  const activeLens=post.hasLens && lensStrength>.001;
+  f[O.lensFocus]=lensFocus;f[O.lensStrength]=activeLens?lensStrength:0;
   f[O.portrait]=+portrait;
   u[O.probeMode]=diagnostic;
   const hour=weather.hour;
@@ -533,20 +548,22 @@ function draw(now: number): void {
   submission[0]=enc.finish();
   q.submit(submission);
   enc=c.device.createCommandEncoder({label:"present"});
-  post.encodeFinish(enc,bloom);
+  post.encodeFinish(enc,bloom,activeLens);
   const auditEncoded=import.meta.env.DEV && drawAudit?.encode(enc,cam,fov,statics.high,dynamicCount,u[O.viewMask]);
-  if ((c.frameNo&1)===0) c.ts.resolve(enc,c.b.args);
+  const measured=(profileReview || (gpuTimingRequested && !paused))
+    && c.frameNo%TIMING_INTERVAL===0 && c.ts.resolve(enc,c.b.args);
   submission[0] = enc.finish();
   q.submit(submission);
   if(auditEncoded)drawAudit?.readSubmitted();
   gpuInFlight++;
-  void q.onSubmittedWorkDone().then(gpuFrameFinished,gpuFrameFinished);
-  c.ts.mapPending();
+  const finished=q.onSubmittedWorkDone();
+  void finished.then(gpuFrameFinished,gpuFrameFinished);
+  if(measured)void finished.then(c.ts.mapPending,c.ts.mapPending);
   history=true; chunksChanged=false; chunkLightingChanged=false; previousEra=era; previousTransition=transition;
   lastX = cam.x; lastY = cam.y; lastZ = cam.z; lastYaw = cam.yaw; lastPitch = cam.pitch;
   stats[S.FPS] += (1000 / dt - stats[S.FPS]) * .08;
   stats[S.CPU_MS] += (performance.now() - cpuStart - stats[S.CPU_MS]) * .1;
-  stats[S.GPU_MS] = c.ts.gpuMs; stats[S.RENDER_SCALE] = c.scale;
+  stats[S.GPU_MS] = paused ? 0 : c.ts.gpuMs; stats[S.RENDER_SCALE] = c.scale;
   stats[S.INSTANCES] = statics.total + snapshots.count; stats[S.VISIBLE] = c.ts.visible;
   stats[S.LIGHTS] = lights.count; stats[S.SIM_MS] = snapshots.stepMs; stats[S.PEOPLE] = snapshots.people;
   frameTimes[c.frameNo % frameTimes.length] = dt;
