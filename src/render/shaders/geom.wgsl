@@ -50,7 +50,7 @@ struct VOut {
 }
 
 fn visibleCoverage(coverage:f32,pattern:f32) -> bool {
-  return select(pattern<coverage,pattern>=coverage-2.0,coverage>=2.0);
+  return select((pattern < coverage), (pattern >= coverage - 2.0), (coverage >= 2.0));
 }
 
 fn lodVisible(in:VOut) -> bool {
