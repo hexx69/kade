@@ -12,7 +12,7 @@ const keep = (n, info) => info.speed ? [9, 30] : /^(react_wave|react_point|sit_d
 export const CAST = ["woman_1", "man_1", "woman_2", "man_2", "woman_8", "man_7", "woman_3", "man_3", "woman_9", "man_8", "woman_4", "man_4", "woman_10", "man_9", "woman_5", "man_5", "woman_11", "man_10", "woman_6", "man_6", "woman_7"];
 
 export class People {
-  constructor(gl, base, scene, max = 7) { this.gl = gl; this.base = base + "people/"; this.scene = scene; this.max = max; this.kinds = new Map(); this.all = []; }
+  constructor(gl, base, scene, max = 12) { this.gl = gl; this.base = base + "people/"; this.scene = scene; this.max = max; this.kinds = new Map(); this.all = []; }
   /** Loads everybody, works out all poses into one stack of layers, one layer per person type. */
   async start(names) { [this.motion, this.info] = await Promise.all([this.gl.loadAsync(this.base + "motions.glb"), fetch(this.base + "motions.json").then((r) => r.json())]); const files = await Promise.all(names.map((n) => this.gl.loadAsync(this.base.replace("people/", "melt/people/") + n + ".glb"))), ready = []; for (let i = 0; i < names.length; i++) { ready.push(this.bake(names[i], files[i], i)); if (i % 3 === 2) await new Promise((r) => setTimeout(r, 0)); }
     const B = ready[0].B, rows = Math.max(...ready.map((r) => r.rows)), W = B * 3, all = new Uint16Array(W * rows * 4 * ready.length); ready.forEach((r, i) => all.set(r.data, i * W * rows * 4)); const T = new THREE.DataArrayTexture(all, W, rows, ready.length); T.format = THREE.RGBAFormat; T.type = THREE.HalfFloatType; T.minFilter = T.magFilter = THREE.NearestFilter; T.needsUpdate = true; this.mat = await this.melt.person(this.pose(T)); for (const r of ready) this.kinds.set(r.name, this.shape(r)); this.samples = null; this.motion = null; }
@@ -62,28 +62,50 @@ export class Crowd {
   base(p) { return { p, ox: 0, oz: 0, vx: 0, vz: 0, scared: 0, down: 0, wait: 0, seen: 0 }; }
   gait(p) { const mine = Object.entries(p.kind.clips).filter(([n, c]) => c.speed > .5 && c.speed < 2 && n.startsWith("walk")).map(([n]) => n); return mine[Math.floor(this.rnd() * mine.length)] ?? p.walk; }
   async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length]); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
-      if (this.rnd() < .28 && k + 1 < n) { const q = await this.people.add(CAST[(k * 7 + 3) % CAST.length]); if (q) { q.walk = q.woman ? "walk_f" : "walk_m"; w.mate = q; w.v = Math.min(w.v, 1.25); k++; } } } }
+    } }
   async still(x, y, z, yaw, clip, kind, group = null) { const p = await this.people.add(kind); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p), { fixed: [x, y, z, yaw, clip], group }); this.body(w); this.list.push(w); return w; }
   async groups(n) { for (let k = 0; k < n; k++) { const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], e = Math.floor(this.rnd() * 4), [x, z, dx, dz, L] = this.side(b, e, 3.35), u = 6 + this.rnd() * (L - 12), a = this.rnd() * 6.283, m = this.rnd() < .35 ? 3 : 2, group = { turn: 0, t: 0, all: [] }, cx = x + dx * u, cz = z + dz * u; for (let i = 0; i < m; i++) { const q = a + i / m * 6.283, r = .5 + (m - 2) * .12; const w = await this.still(cx + Math.sin(q) * r, plan.kerb, cz + Math.cos(q) * r, q + Math.PI, "idle_1", CAST[Math.floor(this.rnd() * CAST.length)], group); if (w) group.all.push(w); } } }
   set(w) { const [x, z, dx, dz] = this.side(w.b, w.e, w.inset), p = w.p; p.x = x + dx * w.u + w.ox; p.z = z + dz * w.u + w.oz; p.y = plan.kerb; w.hx = dx * w.dir; w.hz = dz * w.dir; w.want = Math.atan2(w.hx, w.hz); }
   toward(a, b, k) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
-  push(w) { const n = w.next; n.x = w.p.x; n.z = w.p.z; w.body.setNextKinematicTranslation(n); }
+  push(w) { const n = w.next; n.x = w.p.x; n.y = w.p.y + .85; n.z = w.p.z; w.body.setNextKinematicTranslation(n); }
   /** Something frightening happened here: everybody close runs. */
   scare(x, z, r = 22) { this.alarm = { x, z }; for (const w of this.list) { const d = Math.hypot(w.p.x - x, w.p.z - z); if (d > r || w.down > 0 || w.p.hidden) continue; this.flee(w, w.p.x - x || .1, w.p.z - z, this.ran(3, 7) * (1 - d / r * .5)); } }
   flee(w, dx, dz, time) { const l = Math.hypot(dx, dz) || 1, p = w.p; if (w.scared <= 0) this.voices?.say("SCARED", p, p.x, p.z); w.scared = Math.max(w.scared, time); w.act = null; w.vx = dx / l * 4.4; w.vz = dz / l * 4.4; p.gaze = null; p.play("sprint", this.ran(.95, 1.2)); }
 
-  step(dt) { const T = this.traffic.t, me = this.player, eye = me?.me, foot = eye && !me.car, my = me?.car ? me.car.pos : eye; this.tick++;
+  step(dt) { const T = this.traffic.t, me = this.player, foot = me && !me.car, my = me?.car ? me.car.pos : me?.at; this.tick++;
     for (let n = 0; n < this.list.length; n++) { const w = this.list[n], p = w.p, slow = (this.tick + n) % 6 === 0; if (n >= this.limit) { if (!p.off) { p.off = true; if (w.mate) w.mate.off = true; } continue; } if (p.off) { p.off = false; if (w.mate) w.mate.off = false; } if (w.down > 0) { this.lie(w, dt); this.push(w); continue; } if (p.hidden) { w.act.t -= dt; if (w.act.t <= 0) { p.hidden = false; w.act = null; w.next_ = this.ran(12, 30); p.yaw = w.want; } continue; }
+      if (w.reaction > 0) {
+        w.reaction -= dt;
+        p.yaw = this.toward(p.yaw, Math.atan2(my.x - p.x, my.z - p.z), dt * 10);
+        p.gaze = my;
+        if (w.reaction <= 0) {
+          if (w.reply === "fight" && !(this.fighter?.fight > 0)) { this.fighter = w; w.fight = 8; w.swing = .6; }
+          else this.flee(w, p.x - my.x || .1, p.z - my.z, w.reply === "phone" ? 6 : 15);
+        }
+        this.push(w); continue;
+      }
       if (w.fight > 0) { this.brawl(w, dt); continue; }
       // a car that comes this way: jump aside; too late: be hit
-      if (w.scared <= 0) for (const c of this.garage.cars) { if (!c.driven || Math.abs(c.v) < 3.2) continue; const rx = p.x - c.pos.x, rz = p.z - c.pos.z; if (rx * rx + rz * rz > 900) continue; const s = Math.sign(c.v), f = (rx * c.fwd.x + rz * c.fwd.z) * s, side = rx * c.fwd.z - rz * c.fwd.x, v = Math.abs(c.v); if (f < -1 || f > c.length / 2 + 1.5 + v * .95) continue; const half = c.width / 2; if (Math.abs(side) < half + .15 && Math.abs(f) < c.length / 2 + .25) { this.hit(w, c, v); break; } if (Math.abs(side) < half + .75 && (!c.ai || p.y < .1)) { const k = side >= 0 ? 1 : -1; this.flee(w, c.fwd.z * k, -c.fwd.x * k, this.ran(.9, 1.5)); break; } }
+      for (const c of this.garage.cars) { if (!c.driven || Math.abs(c.v) < 3.2) continue; const rx = p.x - c.pos.x, rz = p.z - c.pos.z; if (rx * rx + rz * rz > 900) continue; const s = Math.sign(c.v), f = (rx * c.fwd.x + rz * c.fwd.z) * s, side = rx * c.fwd.z - rz * c.fwd.x, v = Math.abs(c.v); if (f < -1 || f > c.length / 2 + 1.5 + v * .95) continue; const half = c.width / 2; if (Math.abs(side) < half + .15 && Math.abs(f) < c.length / 2 + .25) { this.hit(w, c, v); break; } if (w.scared <= 0 && Math.abs(side) < half + .75 && (!c.ai || p.y < .1)) { const k = side >= 0 ? 1 : -1; this.flee(w, c.fwd.z * k, -c.fwd.x * k, this.ran(.9, 1.5)); break; } }
       if (w.down > 0) continue;
-      if (w.scared > 0) { w.scared -= dt; const nx = w.vx * dt, nz = w.vz * dt, l = Math.hypot(nx, nz) || 1; if (this.physics.ray(p.x, p.y + .9, p.z, nx / l, 0, nz / l, .7, w.body) > .65) { w.ox += nx; w.oz += nz; } else { const q = w.vx; w.vx = -w.vz * (n % 2 ? 1 : -1); w.vz = q * (n % 2 ? 1 : -1); } p.yaw = this.toward(p.yaw, Math.atan2(w.vx, w.vz), dt * 12); if (w.fixed) { p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; } else if (w.cross) { p.x += nx; p.z += nz; w.ox = w.oz = 0; } else this.set(w); if (w.scared <= 0) { p.play(this.has(p, "", ["idle_look_around", "idle_2"])); w.wait = this.ran(1.5, 4); p.gaze = my; if (w.cross) { w.cross = null; this.home(w); } } this.push(w); continue; }
+      if (w.scared > 0) {
+        w.scared -= dt;
+        const vx = w.vx, vz = w.vz, speed = Math.hypot(vx, vz) || 1;
+        if (this.physics.ray(p.x, p.y + .8, p.z, vx / speed, 0, vz / speed, .8, w.body) > .75) {
+          p.x += vx * dt; p.z += vz * dt; w.ox += vx * dt; w.oz += vz * dt;
+        } else {
+          const side = n % 2 ? 1 : -1; w.vx = -vz * side; w.vz = vx * side;
+        }
+        p.yaw = this.toward(p.yaw, Math.atan2(w.vx, w.vz), dt * 12);
+        if (w.mate) this.beside(w, dt);
+        if (w.scared <= 0) { if (!w.fixed) { w.cross = null; this.home(w); } w.wait = .4; }
+        this.push(w); continue;
+      }
 
       // what the eyes do: the player when close, else whoever is near, else ahead
       if (slow && my) { const d = Math.hypot(my.x - p.x, my.z - p.z); w.near = d; if (d < (me.car ? 9 : 4.5) && (!w.group || d < 1.8)) { p.gaze = my; w.seen += dt * 6; } else { if (p.gaze === my) p.gaze = null; w.seen = Math.max(0, w.seen - dt * 6); }
-        if (foot && d < .62 && Math.hypot(me.vel.x, me.vel.z) > 1.2 && !w.bumped) { w.bumped = 3; const l = d || 1, k = Math.hypot(me.vel.x, me.vel.z); w.ox += (p.x - my.x) / l * .35; w.oz += (p.z - my.z) / l * .35; this.voices?.say(k > 5 ? "ANGRY" : "BUMPED", p, p.x, p.z); w.wait = this.ran(1, 2.4); p.play(this.has(p, "", this.rnd() < .5 ? ["react_angry", "idle_2"] : ["react_shrug", "idle_2"])); w.act = null; }
-        else if (foot && w.seen > 2.2 && d < 2.6 && !w.bumped) { this.voices?.say(w.seen > 9 ? "STARED_AT" : "GREET", p, p.x, p.z); w.bumped = 9; } if (w.bumped) w.bumped = Math.max(0, w.bumped - dt * 6); }
+        if (foot && d < .62 && Math.hypot(me.vel.x, me.vel.z) > 1.2 && !w.bumped) { w.bumped = 3; const l = d || 1, k = Math.hypot(me.vel.x, me.vel.z); p.x += (p.x - my.x) / l * .35; p.z += (p.z - my.z) / l * .35; w.ox += (p.x - my.x) / l * .35; w.oz += (p.z - my.z) / l * .35; this.voices?.say(k > 5 ? "ANGRY" : "BUMPED", p, p.x, p.z); w.wait = this.ran(1, 2.4); p.play(this.has(p, "", this.rnd() < .5 ? ["react_angry", "idle_2"] : ["react_shrug", "idle_2"])); w.act = null; }
+        else if (foot && w.seen > .35 && d < 2.4 && !w.bumped) { this.voices?.say("GREET", p, p.x, p.z); w.bumped = 9; } if (w.bumped) w.bumped = Math.max(0, w.bumped - dt * 6); }
 
       const off = Math.hypot(w.ox, w.oz), back = off > .02 ? Math.min(1, 1.2 * dt / off) : 0; if (w.wait > 0) { w.wait -= dt; if (w.wait > 0) { this.push(w); continue; } }
       if (w.fixed) { // people who stay: they talk in turns and look at each other
@@ -108,11 +130,51 @@ export class Crowd {
   /** After running off a crossing: take up the nearest pavement again. */
   home(w) { let best = 1e9; const p = w.p; for (const b of lay.blocks) for (let e = 0; e < 4; e++) { const [x, z, dx, dz, L] = this.side(b, e, w.lane), u = Math.max(0, Math.min(L, (p.x - x) * dx + (p.z - z) * dz)), d = Math.hypot(x + dx * u - p.x, z + dz * u - p.z); if (d < best) { best = d; w.b = b; w.e = e; w.u = u; } } w.inset = w.lane; const [x, z, dx, dz] = this.side(w.b, w.e, w.inset); w.ox = p.x - x - dx * w.u; w.oz = p.z - z - dz * w.u; this.set(w); }
   /** The driver of a car lands on the street; some take it badly. */
-  async eject(c, thief) { const p = this.people.add ? await this.people.add(CAST[Math.floor(this.rnd() * CAST.length)]) : null; if (!p) return; const s = Math.sin(c.yaw), k = Math.cos(c.yaw), q = c.width / 2 + 1.1; p.x = c.pos.x + k * q - s * .9; p.z = c.pos.z - s * q - k * .9; p.walk = this.gait(p); const w = Object.assign(this.base(p), { b: lay.blocks[0], e: 0, dir: 1, lane: 3, inset: 3, u: 0, v: 1.3, cross: null, act: null, next_: 20 }); this.home(w); this.body(w); this.list.splice(Math.min(this.limit, this.list.length) - 1, 0, w); w.down = 2.6; w.t = 0; w.h = .3; w.vx = k * 1.6; w.vz = -s * 1.6; w.vy = .6; p.yaw = Math.atan2(-w.vx, -w.vz); w.brave = this.rnd() < .45; w.after = w.brave ? 14 : 0; this.voices?.say(w.brave ? "ANGRY" : "HURT", p, p.x, p.z); }
   /** A blow by the player: whoever stands right in front of them. */
-  strike(me, power) { const x = me.at.x, z = me.at.z, dx = Math.sin(me.face), dz = Math.cos(me.face); let best = null, d = 1.5; for (const w of this.list) { if (w.p.off || w.p.hidden || w.down > 0) continue; const rx = w.p.x - x, rz = w.p.z - z, l = Math.hypot(rx, rz); if (l < d && (rx * dx + rz * dz) / (l || 1) > .55) { d = l; best = w; } } if (!best) return; const w = best, p = w.p; me.snd?.bump(.8); w.hp = (w.hp ?? 100) - power; if (w.cross) { w.cross = null; this.home(w); } w.act = null; w.brave ??= this.rnd() < .42; if (w.hp <= 0) { w.hp = 60; w.fight = 0; w.down = this.ran(12, 20); w.t = 0; w.h = 0; w.vy = 1; w.vx = dx * 2.4; w.vz = dz * 2.4; p.yaw = Math.atan2(-dx, -dz); this.voices?.say("HURT", p, p.x, p.z); } else { w.ox += dx * .32; w.oz += dz * .32; if (w.brave) { w.fight = 16; w.swing = .5; this.voices?.say("ANGRY", p, p.x, p.z); } else this.flee(w, dx, dz, this.ran(6, 10)); } for (const o of this.list) if (o !== w && !o.p.off && !(o.fight > 0) && o.down <= 0 && Math.hypot(o.p.x - p.x, o.p.z - p.z) < 11) this.flee(o, o.p.x - p.x || .1, o.p.z - p.z, this.ran(2.5, 6)); }
+  strike(me, power) {
+    const { x, y, z } = me.at, dx = Math.sin(me.face), dz = Math.cos(me.face);
+    let victim = null, reach = 1.4;
+    for (const w of this.list) {
+      const p = w.p;
+      if (p.off || p.hidden || w.down > 0 || Math.abs(p.y - y) > .85) continue;
+      const rx = p.x - x, rz = p.z - z, distance = Math.hypot(rx, rz);
+      if (distance >= reach || rx * dx + rz * dz < distance * .866) continue;
+      if (this.physics.ray(x, y + 1, z, rx / (distance || 1), 0, rz / (distance || 1), distance, me.body) < distance - .05) continue;
+      victim = w; reach = distance;
+    }
+    if (!victim) return;
+    me.snd?.bump(.8);
+    const chance = this.rnd();
+    this.injure(victim, power, dx, dz, chance < .12 ? "fight" : chance < .32 ? "surrender" : "flee");
+    this.onAssault?.(victim);
+  }
+  injure(w, power, dx, dz, reply = "flee") {
+    const p = w.p;
+    w.hp = (w.hp ?? 100) - power;
+    w.act = null; w.fight = w.scared = 0; w.cross = null;
+    if (w.hp <= 0) {
+      w.hp = 65; w.down = this.ran(12, 20); w.t = w.h = 0; w.vy = 1; w.vx = dx * 2.4; w.vz = dz * 2.4;
+    } else {
+      const shift = Math.max(0, this.physics.ray(p.x, p.y + .85, p.z, dx, 0, dz, .35, w.body) - .07);
+      p.x += dx * shift; p.z += dz * shift; w.ox += dx * shift; w.oz += dz * shift;
+      w.reaction = reply === "surrender" ? 2.5 : .48;
+      w.reply = reply;
+      p.play(reply === "surrender" ? "react_shrug" : "react_angry");
+    }
+    if (!w.fixed) this.home(w);
+    this.voices?.say("HURT", p, p.x, p.z);
+  }
+  react(x, z, victim, caller) {
+    for (const w of this.list) {
+      const p = w.p, dx = p.x - x, dz = p.z - z, distance = Math.hypot(dx, dz);
+      if (w === victim || p.off || p.hidden || w.down > 0 || w.fight > 0 || distance > 15) continue;
+      if (w === caller) {
+        w.scared = 0; w.act = null; w.reaction = 2.3; w.reply = "phone"; p.play("phone");
+      } else this.flee(w, dx || .1, dz, this.ran(5, 11));
+    }
+  }
   /** Somebody who fights back: close in, keep the distance of an arm, hit. */
-  brawl(w, dt) { const p = w.p, me = this.player, x = me.at.x, z = me.at.z, dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1; w.fight -= dt; if (me.car || l > 22 || me.health <= 0) w.fight = 0; p.gaze = me.me; p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 9); w.swing -= dt; if (l > 1.05) { const v = l > 4 ? 4.4 : 1.9; w.ox += dx / l * v * dt; w.oz += dz / l * v * dt; p.play(v > 3 ? "run" : p.walk, v > 3 ? 1.3 : 1.2); } else { p.play(p.kind.clips.fight_idle ? "fight_idle" : "talk_arguing", 1.2); if (w.swing <= 0) { w.swing = this.ran(.9, 1.7); me.hurt(this.ran(7, 13), dx / l, dz / l); } } if (w.fixed) { p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; } else this.set(w); this.push(w); if (w.fight <= 0) { w.wait = 1.5; p.gaze = null; } }
-  hit(w, c, v) { const p = w.p; w.down = this.ran(7, 11); w.t = 0; w.act = null; const k = Math.min(9, v * .7); w.vx = c.fwd.x * Math.sign(c.v) * k; w.vz = c.fwd.z * Math.sign(c.v) * k; w.vy = Math.min(4, v * .22); w.h = 0; p.gaze = null; p.yaw = Math.atan2(-w.vx, -w.vz); p.play("idle_1", .2); this.voices?.say("HURT", p, p.x, p.z); this.scare(p.x, p.z, 18); }
-  lie(w, dt) { const p = w.p; w.down -= dt; w.t += dt; w.vy -= 9.81 * dt; w.h = Math.max(0, w.h + w.vy * dt); if (!w.h) { w.vx *= Math.exp(-dt * 5); w.vz *= Math.exp(-dt * 5); w.vy = 0; } const s = Math.hypot(w.vx, w.vz); if (s > .05 && this.physics.ray(p.x, .6, p.z, w.vx / s, 0, w.vz / s, .5, w.body) > .45) { w.ox += w.vx * dt; w.oz += w.vz * dt; p.x += w.vx * dt; p.z += w.vz * dt; } const up = Math.min(1, w.t * 3.2), rise = Math.max(0, 1 - Math.max(0, w.down - .1) / 1.3); p.tilt = -1.5 * up * (1 - rise * rise); p.y = plan.kerb + w.h + .13 * Math.sin(Math.min(1, up) * 1.57) * (1 - rise); if (w.down <= 0) { p.tilt = 0; p.y = plan.kerb; w.wait = 1.5; w.turned = null; if (!w.fixed) { w.cross = null; this.home(w); } if (w.after) { w.fight = w.after; w.after = 0; w.wait = 0; w.swing = .6; } } }
+  brawl(w, dt) { const p = w.p, me = this.player, x = me.at.x, z = me.at.z, dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1; w.fight -= dt; if (me.car || l > 22 || me.health <= 0) w.fight = 0; p.gaze = me.me; p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 9); w.swing -= dt; if (l > 1.05) { const v = l > 4 ? 4.4 : 1.9; if (this.physics.ray(p.x, p.y + .85, p.z, dx / l, 0, dz / l, .55, me.body) >= .55) { w.ox += dx / l * v * dt; w.oz += dz / l * v * dt; } p.play(v > 3 ? "run" : p.walk, v > 3 ? 1.3 : 1.2); } else { p.play(p.kind.clips.fight_idle ? "fight_idle" : "talk_arguing", 1.2); if (w.swing <= 0) { w.swing = this.ran(.9, 1.7); me.hurt(this.ran(7, 13), dx / l, dz / l); } } if (w.fixed) { p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; } else this.set(w); this.push(w); if (w.fight <= 0) { w.wait = 1.5; p.gaze = null; } }
+  hit(w, c, v) { const p = w.p; w.down = this.ran(7, 11); w.t = 0; w.act = null; const k = Math.min(9, v * .7); w.vx = c.fwd.x * Math.sign(c.v) * k; w.vz = c.fwd.z * Math.sign(c.v) * k; w.vy = Math.min(4, v * .22); w.h = 0; p.gaze = null; p.yaw = Math.atan2(-w.vx, -w.vz); p.play("idle_1", .2); this.voices?.say("HURT", p, p.x, p.z); if (c === this.player.car) this.onInjury?.(w); else this.scare(p.x, p.z, 18); }
+  lie(w, dt) { const p = w.p; w.down -= dt; w.t += dt; w.vy -= 9.81 * dt; w.h = Math.max(0, w.h + w.vy * dt); if (!w.h) { w.vx *= Math.exp(-dt * 5); w.vz *= Math.exp(-dt * 5); w.vy = 0; } const s = Math.hypot(w.vx, w.vz); if (s > .05 && this.physics.ray(p.x, .6, p.z, w.vx / s, 0, w.vz / s, .5, w.body) > .45) { w.ox += w.vx * dt; w.oz += w.vz * dt; p.x += w.vx * dt; p.z += w.vz * dt; } const up = Math.min(1, w.t * 3.2), rise = Math.max(0, 1 - Math.max(0, w.down - .1) / 1.3); p.tilt = -1.5 * up * (1 - rise * rise); p.y = plan.kerb + w.h + .13 * Math.sin(Math.min(1, up) * 1.57) * (1 - rise); if (w.down <= 0) { p.tilt = 0; p.y = plan.kerb; w.wait = 1.5; w.turned = null; if (!w.fixed) { w.cross = null; this.home(w); }  } }
 }

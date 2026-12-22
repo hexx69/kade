@@ -19,7 +19,7 @@ export class Physics {
   track(body) { const s = { body, a: { p: { ...body.translation() }, q: { ...body.rotation() } }, b: { p: { ...body.translation() }, q: { ...body.rotation() } } }; this.moving.add(s); return s; }
   step(dt) {
     this.left = Math.min(this.left + dt, STEP * 4); let n = 0;
-    while (this.left >= STEP) { this.left -= STEP; n++; for (const f of this.before) f(STEP); this.world.step(); for (const s of this.moving) { if (s.body.isSleeping() && s.still) continue; s.still = s.body.isSleeping(); const p = s.a.p, q = s.a.q; s.a.p = s.b.p; s.a.q = s.b.q; const t = s.body.translation(), r = s.body.rotation(); p.x = t.x; p.y = t.y; p.z = t.z; q.x = r.x; q.y = r.y; q.z = r.z; q.w = r.w; s.b.p = p; s.b.q = q; } for (const f of this.after) f(STEP); }
+    while (this.left >= STEP) { this.left -= STEP; n++; for (const f of this.before) f(STEP); this.world.step(this.events); for (const s of this.moving) { if (s.body.isSleeping() && s.still) continue; s.still = s.body.isSleeping(); const p = s.a.p, q = s.a.q; s.a.p = s.b.p; s.a.q = s.b.q; const t = s.body.translation(), r = s.body.rotation(); p.x = t.x; p.y = t.y; p.z = t.z; q.x = r.x; q.y = r.y; q.z = r.z; q.w = r.w; s.b.p = p; s.b.q = q; } for (const f of this.after) f(STEP); }
     this.blend = this.left / STEP; return n;
   }
   /** Where to draw a tracked body now. */

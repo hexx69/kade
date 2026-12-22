@@ -22,7 +22,7 @@ export type Weapon = keyof typeof ARMS.weapons;
 export type Surface = "person" | "car" | "glass" | "metal" | "wood" | "stone" | "soil" | "water";
 export type ArmsEffect = "muzzle" | "case" | "tracer" | "impact" | "throw" | "shatter" | "dry" | "reload" | "swing";
 export interface ArmsInput {
-  enabled: boolean; aim: boolean; fire: boolean; reload: boolean;
+  enabled: boolean; tap?: boolean; aim: boolean; fire: boolean; reload: boolean;
   x: number; y: number; z: number;
   dx: number; dy: number; dz: number;
   owner?: RigidBody;
@@ -109,7 +109,7 @@ export class Arms {
     s.aim = input.enabled && input.aim;
     s.recoil *= Math.exp(-dt * 15);
     s.cooldown = Math.max(0, s.cooldown - dt);
-    const tap = input.fire && !this.pressed;
+    const tap = input.tap ?? (input.fire && !this.pressed);
     this.pressed = input.fire;
     const key = s.selected, spec = ARMS.weapons[key], ammo = s.inventory[key];
     if (s.reload > 0) {

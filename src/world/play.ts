@@ -1,0 +1,730 @@
+// @ts-nocheck
+import * as THREE from "three/webgpu";
+import { ARMS, Arms, ArmsSound, weaponModels } from "./arms.ts";
+import { BREAK, StreetBreaks, streetKind } from "./break.ts";
+import { lay, plan } from "./city.ts";
+import { Damage, DamageInstances, damageMaterial } from "./damage.ts";
+import { ECONOMY, Economy } from "./economy.ts";
+import { InteractionFx } from "./interaction-fx.ts";
+import { RAPIER } from "./physics.ts";
+import { Police } from "./police.ts";
+
+const weapons = Object.keys(ARMS.weapons);
+const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+const footAngles = [0, .6, -.6, 1.2, -1.2, 1.65, -1.65];
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+export function playControls(game) {
+  return {
+    inputContext: () => game.player?.car ? "drive" : "foot",
+    weapons: {
+      items: () => game.play?.wheel ?? [],
+      active: () => weapons.indexOf(game.play?.arms.state.selected),
+      equip: (slot) => { if (!game.player?.car) game.play?.equip(weapons[slot]); },
+      timeScale: (scale) => { if (game.play) game.play.scale = scale; },
+    },
+    shop: (action, id) => game.play?.shop(action, id),
+  };
+}
+
+export class Play {
+  static async load(parts) {
+    const play = new Play(parts);
+    await play.preparePolice();
+    play.prepareCars();
+    parts.physics.before.push(play.before);
+    parts.physics.after.push(play.after);
+    return play;
+  }
+
+  scale = 1;
+  officers = [];
+  patrols = [];
+  lanes = [];
+  witnesses = [];
+  actors = new Map();
+  contacts = new Map();
+  contactRows = [];
+  policeBodies = new Map();
+  economy = new Economy();
+  point = new THREE.Vector3();
+  hand = new THREE.Vector3();
+  rotation = new THREE.Matrix4();
+  frustum = new THREE.Frustum();
+  bounds = new THREE.Sphere(new THREE.Vector3(), 3);
+  input = { enabled: false, fire: false, tap: false, aim: false, reload: false };
+  suspect = { x: 0, y: 0, z: 0, speed: 0, health: 100, inCar: false };
+  ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+  wheel = weapons.map((key) => ({ name: ARMS.weapons[key][0], available: false }));
+
+  constructor(parts) {
+    Object.assign(this, parts);
+    const { physics, scene, player, crowd, voices, ui } = parts;
+    this.fx = new InteractionFx(scene);
+    this.street = new StreetBreaks(physics.world, this.fx.street);
+    this.damage = new Damage({
+      effect: this.fx.car,
+      driver: (car, action) => {
+        if (car === player.car) return;
+        if (action === "flee" && car.ai) { this.eject(car); car.ai = null; car.driven = false; }
+        car.gas = 0; car.stop = 1;
+      },
+    });
+    this.events = physics.events = new RAPIER.EventQueue(true);
+    this.arms = new Arms(physics.world, {
+      hit: this.weaponHit,
+      effect: (effect, weapon, x, y, z, dx, dy, dz, surface, distance) => {
+        this.fx.arms(effect, weapon, x, y, z, dx, dy, dz, surface, distance);
+        if (effect === "muzzle" || effect === "swing" || effect === "shatter") this.armsSound?.play(effect === "shatter" ? "bottle" : weapon);
+        if (effect === "swing") player.punch(true);
+      },
+      fired: (weapon, x, y, z) => {
+        if (ARMS.weapons[weapon][1]) this.report("discharge", x, y, z);
+      },
+    });
+    this.input.owner = player.body;
+    this.arms.give("pistol", 36);
+    this.equip("fists");
+    this.police = new Police({
+      witnesses: this.witnesses,
+      lineOfSight: this.sight,
+      spawn: this.spawn,
+      release: this.release,
+      move: (officer, mode, x, z, speed) => {
+        const car = player.car;
+        const lead = mode === "block" && car ? 18 : 0;
+        officer.mode = mode; officer.tx = x + (car?.fwd.x ?? 0) * lead;
+        officer.tz = z + (car?.fwd.z ?? 0) * lead; officer.speed = speed;
+      },
+      exit: this.exit,
+      shoot: (_officer, _x, _y, _z, amount) => player.hurt(amount),
+      report: (w) => { this.caller = w.walker; },
+      charge: (amount) => this.economy.charge(amount),
+      respawn: (_place, result) => ui.outcome(result === "busted" ? "arrested" : "down", () => this.restart()),
+    });
+    for (const w of crowd.list) {
+      this.actors.set(w.body.handle, w);
+      this.witnesses.push({ walker: w, x: 0, y: 0, z: 0, fx: 0, fz: 0, active: false });
+    }
+    for (const car of parts.garage.cars) if (car.name === "cop" && car.ai) {
+      this.witnesses.push({ car, officer: true, x: 0, y: 0, z: 0, fx: 0, fz: 0, active: false });
+    }
+    crowd.onAssault = (w) => this.report("assault", w.p.x, w.p.y + 1.1, w.p.z, w);
+    crowd.onInjury = (w) => this.report("injury", w.p.x, w.p.y + 1.1, w.p.z, w);
+    player.onTake = (car) => this.report("theft", car.pos.x, car.pos.y + 1.1, car.pos.z, undefined, car.body);
+    player.onEject = (car) => this.eject(car);
+    player.onHorn = () => {
+      const car = player.car, p = car.pos;
+      voices.horn(p.x, p.z, car.kg > 3000 ? .7 : 1);
+      for (const w of crowd.list) if (Math.hypot(w.p.x - p.x, w.p.z - p.z) < 14 && w.scared <= 0) { w.p.gaze = p; w.seen = 1; }
+    };
+    player.onInteract = () => this.interact();
+    player.interactHint = () => !player.car && this.shopDoor() ? "Shop" : this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
+    this.prepareStreet();
+    this.prepareItems();
+  }
+
+  prepareStreet() {
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    const size = new THREE.Vector3();
+    for (const [name, list] of this.kit.placed) {
+      const metadata = this.kit.houses[name];
+      const kind = streetKind(name);
+      for (const h of list) {
+        const id = name + "/" + h.i;
+        if (metadata?.doors) this.economy.building(id, metadata, h.x, h.y, h.z, h.ry, h.scale);
+        if (!kind || !h.meshes || (!h.body && !h.collider)) continue;
+        size.copy(h.piece.size).multiplyScalar(h.scale).multiplyScalar(.5);
+        if (h.piece.body === "pole") {
+          size.x = size.z = .13 * Math.max(1, h.scale);
+          size.y = kind === "meter" ? .65 : kind === "tree" ? 1.5 : 2.5;
+        }
+        const diameter = kind === "tree" ? size.x * 2 : undefined;
+        if (diameter >= BREAK.trunkLimit) continue;
+        let light;
+        if (kind === "lamp") {
+          const index = this.lamps.list.findIndex((lamp) => lamp[0] === h.x && lamp[1] === h.z);
+          if (index >= 0) {
+            const { list, halo, pools } = this.lamps, a = new THREE.Matrix4(), b = new THREE.Matrix4();
+            halo.getMatrixAt(index, a); pools.getMatrixAt(index, b);
+            light = (on) => {
+              list[index].broken = !on;
+              halo.setMatrixAt(index, on ? a : zero); pools.setMatrixAt(index, on ? b : zero);
+              halo.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
+            };
+          }
+        }
+        this.street.register({
+          id, kind, x: h.x, y: h.y, z: h.z, yaw: h.ry, hx: size.x, hy: size.y, hz: size.z,
+          meshes: h.meshes, colliders: [h.collider ?? h.body.collider(0)], looseBody: h.body, diameter, light,
+        });
+      }
+    }
+    const door = this.economy.doors.find((d) => d.shop === "hardware");
+    if (door) {
+      this.arms.place("pistol", 12, door.x, door.y + .1, door.z);
+      this.economy.drop(20, door.x, door.y, door.z);
+    }
+  }
+
+  prepareItems() {
+    const { scene } = this;
+    this.models = weaponModels();
+    for (const key of weapons) scene.add(this.models[key]);
+    this.bottles = this.arms.thrown.map(() => {
+      const mesh = this.models.bottle.clone();
+      scene.add(mesh); return mesh;
+    });
+    this.itemMarkers = this.arms.state.pickups.map(() => {
+      const mesh = this.models.pistol.clone();
+      scene.add(mesh); return mesh;
+    });
+    const cashShape = new THREE.BoxGeometry(.23, .07, .13);
+    const cashMaterial = new THREE.MeshStandardNodeMaterial({ color: 0x9fbd87 });
+    this.cashMarkers = this.economy.state.drops.map(() => {
+      const mesh = new THREE.Mesh(cashShape, cashMaterial);
+      scene.add(mesh); return mesh;
+    });
+    const crosshair = this.crosshair = document.createElement("div");
+    crosshair.setAttribute("aria-hidden", "true");
+    crosshair.style.cssText = "display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 2px 1px #111;z-index:4;pointer-events:none";
+    document.body.append(crosshair);
+  }
+
+  async preparePolice() {
+    const { scene, people, garage, physics, traffic } = this;
+    const blue = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(.12, .5, 4) });
+    const red = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(4, .15, .08) });
+    const capMaterial = new THREE.MeshStandardNodeMaterial({ color: 0x142236 });
+    const capShape = new THREE.CylinderGeometry(.11, .13, .075, 12);
+    const beaconShape = new THREE.BoxGeometry(.31, .09, .17);
+    for (let i = 0; i < 6; i++) {
+      const p = await people.add(people.kinds.has("man_" + (i + 5)) ? "man_" + (i + 5) : "player");
+      p.off = true;
+      const cap = new THREE.Mesh(capShape, capMaterial);
+      cap.visible = false; scene.add(cap);
+      const walker = { p };
+      this.crowd.body(walker); walker.body.setEnabled(false);
+      const o = { p, cap, walker, patrol: null, active: false, officer: true, inCar: false, x: 0, y: 0, z: 0, fx: 0, fz: 1, tx: 0, tz: 0, speed: 0 };
+      this.officers.push(o);
+      this.policeBodies.set(walker.body.handle, o);
+    }
+    this.driverPool = [];
+    for (let i = 0; i < 4; i++) {
+      const p = await people.add(people.kinds.has("man_" + (i + 1)) ? "man_" + (i + 1) : "player");
+      p.off = true;
+      const w = this.crowd.base(p);
+      this.crowd.body(w); w.body.setEnabled(false);
+      this.driverPool.push(w);
+      const car = await garage.add("cop", 0, -30, 0);
+      car.off = true; car.body.setEnabled(false);
+      const lights = [new THREE.Mesh(beaconShape, blue), new THREE.Mesh(beaconShape, red)];
+      for (const light of lights) { light.visible = false; scene.add(light); }
+      this.patrols.push({ car, lights, owner: null, lane: null, bend: null, k: 0, stuck: 0 });
+    }
+    for (let j = 0; j < lay.Z.length; j++) for (let i = 0; i < lay.X.length; i++) for (const d of directions) {
+      if (!traffic.open(i + d[0], j + d[1])) continue;
+      const lane = traffic.lane([i, j], d);
+      const path = [];
+      traffic.put(path, lane);
+      this.lanes.push({ ...lane, path, turns: [] });
+    }
+    for (const lane of this.lanes) for (const next of this.lanes) {
+      if (lane.b[0] !== next.a[0] || lane.b[1] !== next.a[1] || (lane.d[0] === -next.d[0] && lane.d[1] === -next.d[1])) continue;
+      const path = []; traffic.bend(path, lane, next);
+      lane.turns.push({ next, path });
+    }
+    this.departures = [];
+    for (const lane of this.lanes) for (let i = 2; i < lane.path.length - 1; i += 2) this.departures.push({ lane, i, x: lane.path[i][0], z: lane.path[i][1] });
+  }
+
+  prepareCars() {
+    for (const [name, kind] of this.garage.kinds) {
+      kind.nearDamage = new DamageInstances(this.garage.max);
+      kind.farDamage = new DamageInstances(this.garage.max);
+      kind.shadowDamage = new DamageInstances(this.garage.max);
+      const materials = new Map();
+      for (const [meshes, bank] of [[kind.near, kind.nearDamage], [kind.far, kind.farDamage], [kind.shade, kind.shadowDamage]]) {
+        materials.clear();
+        for (const mesh of meshes) {
+          const source = mesh.material;
+          let material = materials.get(source);
+          if (!material) {
+            const surface = meshes === kind.shade ? "shadow" : source === this.garage.carMaterials.glass ? "glass" : "body";
+            material = damageMaterial(source, surface, bank);
+            materials.set(source, material);
+          }
+          mesh.material = material;
+        }
+      }
+      kind.list.forEach((car, index) => {
+        car.damage = this.damage.add(name + "/" + index, car);
+        const contact = { car, force: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, otherCar: false };
+        this.contacts.set(car, contact); this.contactRows.push(contact);
+        for (let i = 0; i < car.body.numColliders(); i++) car.body.collider(i).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
+      });
+    }
+  }
+
+  clearSight = (collider) => {
+    const body = collider.parent();
+    return body !== this.player.body && body !== this.player.car?.body && body !== this.sightBody && body !== this.crimeBody;
+  };
+
+  sight = (ox, oy, oz, x, y, z, officer) => {
+    const r = this.ray, dx = x - ox, dy = y - oy, dz = z - oz, distance = Math.hypot(dx, dy, dz) || 1;
+    r.origin.x = ox; r.origin.y = oy; r.origin.z = oz;
+    r.dir.x = dx / distance; r.dir.y = dy / distance; r.dir.z = dz / distance;
+    this.sightBody = officer?.patrol?.car.body ?? officer?.car?.body;
+    return !this.physics.world.castRay(r, Math.max(0, distance - .35), true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined, undefined, undefined, this.clearSight);
+  };
+
+  report(kind, x, y, z, victim, body) {
+    this.crimeBody = body;
+    this.caller = null;
+    let victimWitness;
+    for (const w of this.witnesses) {
+      if (w.car) {
+        const p = w.car.pos;
+        w.active = !w.car.off && w.car !== this.player.car; w.x = p.x; w.y = p.y; w.z = p.z;
+        w.fx = w.car.fwd.x; w.fz = w.car.fwd.z;
+        continue;
+      }
+      const actor = w.walker, p = actor.p;
+      const distance = Math.hypot(p.x - x, p.z - z);
+      w.x = p.x; w.y = p.y; w.z = p.z; w.active = !p.off && !p.hidden && actor.down <= 0;
+      if (actor === victim) { victimWitness = w; w.active = false; }
+      // A nearby sound or commotion turns heads before the witness check.
+      w.fx = distance < 15 ? (x - p.x) / (distance || 1) : Math.sin(p.yaw);
+      w.fz = distance < 15 ? (z - p.z) / (distance || 1) : Math.cos(p.yaw);
+    }
+    const delay = kind === "assault" ? 1.85 : .75;
+    const reported = this.police.crime(kind, x, y, z, delay);
+    if (!reported && victimWitness) {
+      victimWitness.active = true;
+      this.police.crime(kind, x, y, z, delay);
+    }
+    this.crimeBody = null;
+    const caller = this.caller;
+    this.crowd.react(x, z, victim, caller);
+  }
+
+  ground(x, z) {
+    const height = this.physics.ray(x, 2, z, 0, -1, 0, 2.5, this.player.body);
+    return height >= 2.5 ? null : 2 - height;
+  }
+
+  spawn = (slot, inCar, x, z) => {
+    const o = this.officers[slot];
+    if (inCar) {
+      let patrol;
+      for (const p of this.patrols) if (!p.owner) { patrol = p; break; }
+      if (patrol) {
+        let best, score = Infinity;
+        for (const point of this.departures) {
+          const dx = x - point.x, dz = z - point.z, distance = Math.hypot(dx, dz);
+          const lane = point.lane, forward = dx * lane.d[0] + dz * lane.d[1];
+          if (distance < 45 || forward < 25) continue;
+          const lateral = Math.abs(dx * lane.d[1] - dz * lane.d[0]);
+          const cost = Math.abs(distance - 60) + lateral * 2 + (slot % 2 ? Math.max(0, dx) * .03 : Math.max(0, -dx) * .03);
+          if (cost >= score) continue;
+          let clear = true;
+          for (const car of this.garage.cars) if (!car.off && Math.hypot(car.pos.x - point.x, car.pos.z - point.z) < 7) { clear = false; break; }
+          if (!clear) continue;
+          best = point; score = cost;
+        }
+        if (best) {
+          const car = patrol.car, lane = best.lane;
+          patrol.owner = o; patrol.lane = lane; patrol.k = best.i + 1; patrol.bend = null; patrol.stuck = 0;
+          o.active = o.inCar = true; o.patrol = patrol; o.x = best.x; o.y = 0; o.z = best.z; o.speed = 0;
+          o.fx = lane.d[0]; o.fz = lane.d[1]; o.tx = x; o.tz = z;
+          car.move(best.x, 0, best.z, Math.atan2(o.fx, o.fz));
+          car.pos.set(best.x, 0, best.z); car.fwd.set(o.fx, 0, o.fz);
+          car.body.setEnabled(true); car.body.wakeUp();
+          car.off = false; car.driven = true; car.hand = false; car.stop = 0;
+          return o;
+        }
+      }
+    }
+    const a = this.player.yaw + slot * 2.4;
+    for (let j = 0; j < 12; j++) {
+      const angle = a + j * Math.PI / 6, radius = 17 + slot * 2;
+      const px = x + Math.sin(angle) * radius, pz = z + Math.cos(angle) * radius, y = this.ground(px, pz);
+      if (y === null || y > .35 || !this.sight(px, y + 1.4, pz, x, this.suspect.y + .85, z)) continue;
+      o.active = true; o.tx = x; o.tz = z; o.speed = 0;
+      this.placeOfficer(o, px, y, pz, Math.atan2(x - px, z - pz));
+      return o;
+    }
+    return null;
+  };
+
+  placeOfficer(o, x, y, z, yaw) {
+    o.x = o.p.x = x; o.y = o.p.y = y; o.z = o.p.z = z;
+    o.fx = Math.sin(yaw); o.fz = Math.cos(yaw); o.p.yaw = yaw; o.p.off = false;
+    const body = o.walker.body, next = o.walker.next;
+    next.x = x; next.y = y + .85; next.z = z;
+    body.setTranslation(next, false); body.setNextKinematicTranslation(next); body.setEnabled(true);
+  }
+
+  release = (o) => {
+    o.active = o.inCar = false;
+    o.p.off = true; o.cap.visible = false; o.walker.body.setEnabled(false);
+    if (!o.patrol) return;
+    const p = o.patrol, car = p.car;
+    car.off = true; car.driven = false; car.body.setEnabled(false); car.gas = 0; car.head = 0;
+    p.owner = null; o.patrol = null;
+    for (const light of p.lights) light.visible = false;
+  };
+
+  exit = (o) => {
+    const car = o.patrol.car;
+    if (Math.abs(car.v) > 3) { o.speed = 0; return; }
+    const clear = car.width * .5 + .52;
+    for (let side = -1; side <= 1; side += 2) {
+      const x = o.x + o.fz * clear * side, z = o.z - o.fx * clear * side;
+      if (this.physics.ray(o.x, o.y + .85, o.z, o.fz * side, 0, -o.fx * side, clear + .32, car.body) < clear + .3) continue;
+      const ground = this.ground(x, z);
+      if (ground === null) continue;
+      o.inCar = false; car.gas = 0; car.stop = 1;
+      this.placeOfficer(o, x, ground, z, Math.atan2(o.fx, o.fz));
+      return;
+    }
+  };
+
+  foot(o, dt) {
+    const dx = o.tx - o.x, dz = o.tz - o.z, distance = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
+    const step = Math.min(Math.max(0, distance - 1.05), o.speed * dt), p = o.p;
+    let moved = false;
+    if (step > .001) for (const angle of footAngles) {
+      const sx = Math.sin(yaw + angle), sz = Math.cos(yaw + angle);
+      if (this.physics.ray(o.x, o.y + .8, o.z, sx, 0, sz, .7, this.player.body) < .68) continue;
+      const x = o.x + sx * step, z = o.z + sz * step, y = this.ground(x, z);
+      if (y === null || Math.abs(y - o.y) > .3) continue;
+      p.x = o.x = x; p.y = o.y = y; p.z = o.z = z;
+      this.crowd.push(o.walker);
+      o.fx = sx; o.fz = sz; moved = true; break;
+    }
+    p.yaw = this.crowd.toward(p.yaw, moved ? Math.atan2(o.fx, o.fz) : yaw, dt * 12);
+    p.play(moved ? (o.speed > 3 ? "run" : p.walk) : "idle_1", moved ? Math.min(1.4, o.speed / 3.8) : 1, true);
+  }
+
+  drive(o, dt) {
+    const patrol = o.patrol, c = patrol.car, position = c.body.translation(), r = c.body.rotation();
+    const fx = o.fx = 2 * (r.x * r.z + r.w * r.y), fz = o.fz = 1 - 2 * (r.x * r.x + r.y * r.y), v = Math.max(0, c.v);
+    o.x = position.x; o.y = position.y; o.z = position.z;
+    const lane = patrol.lane, path = patrol.bend?.path ?? lane.path;
+    const distance = Math.hypot(o.tx - o.x, o.tz - o.z);
+    const along = (o.tx - o.x) * fx + (o.tz - o.z) * fz;
+    let goal = o.speed;
+    if (o.mode === "block" || !this.suspect.inCar && o.mode === "chase") {
+      const stop = o.mode === "block" ? 3.5 : 7;
+      if (along > -2 && distance < 24) goal = Math.min(goal, Math.sqrt(6 * Math.max(0, distance - stop)));
+    }
+    if (patrol.bend || patrol.k > path.length - 5) goal = Math.min(goal, 6);
+    let k = patrol.k;
+    while (k < path.length - 1 && (path[k][0] - o.x) * fx + (path[k][1] - o.z) * fz < 1.5 + v * .15) k++;
+    if (Math.hypot(path[k][0] - o.x, path[k][1] - o.z) < 3 && k === path.length - 1) {
+      if (patrol.bend) { patrol.lane = patrol.bend.next; patrol.bend = null; }
+      else {
+        let best = Infinity;
+        for (const turn of lane.turns) {
+          const next = turn.next, dx = o.tx - next.from[0], dz = o.tz - next.from[1];
+          const along = clamp(dx * next.d[0] + dz * next.d[1], 0, Math.hypot(next.to[0] - next.from[0], next.to[1] - next.from[1]));
+          const cost = Math.hypot(dx - along * next.d[0], dz - along * next.d[1]);
+          if (cost < best) { patrol.bend = turn; best = cost; }
+        }
+      }
+      patrol.k = 0;
+    } else patrol.k = k;
+    let point = path[k];
+    while (k < path.length - 1 && Math.hypot(point[0] - o.x, point[1] - o.z) < 4 + v * .35) point = path[++k];
+    const dx = point[0] - o.x, dz = point[1] - o.z, length = Math.hypot(dx, dz) || 1;
+    const angle = Math.atan2(dx * fz - dz * fx, dx * fx + dz * fz);
+    const wheel = Math.atan(2 * c.base * Math.sin(angle) / length);
+    c.turn = Math.abs(angle) > 1.4 ? Math.sign(angle) : clamp(wheel / .45, -1, 1);
+    if (Math.abs(angle) > 1.4) goal = Math.min(goal, 3);
+    const probe = c.length / 2 + 1 + v * .55;
+    const gap = this.physics.ray(o.x, o.y + .65, o.z, fx, 0, fz, probe, c.body);
+    if (gap < probe) goal = Math.min(goal, Math.sqrt(5 * Math.max(0, gap - c.length / 2 - .7)));
+    patrol.stuck = goal > 1 && Math.abs(c.v) < .5 ? patrol.stuck + dt : 0;
+    c.gas = goal > v + .2 ? clamp(.23 + (goal - v) * .22, 0, 1) : 0;
+    c.stop = clamp((v - goal) * .4, goal < .3 ? .65 : 0, 1);
+    if (patrol.stuck > 5) { c.stop = 0; c.gas = -.55; c.turn = -Math.sign(angle || 1); }
+  }
+
+  equip(key) {
+    if (!key || !this.arms.equip(key)) return;
+    this.refreshWheel();
+  }
+
+  refreshWheel() {
+    for (let i = 0; i < weapons.length; i++) {
+      const key = weapons[i], item = this.wheel[i], ammo = this.arms.state.inventory[key];
+      item.available = ammo.owned;
+      item.ammunition = ARMS.weapons[key][1] ? ammo.magazine : undefined;
+      item.reserve = ARMS.weapons[key][1] || key === "bottle" ? ammo.reserve : undefined;
+    }
+  }
+
+  shopDoor() {
+    const p = this.player.at;
+    return this.economy.nearest(p.x, p.y, p.z);
+  }
+
+  interact() {
+    if (this.player.script || this.player.swims) return;
+    const door = this.shopDoor();
+    if (door) {
+      if (this.economy.open(door.shop, this.sky.hour)) this.ui.shop(this.shop());
+      else this.ui.hint("Closed");
+    } else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
+  }
+
+  grant = (item) => {
+    if (item === "bat" || item === "bottle") {
+      this.arms.give(item, item === "bottle" ? 1 : 0);
+      this.refreshWheel(); return true;
+    }
+    if (item === "ammo") { this.arms.give("pistol", 24); this.refreshWheel(); return true; }
+    if (item === "repair" || item === "wash") return false;
+    this.player.health = Math.min(100, this.player.health + 20);
+    return true;
+  };
+
+  shop(action, id) {
+    const door = this.shopDoor(), at = this.player.at;
+    if (action === "buy") this.economy.purchase(id, this.sky.hour, at.x, at.y, at.z, this.grant);
+    if (action === "equip" && door && ECONOMY.shops[door.shop][2].includes(id)) this.equip(id);
+    return {
+      name: door ? door.shop[0].toUpperCase() + door.shop.slice(1) : "Shop",
+      kind: door?.shop === "hardware" ? "Equipment" : "Food",
+      money: this.economy.state.cash,
+      items: door ? ECONOMY.shops[door.shop][2].filter((id) => id !== "repair" && id !== "wash").map((id) => ({
+        id, name: id[0].toUpperCase() + id.slice(1), price: ECONOMY.price[id],
+        owned: id === "bat" && this.arms.state.inventory.bat.owned,
+        equipped: id === this.arms.state.selected,
+      })) : [],
+    };
+  }
+
+  eject(car) {
+    const driver = this.driverPool?.find((w) => w.p.off);
+    if (!driver) return;
+    const side = car.width / 2 + .8, p = driver.p;
+    p.off = false; driver.body.setEnabled(true);
+    p.x = car.pos.x + car.fwd.z * side; p.z = car.pos.z - car.fwd.x * side; p.y = plan.kerb;
+    p.yaw = car.yaw; driver.ox = driver.oz = 0;
+    this.crowd.flee(driver, car.fwd.z, -car.fwd.x, 10);
+  }
+
+  weaponHit = (collider, weapon, power, x, y, z, dx, dy, dz) => {
+    const handle = collider.parent()?.handle;
+    const car = this.damage.carForBody(handle);
+    if (car) { this.damage.hit(car, x, y, z, dx, dy, dz, power * 72); return "car"; }
+    const officer = this.policeBodies.get(handle);
+    if (officer) {
+      this.report("officerHit", x, y, z);
+      officer.hp = (officer.hp ?? 100) - power;
+      if (officer.hp <= 0) { this.release(officer); officer.hp = 100; }
+      return "person";
+    }
+    const w = this.actors.get(handle);
+    if (w) {
+      this.crowd.injure(w, power, dx, dz);
+      if (w.down > 0) this.economy.drop(12, w.p.x, w.p.y, w.p.z);
+      this.report("injury", x, y, z, w);
+      return "person";
+    }
+    if (this.street.strike(collider.handle, power * 90, dx, dz)) { this.report("vandalism", x, y, z); return "metal"; }
+    return "stone";
+  };
+
+  attack(dt) {
+    const { player, ui, input } = this, keys = ui.keys, s = this.arms.state;
+    const enabled = input.enabled = !player.car && !player.swims && !player.script && !player.frozen && this.scale === 1;
+    const press = keys.pressed("attack") && enabled;
+    const reload = keys.pressed("reload") && enabled, fists = s.selected === "fists";
+    if (fists && (press || reload)) player.punch();
+    input.fire = enabled && !fists && keys.bind("attack");
+    input.tap = press && !fists;
+    input.aim = enabled && !fists && keys.bind("aim");
+    input.reload = reload && !fists;
+    const a = player.at, yaw = player.yaw, pitch = player.pitch;
+    const side = input.aim ? .32 : .29;
+    input.x = a.x + Math.cos(yaw) * side; input.y = a.y + (input.aim ? 1.46 : 1.22); input.z = a.z - Math.sin(yaw) * side;
+    input.dx = -Math.sin(yaw) * Math.cos(pitch); input.dy = Math.sin(pitch); input.dz = -Math.cos(yaw) * Math.cos(pitch);
+    if (input.aim) {
+      const e = this.camera.matrixWorld.elements;
+      const range = this.physics.ray(e[12], e[13], e[14], -e[8], -e[9], -e[10], 110, player.body, true);
+      input.dx = e[12] - e[8] * range - input.x;
+      input.dy = e[13] - e[9] * range - input.y;
+      input.dz = e[14] - e[10] * range - input.z;
+      player.face = yaw + Math.PI;
+    }
+    this.arms.step(dt, input);
+    player.weaponAim = s.aim; player.weaponRecoil = s.recoil;
+    if (enabled) this.arms.collect(a.x, a.y, a.z);
+    this.refreshWheel();
+  }
+
+  contactPoint = (manifold) => {
+    if (manifold.numSolverContacts()) manifold.solverContactPoint(0, this.point);
+  };
+
+  onContact = (event) => {
+    const world = this.physics.world, a = world.getCollider(event.collider1()), b = world.getCollider(event.collider2());
+    const carA = this.damage.carForBody(a?.parent()?.handle), carB = this.damage.carForBody(b?.parent()?.handle);
+    if (!carA && !carB) return;
+    const force = event.maxForceMagnitude(), normal = event.maxForceDirection();
+    if (Math.abs(normal.y) > .7) return;
+    const p = (carA ?? carB).body.translation();
+    this.point.set(p.x, p.y + .5, p.z);
+    world.contactPair(a, b, this.contactPoint);
+    if (carA) this.recordContact(carA, carB, force, normal.x, normal.y, normal.z);
+    if (carB) this.recordContact(carB, carA, force, -normal.x, -normal.y, -normal.z);
+  };
+
+  recordContact(car, other, force, nx, ny, nz) {
+    const hit = this.contacts.get(car), p = this.point, q = car.body.translation();
+    if (force <= hit.force) return;
+    const sign = (q.x - p.x) * nx + (q.z - p.z) * nz < 0 ? -1 : 1;
+    hit.force = force; hit.x = p.x; hit.y = p.y; hit.z = p.z;
+    hit.nx = nx * sign; hit.ny = ny * sign; hit.nz = nz * sign; hit.otherCar = !!other;
+  }
+
+  visible = (x, y, z) => {
+    this.bounds.center.set(x, y, z);
+    if (this.frustum.intersectsSphere(this.bounds)) return true;
+    if (Math.hypot(this.player.at.x - x, this.player.at.z - z) < 4) return true;
+    for (const car of this.garage.cars) if (!car.off && Math.hypot(car.pos.x - x, car.pos.z - z) < car.length / 2 + 2) return true;
+    return false;
+  };
+
+  before = (dt) => {
+    const { player, suspect } = this;
+    if (this.ui.keys.pressed("time")) this.sky.next();
+    this.attack(dt);
+    for (const w of this.driverPool) {
+      if (w.p.off) continue;
+      const p = w.p, dx = w.vx / 4.4, dz = w.vz / 4.4;
+      w.scared -= dt;
+      if (w.scared <= 0 && Math.hypot(player.at.x - p.x, player.at.z - p.z) > 20) {
+        p.off = true; w.body.setEnabled(false); continue;
+      }
+      if (this.physics.ray(p.x, p.y + .8, p.z, dx, 0, dz, .65, w.body) > .6) {
+        p.x += w.vx * dt; p.z += w.vz * dt; this.crowd.push(w);
+      } else { w.vx = -w.vz; w.vz = dx * 4.4; }
+      p.yaw = this.crowd.toward(p.yaw, Math.atan2(w.vx, w.vz), dt * 10);
+    }
+    for (const o of this.officers) {
+      if (!o.active) continue;
+      if (o.inCar) this.drive(o, dt);
+      else this.foot(o, dt);
+    }
+    suspect.x = player.at.x; suspect.y = player.at.y; suspect.z = player.at.z;
+    suspect.speed = player.car ? player.car.v : Math.hypot(player.vel.x, player.vel.z);
+    suspect.health = player.health; suspect.inCar = !!player.car;
+    this.police.step(dt, suspect);
+    for (const car of this.garage.cars) {
+      if (car.off || car.body.isSleeping()) continue;
+      if (this.street.vehicle(car.body, car.length / 2, car.width / 2, car.fwd.x, car.fwd.z, dt) && car === player.car) {
+        this.report("vandalism", car.pos.x, car.pos.y + 1, car.pos.z);
+      }
+    }
+    const onFoot = !player.car;
+    this.economy.step(dt, onFoot ? suspect.x : Infinity, suspect.y, suspect.z);
+  };
+
+  after = (dt) => {
+    this.events.drainContactForceEvents(this.onContact);
+    for (const hit of this.contactRows) {
+      const car = hit.car;
+      const damaged = this.damage.contact(car, hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz, hit.force, dt);
+      if (damaged && hit.otherCar && car === this.player.car) this.report("vandalism", hit.x, hit.y, hit.z);
+      hit.force = 0;
+    }
+    this.damage.step(dt);
+    const e = this.camera.position;
+    this.street.step(dt, e.x, e.z, this.visible);
+  };
+
+  step(dt) {
+    const { camera, player, arms, economy } = this;
+    const e = camera.position, time = this.police.state.time;
+    this.frustum.setFromProjectionMatrix(this.rotation.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+    if (!this.armsSound && player.snd) this.armsSound = new ArmsSound(player.snd.context);
+    this.fx.step(dt, e.x, e.y, e.z);
+    this.crosshair.style.display = arms.state.aim ? "block" : "none";
+    for (const key of weapons) {
+      const model = this.models[key];
+      model.visible = !player.car && !player.script && key !== "fists" && key === arms.state.selected;
+      if (!model.visible) continue;
+      if (player.hero && !player.hero.hidden) player.hero.rightHand(this.hand);
+      else this.hand.set(this.input.x, this.input.y, this.input.z);
+      model.position.copy(this.hand);
+      model.rotation.set(-player.pitch, player.yaw + Math.PI, 0, "YXZ");
+    }
+    for (let i = 0; i < this.bottles.length; i++) {
+      const mesh = this.bottles[i], bottle = arms.thrown[i];
+      mesh.visible = bottle.seconds > 0;
+      if (mesh.visible) { mesh.position.set(bottle.x, bottle.y, bottle.z); mesh.rotation.x = bottle.seconds * 12; }
+    }
+    for (let i = 0; i < this.itemMarkers.length; i++) {
+      const mesh = this.itemMarkers[i], item = arms.state.pickups[i];
+      if (mesh.visible = item.active) { mesh.position.set(item.x, item.y + .18, item.z); mesh.rotation.y = time * 2; }
+    }
+    for (let i = 0; i < this.cashMarkers.length; i++) {
+      const mesh = this.cashMarkers[i], cash = economy.state.drops[i];
+      if (mesh.visible = cash.amount > 0) { mesh.position.set(cash.x, cash.y + .12, cash.z); mesh.rotation.y = time * 2; }
+    }
+    let siren = 0;
+    for (const o of this.officers) {
+      if (o.cap.visible = o.active && !o.inCar) {
+        o.cap.position.set(o.x, o.y + 1.72, o.z); o.cap.rotation.y = o.p.yaw;
+      }
+    }
+    for (const patrol of this.patrols) {
+      const { car, owner, lights } = patrol, active = !!owner?.inCar;
+      if (active) siren = Math.max(siren, 1 - car.pos.distanceTo(e) / 85);
+      for (let i = 0; i < lights.length; i++) {
+        const light = lights[i], side = i ? .24 : -.24;
+        light.visible = active && (Math.floor(time * 8) + i) % 2 === 0;
+        light.rotation.y = car.yaw;
+        light.position.set(car.pos.x + car.fwd.z * side, car.pos.y + car.height + .03, car.pos.z - car.fwd.x * side);
+      }
+    }
+    player.snd?.siren(siren, time);
+  }
+
+  hud(frame) {
+    const p = this.player, s = this.arms.state, ammo = s.inventory[s.selected];
+    frame.health = p.health < 100 ? p.health : undefined;
+    frame.armour = p.armour || undefined;
+    frame.wanted = this.police.state.level || undefined;
+    frame.money = this.economy.state.cash;
+    frame.ammunition = !p.car && ARMS.weapons[s.selected][1] ? ammo.magazine : undefined;
+    frame.reserve = !p.car && (ARMS.weapons[s.selected][1] || s.selected === "bottle") ? ammo.reserve : undefined;
+  }
+
+  save() {
+    return { version: 1, arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
+  }
+
+  restore(value) {
+    if (value?.version !== 1) return;
+    try {
+      this.arms.restore(value.arms, this.player.body);
+      this.economy.restore(value.economy);
+      this.street.restore(value.street);
+      this.damage.restore(value.damage);
+      this.refreshWheel();
+    } catch { /* Ignore incompatible gameplay data. */ }
+  }
+
+  restart() {
+    this.police.clear(); this.police.resume();
+    this.player.armour = 0; this.player.blow = 0; this.player.action = null;
+    this.player.restart();
+  }
+}
