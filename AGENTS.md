@@ -40,4 +40,6 @@ Comments explain why, not what.
 Run `pnpm dev --port <your port>` in the background, then
 `node scripts/shot.mjs http://localhost:<port>/<page> /tmp/kade-<name>.png --wait 8000 --eval '<js>'`
 It prints page and worker errors and saves a screenshot from this Mac's real GPU. Read the PNG and look at it critically.
+**One GPU user at a time:** start every browser run as `scripts/gpu.sh <your name> node scripts/shot.mjs ...`. It waits until the GPU is free. Keep runs short and grouped;
+a sustained speed run may hold it for its full length.
 Stop your server when done, and delete your screenshots.
