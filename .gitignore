@@ -8,3 +8,4 @@ target
 public/packs/*.kpk
 public/audio/
 .vite
+public/yard/
