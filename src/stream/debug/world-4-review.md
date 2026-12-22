@@ -44,3 +44,11 @@ The rain walk reached the same 17 waypoints in 78.60 seconds. Sampled GPU p50/p9
 The final set keeps 14 authored people. Shops use the chair and mirror station, fruit and flowers near the grocery entrance, one mushroom crate at the back, bread and drinks in the window, and the two televisions with cables and a phone on the repair shelves. The diner uses the menu board, hot pendants and napkin holder. The yard pairs the kettle grill and the feeding activity with the existing furniture. The sleeper sits lower on the bench plane. The delivered hand-over and lean clips are staged against their counter and sill. Carry and sweep still require an attached crate and broom.
 
 Two private production tests throttled Chrome to 50 Mbit/s. First picture was 10.41 and 10.43 seconds from navigation. Live play was 12.77 and 12.78 seconds. The first 15 packs totalled 59.07 MB. All 50 acknowledged by 38.14 and 36.38 seconds. The first run recorded one 83.33 ms browser callback gap during the first late GPU upload and zero late main-thread long tasks. The repeat's largest gap was 33.34 ms. The near-camera revision was held and then sent with the per-instance dissolve flag.
+
+## Final checks
+
+The shipping production walks reached 17 of 17 waypoints in 78.64 s by day and 78.80 s in rain. GPU p50/p95/p99 were 12.81/14.35/14.52 ms by day and 12.90/14.28/14.57 ms in rain at 55% internal scale. Both walks passed, and both exceeded 13 ms at p95.
+
+The later six-shot audit, after the tint, shop return advert and caption changes, measured 340,747 / 115,052 / 49,605 / 280,903 / 151,672 / 340,747 camera triangles and 11.58 / 11.47 / 11.00 / 11.20 / 11.38 / 11.48 GPU ms. This pass used the updated renderer, so it does not replace the shipping walk measurements. The manhole has dark iron tint and stays flush, but direct sun still makes the lid read bright. The yard needs weeds, and the bird still has no takeoff behaviour.
+
+The caption test injected dialogue over each of the three control hints at 1920 × 1080 and 390 × 844. Each case passed with one caption element, equal text sizes for dialogue and hints, and the next unfinished hint restored after speech. The playable capture also showed the faded grocery advert on the previously bare return.
