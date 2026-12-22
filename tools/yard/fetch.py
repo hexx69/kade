@@ -8,7 +8,7 @@ large_iron_gate wooden_barrels_01 sledgehammer_01 garden_hose_wall_mounted_01 po
 PLANTS='''nettle_plant weed_plant_02 dandelion_01 grass_medium_01 grass_medium_02 grass_bermuda_01 shrub_01 shrub_02 shrub_03 shrub_04 shrub_sorrel_01 celandine_01 periwinkle_plant fern_02 moss_01
 dry_branches_medium_01 tree_small_02 island_tree_01 island_tree_02 jacaranda_tree fir_sapling_medium bark_debris_01 rock_moss_set_01 stone_01'''.split()
 TEX='''brick_wall_001 brick_wall_10 brick_wall_13 dark_brick_wall mixed_brick_wall grey_roof_tiles_02 clay_roof_tiles_02 concrete_floor_damaged_01 damaged_concrete_floor_03 concrete_pavement_02 brick_pavement_03 cobblestone_floor_08
-worn_asphalt brown_mud_leaves_01 leaves_forest_ground forest_leaves_03 garage_floor concrete_wall_008 plastered_wall_04 weathered_planks painted_metal_shutter old_planks_02 wood_planks_grey rough_wood brown_mud_02 forest_ground_04 gravel_floor_02'''.split()
+worn_asphalt brown_mud_leaves_01 leaves_forest_ground forest_leaves_03 garage_floor concrete_wall_008 plastered_wall_04 weathered_planks painted_metal_shutter old_planks_02 wood_planks_grey rough_wood brown_mud_02 forest_ground_04 gravel_floor_02 rock_face_03'''.split()
 HDRI='kloofendal_misty_morning_puresky kloofendal_overcast_puresky kloppenheim_06_puresky belfast_sunset_puresky qwantani_late_afternoon_puresky misty_dawn'.split()
 def get(url): return u.urlopen(u.Request(url,headers=UA),timeout=60).read()
 def save(url,path):

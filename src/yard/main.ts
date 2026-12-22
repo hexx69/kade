@@ -6,6 +6,8 @@ import { HDRLoader } from "three/addons/loaders/HDRLoader.js";
 import { ao } from "three/addons/tsl/display/GTAONode.js";
 import { traa } from "three/addons/tsl/display/TRAANode.js";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
+import { build, height, nearRoad, road, wind } from "./coast.ts";
+import { loadCar, sound, skyShadow } from "./car.ts";
 
 const Q = new URLSearchParams(location.search), base = "/yard/";
 const bar = document.getElementById("p"), hint = document.getElementById("h");
@@ -15,17 +17,18 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25)); renderer.setSize(inner
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = Number(Q.get("exp") ?? .72);
 document.body.prepend(renderer.domElement); await renderer.init();
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .08, 400);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .1, 1600);
 
 // ---- loading ---------------------------------------------------------------------------------------------------------------
 const gl = new GLTFLoader(manager), tl = new THREE.TextureLoader(manager), cache = new Map();
-const gltf = (n, lite) => cache.get(n) ?? cache.set(n, gl.loadAsync(`${base}models/${n}/${lite ? "lite.glb" : n + ".gltf"}`).then((g) => {
+const gltf = (n, lite) => cache.get(n + lite) ?? cache.set(n + lite, gl.loadAsync(`${base}models/${n}/${lite ? (typeof lite === "string" ? lite : "lite") + ".glb" : n + ".gltf"}`).then((g) => {
   g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; const m = o.material; if (m.map) m.map.anisotropy = 8;
     if (m.transparent || m.alphaTest) { m.transparent = false; m.alphaTest = .42; m.side = THREE.DoubleSide; m.forceSinglePass = true; } } });
   if (n === "barrel_03") g.scene.traverse((o) => { if (o.isMesh) { const t = texture(o.material.map), r = texture(o.material.roughnessMap), l = dot(t.rgb, vec3(.3, .59, .11)), m = new THREE.MeshStandardNodeMaterial(); const w = smoothstep(.42, .66, mx_fractal_noise_float(positionWorld.mul(4.5), 4).mul(.5).add(.5)); m.colorNode = mix(vec3(l).mul(vec3(.50, .60, .66)), vec3(.16, .062, .024).mul(l.mul(2).add(.4)), w); m.roughnessNode = mix(r.g, float(.92), w); m.metalnessNode = float(0); m.normalMap = o.material.normalMap; o.material = m; } });
   if (n === "stone_01") g.scene.traverse((o) => { if (o.isMesh) { const t = texture(o.material.map), m = new THREE.MeshStandardNodeMaterial({ roughness: .55 }); m.colorNode = vec3(dot(t.rgb, vec3(.3, .59, .11))).mul(vec3(.62, .60, .55)); o.material = m; } });
-  if (n.startsWith("rollershutter_door")) g.scene.traverse((o) => { if (o.isMesh) { o.material.color.set(0x7d8894); o.material.roughness = 1; } }); if (n.startsWith("rollershutter_window")) g.scene.traverse((o) => { if (o.isMesh) o.material.color.set(0x9c9d99); });
-  return g.scene; })).get(n);
+  if (n.startsWith("rollershutter_door")) g.scene.traverse((o) => { if (o.isMesh) { o.material.color.set(0x8f897b); o.material.roughness = 1; } }); if (n.startsWith("rollershutter_window")) g.scene.traverse((o) => { if (o.isMesh) o.material.color.set(0x9c9d99); });
+  if (/tree|fir_/.test(n)) g.scene.traverse((o) => { if (o.isMesh) { const up = smoothstep(.3, 9, positionLocal.y); o.material.positionNode = wind(up.mul(up).mul(.34), /leaves|twigs/.test(o.material.name) ? up.mul(.022) : 0); } }); else if (/grass|weed|nettle|fern|shrub|dandelion|celandine/.test(n)) g.scene.traverse((o) => { if (o.isMesh) o.material.positionNode = wind(smoothstep(0, .9, positionLocal.y).mul(.07), smoothstep(0, .6, positionLocal.y).mul(.004)); });
+  return g.scene; })).get(n + lite);
 const tex = (n, k, metres, srgb) => { const t = tl.load(`${base}tex/${n}/${k}.jpg`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / metres, 1 / metres); t.anisotropy = 16; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
 const set = (n, m) => ({ d: tex(n, "diff", m, true), n: tex(n, "nor", m), r: tex(n, "arm", m) });
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, ran = (a, b) => a + (b - a) * rnd();
@@ -37,7 +40,7 @@ const skyTurn = Number(Q.get("turn") ?? 2.2); scene.environmentRotation.y = scen
 const sun = new THREE.DirectionalLight(0xffcf9c, 4.4); sun.position.set(-21, 9.5, 14); sun.target.position.set(1, 0, -2); sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 16, bottom: -16, near: 1, far: 70 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0004; sun.shadow.normalBias = .03; sun.shadow.radius = 3.2;
 scene.add(sun, sun.target);
-const mist = color(0x7f8d99); scene.fogNode = fog(mist, float(1).sub(exp(positionView.z.negate().sub(19).max(0).mul(-.0085))));
+const mist = color(0x8d9aa4); scene.fogNode = fog(mist, float(1).sub(exp(positionView.z.negate().sub(19).max(0).mul(-.0031))));
 
 // ---- materials ----------------------------------------------------------------------------------------------------------------
 const grime = (strength, foot = .9) => { // damp and dirt climb from the ground, streaks run from the top
@@ -86,7 +89,7 @@ box(9.6, .3, .06, paint, -3.6, 2.72, 1.13);
   for (const side of [1, -1]) { const b = box(.06, .24, len + .25, paint, -8.62, 3.68, -2.3 + side * 1.65); b.rotation.x = side * slope; }
 }
 // ---- ground: concrete breaking up into earth, with standing water ---------------------------------------------------------------
-{ const g = new THREE.PlaneGeometry(90, 70, 1, 1).rotateX(-Math.PI / 2); { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i), -p.getZ(i)); }
+{ const g = new THREE.PlaneGeometry(50, 36, 1, 1).rotateX(-Math.PI / 2).translate(1, 0, 3); { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, p.getX(i), -p.getZ(i)); }
   const A = set("concrete_floor_damaged_01", 5), B = set("brown_mud_02", 1.6), C = set("concrete_pavement_02", 1.8), m = new THREE.MeshStandardNodeMaterial(), P = positionWorld;
   const big = mx_fractal_noise_float(vec3(P.xz.mul(.16), 1.7), 4), mid = mx_fractal_noise_float(vec3(P.xz.mul(.75), 4.1), 5), fine = texture(A.r).r;
   const away = max(P.x.abs().sub(12.5), P.z.sub(9.5)).mul(.16), nearWall = smoothstep(1.25, .1, P.z.sub(.2)).mul(smoothstep(14, 12, P.x)).mul(.42);
@@ -101,7 +104,7 @@ box(9.6, .3, .06, paint, -3.6, 2.72, 1.13);
   const V = cameraPosition.sub(P).normalize(), F = float(.02).add(float(.98).mul(pow(float(1).sub(max(V.y, 0)), 5)));
   m.colorNode = c; m.roughnessNode = mix(mix(mix(texture(A.r).g, texture(B.r).g, earth), .46, damp.mul(.65)), 1, water); m.metalnessNode = float(0);
   const nA = texture(A.n).xyz.mul(2).sub(1), nB = texture(B.n).xyz.mul(2).sub(1), n = mix(mix(nA, nB, earth), vec3(0, 0, 1), water); m.normalNode = normalMap(vec4(n.mul(.5).add(.5), 1), vec2(1.15));
-  m.aoNode = mix(texture(A.r).r, 1, water); m.emissiveNode = refl.rgb.mul(F.mul(.95).add(.03)).mul(water); m.envMapIntensity = 1;
+  { const ex = P.x.sub(1).abs().sub(17.5).max(P.z.sub(3).abs().sub(12.2)); m.opacityNode = smoothstep(3.6, 2.2, ex.add(mid.mul(3.2)).add(1.2)); m.alphaTest = .5; } m.aoNode = mix(texture(A.r).r, 1, water); m.emissiveNode = refl.rgb.mul(F.mul(.95).add(.03)).mul(water); m.envMapIntensity = 1;
   const o = new THREE.Mesh(g, m); o.receiveShadow = true; scene.add(o); }
 
 // ---- things -------------------------------------------------------------------------------------------------------------------
@@ -111,13 +114,17 @@ async function put(n, x, y, z, ry = 0, o = {}) { const src = await gltf(n, o.lit
   g.add(inner); g.position.set(x, y, z); g.rotation.set(o.rx ?? 0, ry, o.rz ?? 0); g.scale.setScalar(o.s ?? 1); scene.add(g); return g; }
 async function scatter(n, pts, o = {}) { const src = await gltf(n, o.lite), kinds = []; for (const c of src.children) { if (o.only && !c.name.includes(o.only)) continue; const parts = []; c.updateMatrixWorld(true); const inv = new THREE.Matrix4().makeTranslation(-c.position.x, -c.position.y, -c.position.z); c.traverse((q) => { if (q.isMesh) parts.push([q, inv.clone().multiply(q.matrixWorld)]); }); kinds.push(parts); }
   const by = kinds.map(() => []); for (const p of pts) by[Math.floor(rnd() * kinds.length)].push(p);
-  kinds.forEach((parts, i) => { if (!by[i].length) return; for (const [q, m] of parts) { const im = new THREE.InstancedMesh(q.geometry, q.material, by[i].length), d = new THREE.Object3D(), M = new THREE.Matrix4(); by[i].forEach(([x, z, s, ry, y = 0], k) => { d.position.set(x, y, z); d.rotation.set(ran(-.06, .06) * (o.tilt ?? 1), ry ?? k * 2.4, ran(-.06, .06) * (o.tilt ?? 1)); d.scale.setScalar(s); d.updateMatrix(); im.setMatrixAt(k, M.multiplyMatrices(d.matrix, m)); }); im.castShadow = o.shadow !== false; im.receiveShadow = true; im.frustumCulled = false; if (!o.mirror) im.layers.set(1); scene.add(im); } }); }
+  kinds.forEach((parts, i) => { if (!by[i].length) return; for (const [q, m] of parts) { const im = new THREE.InstancedMesh(q.geometry, q.material, by[i].length), d = new THREE.Object3D(), M = new THREE.Matrix4(); by[i].forEach(([x, z, s, ry, y = 0], k) => { d.position.set(x, y + (o.land ? height(x, z) : 0), z); d.rotation.set(ran(-.06, .06) * (o.tilt ?? 1), ry ?? k * 2.4, ran(-.06, .06) * (o.tilt ?? 1)); d.scale.setScalar(s); d.updateMatrix(); im.setMatrixAt(k, M.multiplyMatrices(d.matrix, m)); }); im.castShadow = o.shadow !== false; im.receiveShadow = true; im.frustumCulled = false; if (!o.mirror) im.layers.set(1); if (o.far) { im.frustumCulled = true; im.computeBoundingSphere(); im.userData.far = o.far; } scene.add(im); } }); }
 const jobs = [];
+function groves() { // trees along the road, each on its own so that it can be skipped when far or out of view
+  const out = [], kinds = [["fir_sapling_medium", .9, 1.5], ["island_tree_01", 1.3, 2.2], ["jacaranda_tree", .45, .7]]; let n = 0;
+  for (let i = 0; i < 400 && n < 74; i++) { const t = rnd(), p = road.getPointAt(t), a = ran(0, 6.3), d = 9 + Math.pow(rnd(), 1.4) * 46, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = height(x, z); if (nearRoad(x, z)[0] < 8 || y < -3 || Math.hypot(x, z) < 34 || (z > 40 && rnd() < .75)) continue; const [k, s0, s1] = kinds[Math.floor(Math.pow(rnd(), 1.3) * 3)]; n++; out.push(scatter(k, [[x, z, ran(s0, s1), a]], { lite: "far", tilt: .3, land: true, far: 230, shadow: false })); }
+  out.push(scatter("shrub_02", [], {})); return out; }
 const J = (...a) => jobs.push(put(...a));
 // rolling door, half open, with the covered car behind it
-for (let i = 0; i < 3; i++) J("rollershutter_door", 3.04 + i * 1.08, i === 9 ? 0 : 1.02, -.16, 0, { only: ["rollershutter_door"], centre: true });
+const shutter = new THREE.Group(); scene.add(shutter); for (let i = 0; i < 3; i++) jobs.push(put("rollershutter_door", 3.04 + i * 1.08, 1.02, -.16, 0, { only: ["rollershutter_door"], centre: true }).then((g) => shutter.attach(g)));
 J("rollershutter_door", 11.1, 0, -.12, 0, { only: ["rollershutter_door"], s: .9 });
-J("covered_car", 4.1, 0, -2.9, .12); J("steel_frame_shelves_01", 6.9, 0, -5.4, -Math.PI / 2, { s: .1 }); J("metal_tool_chest", 2.2, 0, -3.6, 1.2);
+J("covered_car", -11.2, 0, 2.2, .5); J("steel_frame_shelves_01", 6.9, 0, -5.4, -Math.PI / 2, { s: .1 }); J("metal_tool_chest", 2.2, 0, -3.6, 1.2);
 J("rollershutter_window_01", -4.15, .98, .74, 0, { only: ["rollershutter_window_01_graffiti"], s: .74 }); J("rollershutter_window_02", -1.2, .98, .74, 0, { only: ["rollershutter_window_02_"], s: .88 });
 // tyres
 for (const [x, y, z, rx, ry, rz] of [[-7.35, .09, 1.62, Math.PI / 2, 0, .3], [-7.31, .25, 1.6, Math.PI / 2, 0, 1.2], [-7.37, .41, 1.64, Math.PI / 2, 0, 2], [-7.3, .57, 1.6, Math.PI / 2, 0, .7], [-6.55, .285, 2.05, -.28, .35, 0], [2.0, .09, 1.35, Math.PI / 2, 0, .5], [6.35, .09, 1.7, Math.PI / 2, 0, 1.5]]) J("old_tyre", x, y, z, ry, { rx, rz, s: 1 });
@@ -144,7 +151,7 @@ const verge = [...Array.from({ length: 520 }, () => [ran(-19, -10.8), ran(-5, 12
 jobs.push(scatter("grass_medium_02", [...clumps, ...wallside, ...verge], { shadow: false, lite: true }), scatter("weed_plant_02", [...clumps.slice(0, 150).map((p) => [p[0] + .1, p[1] + .1, p[2] * 1.1, p[3]]), ...along(60, -8, 9, 1.1, 1.2, .8, 1.5)], { shadow: false, lite: true }), scatter("dandelion_01", along(46, -8, 13, 1.2, 3, .7, 1.2), { shadow: false, lite: true }), scatter("nettle_plant", along(120, -8.2, 0, 1.0, .45, 1.6, 3.4), { lite: true }), scatter("celandine_01", along(60, -8, 13, 1, 1.6, .8, 1.3), { shadow: false, lite: true }), scatter("fern_02", [[-8.9, .6, 1.1], [-9.5, 1.7, 1.3], [13.9, 1.0, 1.2], [14.6, 2.5, 1.4], [-10.2, 3.9, 1], [15.2, 4.4, 1.2]], { lite: true }),
   scatter("dry_branches_medium_01", [[-6.0, 3.4, .8], [8.8, 3.9, .7], [2.6, 6.5, .6], [-9.7, 6.1, 1]]), scatter("stone_01", patch(60, -5.9, 2.9, 2.2, .10, .38).concat(patch(420, 1, 6.5, 9, .05, .22), along(160, -8, 13, 1.1, 2.4, .06, .26)), { shadow: false, lite: true }), scatter("rock_moss_set_01", [[-13, 1, .35], [16, .5, .4], [-12.2, 7, .3]]),
   scatter("shrub_02", [[-9.7, -.6, .9], [-10.7, 1.6, .8], [14.3, -.6, 1], [15.6, 1.6, .85], [-12.6, 4.2, 1], [17.4, 4.5, 1.1], [-13.5, -3, 1.3], [16.5, -3.5, 1.2]], { lite: true }));
-jobs.push(scatter("tree_small_02", [[-11.6, -3.2, 1.75, .3], [-14.6, 3.2, 1.7, 2], [16.6, -1.2, 1.9, 1.1], [19.5, 5.2, 1.7, 4], [-17, -8, 2, 3], [21, -7, 2.1, 5]], { lite: true, tilt: .5, mirror: true }), scatter("jacaranda_tree", [[-13, -17, .74, 1], [4, -21, .82, 2.6], [20, -17, .8, 4.2]], { lite: true, tilt: 0 }), scatter("island_tree_01", [[-9.2, -11, 1.7, 1], [15.5, -11, 1.8, 3], [8.5, -15, 1.9, 4]], { lite: true, tilt: 0 }));
+jobs.push(scatter("tree_small_02", [[-11.6, -3.2, 1.75, .3], [-14.6, 3.2, 1.7, 2], [16.6, -1.2, 1.9, 1.1], [19.5, 5.2, 1.7, 4], [-17, -8, 2, 3], [21, -7, 2.1, 5]], { lite: true, tilt: .5, mirror: true }), scatter("jacaranda_tree", [[-8, -19, .70, 1], [13, -20, .74, 2.6]], { lite: true, tilt: 0, land: true }), scatter("island_tree_01", [[-9.4, -11, 1.7, 1], [15.8, -10, 1.8, 3], [3.5, -14.5, 1.9, 4]], { lite: true, tilt: 0, land: true }), scatter("fir_sapling_medium", [[-16.5, -12, 1.0, 1], [20.5, -14, 1.1, 2], [-3, -17, 1.15, 4]], { lite: true, tilt: 0, land: true }), ...groves());
 { // ivy: every leaf is a small folded shape, growing up the wall from three roots
   const s = new THREE.Shape(); s.moveTo(0, 0); for (const [x, y] of [[.018, .012], [.042, .010], [.034, .032], [.046, .052], [.022, .050], [0, .078], [-.022, .050], [-.046, .052], [-.034, .032], [-.042, .010], [-.018, .012]]) s.lineTo(x, y);
   const g = new THREE.ShapeGeometry(s), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -Math.abs(p.getX(i)) * .45 + p.getY(i) * p.getY(i) * -2.2); g.computeVertexNormals();
@@ -153,6 +160,8 @@ jobs.push(scatter("tree_small_02", [[-11.6, -3.2, 1.75, .3], [-14.6, 3.2, 1.7, 2
   const grow = (x, z, n, height, spread, ry = 0) => { for (let i = 0; i < n && k < N; i++) { const t = Math.pow(rnd(), .72), y = t * height * (.72 + .28 * Math.sin(i * .37)), w = spread * (.35 + .75 * Math.sin(Math.min(1, t * 1.15) * 2.6)) * (.75 + .25 * Math.sin(y * 4.1 + x)), a = (rnd() + rnd() - 1) * w, d = .02 + rnd() * rnd() * .15; o.position.set(x + (ry ? d * -1 : a), y + .02, z + (ry ? a : d)); o.rotation.set(ran(-.95, -.1), ry + ran(-.75, .75), Math.PI + ran(-.9, .9), "YXZ"); o.scale.setScalar(ran(.65, 1.55)); o.updateMatrix(); im.setMatrixAt(k++, o.matrix); } };
   grow(-6.55, .9, 3600, 2.55, .85); grow(5.95, 0, 2700, 3.1, .5); grow(-8.2, -.6, 1900, 3.2, 1.3, -Math.PI / 2); grow(12.9, 0, 1300, 2.2, .4); im.count = k; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im); }
 
+build(scene, set, rnd);
+const car = await loadCar(gl, base); car.root.position.set(4.12, 0, -3.35); scene.add(car.root); car.sea = true; car.offroad = (x, z) => nearRoad(x, z)[0] > 4.4 && Math.hypot(x, z) > 24; await skyShadow(renderer, car, () => 1);
 await Promise.all(jobs.map((j) => j.catch((e) => console.error("asset", e))));
 // ---- the name over the door ----------------------------------------------------------------------------------------------------
 { const c = document.createElement("canvas"); c.width = 2048; c.height = 320; const x = c.getContext("2d"); x.font = "600 270px 'Futura','Avenir Next','Helvetica Neue',sans-serif"; x.letterSpacing = "26px"; x.fillStyle = "#fff"; x.textBaseline = "middle"; x.textAlign = "center"; x.fillText("SALTMOOR", 1036, 172);
@@ -178,14 +187,26 @@ let live = false, yaw = 0, pitch = 0; const keys = new Set(), vel = new THREE.Ve
 const look = (i) => { const [p, t, f] = views[i]; camera.position.set(...p); camera.fov = f; camera.updateProjectionMatrix(); camera.lookAt(...t); const e = new THREE.Euler().setFromQuaternion(camera.quaternion, "YXZ"); yaw = e.y; pitch = e.x; live = true; }; look(Number(Q.get("view") ?? 1) - 1); live = Q.has("view");
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 addEventListener("keydown", (e) => { keys.add(e.code); }); addEventListener("keyup", (e) => keys.delete(e.code)); addEventListener("blur", () => keys.clear());
-renderer.domElement.onclick = () => { live = true; camera.fov = 52; camera.updateProjectionMatrix(); renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); hint.style.opacity = "0"; };
+renderer.domElement.onclick = () => { live = true; snd ??= sound(); camera.fov = 52; camera.updateProjectionMatrix(); renderer.domElement.requestPointerLock?.()?.catch?.(() => {}); };
 addEventListener("mousemove", (e) => { if (document.pointerLockElement) { yaw -= e.movementX * .0021; pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * .0021)); } });
-const blocked = (x, z) => (x > .6 && x < 13.4 && z < .75 && !(x > 2.7 && x < 5.6 && z > -1)) || (x > -8.7 && x < 1.3 && z < 1.75) || Math.abs(x) > 21 || z > 24 || z < -9;
-const t0 = performance.now(); let last = t0, frames = 0, stamp = t0; globalThis.yard = { look, fps: 0, info: renderer.info, camera, sun, scene, renderer };
+const blocked = (x, z) => open > .8 && x > 1.6 && x < 7.2 && z > -6.9 && z < .9 ? (z > -.6 && (x < 2.75 || x > 5.45)) || (Math.abs(x - car.root.position.x) < 1.25 && Math.abs(z - car.root.position.z) < 2.6) : height(x, z) < -5 || Math.hypot(x, z) > 260 || (x > .6 && x < 13.4 && z < .75 && !(x > 2.7 && x < 5.6 && z > -1)) || (x > -8.7 && x < 1.3 && z < 1.75) || false;
+let open = 0, opening = 0, driving = false, snd = null, doorAt = 0; const chase = new THREE.Vector3(), aim = new THREE.Vector3(), say = (t) => { if (hint.dataset.t !== t) { hint.dataset.t = t; hint.textContent = t; } hint.style.opacity = t ? "1" : "0"; };
+car.ground = (x, z) => Math.abs(x - 1) < 19 && z > -10 && z < 15.5 ? 0 : height(x, z) + (nearRoad(x, z)[0] < 3.3 ? .03 : 0);
+const inDoor = (x, z) => x > 2.35 && x < 5.9 && z > -7.2 && z < 1; car.solid = (x, z) => inDoor(x, z) ? open < .85 && z > -.5 && z < .35 : (x > .8 && x < 13.2 && z > -9.2 && z < .25) || (x > -8.6 && x < 1.2 && z > -6 && z < 1.15) || Math.hypot(x + 11.2, z - 2.2) < 1.7 || height(x, z) < -6;
+function use() { const p = camera.position; if (driving) { if (Math.abs(car.v) < 3) { driving = false; car.v = 0; doorAt = 1; const c = Math.cos(car.yaw), s = Math.sin(car.yaw); p.set(car.root.position.x + c * 1.75, car.root.position.y + 1.62, car.root.position.z - s * 1.75); yaw = car.yaw + Math.PI * .8; pitch = -.05; snd?.bump(.5); } return; }
+  if (p.distanceTo(car.root.position) < 3.6 && open > .8) { driving = true; doorAt = 0; snd?.bump(.6); chase.copy(p); return; } if (Math.hypot(p.x - 4.1, p.z) < 4.2) { opening = opening > .5 ? 0 : 1; } }
+addEventListener("keydown", (e) => { if (!e.repeat && (e.code === "KeyE" || e.code === "KeyF")) use(); });
+const far = []; scene.traverse((o) => { if (o.userData.far) far.push(o); }); let tick = 0; const eye = new THREE.Vector3();
+const t0 = performance.now(); let last = t0, frames = 0, stamp = t0; globalThis.yard = { car, use, keys, get open() { return open; }, look, fps: 0, info: renderer.info, camera, sun, scene, renderer };
 renderer.setAnimationLoop((now) => { const dt = Math.min(.05, (now - last) / 1000); last = now;
-  if (live) { const f = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0), s = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0), v = keys.has("ShiftLeft") ? 4.2 : 1.9, l = Math.hypot(f, s) || 1;
+  if (tick++ % 12 === 0) for (const o of far) o.visible = o.boundingSphere.center.distanceTo(camera.position) < o.userData.far + o.boundingSphere.radius;
+  if (Math.abs(open - opening) > .001) { open += Math.sign(opening - open) * Math.min(dt / 2.6, Math.abs(opening - open)); shutter.position.y = open * 1.62; snd?.rattle(true); if (tick % 3 === 0) sun.shadow.needsUpdate = true; } else snd?.rattle(false);
+  const gas = driving ? (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) : 0, turn = driving ? (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0) - (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) : 0;
+  car.update(dt, gas, turn, driving && keys.has("Space"), driving); snd?.set(car, driving, 0, now / 1000);
+  if (driving) { const q = car.root.position, v = Math.abs(car.v), back = 5.4 + v * .035, a = car.yaw - car.slip * .05; aim.set(q.x - Math.sin(a) * back, q.y + 1.72 + v * .004, q.z - Math.cos(a) * back); if (inDoor(aim.x, aim.z) || car.solid(aim.x, aim.z)) aim.set(q.x - Math.sin(a) * 2.6, q.y + 1.75, q.z - Math.cos(a) * 2.6); aim.y = Math.max(aim.y, height(aim.x, aim.z) + .7); chase.lerp(aim, 1 - Math.exp(-dt * 7.5)); const k = (car.shake ?? 0) * .16 + Math.min(.012, v * v * .000009); camera.position.set(chase.x + Math.sin(now * .061) * k, chase.y + Math.sin(now * .083) * k, chase.z); eye.set(q.x + Math.sin(car.yaw) * 5, q.y + .85, q.z + Math.cos(car.yaw) * 5); camera.lookAt(eye); const fv = 50 + v * .55; if (Math.abs(camera.fov - fv) > .05) { camera.fov += (fv - camera.fov) * Math.min(1, dt * 4); camera.updateProjectionMatrix(); } say(v < 1 ? "W A S D  drive      Space  handbrake      E  get out" : Math.round(v * 3.6) + " km/h"); }
+  else if (live) { const p0 = camera.position; if (document.pointerLockElement || Q.has("view") || keys.size) say(p0.distanceTo(car.root.position) < 3.6 && open > .8 ? "E  get in" : Math.hypot(p0.x - 4.1, p0.z) < 4.2 ? (opening > .5 ? "E  close the shutter" : "E  open the shutter") : ""); if (Math.abs(camera.fov - 52) > .1 && !Q.has("view")) { camera.fov = 52; camera.updateProjectionMatrix(); } const f = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0), s = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0), v = keys.has("ShiftLeft") ? 4.2 : 1.9, l = Math.hypot(f, s) || 1;
     const gx = (-Math.sin(yaw) * f + Math.cos(yaw) * s) / l * v, gz = (-Math.cos(yaw) * f - Math.sin(yaw) * s) / l * v; vel.x += (gx - vel.x) * Math.min(1, dt * 9); vel.z += (gz - vel.z) * Math.min(1, dt * 9);
-    const p = camera.position, nx = p.x + vel.x * dt, nz = p.z + vel.z * dt; if (!blocked(nx, p.z)) p.x = nx; if (!blocked(p.x, nz)) p.z = nz; if (document.pointerLockElement || f || s) { const sp = Math.hypot(vel.x, vel.z); p.y += (1.62 + Math.sin(now * .0098) * .016 * Math.min(1, sp / 2) - p.y) * Math.min(1, dt * 6); } camera.rotation.set(pitch, yaw, 0, "YXZ"); }
+    const p = camera.position, nx = p.x + vel.x * dt, nz = p.z + vel.z * dt; if (!blocked(nx, p.z)) p.x = nx; if (!blocked(p.x, nz)) p.z = nz; if (document.pointerLockElement || f || s) { const sp = Math.hypot(vel.x, vel.z); p.y += (car.ground(p.x, p.z) + 1.62 + Math.sin(now * .0098) * .016 * Math.min(1, sp / 2) - p.y) * Math.min(1, dt * 6); } camera.rotation.set(pitch, yaw, 0, "YXZ"); }
   else { const a = (now - t0) / 1000; camera.position.set(-2.6 + Math.sin(a * .07) * 1.2, 1.15 + Math.sin(a * .05) * .08, 11.8 - Math.min(2.4, a * .05)); camera.lookAt(1.9, 1.62, 0); }
-  pipe.render(); frames++; if (now - stamp > 1000) { yard.fps = Math.round(frames * 1000 / (now - stamp)); frames = 0; stamp = now; if (Q.has("fps")) hint.textContent = yard.fps + " fps"; } });
+  pipe.render(); frames++; if (now - stamp > 1000) { yard.fps = Math.round(frames * 1000 / (now - stamp)); frames = 0; stamp = now;  } });
 bar.style.opacity = "0"; hint.textContent = "Click to walk in   ·   WASD, mouse, Shift"; globalThis.yardReady = true;

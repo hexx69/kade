@@ -4,7 +4,7 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptSimplifier as S } from "meshoptimizer";
 await S.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-for (const [name, leafTris, woodTris, only] of [["tree_small_02", 110000, 16000], ["island_tree_01", 120000, 16000], ["jacaranda_tree", 230000, 24000], ["fir_sapling_medium", 70000, 14000, "_a_"], ["island_tree_02", 90000, 14000]]) {
+for (const [name, leafTris, woodTris, only, file = "lite", cap = 2.3] of [["island_tree_01", 30000, 5000, "", "far", 4.6], ["fir_sapling_medium", 26000, 4000, "_a_", "far", 4.6], ["jacaranda_tree", 46000, 7000, "", "far", 5], ["tree_small_02", 230000, 16000], ["island_tree_01", 260000, 16000], ["jacaranda_tree", 430000, 24000], ["fir_sapling_medium", 260000, 14000, "_a_"]]) {
   const doc = await io.read(`public/yard/models/${name}/${name}.gltf`), root = doc.getRoot();
   if (only) for (const n of root.listNodes()) if (n.getMesh() && !n.getName().includes(only)) n.dispose();
   for (const m of root.listMeshes()) if (!m.listParents().some((p) => p.propertyType === "Node")) m.dispose();
@@ -19,7 +19,7 @@ for (const [name, leafTris, woodTris, only] of [["tree_small_02", 110000, 16000]
       const at = new Map(); for (let i = 0; i < pos.getCount(); i++) { const k = `${P[i*3].toFixed(4)},${P[i*3+1].toFixed(4)},${P[i*3+2].toFixed(4)}`; const j = at.get(k); if (j === undefined) at.set(k, i); else parent[find(i)] = find(j); }
       for (let i = 0; i < idx.length; i += 3) { parent[find(idx[i])] = find(idx[i+1]); parent[find(idx[i+1])] = find(idx[i+2]); }
       const c = new Map(); for (let i = 0; i < idx.length; i += 3) { const r = find(idx[i]); (c.get(r) ?? c.set(r, []).get(r)).push(i); }
-      const share = Math.min(1, leafTris / leaves), grow = Math.min(3.2, Math.sqrt(1 / share)); let acc = 0; keep = [];
+      const share = Math.min(1, leafTris / leaves), grow = Math.min(cap, Math.sqrt(1 / share)); let acc = 0; keep = [];
       for (const [, tris] of c) {
         acc += share; if (acc < 1) continue; acc -= 1;
         const vs = new Set(); for (const t of tris) for (let k = 0; k < 3; k++) { keep.push(idx[t+k]); vs.add(idx[t+k]); }
@@ -39,5 +39,5 @@ for (const [name, leafTris, woodTris, only] of [["tree_small_02", 110000, 16000]
     const m = p.getMaterial(); if (isLeaf(p)) m.setAlphaMode("MASK").setAlphaCutoff(.4);
   }
   for (const a of root.listAccessors()) if (a.listParents().length < 2) a.dispose();
-  await io.write(`public/yard/models/${name}/lite.glb`, doc); console.log(name, leaves + wood, "->", out);
+  await io.write(`public/yard/models/${name}/${file}.glb`, doc); console.log(name, file, leaves + wood, "->", out);
 }
