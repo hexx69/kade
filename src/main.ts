@@ -8,7 +8,7 @@ import { streetText } from "./ui/street-text.ts";
 import { fetchPlanned } from "./stream/block/schema.ts";
 import { exhibitList, exhibitX } from "./stream/block/gallery-layout.ts";
 import type { Exhibit } from "./stream/block/gallery-layout.ts";
-import { blockReviewPose } from "./stream/block/viewpoints.ts";
+import { blockReviewPose, setCamera } from "./stream/block/viewpoints.ts";
 import type { PackManifest } from "./shared/assets.ts";
 import { fillTitle, MENU_POSES, OPENING_LINES, OPENING_MOVE, OPENING_STILL } from "./ui/arrival.ts";
 import { cityAudio } from "./ui/audio.ts";
@@ -211,7 +211,9 @@ function snapshot() {
 }
 Object.assign(globalThis, {
   kade: {
-    stats, snapshot, shot, endReview, gpuTiming, look: controls.look, move: controls.move,
+    stats, snapshot, shot, endReview, gpuTiming,
+    ...(params.has("street-review") && mode === "block" ? { streetView } : {}),
+    look: controls.look, move: controls.move,
     press(name: string) {
       const action = name.toLowerCase();
       controls.press(({ q: "switch", tab: "switch", v: "fly", space: "jump", f: "shove", r: "ragdoll", esc: "pause", m: "mark", f3: "stats", "`": "sandbox" } as Record<string, string>)[action] ?? action);
@@ -246,6 +248,15 @@ async function shot(index: number): Promise<NonNullable<ReturnType<typeof snapsh
     }
   }
   return aimReview(reviewPose(index, seed, spawn));
+}
+
+async function streetView(x: number, z: number, bearing: number, night: boolean) {
+  if (![x, z, bearing].every(Number.isFinite)) throw new RangeError("Street camera coordinates must be finite.");
+  if (!reviewing || !reviewCatalog) await shot(1);
+  const yaw = bearing * Math.PI / 180;
+  const y = 1.58;
+  lighting(night ? rainyNight : afterRain);
+  return aimReview({ ...setCamera([x, y, z], [x - Math.sin(yaw), y, z - Math.cos(yaw)]), era: ERA.PRESENT });
 }
 
 async function aimReview(pose: Omit<Extract<ToSim, {type: "reviewShot"}>, "type">): Promise<NonNullable<ReturnType<typeof snapshot>>> {

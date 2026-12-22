@@ -738,3 +738,24 @@ The brewer and cup are isolated pieces from the same Poly Haven coffee cart.
 | sources/polyhaven/steel_frame_shelves_01/steel_frame_shelves_01.bin | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
 | sources/round6-outdoor/cast-iron-tree-grate.glb | https://mint.gg/free-3d-models/cast-iron-tree-grate | Mint | CC0 | 2026-12-22 |
 | sources/round6-outdoor/western-barbershop.glb | https://grab3d.com/models/buildings/western-barbershop/ | Grab3D | CC0 | 2026-12-22 |
+
+### Street material audit
+
+The chain-link fence donor's wire diffuse JPEG contains the diamond pattern over black apertures. Its glTF declares the wire as `BLEND`, which the converter mapped to glass. Material 174 now uses the recovered pattern as a cutout. Coverage at the engine's 0.50 cutoff is about 20% from the base through the 64 px mip. The chain thins out in the smaller mips.
+
+The shipped pack scan found one other non-glass material classified as glass. Material 159 is the clean and rusted AC grille, whose Poly Haven base texture is an opacity map. The other entries are apartment and diner glazing (153, 244), the two sedan glazing entries including lamp covers (95, 248), and the lamp or lens covers for the street lamp, diner pendant, camera and watch (156, 251, 172, 149).
+
+The table measures the visible top faces against the dry asphalt texture at mip 0. RGB is linear after instance tint. Roughness includes the shader's normal-variance adjustment and the dry asphalt floor. Normal angle is the detail map's tilt relative to the mesh normal after shader strength.
+
+| Material | Median RGB | Median luminance | Roughness | Metalness | Normal tilt |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Manhole before | 0.051, 0.049, 0.048 | 0.050 | 0.60 | 0.00 | 3.6° |
+| Manhole after | 0.016, 0.014, 0.013 | 0.015 | 0.96 | 0.89 | 3.5° |
+| Kerb inlet | 0.067, 0.063, 0.058 | 0.064 | 0.53 | 0.55 | 3.4° |
+| Asphalt texture | 0.045, 0.044, 0.040 | 0.044 | 0.83 | 0.00 | 3.0° |
+
+The lid's old 96/255 vertex mask admitted roughly one third of the dark tint. The working lid was also largely dielectric, so its direct specular term was independent of that tint. The patch applies the full tint to the lid, raises the body roughness and gives the brighter wear lower roughness. The inlet has no instance tint and the metallic grate already reduces its diffuse response.
+
+In the 2 m dry capture, the lid's median screen luma was 59/255 beside asphalt at 80/255. At the opening angle it was 155/255 beside dry asphalt at 112/255, so the grazing highlight remains above the road. The near wet capture was 62/255 beside asphalt at 58/255. The inlet reads as dark iron in the shade and the parked car partly obscures it. Dynamic render scale ranged from 0.50 to 0.55 between captures.
+
+To reproduce the two immutable packs, run `bash tools/run.sh street_materials.py <output> <original hardware pack> <original iron pack>` in the asset build directory, using the original `d115e4b1b07eae73` and `fda859f664473030` pack revisions.

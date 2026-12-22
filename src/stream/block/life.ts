@@ -73,8 +73,8 @@ export function northShops(b: ChunkBuilder, model: PlaceMesh): void {
     model({ name: stock + name + "/main", at: [x, y, z], rotation: [0, yaw, 0] });
   }
   const repairSill = new Frame(33.14, 12.56, 0);
-  b.fbox(repairSill, M.PAINTED_METAL, 0, 1.075, 0, 1.08, .048, .25, rgb(82, 93, 88));
-  for (const x of [-.34, .34]) b.fbox(repairSill, M.METAL, x, 1.01, -.06, .031, .12, .10, rgb(86, 81, 72));
+  b.fbox(repairSill, M.PAINTED_METAL, 0, 1.083, 0, 1.08, .048, .25, rgb(82, 93, 88));
+  for (const x of [-.34, .34]) b.fbox(repairSill, M.METAL, x, 1.018, -.06, .031, .12, .10, rgb(86, 81, 72));
   for (const [x, z, yaw] of [[22.63, 13.02, .22], [23.29, 13.14, -.42]]) {
     model({ name: "prop/flower-bucket/main", at: [x, .005, z], rotation: [0, yaw, 0], solid: true });
   }
@@ -131,9 +131,14 @@ export function yardLife(b: ChunkBuilder, model: PlaceMesh): void {
     groundMark(model, "ground-stain", x, .008, z, width, depth, yaw);
     groundMark(model, "concrete-crack", x + .61, .009, z - .37, width * .71, depth * .43, yaw - .21);
   }
-  for (const [x, z, yaw] of [[26.45, 56.94, .36], [33.38, 56.91, -.84], [32.93, 58.56, .12], [27.94, 58.46, -.29]]) {
-    groundMark(model, "leaf-litter", x, .008, z, 1.45, .63, yaw);
-    model({ name: "plant/weed-plant-02/main", at: [x, .005, z], size: [.82, .062, .24], rotation: [0, yaw, 0] });
+  for (const [x, z, span, yaw] of [
+    [26.45, 56.94, 1.14, .36], [33.38, 56.91, 1.81, -.84], [32.93, 58.55, 1.86, .12],
+    [27.94, 58.47, 2.25, -.29], [24.89, 58.61, 2.63, -.04], [34.52, 53.18, 2.57, 1.51],
+    [16.48, 54.83, 2.61, Math.PI / 2],
+  ]) {
+    groundMark(model, "ground-stain", x, .007, z, span * 1.33, .57, yaw);
+    groundMark(model, "leaf-litter", x, .009, z, span, .43, yaw);
+    model({ name: "plant/weed-plant-02/main", at: [x, .005, z], size: [.69, .087, .27], rotation: [0, yaw, 0] });
   }
   model({ name: "prop/laundry-line/main", at: [25.1, .02, 57.85], rotation: [0, -.17, 0] });
   model({ name: "prop/metal-trash-can/main", variant: "dirty", at: [33.41, .01, 57.37], rotation: [0, .95, 0] });
