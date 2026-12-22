@@ -109,9 +109,10 @@ function nextPackSlice():Promise<void> {
 function updatePerformanceBudget(quality:typeof QUALITY.high):void {
   const cinematic=performanceMode==="cinematic";
   const hz=cinematic?30:60;
-  const minimum=Math.max(quality.minScale,cinematic?.67:.55);
-  const maximum=Math.min(quality.maxScale,cinematic?.75:.67);
-  scaler.setRange(minimum,maximum,Math.min(quality.startScale,cinematic?maximum:.625),hz);
+  const minimum=Math.max(quality.minScale,cinematic?.67:.50);
+  // These ceilings held their target cadence on the warm, wet opening shot.
+  const maximum=Math.min(quality.maxScale,cinematic?.85:.55);
+  scaler.setRange(minimum,maximum,Math.min(quality.startScale,maximum),hz);
   cadence.setRate(hz);
   last=0;
   history=false;
