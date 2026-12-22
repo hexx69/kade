@@ -1936,8 +1936,6 @@
         {"name":"facade/modular-urban-apartments-facade/wall-window-centered-small-01", "at":[77.1, 12, 65.9], "size":[3, 3, 0.07], "material":"BRICK"},
         {"name":"facade/modular-urban-apartments-facade/window-centered-small-01", "at":[77.1, 12.55, 65.932], "size":[1.12, 2.3, 0.26], "material":"PAINTED_METAL"},
         {"name":"prop/shipping-container/main", "at":[2.48, -0.15, 20.74], "size":[2.48, 2.57, 6.05], "rotation":[0, 0.03, 0], "solid":true},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence", "at":[3.82, -0.15, 25.78], "size":[3.35, 2.05, 0.22], "rotation":[0, 1.61, 0], "solid":true},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence", "at":[2.84, -0.15, 16.14], "size":[4.64, 2.05, 0.22], "rotation":[0, 1.57, 0], "solid":true},
         {"name":"street/concrete-road-barrier/main", "at":[41.1, -0.15, 61.42], "size":[1.55, 0.83, 0.64], "rotation":[0, 0.04, 0], "material":"CONCRETE", "solid":true},
         {"name":"street/concrete-road-barrier-02/main", "at":[41.15, -0.15, 3.78], "size":[1.55, 1.11, 0.48], "rotation":[0, -0.016, 0], "material":"CONCRETE", "solid":true},
         {"name":"street/concrete-road-barrier/main", "at":[42.8, -0.15, 61.54], "size":[1.55, 0.83, 0.64], "rotation":[0, -0.025, 0], "material":"CONCRETE", "solid":true},
@@ -2394,11 +2392,7 @@
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[91.0, 38.85, -7.8], "size":[2.8, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
         {"name":"facade/modular-factory-facade/wall-window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/wall-window-centered-large-01"], "at":[91.0, 36.0, -10.6], "size":[2.8, 3.0, 0.072], "rotation":[0, 1.5708, 0], "material":"BRICK"},
         {"name":"facade/modular-factory-facade/window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/window-centered-large-01"], "at":[91.032, 36.54, -10.6], "size":[2.072, 1.7447, 0.26], "rotation":[0, 1.5708, 0], "material":"PAINTED_METAL"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[91.0, 38.85, -10.6], "size":[2.8, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 17.77], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-door-gate", "at":[3.42, -0.149, 19.65], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0], "tint":[134, 121, 101]},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 21.52], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 23.4], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0], "tint":[112, 127, 114]}
+        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[91.0, 38.85, -10.6], "size":[2.8, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"}
       ],
       "signs": [
         {"title":"WORKS EVENTUALLY", "line":"THE DEPARTMENT OF PLANS", "at":[58.55, 0.9, 30.03], "size":[1.58, 0.63], "colors":[[175, 111, 61], [48, 44, 38]], "yaw":1.571}

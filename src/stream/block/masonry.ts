@@ -25,9 +25,11 @@ export function finishMasonry(piece: Piece): Piece {
 export function dressMasonry(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
   // The old grocery advert sits directly on the masonry at the corner.
   const returnWall = new Frame(34.99, 10.88, Math.PI / 2);
-  b.fbox(returnWall, MATERIAL.CONCRETE, 0, 1.63, .069, 2.51, 1.14, .012, rgb(112, 47, 34));
-  b.ftext(returnWall, "WHOLE DEBTS", 0, 1.79, .085, .276, rgb(230, 208, 153), 0, .021, MATERIAL.CONCRETE);
-  b.ftext(returnWall, "FRESH BREAD", 0, 1.38, .085, .135, rgb(221, 197, 142), 0, .010, MATERIAL.CONCRETE);
+  // Scanned concrete supplies its own base colour. Use the paint material
+  // so both pigments retain their tint under the street lighting.
+  b.fbox(returnWall, MATERIAL.PAINTED_METAL, 0, 1.63, .069, 2.51, 1.14, .012, rgb(156, 51, 42));
+  b.ftext(returnWall, "WHOLE DEBTS", 0, 1.79, .085, .276, rgb(245, 223, 170), 0, .021, MATERIAL.PAINTED_METAL);
+  b.ftext(returnWall, "FRESH BREAD", 0, 1.38, .085, .135, rgb(237, 213, 156), 0, .010, MATERIAL.PAINTED_METAL);
   for (const [y, z, w, h, kind] of [
     [.075, 10.70, 2.54, .51, "masonry-grime-large"],
     [2.29, 11.66, .39, .46, "masonry-repair-large"],

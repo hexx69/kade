@@ -8,7 +8,7 @@ import { BlockBuilder } from "./builder.ts";
 import { SET_YAW, setPoint } from "./orientation.ts";
 import { closeStreetHorizon } from "./horizon.ts";
 import { kerbLife, northShops, shopOpening, yardLife } from "./life.ts";
-import { closeNorthAvenue, closeServiceCut, streetKerbs, westLoadingDock } from "./street.ts";
+import { closeNorthAvenue, closeServiceCut, streetKerbs, westFence, westLoadingDock } from "./street.ts";
 import { readLayout, type Piece } from "./schema.ts";
 import scene from "./layout.json" with { type: "json" };
 import shots from "./shots.json" with { type: "json" };
@@ -33,17 +33,7 @@ export class BlockSource extends AuthoredSource {
       for (const piece of group.pieces ?? []) {
         if (apartments && this.ready.has("facade/second-shift/window-bay")
             && this.ready.has("facade/second-shift/corner-entry") && shopOpening(piece)) continue;
-        const skyline = group.tags.includes("skyline");
-        const [x, y, z] = piece.at;
-        const screenedBase = skyline && y < 8.8 && (x < -8 || x > 68 || z > 68 || z < -10);
-        const rearApartment = apartments && (z < -11 || z > 63);
-        // At the skyline base, the closer street rows mask the lower window frames.
-        // Keep the packed masonry behind them so its silhouette survives a side view.
-        if ((screenedBase || rearApartment) && /\/window-centered-/.test(piece.name)) continue;
-        const shell = (screenedBase || rearApartment) && /\/wall-window-centered-/.test(piece.name)
-          ? { ...piece, name: "facade/modular-urban-apartments-facade/wall-standard-standard-01", aliases: undefined }
-          : piece;
-        const dressed = apartments ? finishMasonry(shell) : shell;
+        const dressed = apartments ? finishMasonry(piece) : piece;
         const isWindow = piece.name.includes("/window-centered-");
         const loaded = model(piece.name === factoryCornice ? { ...dressed, aliases: [brickCornice] } : dressed);
         if (isWindow) apartmentWindow(b, piece, loaded, model);
@@ -60,6 +50,7 @@ export class BlockSource extends AuthoredSource {
       if (group.tags.includes("yard")) yardLife(b, model);
       if (group.tags.includes("closure")) {
         westLoadingDock(b, model);
+        westFence(b, model);
         closeNorthAvenue(model);
         closeStreetHorizon(b, model);
       }

@@ -42,6 +42,27 @@ export function streetKerbs(b: ChunkBuilder, pieces: readonly Piece[], model: (p
   }
 }
 
+export function westFence(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
+  const kit = "street/modular-chainlink-fence/modular-chainlink-fence-";
+  const x = 3.42, ground = -.15, gate = 19.65, bay = 1.99, gateBay = 1;
+  const northJamb = gate - gateBay / 2, southJamb = gate + gateBay / 2;
+  const northEnd = northJamb - 3 * bay, southEnd = southJamb + 4 * bay;
+  const rotation: [number, number, number] = [0, -Math.PI / 2, 0];
+
+  // Use the packed wire dimensions. The gaps between each 1.914 m panel
+  // and the 1.99 m centres land inside the posts.
+  for (const [start, bays] of [[northEnd, 3], [southJamb, 4]]) {
+    for (let i = 0; i <= bays; i++) {
+      const z = start + i * bay;
+      model({ name: kit + "post", at: [x, ground, z], rotation });
+      if (i < bays) model({ name: kit + "double", at: [x, ground + .06, z + bay / 2], rotation,
+        tint: i % 2 === 0 ? [180, 174, 153] : [163, 173, 166] });
+    }
+  }
+  const loaded = model({ name: kit + "door-gate", at: [x, ground + .08, gate], rotation, tint: [181, 171, 154] });
+  if (loaded) b.colBox(x, ground + 1.15, (northEnd + southEnd) / 2, .085, 1.15, (southEnd - northEnd) / 2);
+}
+
 export function westLoadingDock(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
   const yaw = -Math.PI / 2;
   const facade = "facade/modular-urban-apartments-facade/";
@@ -85,7 +106,6 @@ export function westLoadingDock(b: ChunkBuilder, model: (piece: Piece) => boolea
     if (bay === 3) model({
       name: "street/modular-chainlink-fence/modular-chainlink-fence-door-gate",
       at: [-3.05, -.15, z],
-      size: [2.37, 2.21, .09],
       rotation: [0, yaw, 0],
       tint: [122, 119, 104],
     });
