@@ -147,7 +147,7 @@ test("police require witnesses, shrink the search, arrest and charge once", () =
   assert.equal(p.crime("vandalism", 0, 1, 0), true);
   assert.equal(p.state.level, 1);
   sight = false;
-  for (let i = 0; i < 180; i++) p.step(step, player);
+  for (let i = 0; i < 330; i++) p.step(step, player);
   const firstRadius = p.state.radius;
   assert.equal(p.state.phase, "search");
   p.step(2, player);

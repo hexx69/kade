@@ -1,0 +1,2865 @@
+{
+  "sheets": [
+    {
+      "file": "paint.webp",
+      "width": 1536,
+      "height": 1024,
+      "items": {
+        "tag-01": {
+          "kind": "tag",
+          "rect": [
+            8,
+            8,
+            153,
+            82
+          ],
+          "metres": [
+            0.889,
+            0.477
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-02": {
+          "kind": "tag",
+          "rect": [
+            177,
+            8,
+            147,
+            82
+          ],
+          "metres": [
+            0.837,
+            0.467
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-03": {
+          "kind": "tag",
+          "rect": [
+            340,
+            8,
+            133,
+            82
+          ],
+          "metres": [
+            0.712,
+            0.439
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-04": {
+          "kind": "tag",
+          "rect": [
+            489,
+            8,
+            149,
+            82
+          ],
+          "metres": [
+            0.866,
+            0.477
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-05": {
+          "kind": "tag",
+          "rect": [
+            654,
+            8,
+            135,
+            82
+          ],
+          "metres": [
+            0.778,
+            0.473
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-06": {
+          "kind": "tag",
+          "rect": [
+            805,
+            8,
+            134,
+            82
+          ],
+          "metres": [
+            0.963,
+            0.589
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-07": {
+          "kind": "tag",
+          "rect": [
+            955,
+            8,
+            162,
+            82
+          ],
+          "metres": [
+            0.955,
+            0.483
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-08": {
+          "kind": "tag",
+          "rect": [
+            1133,
+            8,
+            141,
+            82
+          ],
+          "metres": [
+            0.863,
+            0.502
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-09": {
+          "kind": "tag",
+          "rect": [
+            1290,
+            8,
+            147,
+            82
+          ],
+          "metres": [
+            0.793,
+            0.442
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-10": {
+          "kind": "tag",
+          "rect": [
+            8,
+            106,
+            138,
+            82
+          ],
+          "metres": [
+            0.917,
+            0.545
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-11": {
+          "kind": "tag",
+          "rect": [
+            162,
+            106,
+            144,
+            82
+          ],
+          "metres": [
+            0.745,
+            0.424
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "tag-12": {
+          "kind": "tag",
+          "rect": [
+            322,
+            106,
+            153,
+            82
+          ],
+          "metres": [
+            0.712,
+            0.381
+          ],
+          "roughness": 0.85,
+          "strength": 0.68
+        },
+        "throw-01": {
+          "kind": "throw",
+          "rect": [
+            491,
+            106,
+            184,
+            102
+          ],
+          "metres": [
+            1.514,
+            0.839
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "throw-02": {
+          "kind": "throw",
+          "rect": [
+            691,
+            106,
+            196,
+            102
+          ],
+          "metres": [
+            1.318,
+            0.686
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "throw-03": {
+          "kind": "throw",
+          "rect": [
+            903,
+            106,
+            176,
+            102
+          ],
+          "metres": [
+            1.597,
+            0.926
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "throw-04": {
+          "kind": "throw",
+          "rect": [
+            1095,
+            106,
+            181,
+            102
+          ],
+          "metres": [
+            1.39,
+            0.783
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "throw-05": {
+          "kind": "throw",
+          "rect": [
+            1292,
+            106,
+            198,
+            102
+          ],
+          "metres": [
+            1.49,
+            0.768
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "throw-06": {
+          "kind": "throw",
+          "rect": [
+            8,
+            224,
+            192,
+            102
+          ],
+          "metres": [
+            1.545,
+            0.821
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "throw-07": {
+          "kind": "throw",
+          "rect": [
+            216,
+            224,
+            210,
+            102
+          ],
+          "metres": [
+            1.53,
+            0.743
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "throw-08": {
+          "kind": "throw",
+          "rect": [
+            442,
+            224,
+            189,
+            102
+          ],
+          "metres": [
+            1.595,
+            0.861
+          ],
+          "roughness": 0.85,
+          "strength": 0.8
+        },
+        "piece-01": {
+          "kind": "piece",
+          "rect": [
+            647,
+            224,
+            214,
+            118
+          ],
+          "metres": [
+            3.084,
+            1.7
+          ],
+          "roughness": 0.85,
+          "strength": 0.82
+        },
+        "piece-02": {
+          "kind": "piece",
+          "rect": [
+            877,
+            224,
+            199,
+            118
+          ],
+          "metres": [
+            2.809,
+            1.666
+          ],
+          "roughness": 0.85,
+          "strength": 0.82
+        },
+        "piece-03": {
+          "kind": "piece",
+          "rect": [
+            1092,
+            224,
+            197,
+            118
+          ],
+          "metres": [
+            2.509,
+            1.503
+          ],
+          "roughness": 0.85,
+          "strength": 0.82
+        },
+        "piece-04": {
+          "kind": "piece",
+          "rect": [
+            1305,
+            224,
+            221,
+            118
+          ],
+          "metres": [
+            3.277,
+            1.749
+          ],
+          "roughness": 0.85,
+          "strength": 0.82
+        },
+        "stencil-01": {
+          "kind": "stencil",
+          "rect": [
+            8,
+            358,
+            89,
+            84
+          ],
+          "metres": [
+            0.303,
+            0.286
+          ],
+          "roughness": 0.85,
+          "strength": 0.64
+        },
+        "stencil-02": {
+          "kind": "stencil",
+          "rect": [
+            113,
+            358,
+            117,
+            84
+          ],
+          "metres": [
+            0.316,
+            0.227
+          ],
+          "roughness": 0.85,
+          "strength": 0.64
+        },
+        "stencil-03": {
+          "kind": "stencil",
+          "rect": [
+            246,
+            358,
+            126,
+            71
+          ],
+          "metres": [
+            0.298,
+            0.168
+          ],
+          "roughness": 0.85,
+          "strength": 0.64
+        },
+        "stencil-04": {
+          "kind": "stencil",
+          "rect": [
+            388,
+            358,
+            92,
+            84
+          ],
+          "metres": [
+            0.377,
+            0.344
+          ],
+          "roughness": 0.85,
+          "strength": 0.64
+        },
+        "stencil-05": {
+          "kind": "stencil",
+          "rect": [
+            496,
+            358,
+            101,
+            84
+          ],
+          "metres": [
+            0.302,
+            0.251
+          ],
+          "roughness": 0.85,
+          "strength": 0.64
+        },
+        "stencil-06": {
+          "kind": "stencil",
+          "rect": [
+            613,
+            358,
+            126,
+            41
+          ],
+          "metres": [
+            0.396,
+            0.129
+          ],
+          "roughness": 0.85,
+          "strength": 0.64
+        },
+        "buff-01": {
+          "kind": "buff",
+          "rect": [
+            755,
+            358,
+            218,
+            69
+          ],
+          "metres": [
+            1.38,
+            0.437
+          ],
+          "roughness": 0.85,
+          "strength": 0.69
+        },
+        "buff-02": {
+          "kind": "buff",
+          "rect": [
+            989,
+            358,
+            218,
+            68
+          ],
+          "metres": [
+            1.47,
+            0.459
+          ],
+          "roughness": 0.85,
+          "strength": 0.69
+        },
+        "buff-03": {
+          "kind": "buff",
+          "rect": [
+            1223,
+            358,
+            218,
+            68
+          ],
+          "metres": [
+            1.56,
+            0.487
+          ],
+          "roughness": 0.85,
+          "strength": 0.69
+        },
+        "buff-04": {
+          "kind": "buff",
+          "rect": [
+            8,
+            458,
+            218,
+            67
+          ],
+          "metres": [
+            1.65,
+            0.507
+          ],
+          "roughness": 0.85,
+          "strength": 0.69
+        },
+        "tag-13": {
+          "kind": "tag",
+          "rect": [
+            242,
+            458,
+            186,
+            87
+          ],
+          "metres": [
+            0.83,
+            0.388
+          ],
+          "roughness": 0.85,
+          "strength": 0.84
+        },
+        "tag-14": {
+          "kind": "tag",
+          "rect": [
+            444,
+            458,
+            186,
+            87
+          ],
+          "metres": [
+            0.83,
+            0.388
+          ],
+          "roughness": 0.85,
+          "strength": 0.84
+        }
+      }
+    },
+    {
+      "file": "paper.webp",
+      "width": 1536,
+      "height": 1536,
+      "items": {
+        "paste-01": {
+          "kind": "poster",
+          "rect": [
+            8,
+            8,
+            121,
+            156
+          ],
+          "metres": [
+            0.43,
+            0.554
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            0
+          ]
+        },
+        "torn-01": {
+          "kind": "torn",
+          "rect": [
+            145,
+            8,
+            114,
+            142
+          ],
+          "metres": [
+            0.43,
+            0.536
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            0
+          ]
+        },
+        "layered-01": {
+          "kind": "layered",
+          "rect": [
+            275,
+            8,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            0,
+            4
+          ]
+        },
+        "paste-02": {
+          "kind": "poster",
+          "rect": [
+            426,
+            8,
+            121,
+            158
+          ],
+          "metres": [
+            0.5,
+            0.653
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            1
+          ]
+        },
+        "torn-02": {
+          "kind": "torn",
+          "rect": [
+            563,
+            8,
+            114,
+            149
+          ],
+          "metres": [
+            0.43,
+            0.562
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            1
+          ]
+        },
+        "layered-02": {
+          "kind": "layered",
+          "rect": [
+            693,
+            8,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            1,
+            5
+          ]
+        },
+        "paste-03": {
+          "kind": "poster",
+          "rect": [
+            844,
+            8,
+            121,
+            159
+          ],
+          "metres": [
+            0.57,
+            0.749
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            2
+          ]
+        },
+        "torn-03": {
+          "kind": "torn",
+          "rect": [
+            981,
+            8,
+            114,
+            150
+          ],
+          "metres": [
+            0.43,
+            0.566
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            2
+          ]
+        },
+        "layered-03": {
+          "kind": "layered",
+          "rect": [
+            1111,
+            8,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            2,
+            6
+          ]
+        },
+        "paste-04": {
+          "kind": "poster",
+          "rect": [
+            1262,
+            8,
+            121,
+            155
+          ],
+          "metres": [
+            0.43,
+            0.551
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            3
+          ]
+        },
+        "torn-04": {
+          "kind": "torn",
+          "rect": [
+            1399,
+            8,
+            114,
+            141
+          ],
+          "metres": [
+            0.43,
+            0.532
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            3
+          ]
+        },
+        "layered-04": {
+          "kind": "layered",
+          "rect": [
+            8,
+            183,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            3,
+            7
+          ]
+        },
+        "paste-05": {
+          "kind": "poster",
+          "rect": [
+            159,
+            183,
+            121,
+            146
+          ],
+          "metres": [
+            0.5,
+            0.603
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            4
+          ]
+        },
+        "torn-05": {
+          "kind": "torn",
+          "rect": [
+            296,
+            183,
+            114,
+            138
+          ],
+          "metres": [
+            0.43,
+            0.521
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            4
+          ]
+        },
+        "layered-05": {
+          "kind": "layered",
+          "rect": [
+            426,
+            183,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            4,
+            8
+          ]
+        },
+        "paste-06": {
+          "kind": "poster",
+          "rect": [
+            577,
+            183,
+            121,
+            146
+          ],
+          "metres": [
+            0.57,
+            0.688
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            5
+          ]
+        },
+        "torn-06": {
+          "kind": "torn",
+          "rect": [
+            714,
+            183,
+            114,
+            137
+          ],
+          "metres": [
+            0.43,
+            0.517
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            5
+          ]
+        },
+        "layered-06": {
+          "kind": "layered",
+          "rect": [
+            844,
+            183,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            5,
+            9
+          ]
+        },
+        "paste-07": {
+          "kind": "poster",
+          "rect": [
+            995,
+            183,
+            121,
+            147
+          ],
+          "metres": [
+            0.43,
+            0.522
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            6
+          ]
+        },
+        "torn-07": {
+          "kind": "torn",
+          "rect": [
+            1132,
+            183,
+            114,
+            135
+          ],
+          "metres": [
+            0.43,
+            0.509
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            6
+          ]
+        },
+        "layered-07": {
+          "kind": "layered",
+          "rect": [
+            1262,
+            183,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            6,
+            10
+          ]
+        },
+        "paste-08": {
+          "kind": "poster",
+          "rect": [
+            8,
+            354,
+            121,
+            145
+          ],
+          "metres": [
+            0.5,
+            0.599
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            7
+          ]
+        },
+        "torn-08": {
+          "kind": "torn",
+          "rect": [
+            145,
+            354,
+            114,
+            137
+          ],
+          "metres": [
+            0.43,
+            0.517
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            7
+          ]
+        },
+        "layered-08": {
+          "kind": "layered",
+          "rect": [
+            275,
+            354,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            7,
+            11
+          ]
+        },
+        "paste-09": {
+          "kind": "poster",
+          "rect": [
+            426,
+            354,
+            121,
+            153
+          ],
+          "metres": [
+            0.57,
+            0.721
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            8
+          ]
+        },
+        "torn-09": {
+          "kind": "torn",
+          "rect": [
+            563,
+            354,
+            114,
+            144
+          ],
+          "metres": [
+            0.43,
+            0.543
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            8
+          ]
+        },
+        "layered-09": {
+          "kind": "layered",
+          "rect": [
+            693,
+            354,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            8,
+            12
+          ]
+        },
+        "paste-10": {
+          "kind": "poster",
+          "rect": [
+            844,
+            354,
+            121,
+            154
+          ],
+          "metres": [
+            0.43,
+            0.547
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            9
+          ]
+        },
+        "torn-10": {
+          "kind": "torn",
+          "rect": [
+            981,
+            354,
+            114,
+            140
+          ],
+          "metres": [
+            0.43,
+            0.528
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            9
+          ]
+        },
+        "layered-10": {
+          "kind": "layered",
+          "rect": [
+            1111,
+            354,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            9,
+            13
+          ]
+        },
+        "paste-11": {
+          "kind": "poster",
+          "rect": [
+            1262,
+            354,
+            121,
+            151
+          ],
+          "metres": [
+            0.5,
+            0.624
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            10
+          ]
+        },
+        "torn-11": {
+          "kind": "torn",
+          "rect": [
+            1399,
+            354,
+            114,
+            142
+          ],
+          "metres": [
+            0.43,
+            0.536
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            10
+          ]
+        },
+        "layered-11": {
+          "kind": "layered",
+          "rect": [
+            8,
+            525,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            10,
+            0
+          ]
+        },
+        "paste-12": {
+          "kind": "poster",
+          "rect": [
+            159,
+            525,
+            121,
+            153
+          ],
+          "metres": [
+            0.57,
+            0.721
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            11
+          ]
+        },
+        "torn-12": {
+          "kind": "torn",
+          "rect": [
+            296,
+            525,
+            114,
+            144
+          ],
+          "metres": [
+            0.43,
+            0.543
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            11
+          ]
+        },
+        "layered-12": {
+          "kind": "layered",
+          "rect": [
+            426,
+            525,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            11,
+            1
+          ]
+        },
+        "paste-13": {
+          "kind": "poster",
+          "rect": [
+            577,
+            525,
+            121,
+            153
+          ],
+          "metres": [
+            0.43,
+            0.544
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            12
+          ]
+        },
+        "torn-13": {
+          "kind": "torn",
+          "rect": [
+            714,
+            525,
+            114,
+            139
+          ],
+          "metres": [
+            0.43,
+            0.524
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            12
+          ]
+        },
+        "layered-13": {
+          "kind": "layered",
+          "rect": [
+            844,
+            525,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            12,
+            2
+          ]
+        },
+        "paste-14": {
+          "kind": "poster",
+          "rect": [
+            995,
+            525,
+            121,
+            152
+          ],
+          "metres": [
+            0.5,
+            0.628
+          ],
+          "roughness": 0.85,
+          "strength": 0.91,
+          "artwork": [
+            13
+          ]
+        },
+        "torn-14": {
+          "kind": "torn",
+          "rect": [
+            1132,
+            525,
+            114,
+            143
+          ],
+          "metres": [
+            0.43,
+            0.539
+          ],
+          "roughness": 0.85,
+          "strength": 0.84,
+          "artwork": [
+            13
+          ]
+        },
+        "layered-14": {
+          "kind": "layered",
+          "rect": [
+            1262,
+            525,
+            135,
+            155
+          ],
+          "metres": [
+            0.6,
+            0.689
+          ],
+          "roughness": 0.85,
+          "strength": 0.92,
+          "artwork": [
+            13,
+            3
+          ]
+        },
+        "sticker-01": {
+          "kind": "sticker",
+          "rect": [
+            1413,
+            525,
+            71,
+            83
+          ],
+          "metres": [
+            0.1,
+            0.117
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-02": {
+          "kind": "sticker",
+          "rect": [
+            8,
+            696,
+            88,
+            66
+          ],
+          "metres": [
+            0.114,
+            0.086
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-03": {
+          "kind": "sticker",
+          "rect": [
+            112,
+            696,
+            88,
+            82
+          ],
+          "metres": [
+            0.128,
+            0.119
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-04": {
+          "kind": "sticker",
+          "rect": [
+            216,
+            696,
+            85,
+            83
+          ],
+          "metres": [
+            0.142,
+            0.139
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-05": {
+          "kind": "sticker",
+          "rect": [
+            317,
+            696,
+            67,
+            83
+          ],
+          "metres": [
+            0.156,
+            0.193
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-06": {
+          "kind": "sticker",
+          "rect": [
+            400,
+            696,
+            88,
+            77
+          ],
+          "metres": [
+            0.1,
+            0.088
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-07": {
+          "kind": "sticker",
+          "rect": [
+            504,
+            696,
+            82,
+            83
+          ],
+          "metres": [
+            0.114,
+            0.115
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-08": {
+          "kind": "sticker",
+          "rect": [
+            602,
+            696,
+            88,
+            73
+          ],
+          "metres": [
+            0.128,
+            0.106
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-09": {
+          "kind": "sticker",
+          "rect": [
+            706,
+            696,
+            88,
+            70
+          ],
+          "metres": [
+            0.142,
+            0.113
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-10": {
+          "kind": "sticker",
+          "rect": [
+            810,
+            696,
+            69,
+            83
+          ],
+          "metres": [
+            0.156,
+            0.188
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-11": {
+          "kind": "sticker",
+          "rect": [
+            895,
+            696,
+            88,
+            56
+          ],
+          "metres": [
+            0.1,
+            0.064
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-12": {
+          "kind": "sticker",
+          "rect": [
+            999,
+            696,
+            88,
+            79
+          ],
+          "metres": [
+            0.114,
+            0.102
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-13": {
+          "kind": "sticker",
+          "rect": [
+            1103,
+            696,
+            88,
+            72
+          ],
+          "metres": [
+            0.128,
+            0.105
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-14": {
+          "kind": "sticker",
+          "rect": [
+            1207,
+            696,
+            87,
+            83
+          ],
+          "metres": [
+            0.142,
+            0.135
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-15": {
+          "kind": "sticker",
+          "rect": [
+            1310,
+            696,
+            83,
+            83
+          ],
+          "metres": [
+            0.156,
+            0.156
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-16": {
+          "kind": "sticker",
+          "rect": [
+            1409,
+            696,
+            88,
+            50
+          ],
+          "metres": [
+            0.1,
+            0.057
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-17": {
+          "kind": "sticker",
+          "rect": [
+            8,
+            795,
+            73,
+            83
+          ],
+          "metres": [
+            0.114,
+            0.13
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-18": {
+          "kind": "sticker",
+          "rect": [
+            97,
+            795,
+            88,
+            70
+          ],
+          "metres": [
+            0.128,
+            0.102
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-19": {
+          "kind": "sticker",
+          "rect": [
+            201,
+            795,
+            72,
+            83
+          ],
+          "metres": [
+            0.142,
+            0.164
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-20": {
+          "kind": "sticker",
+          "rect": [
+            289,
+            795,
+            71,
+            83
+          ],
+          "metres": [
+            0.156,
+            0.182
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-21": {
+          "kind": "sticker",
+          "rect": [
+            376,
+            795,
+            88,
+            79
+          ],
+          "metres": [
+            0.1,
+            0.09
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-22": {
+          "kind": "sticker",
+          "rect": [
+            480,
+            795,
+            80,
+            83
+          ],
+          "metres": [
+            0.114,
+            0.118
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-23": {
+          "kind": "sticker",
+          "rect": [
+            576,
+            795,
+            82,
+            83
+          ],
+          "metres": [
+            0.128,
+            0.13
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "sticker-24": {
+          "kind": "sticker",
+          "rect": [
+            674,
+            795,
+            88,
+            76
+          ],
+          "metres": [
+            0.142,
+            0.123
+          ],
+          "roughness": 0.85,
+          "strength": 0.94
+        },
+        "open": {
+          "kind": "notice",
+          "rect": [
+            778,
+            795,
+            148,
+            97
+          ],
+          "metres": [
+            0.27,
+            0.177
+          ],
+          "roughness": 0.67,
+          "strength": 0.95
+        },
+        "hours": {
+          "kind": "notice",
+          "rect": [
+            942,
+            795,
+            132,
+            105
+          ],
+          "metres": [
+            0.27,
+            0.215
+          ],
+          "roughness": 0.67,
+          "strength": 0.95
+        },
+        "gold": {
+          "kind": "notice",
+          "rect": [
+            1090,
+            795,
+            114,
+            105
+          ],
+          "metres": [
+            0.27,
+            0.249
+          ],
+          "roughness": 0.67,
+          "strength": 0.95
+        },
+        "sale": {
+          "kind": "notice",
+          "rect": [
+            1220,
+            795,
+            143,
+            105
+          ],
+          "metres": [
+            0.27,
+            0.198
+          ],
+          "roughness": 0.67,
+          "strength": 0.95
+        },
+        "hiring": {
+          "kind": "notice",
+          "rect": [
+            1379,
+            795,
+            125,
+            105
+          ],
+          "metres": [
+            0.27,
+            0.227
+          ],
+          "roughness": 0.67,
+          "strength": 0.95
+        }
+      }
+    },
+    {
+      "file": "wear.webp",
+      "width": 1536,
+      "height": 1536,
+      "items": {
+        "oil-01": {
+          "kind": "oil",
+          "rect": [
+            8,
+            8,
+            132,
+            98
+          ],
+          "metres": [
+            0.665,
+            0.494
+          ],
+          "roughness": 0.34,
+          "strength": 0.48
+        },
+        "oil-02": {
+          "kind": "oil",
+          "rect": [
+            156,
+            8,
+            132,
+            98
+          ],
+          "metres": [
+            0.801,
+            0.595
+          ],
+          "roughness": 0.34,
+          "strength": 0.48
+        },
+        "oil-03": {
+          "kind": "oil",
+          "rect": [
+            304,
+            8,
+            132,
+            98
+          ],
+          "metres": [
+            0.917,
+            0.681
+          ],
+          "roughness": 0.34,
+          "strength": 0.48
+        },
+        "oil-04": {
+          "kind": "oil",
+          "rect": [
+            452,
+            8,
+            132,
+            98
+          ],
+          "metres": [
+            0.712,
+            0.528
+          ],
+          "roughness": 0.34,
+          "strength": 0.48
+        },
+        "tyre-01": {
+          "kind": "tyre",
+          "rect": [
+            600,
+            8,
+            74,
+            193
+          ],
+          "metres": [
+            0.415,
+            1.081
+          ],
+          "roughness": 0.72,
+          "strength": 0.52
+        },
+        "tyre-02": {
+          "kind": "tyre",
+          "rect": [
+            690,
+            8,
+            74,
+            193
+          ],
+          "metres": [
+            0.396,
+            1.033
+          ],
+          "roughness": 0.72,
+          "strength": 0.52
+        },
+        "tyre-03": {
+          "kind": "tyre",
+          "rect": [
+            780,
+            8,
+            74,
+            193
+          ],
+          "metres": [
+            0.295,
+            0.77
+          ],
+          "roughness": 0.72,
+          "strength": 0.52
+        },
+        "tyre-04": {
+          "kind": "tyre",
+          "rect": [
+            870,
+            8,
+            74,
+            193
+          ],
+          "metres": [
+            0.305,
+            0.796
+          ],
+          "roughness": 0.72,
+          "strength": 0.52
+        },
+        "gum-01": {
+          "kind": "gum",
+          "rect": [
+            960,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.046,
+            0.041
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-02": {
+          "kind": "gum",
+          "rect": [
+            1006,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.032,
+            0.029
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-03": {
+          "kind": "gum",
+          "rect": [
+            1052,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.043,
+            0.038
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-04": {
+          "kind": "gum",
+          "rect": [
+            1098,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.034,
+            0.031
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-05": {
+          "kind": "gum",
+          "rect": [
+            1144,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.031,
+            0.028
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-06": {
+          "kind": "gum",
+          "rect": [
+            1190,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.047,
+            0.043
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-07": {
+          "kind": "gum",
+          "rect": [
+            1236,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.042,
+            0.038
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-08": {
+          "kind": "gum",
+          "rect": [
+            1282,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.042,
+            0.037
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-09": {
+          "kind": "gum",
+          "rect": [
+            1328,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.033,
+            0.029
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-10": {
+          "kind": "gum",
+          "rect": [
+            1374,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.047,
+            0.042
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-11": {
+          "kind": "gum",
+          "rect": [
+            1420,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.031,
+            0.028
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "gum-12": {
+          "kind": "gum",
+          "rect": [
+            1466,
+            8,
+            30,
+            27
+          ],
+          "metres": [
+            0.039,
+            0.035
+          ],
+          "roughness": 0.83,
+          "strength": 0.79
+        },
+        "spill-01": {
+          "kind": "spill",
+          "rect": [
+            8,
+            217,
+            124,
+            82
+          ],
+          "metres": [
+            0.481,
+            0.318
+          ],
+          "roughness": 0.46,
+          "strength": 0.57
+        },
+        "spill-02": {
+          "kind": "spill",
+          "rect": [
+            148,
+            217,
+            124,
+            82
+          ],
+          "metres": [
+            0.573,
+            0.379
+          ],
+          "roughness": 0.46,
+          "strength": 0.57
+        },
+        "spill-03": {
+          "kind": "spill",
+          "rect": [
+            288,
+            217,
+            124,
+            82
+          ],
+          "metres": [
+            0.46,
+            0.304
+          ],
+          "roughness": 0.46,
+          "strength": 0.57
+        },
+        "damp-01": {
+          "kind": "damp",
+          "rect": [
+            428,
+            217,
+            152,
+            84
+          ],
+          "metres": [
+            1.609,
+            0.889
+          ],
+          "roughness": 0.36,
+          "strength": 0.52
+        },
+        "damp-02": {
+          "kind": "damp",
+          "rect": [
+            596,
+            217,
+            152,
+            84
+          ],
+          "metres": [
+            1.496,
+            0.827
+          ],
+          "roughness": 0.36,
+          "strength": 0.52
+        },
+        "damp-03": {
+          "kind": "damp",
+          "rect": [
+            764,
+            217,
+            152,
+            84
+          ],
+          "metres": [
+            1.298,
+            0.717
+          ],
+          "roughness": 0.36,
+          "strength": 0.52
+        },
+        "leaves-01": {
+          "kind": "leaves",
+          "rect": [
+            932,
+            217,
+            180,
+            90
+          ],
+          "metres": [
+            1.367,
+            0.684
+          ],
+          "roughness": 0.93,
+          "strength": 0.78
+        },
+        "leaves-02": {
+          "kind": "leaves",
+          "rect": [
+            1128,
+            217,
+            180,
+            90
+          ],
+          "metres": [
+            1.569,
+            0.785
+          ],
+          "roughness": 0.93,
+          "strength": 0.78
+        },
+        "leaves-03": {
+          "kind": "leaves",
+          "rect": [
+            1324,
+            217,
+            180,
+            90
+          ],
+          "metres": [
+            1.013,
+            0.506
+          ],
+          "roughness": 0.93,
+          "strength": 0.78
+        },
+        "leaves-04": {
+          "kind": "leaves",
+          "rect": [
+            8,
+            323,
+            180,
+            90
+          ],
+          "metres": [
+            1.387,
+            0.694
+          ],
+          "roughness": 0.93,
+          "strength": 0.78
+        },
+        "leaves-05": {
+          "kind": "leaves",
+          "rect": [
+            204,
+            323,
+            180,
+            90
+          ],
+          "metres": [
+            1.568,
+            0.784
+          ],
+          "roughness": 0.93,
+          "strength": 0.78
+        },
+        "drain-01": {
+          "kind": "drain",
+          "rect": [
+            400,
+            323,
+            133,
+            53
+          ],
+          "metres": [
+            1.113,
+            0.444
+          ],
+          "roughness": 0.55,
+          "strength": 0.61
+        },
+        "drain-02": {
+          "kind": "drain",
+          "rect": [
+            549,
+            323,
+            133,
+            53
+          ],
+          "metres": [
+            1.06,
+            0.422
+          ],
+          "roughness": 0.55,
+          "strength": 0.61
+        },
+        "drain-03": {
+          "kind": "drain",
+          "rect": [
+            698,
+            323,
+            133,
+            53
+          ],
+          "metres": [
+            1.075,
+            0.428
+          ],
+          "roughness": 0.55,
+          "strength": 0.61
+        },
+        "manhole-01": {
+          "kind": "manhole",
+          "rect": [
+            847,
+            323,
+            128,
+            128
+          ],
+          "metres": [
+            1.106,
+            1.106
+          ],
+          "roughness": 0.86,
+          "strength": 0.75
+        },
+        "manhole-02": {
+          "kind": "manhole",
+          "rect": [
+            991,
+            323,
+            128,
+            128
+          ],
+          "metres": [
+            0.911,
+            0.911
+          ],
+          "roughness": 0.86,
+          "strength": 0.75
+        },
+        "strip-01": {
+          "kind": "strip",
+          "rect": [
+            1135,
+            323,
+            228,
+            74
+          ],
+          "metres": [
+            2.866,
+            0.93
+          ],
+          "roughness": 0.8,
+          "strength": 0.78
+        },
+        "strip-02": {
+          "kind": "strip",
+          "rect": [
+            8,
+            467,
+            228,
+            74
+          ],
+          "metres": [
+            3.96,
+            1.285
+          ],
+          "roughness": 0.8,
+          "strength": 0.78
+        },
+        "square-01": {
+          "kind": "square",
+          "rect": [
+            252,
+            467,
+            147,
+            116
+          ],
+          "metres": [
+            1.022,
+            0.806
+          ],
+          "roughness": 0.91,
+          "strength": 0.79
+        },
+        "square-02": {
+          "kind": "square",
+          "rect": [
+            415,
+            467,
+            147,
+            116
+          ],
+          "metres": [
+            0.734,
+            0.579
+          ],
+          "roughness": 0.91,
+          "strength": 0.79
+        },
+        "square-03": {
+          "kind": "square",
+          "rect": [
+            578,
+            467,
+            147,
+            116
+          ],
+          "metres": [
+            0.774,
+            0.61
+          ],
+          "roughness": 0.91,
+          "strength": 0.79
+        },
+        "seal-01": {
+          "kind": "seal",
+          "rect": [
+            741,
+            467,
+            177,
+            85
+          ],
+          "metres": [
+            1.249,
+            0.6
+          ],
+          "roughness": 0.58,
+          "strength": 0.85
+        },
+        "seal-02": {
+          "kind": "seal",
+          "rect": [
+            934,
+            467,
+            177,
+            85
+          ],
+          "metres": [
+            2.04,
+            0.98
+          ],
+          "roughness": 0.58,
+          "strength": 0.85
+        },
+        "seal-03": {
+          "kind": "seal",
+          "rect": [
+            1127,
+            467,
+            177,
+            85
+          ],
+          "metres": [
+            2.031,
+            0.975
+          ],
+          "roughness": 0.58,
+          "strength": 0.85
+        },
+        "seal-04": {
+          "kind": "seal",
+          "rect": [
+            1320,
+            467,
+            177,
+            85
+          ],
+          "metres": [
+            1.255,
+            0.603
+          ],
+          "roughness": 0.58,
+          "strength": 0.85
+        },
+        "seal-05": {
+          "kind": "seal",
+          "rect": [
+            8,
+            599,
+            177,
+            85
+          ],
+          "metres": [
+            1.976,
+            0.949
+          ],
+          "roughness": 0.58,
+          "strength": 0.85
+        },
+        "water-01": {
+          "kind": "water",
+          "rect": [
+            201,
+            599,
+            115,
+            197
+          ],
+          "metres": [
+            0.761,
+            1.303
+          ],
+          "roughness": 0.66,
+          "strength": 0.45
+        },
+        "water-02": {
+          "kind": "water",
+          "rect": [
+            332,
+            599,
+            115,
+            197
+          ],
+          "metres": [
+            0.613,
+            1.049
+          ],
+          "roughness": 0.66,
+          "strength": 0.45
+        },
+        "water-03": {
+          "kind": "water",
+          "rect": [
+            463,
+            599,
+            115,
+            197
+          ],
+          "metres": [
+            1.005,
+            1.722
+          ],
+          "roughness": 0.66,
+          "strength": 0.45
+        },
+        "water-04": {
+          "kind": "water",
+          "rect": [
+            594,
+            599,
+            115,
+            197
+          ],
+          "metres": [
+            0.698,
+            1.196
+          ],
+          "roughness": 0.66,
+          "strength": 0.45
+        },
+        "water-05": {
+          "kind": "water",
+          "rect": [
+            725,
+            599,
+            115,
+            197
+          ],
+          "metres": [
+            0.89,
+            1.524
+          ],
+          "roughness": 0.66,
+          "strength": 0.45
+        },
+        "rust-01": {
+          "kind": "rust",
+          "rect": [
+            856,
+            599,
+            93,
+            187
+          ],
+          "metres": [
+            0.461,
+            0.927
+          ],
+          "roughness": 0.85,
+          "strength": 0.59
+        },
+        "rust-02": {
+          "kind": "rust",
+          "rect": [
+            965,
+            599,
+            93,
+            187
+          ],
+          "metres": [
+            0.32,
+            0.643
+          ],
+          "roughness": 0.85,
+          "strength": 0.59
+        },
+        "rust-03": {
+          "kind": "rust",
+          "rect": [
+            1074,
+            599,
+            93,
+            187
+          ],
+          "metres": [
+            0.38,
+            0.765
+          ],
+          "roughness": 0.85,
+          "strength": 0.59
+        },
+        "rust-04": {
+          "kind": "rust",
+          "rect": [
+            1183,
+            599,
+            93,
+            187
+          ],
+          "metres": [
+            0.369,
+            0.742
+          ],
+          "roughness": 0.85,
+          "strength": 0.59
+        },
+        "salt-01": {
+          "kind": "salt",
+          "rect": [
+            1292,
+            599,
+            85,
+            174
+          ],
+          "metres": [
+            0.349,
+            0.713
+          ],
+          "roughness": 0.96,
+          "strength": 0.52
+        },
+        "salt-02": {
+          "kind": "salt",
+          "rect": [
+            1393,
+            599,
+            85,
+            174
+          ],
+          "metres": [
+            0.439,
+            0.898
+          ],
+          "roughness": 0.96,
+          "strength": 0.52
+        },
+        "salt-03": {
+          "kind": "salt",
+          "rect": [
+            8,
+            812,
+            85,
+            174
+          ],
+          "metres": [
+            0.5,
+            1.024
+          ],
+          "roughness": 0.96,
+          "strength": 0.52
+        },
+        "salt-04": {
+          "kind": "salt",
+          "rect": [
+            109,
+            812,
+            85,
+            174
+          ],
+          "metres": [
+            0.47,
+            0.961
+          ],
+          "roughness": 0.96,
+          "strength": 0.52
+        },
+        "soot-01": {
+          "kind": "soot",
+          "rect": [
+            210,
+            812,
+            124,
+            148
+          ],
+          "metres": [
+            0.674,
+            0.804
+          ],
+          "roughness": 0.94,
+          "strength": 0.67
+        },
+        "soot-02": {
+          "kind": "soot",
+          "rect": [
+            350,
+            812,
+            124,
+            148
+          ],
+          "metres": [
+            0.791,
+            0.944
+          ],
+          "roughness": 0.94,
+          "strength": 0.67
+        },
+        "soot-03": {
+          "kind": "soot",
+          "rect": [
+            490,
+            812,
+            124,
+            148
+          ],
+          "metres": [
+            0.78,
+            0.931
+          ],
+          "roughness": 0.94,
+          "strength": 0.67
+        },
+        "brick-01": {
+          "kind": "brick",
+          "rect": [
+            630,
+            812,
+            133,
+            107
+          ],
+          "metres": [
+            0.564,
+            0.453
+          ],
+          "roughness": 0.94,
+          "strength": 0.64
+        },
+        "brick-02": {
+          "kind": "brick",
+          "rect": [
+            779,
+            812,
+            133,
+            107
+          ],
+          "metres": [
+            0.685,
+            0.551
+          ],
+          "roughness": 0.94,
+          "strength": 0.64
+        },
+        "brick-03": {
+          "kind": "brick",
+          "rect": [
+            928,
+            812,
+            133,
+            107
+          ],
+          "metres": [
+            0.615,
+            0.495
+          ],
+          "roughness": 0.94,
+          "strength": 0.64
+        },
+        "orange": {
+          "kind": "utility",
+          "rect": [
+            1077,
+            812,
+            123,
+            83
+          ],
+          "metres": [
+            0.46,
+            0.31
+          ],
+          "roughness": 0.86,
+          "strength": 0.7
+        },
+        "blue": {
+          "kind": "utility",
+          "rect": [
+            1216,
+            812,
+            123,
+            83
+          ],
+          "metres": [
+            0.46,
+            0.31
+          ],
+          "roughness": 0.86,
+          "strength": 0.7
+        },
+        "white": {
+          "kind": "utility",
+          "rect": [
+            1355,
+            812,
+            123,
+            83
+          ],
+          "metres": [
+            0.46,
+            0.31
+          ],
+          "roughness": 0.86,
+          "strength": 0.7
+        },
+        "arrow": {
+          "kind": "arrow",
+          "rect": [
+            8,
+            1002,
+            164,
+            208
+          ],
+          "metres": [
+            0.95,
+            1.205
+          ],
+          "roughness": 0.88,
+          "strength": 0.84
+        },
+        "bus": {
+          "kind": "bus",
+          "rect": [
+            188,
+            1002,
+            241,
+            138
+          ],
+          "metres": [
+            2.62,
+            1.5
+          ],
+          "roughness": 0.88,
+          "strength": 0.84
+        },
+        "stopText": {
+          "kind": "stopText",
+          "rect": [
+            445,
+            1002,
+            241,
+            138
+          ],
+          "metres": [
+            2.62,
+            1.5
+          ],
+          "roughness": 0.88,
+          "strength": 0.84
+        },
+        "only": {
+          "kind": "only",
+          "rect": [
+            702,
+            1002,
+            241,
+            138
+          ],
+          "metres": [
+            2.62,
+            1.5
+          ],
+          "roughness": 0.88,
+          "strength": 0.84
+        },
+        "wickwell-soap": {
+          "kind": "ghost",
+          "rect": [
+            959,
+            1002,
+            230,
+            123
+          ],
+          "metres": [
+            3.55,
+            1.898
+          ],
+          "roughness": 0.92,
+          "strength": 0.41
+        }
+      }
+    }
+  ]
+}

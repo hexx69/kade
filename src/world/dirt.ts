@@ -1,5 +1,5 @@
 import * as THREE from "three/webgpu";
-import { attribute, cameraPosition, float, fract, hash, instanceIndex, mix, mx_noise_float, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec3 } from "three/tsl";
+import { attribute, cameraPosition, float, fract, hash, instanceIndex, mix, mx_noise_float, positionGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec3 } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { lay, plan } from "./city.ts";
 
@@ -142,13 +142,9 @@ async function bitmap(url: string) {
 }
 
 function decalBatch(sheet: Sheet, map: THREE.Texture, list: Mark[], wet: ReturnType<typeof uniform<"float">>) {
-  const g = new THREE.PlaneGeometry(), rect = new Float32Array(list.length * 4), params = new Float32Array(list.length * 4);
-  const cell = new Float32Array(list.length * 2), anchor = new Float32Array(list.length * 3), tint = new Float32Array(list.length * 3);
-  g.setAttribute("decalRect", new THREE.InstancedBufferAttribute(rect, 4));
-  g.setAttribute("decalParams", new THREE.InstancedBufferAttribute(params, 4));
-  g.setAttribute("decalCell", new THREE.InstancedBufferAttribute(cell, 2));
-  g.setAttribute("decalAnchor", new THREE.InstancedBufferAttribute(anchor, 3));
-  g.setAttribute("decalTint", new THREE.InstancedBufferAttribute(tint, 3));
+  // everything one decal knows lies in one buffer: a graphics card takes at most eight
+  const g = new THREE.PlaneGeometry(), pack = new THREE.InstancedInterleavedBuffer(new Float32Array(list.length * 16), 16);
+  for (const [name, size, at] of [["decalRect", 4, 0], ["decalParams", 4, 4], ["decalCell", 2, 8], ["decalAnchor", 3, 10], ["decalTint", 3, 13]] as const) g.setAttribute(name, new THREE.InterleavedBufferAttribute(pack, size, at));
   const m = new THREE.MeshStandardNodeMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   });
@@ -168,11 +164,7 @@ function decalBatch(sheet: Sheet, map: THREE.Texture, list: Mark[], wet: ReturnT
   list.forEach((mark, i) => {
     const { tile } = mark.entry, [x, y, w, h] = tile.rect, [width, height] = tile.metres;
     const horizontal = mark.horizontal;
-    rect.set([(x + .5) / sheet.width, 1 - (y + h - .5) / sheet.height, (w - 1) / sheet.width, (h - 1) / sheet.height], i * 4);
-    params.set([mark.near, tile.roughness, tile.strength, horizontal ? 1 : .32], i * 4);
-    cell.set([(Math.floor(mark.x / CELL) + .5) * CELL, (Math.floor(mark.z / CELL) + .5) * CELL], i * 2);
-    anchor.set([mark.x, mark.y, mark.z], i * 3);
-    tint.set(mark.tint, i * 3);
+    pack.set([...[(x + .5) / sheet.width, 1 - (y + h - .5) / sheet.height, (w - 1) / sheet.width, (h - 1) / sheet.height], ...[mark.near, tile.roughness, tile.strength, horizontal ? 1 : .32], ...[(Math.floor(mark.x / CELL) + .5) * CELL, (Math.floor(mark.z / CELL) + .5) * CELL], ...[mark.x, mark.y, mark.z], ...mark.tint], i * 16);
     o.position.set(mark.x, mark.y, mark.z);
     o.rotation.set(horizontal ? -TURN : 0, mark.yaw, mark.tilt, "YXZ");
     o.scale.set(width, height, 1);
@@ -193,14 +185,14 @@ function vapour(anchors: readonly DirtAnchor[], clock: ReturnType<typeof uniform
   const a = attribute("vapour", "vec4"), phase = fract(clock.mul(.28).add(a.w));
   const wind = sin(clock.mul(.55).add(a.x)).mul(.32).add(.66);
   const facing = cameraPosition.xz.sub(a.xz).normalize();
-  const spread = phase.mul(.56).add(.085), across = positionLocal.x.mul(spread);
+  const spread = phase.mul(.56).add(.085), across = positionGeometry.x.mul(spread);
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 1, color: 0xbfc6c7 });
   const d = uv().sub(.5).length();
   m.opacityNode = float(.115).mul(float(1).sub(smoothstep(.06, .49, d)))
     .mul(smoothstep(0, .13, phase)).mul(float(1).sub(smoothstep(.44, 1, phase)))
     .mul(mx_noise_float(vec3(uv().mul(6), phase.mul(4))).mul(.46).add(.7));
-  m.positionNode = vec3(facing.y.mul(across).add(phase.mul(phase).mul(wind)),
-    positionLocal.y.mul(spread).add(phase.mul(1.12).mul(a.w.mul(.65).add(.64))).add(.08), facing.x.negate().mul(across).add(phase.mul(a.w.sub(.4)).mul(.38)));
+  m.positionNode = a.xyz.add(vec3(facing.y.mul(across).add(phase.mul(phase).mul(wind)),
+    positionGeometry.y.mul(spread).add(phase.mul(1.12).mul(a.w.mul(.65).add(.64))).add(.08), facing.x.negate().mul(across).add(phase.mul(a.w.sub(.4)).mul(.38))));
   const mesh = new THREE.InstancedMesh(g, m, data.length / 4), matrix = new THREE.Matrix4();
   grates.forEach(({ at }, i) => {
     for (let j = 0; j < 16; j++) {
