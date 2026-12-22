@@ -2,6 +2,7 @@ import { BONE, ERA, FLAG, H, I, LOOK_SHIFT, INSTANCE_WORDS, L, LIGHT_WORDS, MATE
 
 import { CLOTH_LOOK, costumePack } from "./cloth-fixture.ts";
 import { restParts } from "./portrait-pose.ts";
+import { RigReplay } from "./rig-replay.ts";
 import { HERO_MATERIAL, HERO_MESH, heroPack } from "./hero-pack.ts";
 
 const canvas = document.querySelector("canvas")!;
@@ -24,6 +25,12 @@ const cloth= params.has("cloth");
 const sampleRate = Number(params.get("hz")) || TICK_HZ;
 let teleport=false;
 let heldPortrait=-1;
+let replay:RigReplay|undefined;
+let replayStart=0;
+let replayTime=0;
+let knownPacks=0;
+let acknowledgedPacks=0;
+const restHeadTorso=restParts[BONE.HEAD][1]-restParts[BONE.TORSO][1];
 let blend = shot === 6 ? 1 : 0;
 let era: number = blend ? ERA.FUTURE : ERA.PRESENT;
 let moving = params.has("move");
@@ -151,16 +158,24 @@ function tick(): void {
   sf[h+H.PLAYER_POS] = sx; sf[h+H.PLAYER_POS+2] = sz-2.6;
   su[h+H.TICK] = frame; su[h+H.COUNT] = count; sf[h+H.TIME] = t; su[h+H.ERA] = era; sf[h+H.ERA_BLEND] = blend;
   const px = shot === 2 ? 1.44 : -.43, pz = shot === 2 ? -6.0 : -2.1;
+  if(portrait && replay && (moving||heldPortrait>=0)){
+    replayTime=heldPortrait>=0?heldPortrait:Math.min(replay.duration,Math.max(0,t-replayStart));
+    const first=h+SNAP_HEADER_WORDS;
+    su[h+H.TICK]=replay.write(replayTime,su,sf,first);
+    // Both neutral subjects use the same captured motion, with their own look.
+    su[first+I.FLAGS]=(su[first+I.FLAGS]&~(255<<LOOK_SHIFT))|((portrait==="mira"?2:1)<<LOOK_SHIFT);
+    Atomics.store(ctrl,SNAP_CONTROL.LATEST,slot);
+    Atomics.store(ctrl,SNAP_CONTROL.SEQ,frame);
+    return;
+  }
   for (let i=0; i<count; i++) {
     const o = h+SNAP_HEADER_WORDS+i*INSTANCE_WORDS;
     if(portrait) {
       const rest=restParts[i];
-      const poseTime=heldPortrait>=0?heldPortrait:moving?t:0;
-      const turn=Math.PI+Number(params.get("yaw")??0)+Math.sin(poseTime*1.8)*.65;
+      const turn=Math.PI+Number(params.get("yaw")??0);
       const x=Math.cos(turn)*rest[0]+Math.sin(turn)*rest[2];
       const z=Math.cos(turn)*rest[2]-Math.sin(turn)*rest[0];
-      const fall=poseTime>0?Math.sin(poseTime*4.2+(i%2)*Math.PI)*.045:0;
-      record(sf,su,o,x,rest[1]+fall,z,rest[3],rest[4],rest[5],i===BONE.HEAD?M.SKIN:M.CLOTH,0xbd9a85,MESH.BEVEL_BOX,ERA.PRESENT,0,turn,i+1);
+      record(sf,su,o,x,rest[1],z,rest[3],rest[4],rest[5],i===BONE.HEAD?M.SKIN:M.CLOTH,0xbd9a85,MESH.BEVEL_BOX,ERA.PRESENT,0,turn,i+1);
       su[o+I.FLAGS]|=FLAG.PERSON|(i===BONE.PELVIS?(portrait==="mira"?2:1)<<LOOK_SHIFT:0);
       continue;
     }
@@ -188,6 +203,13 @@ function tick(): void {
     record(sf,su,o,x,y,i>=7 ? -15-Math.floor(i/40)*2.5+Math.sin(t+i)*.4 : pz, i===1 ? .46 : .22,i===0 ? .26 : i===1 ? .62 : limb ? .73 : .26,.24,
       i===0 ? M.SKIN : M.CLOTH,i===0 ? 0xd5916f : 0x525345,i===0 ? MESH.HEAD : i===1 ? MESH.TORSO : MESH.CAPSULE,ERA.BOTH,0,0,i+1);
   }
+  if(portrait){
+    const first=h+SNAP_HEADER_WORDS;
+    const head=first+BONE.HEAD*INSTANCE_WORDS+I.POS;
+    const torso=first+BONE.TORSO*INSTANCE_WORDS+I.POS;
+    const gap=Math.hypot(sf[head]-sf[torso],sf[head+1]-sf[torso+1],sf[head+2]-sf[torso+2]);
+    if(Math.abs(gap-restHeadTorso)>.02) throw Error("Portrait rest rig changed head–torso distance at tick "+frame);
+  }
   Atomics.store(ctrl,SNAP_CONTROL.LATEST,slot);
   Atomics.store(ctrl,SNAP_CONTROL.SEQ,frame);
 }
@@ -195,6 +217,7 @@ function tick(): void {
 worker.onmessage = ({ data }: MessageEvent<FromRender>) => {
   if (data.type === "progress") status.value = data.label;
   if (data.type === "assetMeshes") {
+    acknowledgedPacks++;
     loadedAssets.push(...data.ids);
     if (hero && data.ids.includes(HERO_MESH)) {
       const one=new ArrayBuffer(INSTANCE_WORDS*4);
@@ -213,6 +236,7 @@ const instances = stat.slice(0,ns*INSTANCE_WORDS*4), lamps = lights.slice(0,nl*L
 post({type:"chunk",cx:0,cz:0,instances,lights:lamps},[instances,lamps]);
 if (portrait || params.has("packs")) {
   void fetch("/packs/index.json").then(r=>r.json() as Promise<import("../../shared/assets.ts").PackManifest>).then(async manifest => {
+    knownPacks=manifest.packs.length;
     for (const entry of manifest.packs) {
       const array = await fetch(entry.url).then(r=>r.arrayBuffer());
       post({type:"assets",pack:array},[array]);
@@ -226,16 +250,30 @@ if(hero) {
 }
 post({type:"tune", tune:{hour:Number(params.get("hour") ?? (portrait?12:22)),fog:Number(params.get("fog") ?? 0),rain:Number(params.get("rain") ?? (portrait?0:1)),bounce:params.has("noBounce") || portrait ? 0 : 1, exposure:Number(params.get("exposure") ?? 1)}});
 if(portrait && params.has("still")) post({type:"pause",paused:true});
+if(portrait) void RigReplay.load().then(value=>{
+  replay=value;
+  if(moving)replayStart=frame/sampleRate;
+}).catch(error=>{
+  errors.push(String(error));console.error(error);
+});
 tick();
 setInterval(tick,1000/sampleRate);
 addEventListener("resize",resize);
 Object.assign(window, {
-  reviewStats: () => ({error: errors, assets: loadedAssets, ...Object.fromEntries(Object.entries(S).map(([k,v]) => [k,readings[v]]))}),
+  reviewStats: () => ({error:errors,assets:loadedAssets,knownPacks,acknowledgedPacks,replayDuration:replay?.duration??0,
+    replayTime,...Object.fromEntries(Object.entries(S).map(([k,v]) => [k,readings[v]]))}),
   reviewTune: (value:Partial<Tune>) => post({type:"tune",tune:value}),
   reviewEra: (target:number, amount:number) => { era = target; blend = amount; },
   reviewLens: (focus:number,strength:number,ease=0) => post({type:"lens",focus,strength,ease}),
   reviewPause: (value:boolean) => post({type:"pause",paused:value}),
-  reviewHoldPose: () => { heldPortrait=frame/sampleRate; moving=false; },
+  reviewHoldPose: () => { heldPortrait=replayTime; moving=false; },
   reviewJump: (value:boolean) => { teleport=value; },
-  reviewMove: (value:boolean) => { moving = value; },
+  reviewMove: (value:boolean) => {
+    if(value && portrait) {
+      if(!replay)return false;
+      replayStart=frame/sampleRate;heldPortrait=-1;
+    }
+    moving=value;
+    return true;
+  },
 });

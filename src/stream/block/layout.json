@@ -1467,6 +1467,7 @@
         {"name":"prop/diner-counter/main", "at":[28.42, 0.012, 33.43], "solid":true},
         {"name":"prop/diner-booth/main", "at":[21.22, 0.012, 32.10], "rotation":[0, 1.57, 0]},
         {"name":"prop/diner-booth/main", "at":[33.96, 0.012, 33.12], "rotation":[0, -1.57, 0]},
+        {"name":"prop/diner-booth/main", "at":[30.73, 0.012, 31.82], "rotation":[0, 3.14159, 0]},
         {"name":"prop/sofa-02/main", "at":[21.23, 0.012, 32.1], "size":[1.77, 0.83, 0.81], "rotation":[0, 1.57, 0], "unless":"prop/diner-booth/main"},
         {"name":"prop/diner-table/main", "at":[33.2, 0.008, 33.6], "size":[1.06, 0.75, 0.68]},
         {"name":"prop/dining-chair-02/main", "at":[32.4, 0.008, 33.54], "rotation":[0, -1.1, 0]},

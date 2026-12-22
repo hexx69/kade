@@ -43,7 +43,7 @@ export function apartmentWindow(b: ChunkBuilder, window: Piece, loaded: boolean,
 }
 
 const storefront = {
-  sill: .78,
+  sill: .55,
   head: 2.84,
   top: 3.62,
 };
@@ -132,6 +132,27 @@ export function dinerStorefront(b: ChunkBuilder, model: PlaceMesh): void {
   b.box(M.CONCRETE, 25.55, 1.81, 41.98, 18.6, 3.61, .13, rgb(83, 67, 51));
   b.box(M.CONCRETE, 24.8, 1.68, 38.55, 12.7, 3.32, .16, rgb(98, 80, 62));
   b.box(M.CONCRETE, 21.14, 1.81, 36.62, .13, 3.6, 3.85, rgb(66, 53, 44));
+
+  // Fit out the back counter above the window sill. The painted brick stays visible between the shelves.
+  for (const x of [22.44, 25.44, 28.44, 31.44]) model({
+    name: "facade/modular-urban-apartments-facade/wall-standard-standard-01",
+    variant: "cream-brick",
+    at: [x, .12, 38.36],
+    size: [3.01, 3.12, .08],
+  });
+  b.box(M.PAINTED_METAL, 27.63, .43, 37.82, 7.33, .84, .58, enamel);
+  b.box(M.METAL, 27.63, .87, 37.77, 7.39, .043, .69, steel);
+  for (const height of [1.59, 2.16]) {
+    b.box(M.PAINTED_METAL, 27.8, height, 38.06, 6.56, .062, .49, enamel);
+    b.box(M.METAL, 27.8, height + .026, 37.8, 6.56, .035, .02, steel);
+  }
+  for (const [x, y, yaw] of [[25.1, 1.63, .17], [27.01, 1.63, -.11], [28.05, 2.2, .12], [30.6, 1.63, -.21]]) {
+    model({ name: "prop/milk-crate/main", at: [x, y, 37.96], rotation: [0, yaw, 0] });
+  }
+  for (const [x, y] of [[25.77, 2.2], [26.19, 2.2], [29.66, 1.63], [30.1, .9]]) {
+    model({ name: "prop/cardboard-box-01/main", at: [x, y, 37.97] });
+  }
+  b.light(27.41, 2.78, 36.5, 5.3, 1, .68, .42, 28, 0, 0, -.36, .933, .61);
 
   for (const [x, z] of [[22.0, 32.33], [25.0, 33.05], [28.7, 33.05], [33.17, 32.55]]) {
     const pendant = model({ name: "prop/diner-pendant/main", at: [x, 2.28, z] });

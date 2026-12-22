@@ -79,3 +79,22 @@ Generate that KAN with `bash tools/run.sh motion.py work/round2-anim.kan extra r
 Use `bash tools/assets/publish_round2.sh <server-stage> ...` on the Mac to gate each
 revision and replace the live manifest only after its hashed pack files are present.
 The script uses `scripts/gpu.sh assets` for the Chrome gate.
+
+### Measured distance levels
+
+On the build server, run `bash tools/run.sh lod_validate.py <stage> <strip.png>`
+after composing the live manifest. It replaces the staged thresholds using
+bidirectional vertex, mid-edge and face-centre distances against LOD0 and
+checks consecutive projected geometry masks in eight views at the proposed
+1080p switch. The closed parked-sedan proxy uses projected exterior masks
+against both LOD0 and LOD2. Texture alpha and animation are outside this
+geometry check. The 15-model strip shows the two meshes at the same pixel
+scale and distance for each switch.
+
+Run `bash tools/run.sh masonry_variants.py <stage> <atlas.png>` before the
+distance pass. The street layout can append `@red-brick-variation` to red
+wall names or `-variation` to existing cream brick and stained plaster
+variants. Each alternate keeps its source wall dimensions and openings.
+Place `decal/masonry-grime-large`, `decal/masonry-leak-large` and
+`decal/masonry-repair-large` facing the street, with a small offset toward
+the street from the wall plane. The decal origin is at the bottom centre.

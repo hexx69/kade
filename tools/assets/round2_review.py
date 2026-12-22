@@ -143,14 +143,14 @@ def sedan(before,after):
     transforms={o:o.matrix_world.copy() for o in objects}
     for obj,mat in transforms.items():
         obj.matrix_world=rot@mat
-    location=(3.15,1.73,-4.12)
+    location=(3.65,1.85,-5.35)
     target=(0,.72,0)
-    scene=camera_scene(location,target,44)
+    scene=camera_scene(location,target,44,width=760,height=480)
     raw=save(scene,'round2-sedan-source')
     clear()
     asset=load_stage('round2-sedan',{'vehicle/1970s-sedan'},directory=after)
     reconstruct(*asset['vehicle/1970s-sedan'])
-    scene=camera_scene(location,target,44)
+    scene=camera_scene(location,target,44,width=760,height=480)
     packed=save(scene,'round2-sedan-packed')
     sheet([('Grab3D GLB',raw),('KPK finish',packed)],'round2-sedan-comparison')
 

@@ -29,7 +29,9 @@ struct VIn {
   @location(7) weights: vec4f,
 }
 struct VOut {
-  @builtin(position) pos: vec4f,
+  // The depth prepass and colour pass compile their vertex stage separately.
+  // Their clip-space positions must round identically for the depth test.
+  @builtin(position) @invariant pos: vec4f,
   @location(0) wpos: vec3f,
   @location(1) nrm: vec3f,
   @location(2) @interpolate(flat) inst: u32,

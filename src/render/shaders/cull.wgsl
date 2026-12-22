@@ -136,11 +136,13 @@ fn cull(@builtin(global_invocation_id) gid: vec3u) {
           let measured=coverage/max(1.0,triangles);
           let densityRatio=measured/max(.001,requirement);
           let authorRatio=authoredHeight/max(.001,asset.screen[level+1u]);
-          let fineRatio=min(densityRatio,authorRatio);
-          if(fineRatio>=1.075){break;}
+          // A sparse projection alone cannot justify exceeding the asset's
+          // authored error limit. Fade entirely inside that limit.
+          let fineRatio=max(densityRatio,authorRatio);
+          if(fineRatio>=1.0){break;}
           drawing=coarser;
-          if(fineRatio>.925) {
-            let fineWeight=smoothstep(.925,1.075,fineRatio);
+          if(fineRatio>.85) {
+            let fineWeight=smoothstep(.85,1.0,fineRatio);
             scratch[FADE_ASSIGNMENTS+i]=appendInstance(0u,finer);
             scratch[FADE_WEIGHTS+i]=u32(round(fineWeight*255.0));
             break;

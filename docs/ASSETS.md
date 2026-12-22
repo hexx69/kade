@@ -467,3 +467,5 @@ the indicated join faces. The layout-scene pivot is useful for reconstructing gr
 | sources/mint/city-pigeon/city-pigeon.glb | https://mint.gg/free-3d-models/city-pigeon | Mint | CC0 | 2026-12-22 |
 | sources/grab3d/clothesline/clothesline.glb | https://grab3d.com/models/props/clothesline/ | Grab3D | CC0 | 2026-12-22 |
 | tools/assets/street_marks.py | KADE street graphics | KADE | Original | 2026-12-22 |
+| tools/assets/sedan_detail.py and tools/assets/sedan_shell.py | KADE sedan trim, upholstery and fitted exterior proxy for the registered Grab3D sedan | KADE and Grab3D | Original / CC0 | 2026-12-22 |
+| tools/assets/masonry_variants.py | KADE finish adjustments and mortar repair artwork, derived from the registered CC0 masonry scans and ambientCG masks listed above | KADE and the scan authors listed above | Original / CC0 | 2026-12-22 |
