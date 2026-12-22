@@ -21,7 +21,7 @@ export interface Piece {
   requires?: string;
   unless?: string;
 }
-interface Actor { at: Point; yaw: number; clip: Activity; look: number; seed: number }
+interface Actor { at: Point; yaw: number; clip: Activity; look: number; seed: number; requires?: string }
 interface Light { at: Point; color: Point; range: number; watts: number; direction?: Point; cone?: number; flicker?: number }
 interface Place {
   name: string;
@@ -80,6 +80,7 @@ export function readLayout(source: unknown): BlockLayout {
     for (const piece of place.decals ?? []) validatePiece(piece);
     for (const actor of place.actors ?? []) {
       if (!tuple(actor.at, 3) || !Number.isFinite(actor.yaw) || !Object.hasOwn(CLIP, actor.clip) || CLIP[actor.clip] >= CLIP.COUNT
+          || actor.requires !== undefined && (typeof actor.requires !== "string" || !actor.requires.includes("/"))
           || !Number.isInteger(actor.look) || actor.look < 0 || actor.look > 255 || !Number.isInteger(actor.seed) || actor.seed < 0) {
         throw new Error("Invalid actor at " + place.name);
       }

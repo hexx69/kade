@@ -33,11 +33,17 @@ export class BlockSource extends AuthoredSource {
         if (apartments && this.ready.has("facade/second-shift/window-bay")
             && this.ready.has("facade/second-shift/corner-entry") && shopOpening(piece)) continue;
         const dressed = apartments ? finishMasonry(piece) : piece;
-        const loaded = model(piece.name === factoryCornice ? { ...dressed, aliases: [brickCornice] } : dressed);
-        if (piece.name.includes("/window-centered-")) apartmentWindow(b, piece, loaded, model);
+        const isWindow = piece.name.includes("/window-centered-");
+        const [x, y, z] = piece.at;
+        const backdrop = isWindow && (x < 0 || x > 62 || z < 0 || z > 62 || y > 9.2);
+        const loaded = model(backdrop
+          ? { ...dressed, name: "facade/second-shift/window-bay", aliases: [dressed.name],
+            tint: [105, 107, 98] }
+          : piece.name === factoryCornice ? { ...dressed, aliases: [brickCornice] } : dressed);
+        if (isWindow) apartmentWindow(b, piece, loaded, model, backdrop);
       }
       if (group.tags.includes("intersection") && group.pieces) {
-        streetKerbs(b, group.pieces);
+        streetKerbs(b, group.pieces, model);
         kerbLife(b, model);
       }
       if (group.tags.includes("diner")) dinerStorefront(b, model);
@@ -52,7 +58,10 @@ export class BlockSource extends AuthoredSource {
       }
       if (group.tags.includes("alley")) closeServiceCut(b, model);
       for (const decal of group.decals ?? []) this.piece(b, decal);
-      for (const actor of group.actors ?? []) actors.push({ ...actor, at: setPoint(actor.at), yaw: actor.yaw + SET_YAW });
+      for (const actor of group.actors ?? []) {
+        if (actor.requires && !this.ready.has(actor.requires)) continue;
+        actors.push({ ...actor, at: setPoint(actor.at), yaw: actor.yaw + SET_YAW });
+      }
       for (const light of group.lights ?? []) {
         const [x, y, z] = light.at, [r, g, blue] = light.color;
         if (light.direction) b.light(x, y, z, light.range, r, g, blue, light.watts, light.flicker ?? 0, ...light.direction, light.cone ?? .6);

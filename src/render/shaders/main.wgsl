@@ -161,6 +161,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let uvFootprint=max(length(dpdx(in.assetUV)),length(dpdy(in.assetUV)));
   if(!lodVisible(in)){discard;}
   let id=materialId(inst,in);
+  let materialKind=packMaterials[min(id,MATERIAL_SLOTS-1u)].flags>>8u;
   if(F.transmission>.5 && paneMaterial(id)){discard;}
   if(F.probeMode==1u) {
     if(cutout(id,in.assetUV,uvFootprint,true)<.5) { discard; }
@@ -192,6 +193,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let Lk = normalize(sd.xyz);
   let keyRad = lookv(1u, em).rgb * sd.w;
   var col = vec3f(0.0);
+  var faceMeter=0.0;
   let NoLk = sat(dot(si.n, Lk));
   // Dry aggregate breaks up the coherent surface highlight. Water fills
   // the cavities and restores the continuous specular surface.
@@ -205,7 +207,14 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     let sh=mix(shadow,1.0,strandTransmission)*select(1.0,mix(.33,1.0,contact.b),contactValid);
     if(sh>.0001) {
       let cloud=select(cloudSun(in.wpos,Lk),1.0,F.portrait>.5);
-      col+=lightContrib(N,V,Lk,NoV,diffC,f0,rough,S,keyRad*sh*cloud,specWeight);
+      var directSurface=S;
+      directSurface.sss*=1.0-S.skin*F.daylight*.63;
+      col+=lightContrib(N,V,Lk,NoV,diffC,f0,rough,directSurface,keyRad*sh*cloud,specWeight);
+      if(materialKind==3u && S.fiber<.28 && in.inst>=DYN_BASE &&
+        F.portrait<.5 && F.daylight>.88 && viewZ<2.75) {
+        faceMeter=smoothstep(.22,.58,dot(N,Lk))*smoothstep(.27,.74,sh)*
+          (1.0-smoothstep(2.05,2.75,viewZ));
+      }
     }
   }
 
@@ -314,11 +323,13 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     if(F.daylight>.004 && hazeDepth>0.0) { haze=mix(haze,atmosphere(normalize(si.wp-F.camPos),Lk,false),F.daylight); }
     col=mix(col,haze,1.0-exp(-density*hazeDepth));
   }
-  let materialKind=packMaterials[min(id,MATERIAL_SLOTS-1u)].flags>>8u;
   var reactive=select(0.0,.47,materialKind==1u || id==MATERIAL_FOLIAGE);
   if(S.fiber>.8){reactive=max(reactive,.43+.32*S.edge);}
   reactive=max(reactive,max(S.puddle*.32,f32(in.lodFade!=0u)*.47));
-  return vec4f(validColor(col,S.albedo*.12),select(reactive,sat(S.alpha),in.decal!=0u));
+  // Negative alpha marks a close, sunlit face for exposure. Positive
+  // values still mean reactive coverage to the temporal pass.
+  let toneTag=select(reactive,-faceMeter,faceMeter>0.0);
+  return vec4f(validColor(col,S.albedo*.12),select(toneTag,sat(S.alpha),in.decal!=0u));
 }
 
 // ---- sky ------------------------------------------------------------------------------------------------------------------

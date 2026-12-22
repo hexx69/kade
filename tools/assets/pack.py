@@ -15,7 +15,7 @@ VERT = struct.Struct('<3f8b2f4B')
 SKIN = struct.Struct('<8B')
 WORD = struct.Struct('<I')
 LIMIT = 8_000_000
-TOTAL = 150_000_000
+TOTAL = 210_000_000
 
 
 def require(value, message):

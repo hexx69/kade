@@ -57,7 +57,7 @@ export function dressMasonry(b: ChunkBuilder, model: (piece: Piece) => boolean):
     b.put(MESH.PLANE, MATERIAL.NEON, x, y, z, .61, 1, .68, rgb(156, 128, 83),
       .29, yaw, Math.PI / 2, 0);
   }
-  for (const [x, z, yaw] of [[3.113, 30.33, 0], [14.75, 30.35, 0], [33.45, 12.91, Math.PI]]) {
+  for (const [x, z, yaw] of [[3.113, 30.33, 0], [14.75, 30.35, 0]]) {
     model({
       name: brick + "stoop-three-tread",
       at: [x, .012, z],

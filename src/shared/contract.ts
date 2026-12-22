@@ -214,6 +214,8 @@ export type PerformanceMode = "smooth" | "cinematic";
 export interface Tune {
   hour: number; // 0..24; sun, sky, lamps and exposure follow. 17.5 = late sun (default), 22 = night
   rain: number; // 0..1
+  /** Sets how wet the ground is right now, 0..1; from there it dries or fills by the weather. Send once, not every frame. */
+  wetness?: number;
   fog: number;
   bounce: number; // indirect light
   exposure: number;

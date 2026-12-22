@@ -169,6 +169,7 @@ def run(directory, sheet_path, body_type=None):
     labels.text((10, 7), f'{sample}   |   packed LOD{sample_level}   |   textured neckline', fill='white')
     tested = failures = holes = skin = 0
     failed_types = defaultdict(int)
+    failed_outfits = defaultdict(int)
     worst = (0, ())
     for body_type, slots in kit.items():
         for vi, (view_name, view) in enumerate(VIEWS.items()):
@@ -190,6 +191,7 @@ def run(directory, sheet_path, body_type=None):
                         if gap or exposed:
                             failures += 1
                             failed_types[body_type] += 1
+                            failed_outfits[on] += 1
                         if gap + exposed > worst[0]:
                             worst = gap+exposed, (hn, on, hi, oi, pose_name, view_name, gap, exposed)
                         if hn == sample_head and on == sample_outfit and hi == oi == sample_level:
@@ -202,6 +204,8 @@ def run(directory, sheet_path, body_type=None):
                             labels.text((x+5, y+SIZE[1]+3), f'{view_name} / {pose_name} {gap}:{exposed}', fill='white')
     sheet.save(sheet_path)
     print(f'{tested} renders, {failures} failed, {holes} background pixels, {skin} exposed skin pixels, failed by type {dict(failed_types)}, worst {worst}')
+    if failed_outfits:
+        print('Failed by outfit:', dict(sorted(failed_outfits.items())))
     require(not failures, 'Neck matrix failed')
 
 

@@ -33,7 +33,7 @@ def registered(name):
             f'unregistered input: {name}')
 
 
-def mesh_import(path, entry, material_map):
+def mesh_import(path, entry, material_map, reset=True):
     registered(entry)
     require(path.name == Path(entry).name, 'registered filename differs')
     ext = path.suffix.lower()
@@ -54,7 +54,9 @@ def mesh_import(path, entry, material_map):
                 require(not url.scheme and not url.netloc and not local.is_absolute() and '..' not in local.parts,
                         'external glTF resource must stay beside its model')
                 registered(str(Path(entry).parent / local))
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if reset:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+    existing = set(bpy.context.scene.objects)
     if ext in ('.gltf', '.glb'):
         bpy.ops.import_scene.gltf(filepath=str(path))
     elif ext == '.fbx':
@@ -65,7 +67,7 @@ def mesh_import(path, entry, material_map):
         raise ValueError(f'unsupported input {ext}')
     objects = []
     for obj in bpy.context.scene.objects:
-        if obj.type == 'MESH':
+        if obj.type == 'MESH' and obj not in existing:
             require(all(m and m.name in material_map for m in obj.data.materials), 'material map is incomplete')
             for m in obj.data.materials:
                 m['kpk_id'] = material_map[m.name]

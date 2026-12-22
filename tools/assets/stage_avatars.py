@@ -13,7 +13,10 @@ rev=tree['sha']
 
 
 def stage(source):
-    stem=f'Assets/Avatars/Adults/{source}/'
+    ends=f'/{source}/Export/{source}.fbx'
+    entry=next(item['path'] for item in tree['tree']
+               if item['path'].startswith('Assets/Avatars/') and item['path'].endswith(ends))
+    stem=entry.removesuffix(f'Export/{source}.fbx')
     entries=[]
     for item in tree['tree']:
         path=item['path']

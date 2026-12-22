@@ -38,8 +38,9 @@ SPECS = {
 }
 
 
-def import_glb(slug):
-    path = Path('sources/grab3d') / slug / (slug + '.glb')
+def import_glb(slug, path=None, reset=True):
+    if path is None:
+        path = Path('sources/grab3d') / slug / (slug + '.glb')
     registered(str(path))
     with path.open('rb') as source:
         header = source.read(20)
@@ -49,8 +50,22 @@ def import_glb(slug):
         document = json.loads(source.read(length))
         require(source.read(8)[4:] == b'BIN\0', 'missing GLB binary chunk')
         payload = source.read()
+    import_path = path
+    if any(not material.get('name') for material in document['materials']):
+        # Make unnamed glTF material indices explicit before Blender assigns
+        # its own labels. The original embedded buffers remain byte-identical.
+        require(all('uri' not in item for item in document.get('images',[])+document.get('buffers',[])),
+                'Unnamed materials require a self-contained GLB')
+        for i,material in enumerate(document['materials']):
+            material['name'] = f'KPK source material {i}'
+        import_path = Path('work/round6-glb')/path.name
+        import_path.parent.mkdir(parents=True,exist_ok=True)
+        header = json.dumps(document,separators=(',',':')).encode()
+        header += b' ' * (-len(header)%4)
+        import_path.write_bytes(struct.pack('<4sIII',b'glTF',2,28+len(header)+len(payload),len(header)) + b'JSON' + header
+                                + struct.pack('<I4s',len(payload),b'BIN\0') + payload)
     material_ids = {entry['name']: 0 for entry in document['materials']}
-    objects = mesh_import(path, str(path), material_ids)
+    objects = mesh_import(import_path, str(path), material_ids,reset=reset)
 
     def embedded(entry):
         view = document['bufferViews'][entry['bufferView']]

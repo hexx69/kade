@@ -13,8 +13,8 @@
         {"name":"ground/pavement", "at":[20.1472, -0.35, 44.786], "size":[40.2944, 0.35, 38.428], "tint":[154, 149, 138], "material":"PAVEMENT", "solid":true},
         {"name":"ground/pavement", "at":[58.853, -0.35, 8.214], "size":[10.2944, 0.35, 16.428], "tint":[155, 151, 142], "material":"PAVEMENT", "solid":true},
         {"name":"ground/pavement", "at":[58.853, -0.35, 44.786], "size":[10.2944, 0.35, 38.428], "tint":[149, 143, 131], "material":"PAVEMENT", "solid":true},
-        {"name":"street/water-manhole-cover/main", "at":[42.66, -0.148, 20.07], "size":[0.66, 0.01, 0.66], "rotation":[0, 0.31, 0], "material":"METAL"},
-        {"name":"street/utility-box-01/main", "at":[35.8, 0.008, 28.95], "size":[0.67, 1.05, 0.45], "rotation":[0, 0.09, 0], "solid":true},
+        {"name":"street/water-manhole-cover/main", "at":[42.66, -0.188, 20.07], "size":[0.66, 0.05, 0.66], "rotation":[0, 0.31, 0], "material":"METAL"},
+        {"name":"street/utility-box-02/main", "at":[35.8, 0.008, 28.95], "tint":[170, 192, 153], "rotation":[0, 0.09, 0], "solid":true},
         {"name":"street/street-lamp-01/main", "aliases":["prop/lamp"], "at":[35.94, 0.006, 15.98], "size":[0.7, 3.871, 0.39], "rotation":[0, 0.03, 0], "collision":{"offset":[0, 0, 0], "size":[0.28, 2.1, 0.28]}},
         {"name":"street/street-lamp-01/main", "aliases":["prop/lamp"], "at":[17.4, 0.002, 15.51], "size":[0.7, 3.871, 0.39], "rotation":[0, 3.125, 0], "collision":{"offset":[0, 0, 0], "size":[0.28, 2.1, 0.28]}},
         {"name":"street/fire-hydrant/main", "aliases":["prop/hydrant"], "at":[38.37, 0.006, 25.85], "size":[0.33, 0.72, 0.38], "rotation":[0, 0.54, 0], "solid":true, "variant":"dirty"},
@@ -69,7 +69,7 @@
       ],
       "actors": [
         {"at": [22.25, 0.008, 13.92], "yaw": 2.2, "clip": "WORK", "look": 18, "seed": 855},
-        {"at": [34.28, -0.14, 24.11], "yaw": 0.9, "clip": "WORK", "look": 14, "seed": 2573}
+        {"at": [39.48, 0.004, 16.04], "yaw": -2.93, "clip": "SIT", "look": 14, "seed": 2573, "requires":"prop/slatted-bench/main"}
       ]
     },
     {
@@ -1470,6 +1470,7 @@
         {"name":"prop/diner-booth/main", "at":[21.22, 0.012, 32.10], "rotation":[0, 1.57, 0]},
         {"name":"prop/diner-booth/main", "at":[33.96, 0.012, 33.12], "rotation":[0, -1.57, 0]},
         {"name":"prop/diner-booth/main", "at":[30.73, 0.012, 31.82], "rotation":[0, 3.14159, 0]},
+        {"name":"prop/diner-booth/main", "at":[32.43, 0.012, 33.67], "rotation":[0, 1.5708, 0]},
         {"name":"prop/sofa-02/main", "at":[21.23, 0.012, 32.1], "size":[1.77, 0.83, 0.81], "rotation":[0, 1.57, 0], "unless":"prop/diner-booth/main"},
         {"name":"prop/diner-table/main", "at":[33.2, 0.008, 33.6], "size":[1.06, 0.75, 0.68]},
         {"name":"prop/dining-chair-02/main", "at":[32.4, 0.008, 33.54], "rotation":[0, -1.1, 0]},
@@ -1488,8 +1489,11 @@
       "actors": [
         {"at":[33.73, 0.008, 29.28], "yaw":1.03, "clip":"TALK", "look":4, "seed":623},
         {"at":[32.88, 0.008, 28.62], "yaw":-2.33, "clip":"LISTEN", "look":10, "seed":739},
-        {"at":[28.37, 0.012, 34.48], "yaw":0.37, "clip":"WORK", "look":11, "seed":101},
-        {"at":[33.71, 0.012, 33.10], "yaw":-1.57, "clip":"SIT_TALK", "look":20, "seed":129}
+        {"at":[28.75, 0.012, 32.37], "yaw":3.06, "clip":"WORK", "look":11, "seed":101},
+        {"at":[33.77, 0.012, 33.25], "yaw":1.57, "clip":"SIT_TALK", "look":20, "seed":129, "requires":"prop/diner-booth/main"},
+        {"at":[32.59, 0.012, 33.74], "yaw":-1.57, "clip":"SIT", "look":5, "seed":438, "requires":"prop/diner-booth/main"},
+        {"at":[24.64, 0.3, 34.23], "yaw":0.06, "clip":"SIT_TALK", "look":16, "seed":832, "requires":"prop/diner-stool/main"},
+        {"at":[27.62, 0.3, 34.23], "yaw":-0.05, "clip":"SIT", "look":19, "seed":621, "requires":"prop/diner-stool/main"}
       ],
       "lights": [
         {"at":[29.77, 3.83, 29.96], "range":9.5, "color":[1, 0.28, 0.11], "watts":24},
@@ -1512,12 +1516,12 @@
       "pieces": [
         {"name":"vehicle/1970s-sedan", "at":[27.71, -0.15, 24.28], "rotation":[0, 1.564, 0], "tint":[115, 54, 48], "solid":true},
         {"name":"vehicle/covered-car/main", "at":[27.71, -0.15, 24.28], "size":[1.83, 1.43, 4.62], "rotation":[0, 1.564, 0], "solid":true, "variant":"dusty", "unless":"vehicle/1970s-sedan"},
-        {"name":"prop/toolbox/main", "at":[25.82, 0.003, 26.15], "size":[0.49, 0.25, 0.25], "rotation":[0, -0.38, 0], "solid":true},
-        {"name":"prop/old-tyre/main", "at":[24.39, 0.01, 27.29], "size":[0.63, 0.23, 0.64], "rotation":[0, 0.22, 0], "solid":true}
+        {"name":"prop/metal-toolbox/main", "at":[25.64, 0.003, 25.98], "size":[0.49, 0.25, 0.25], "rotation":[0, -0.38, 0], "solid":true},
+        {"name":"prop/old-tyre/main", "at":[25.18, 0.114, 25.9], "rotation":[1.53, 0.43, 0]}
       ],
       "actors": [
         {"at": [23.74, -0.15, 25.02], "yaw": -2.18, "clip": "ANGRY", "look": 7, "seed": 812},
-        {"at": [24.66, 0.01, 25.66], "yaw": 0.96, "clip": "TALK", "look": 8, "seed": 731}
+        {"at": [24.36, 0.01, 26.41], "yaw": 0.96, "clip": "TALK", "look": 8, "seed": 731}
       ]
     },
     {
@@ -1588,7 +1592,7 @@
         {"name":"prop/plastic-monobloc-chair-01/main", "at":[32.09, 0.006, 54.82], "size":[0.59, 0.91, 0.65], "rotation":[0, 0.91, 0], "solid":true},
         {"name":"prop/crate/main", "aliases":["prop/crate"], "at":[30.92, 0.003, 55.74], "size":[0.48, 0.39, 0.42], "rotation":[0, 0.24, 0], "solid":true},
         {"name":"prop/boombox/main", "at":[30.89, 0.39, 55.74], "size":[0.45, 0.25, 0.18], "rotation":[0, -0.16, 0]},
-        {"name":"plant/jacaranda-tree/main", "aliases":["plant/tree-small-02/main"], "at":[25.76, 0.004, 56.76], "size":[8.6, 8.85, 8.1], "rotation":[0, -0.37, 0], "collision":{"offset":[0, 0, 0], "size":[0.46, 2.2, 0.46]}},
+        {"name":"plant/jacaranda-tree/main", "aliases":["plant/tree-small-02/main"], "at":[30.76, 0.004, 49.94], "size":[6.46, 7.12, 6.33], "rotation":[0, -0.37, 0], "collision":{"offset":[0, 0, 0], "size":[0.46, 2.2, 0.46]}},
         {"name":"animal/dog-german-shepard/main", "at":[28.23, 0.005, 55.10], "size":[0.39, 0.55, 0.84], "rotation":[0, 0.74, 0]},
         {"name":"vehicle/covered-car/main", "at":[19.25, 0.005, 49.13], "size":[1.91, 1.46, 4.56], "rotation":[0, 0.19, 0], "solid":true},
         {"name":"facade/modular-urban-apartments-facade/wall-standard-standard-01", "at":[17.468, 0.0, 58.95], "size":[2.925, 1.51, 0.072], "material":"BRICK"},
@@ -1620,8 +1624,8 @@
         {"name":"decal/leaf-litter", "at":[32.08, 0.004, 56.05], "size":[2.17, 1.45, 0.012], "rotation":[1.5707963267948966, -1.12, 0]}
       ],
       "actors": [
-        {"at":[29.0, -0.015, 56.14], "yaw":-0.12, "clip":"SIT_TALK", "look":2, "seed":2005},
-        {"at":[27.23, -0.018, 54.92], "yaw":-2.14, "clip":"SIT", "look":12, "seed":2026},
+        {"at":[29.02, 0.002, 56.14], "yaw":-0.12, "clip":"SIT_TALK", "look":2, "seed":2005},
+        {"at":[27.23, -0.002, 54.92], "yaw":-2.14, "clip":"SIT", "look":12, "seed":2026},
         {"at":[30.05, 0.008, 54.79], "yaw":2.29, "clip":"LISTEN", "look":6, "seed":2043}
       ],
       "colliders": [
@@ -2398,9 +2402,9 @@
         {"name":"facade/modular-factory-facade/window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/window-centered-large-01"], "at":[91.032, 36.54, -10.6], "size":[2.072, 1.7447, 0.26], "rotation":[0, 1.5708, 0], "material":"PAINTED_METAL"},
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[91.0, 38.85, -10.6], "size":[2.8, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
         {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 17.77], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 19.65], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
+        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-door-gate", "at":[3.42, -0.149, 19.65], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0], "tint":[134, 121, 101]},
         {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 21.52], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
-        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 23.4], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]}
+        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 23.4], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0], "tint":[112, 127, 114]}
       ],
       "signs": [
         {"title":"WORKS EVENTUALLY", "line":"THE DEPARTMENT OF PLANS", "at":[58.55, 0.9, 30.03], "size":[1.58, 0.63], "colors":[[175, 111, 61], [48, 44, 38]], "yaw":1.571}
@@ -2411,9 +2415,9 @@
       "tags": ["trees", "sidewalk", "shade"],
       "pieces": [
         {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[26.86, 0.005, 28.91], "size":[3.12, 5.5, 2.87], "rotation":[0, 1.48, 0], "collision":{"offset":[0, 0, 0], "size":[0.16, 2, 0.16]}},
-        {"name":"plant/island-tree-01/main", "at":[37.31, 0.008, 16.05], "size":[5.45, 6.17, 5.35], "rotation":[0, 0.71, 0], "collision":{"offset":[0, 0, 0], "size":[0.39, 2, 0.39]}, "aliases":["plant/tree-small-02/main"]}
+        {"name":"plant/island-tree-01/main", "at":[36.82, 0.008, 14.36], "size":[4.62, 5.43, 4.51], "rotation":[0, 0.71, 0], "collision":{"offset":[0, 0, 0], "size":[0.39, 2, 0.39]}, "aliases":["plant/tree-small-02/main"]}
       ]
     }
   ],
-  "walk": {"points": [[5, 0, 14.8], [12.9, 0, 14.9], [20.5, 0, 15.03], [31.8, 0, 15.03], [38.9, 0, 14.8], [39.1, 0, 10], [38.9, 0, 5.5], [39, 0, 27.5], [38, 0, 29.25], [36.5, 0, 34.5], [36.54, 0, 42.24], [36.54, 0, 46], [36.46, 0, 53], [36.52, 0, 57.1], [32.54, 0, 46.07], [26.11, 0, 46.49], [24.63, 0, 51.53], [24.6, 0, 55.28], [30.43, 0, 52.82], [32.72, 0, 27.2], [27.13, 0, 27.19], [21.71, 0, 27.28], [16.7, 0, 27.17], [10.8, 0, 27.16], [5.13, 0, 27.18], [57.1, 0, 29.9], [57.08, 0, 14.9], [57.07, 0, 40.9], [57.04, 0, 53.4], [39.85, 0, 42.9], [39.85, 0, 52.0], [39.85, 0, 57.45], [44.5, -0.15, 16.25], [44.6, -0.15, 25.6], [31.65, -0.15, 20.81], [11.2, -0.15, 20.45], [36.43, 0, 27.34], [39.78, 0, 29.68]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [11, 14], [14, 15], [15, 16], [16, 17], [16, 18], [18, 14], [8, 36], [36, 19], [19, 20], [20, 21], [21, 22], [22, 23], [23, 24], [7, 25], [25, 26], [26, 4], [25, 27], [27, 28], [7, 37], [37, 29], [29, 30], [30, 31], [4, 32], [32, 33], [33, 7], [3, 34], [34, 19], [1, 35], [35, 23]]}
+  "walk": {"points": [[5, 0, 14.8], [12.9, 0, 14.9], [20.5, 0, 15.03], [31.8, 0, 15.03], [38.9, 0, 14.8], [39.1, 0, 10], [38.9, 0, 5.5], [39, 0, 27.5], [38, 0, 29.25], [36.5, 0, 34.5], [36.54, 0, 42.24], [36.54, 0, 46], [36.46, 0, 53], [36.52, 0, 57.1], [32.54, 0, 46.07], [26.11, 0, 46.49], [24.63, 0, 51.53], [24.6, 0, 55.28], [30.43, 0, 52.82], [32.72, 0, 27.2], [27.13, 0, 27.19], [21.71, 0, 27.28], [16.7, 0, 27.17], [10.8, 0, 27.16], [5.13, 0, 27.18], [57.1, 0, 29.9], [57.08, 0, 14.9], [57.07, 0, 40.9], [57.04, 0, 53.4], [39.85, 0, 42.9], [39.85, 0, 52.0], [39.85, 0, 57.45], [44.5, -0.15, 16.25], [44.6, -0.15, 25.6], [31.65, -0.15, 20.81], [11.2, -0.15, 20.45], [36.43, 0, 27.34], [39.78, 0, 29.68], [43.4, -0.15, 15.18], [43.35, -0.15, 20.2], [43.7, -0.15, 25.08], [46.25, -0.15, 8.7], [47.6, -0.15, 5.8]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [11, 14], [14, 15], [15, 16], [16, 17], [16, 18], [18, 14], [8, 36], [36, 19], [19, 20], [20, 21], [21, 22], [22, 23], [23, 24], [7, 25], [25, 26], [26, 4], [25, 27], [27, 28], [7, 37], [37, 29], [29, 30], [30, 31], [4, 32], [32, 33], [33, 7], [3, 34], [34, 19], [1, 35], [35, 23], [32, 38], [38, 39], [39, 40], [40, 33], [38, 41], [41, 42], [42, 5]]}
 }

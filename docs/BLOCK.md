@@ -63,3 +63,7 @@ Put each next to the reference bar. If a stranger would call it a cartoon, it fa
   thickness on glass, rubber seals, a full interior.
 - **Sway:** the fourth vertex colour is a 0-1 sway weight (hair tips, jacket hems, leaves, cables, awnings). The renderer moves
   them with damped springs driven by bone motion and wind, on the GPU, with correct motion vectors.
+
+## Opening look (lead, 2026-12-22): just after rain
+Hour 17.5, rain 0, ground still about 60% wet: low sun, puddles mirroring the facades, dry patches spreading from the crown of the road, drips from awnings and fire
+escapes for the first minutes. Seen by accident in docs/progress/22-after-rain.png and better than the dry street. It also joins the rain heard in the opening narration to what we see.

@@ -86,8 +86,8 @@ function updatePerformanceBudget(quality:typeof QUALITY.high):void {
   const cinematic=performanceMode==="cinematic";
   const hz=cinematic?30:60;
   const minimum=Math.max(quality.minScale,cinematic?.67:.55);
-  const maximum=Math.min(quality.maxScale,cinematic?1.0:.67);
-  scaler.setRange(minimum,maximum,Math.min(quality.startScale,cinematic?.85:.625),hz);
+  const maximum=Math.min(quality.maxScale,cinematic?.75:.67);
+  scaler.setRange(minimum,maximum,Math.min(quality.startScale,cinematic?maximum:.625),hz);
   cadence.setRate(hz);
   last=0;
   history=false;
@@ -273,8 +273,7 @@ function cascade(index: number, lx: number, ly: number, lz: number): void {
 function frame(now: number): void {
   if (dead) return;
   try {
-    const maxPending=performanceMode==="cinematic"?1:2;
-    if(gpuInFlight<maxPending && cadence.ready(now)) draw(now);
+    if(cadence.ready(now) && gpuInFlight<2) draw(now);
   }
   catch (e) { report(e instanceof Error ? e.message : String(e), true); return; }
   scope.requestAnimationFrame(frame);

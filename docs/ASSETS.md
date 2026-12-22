@@ -614,3 +614,126 @@ The brewer and cup are isolated pieces from the same Poly Haven coffee cart.
 | sources/polyhaven/CoffeeCart_01/textures/CoffeeCart_01_cart_diff_1k.jpg | https://polyhaven.com/a/CoffeeCart_01 | Joe Seabuhr | CC0 | 2026-12-22 |
 | sources/polyhaven/CoffeeCart_01/textures/CoffeeCart_01_props_diff_1k.jpg | https://polyhaven.com/a/CoffeeCart_01 | Joe Seabuhr | CC0 | 2026-12-22 |
 | sources/grab3d/storm-drain/storm-drain.glb | https://grab3d.com/models/city/storm-drain/ | Grab3D | CC0 | 2026-12-22 |
+| sources/rocketbox/Male_Adult_18/Export/Male_Adult_18.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_18/Export/Male_Adult_18.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_18/Textures/m023_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_18/Textures/m023_body_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_18/Textures/m023_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_18/Textures/m023_body_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_18/Textures/m023_head_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_18/Textures/m023_head_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_18/Textures/m023_head_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_18/Textures/m023_head_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Chef_Female_01/Export/Chef_Female_01.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Chef_Female_01/Export/Chef_Female_01.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Chef_Female_01/Textures/f110_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Chef_Female_01/Textures/f110_body_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Chef_Female_01/Textures/f110_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Chef_Female_01/Textures/f110_body_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Delivery_Male_01/Export/Delivery_Male_01.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Delivery_Male_01/Export/Delivery_Male_01.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Delivery_Male_01/Textures/m112_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Delivery_Male_01/Textures/m112_body_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Delivery_Male_01/Textures/m112_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Delivery_Male_01/Textures/m112_body_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Delivery_Male_01/Textures/m112_head_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Delivery_Male_01/Textures/m112_head_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Delivery_Male_01/Textures/m112_head_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Professions/Delivery_Male_01/Textures/m112_head_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_14/Export/Male_Adult_14.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_14/Export/Male_Adult_14.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_14/Textures/m012_body_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_14/Textures/m012_body_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_14/Textures/m012_body_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_14/Textures/m012_body_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_14/Textures/m012_head_color.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_14/Textures/m012_head_color.tga | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/Male_Adult_14/Textures/m012_head_normal.tga | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/Adults/Male_Adult_14/Textures/m012_head_normal.tga | Microsoft | MIT | 2026-12-22 |
+| sources/polyhaven/BarberShopChair_01/BarberShopChair_01_1k.gltf | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 | 2026-12-22 |
+| sources/polyhaven/BarberShopChair_01/textures/BarberShopChair_01_arm_1k.jpg | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 | 2026-12-22 |
+| sources/polyhaven/BarberShopChair_01/BarberShopChair_01.bin | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 | 2026-12-22 |
+| sources/polyhaven/BarberShopChair_01/textures/BarberShopChair_01_nor_gl_1k.jpg | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 | 2026-12-22 |
+| sources/polyhaven/BarberShopChair_01/textures/BarberShopChair_01_diff_1k.jpg | https://polyhaven.com/a/BarberShopChair_01 | Fernando Quinn | CC0 | 2026-12-22 |
+| sources/polyhaven/Television_01/Television_01_1k.gltf | https://polyhaven.com/a/Television_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/Television_01/Television_01.bin | https://polyhaven.com/a/Television_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/Television_01/textures/Television_01_arm_1k.jpg | https://polyhaven.com/a/Television_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/Television_01/textures/Television_01_diff_1k.jpg | https://polyhaven.com/a/Television_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/Television_01/textures/Television_01_nor_gl_1k.jpg | https://polyhaven.com/a/Television_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/caged_hanging_light/caged_hanging_light_1k.gltf | https://polyhaven.com/a/caged_hanging_light | Ulan Cabanilla | CC0 | 2026-12-22 |
+| sources/polyhaven/caged_hanging_light/textures/caged_hanging_light_emissive_1k.jpg | https://polyhaven.com/a/caged_hanging_light | Ulan Cabanilla | CC0 | 2026-12-22 |
+| sources/polyhaven/caged_hanging_light/textures/caged_hanging_light_nor_gl_1k.jpg | https://polyhaven.com/a/caged_hanging_light | Ulan Cabanilla | CC0 | 2026-12-22 |
+| sources/polyhaven/caged_hanging_light/textures/caged_hanging_light_diff_1k.jpg | https://polyhaven.com/a/caged_hanging_light | Ulan Cabanilla | CC0 | 2026-12-22 |
+| sources/polyhaven/caged_hanging_light/textures/caged_hanging_light_arm_1k.jpg | https://polyhaven.com/a/caged_hanging_light | Ulan Cabanilla | CC0 | 2026-12-22 |
+| sources/polyhaven/caged_hanging_light/caged_hanging_light.bin | https://polyhaven.com/a/caged_hanging_light | Ulan Cabanilla | CC0 | 2026-12-22 |
+| sources/polyhaven/flower_gazania/flower_gazania_1k.gltf | https://polyhaven.com/a/flower_gazania | James Ray Cock, Jenelle van Heerden | CC0 | 2026-12-22 |
+| sources/polyhaven/flower_gazania/flower_gazania.bin | https://polyhaven.com/a/flower_gazania | James Ray Cock, Jenelle van Heerden | CC0 | 2026-12-22 |
+| sources/polyhaven/flower_gazania/textures/flower_gazania_nor_gl_1k.jpg | https://polyhaven.com/a/flower_gazania | James Ray Cock, Jenelle van Heerden | CC0 | 2026-12-22 |
+| sources/polyhaven/flower_gazania/textures/flower_gazania_diff_1k.jpg | https://polyhaven.com/a/flower_gazania | James Ray Cock, Jenelle van Heerden | CC0 | 2026-12-22 |
+| sources/polyhaven/flower_gazania/textures/flower_gazania_arm_1k.jpg | https://polyhaven.com/a/flower_gazania | James Ray Cock, Jenelle van Heerden | CC0 | 2026-12-22 |
+| sources/polyhaven/food_apple_01/food_apple_01_1k.gltf | https://polyhaven.com/a/food_apple_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_apple_01/textures/food_apple_01_diff_1k.jpg | https://polyhaven.com/a/food_apple_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_apple_01/food_apple_01.bin | https://polyhaven.com/a/food_apple_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_apple_01/textures/food_apple_01_nor_gl_1k.jpg | https://polyhaven.com/a/food_apple_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_apple_01/textures/food_apple_01_rough_1k.jpg | https://polyhaven.com/a/food_apple_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_ginger_01/food_ginger_01_1k.gltf | https://polyhaven.com/a/food_ginger_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_ginger_01/textures/food_ginger_01_diff_1k.jpg | https://polyhaven.com/a/food_ginger_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_ginger_01/food_ginger_01.bin | https://polyhaven.com/a/food_ginger_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_ginger_01/textures/food_ginger_01_rough_1k.jpg | https://polyhaven.com/a/food_ginger_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/food_ginger_01/textures/food_ginger_01_nor_gl_1k.jpg | https://polyhaven.com/a/food_ginger_01 | Oliver Harries | CC0 | 2026-12-22 |
+| sources/polyhaven/korean_public_payphone_01/korean_public_payphone_01_1k.gltf | https://polyhaven.com/a/korean_public_payphone_01 | UM JOORIN | CC0 | 2026-12-22 |
+| sources/polyhaven/korean_public_payphone_01/textures/korean_public_payphone_01_nor_gl_1k.jpg | https://polyhaven.com/a/korean_public_payphone_01 | UM JOORIN | CC0 | 2026-12-22 |
+| sources/polyhaven/korean_public_payphone_01/textures/korean_public_payphone_01_diff_1k.jpg | https://polyhaven.com/a/korean_public_payphone_01 | UM JOORIN | CC0 | 2026-12-22 |
+| sources/polyhaven/korean_public_payphone_01/korean_public_payphone_01.bin | https://polyhaven.com/a/korean_public_payphone_01 | UM JOORIN | CC0 | 2026-12-22 |
+| sources/polyhaven/korean_public_payphone_01/textures/korean_public_payphone_01_arm_1k.jpg | https://polyhaven.com/a/korean_public_payphone_01 | UM JOORIN | CC0 | 2026-12-22 |
+| sources/polyhaven/ornate_mirror_01/ornate_mirror_01_1k.gltf | https://polyhaven.com/a/ornate_mirror_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/ornate_mirror_01/textures/ornate_mirror_01_arm_1k.jpg | https://polyhaven.com/a/ornate_mirror_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/ornate_mirror_01/ornate_mirror_01.bin | https://polyhaven.com/a/ornate_mirror_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/ornate_mirror_01/textures/ornate_mirror_01_diff_1k.jpg | https://polyhaven.com/a/ornate_mirror_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/ornate_mirror_01/textures/ornate_mirror_01_nor_gl_1k.jpg | https://polyhaven.com/a/ornate_mirror_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_bottle_gallon/plastic_bottle_gallon_1k.gltf | https://polyhaven.com/a/plastic_bottle_gallon | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_bottle_gallon/textures/plastic_bottle_gallon_arm_1k.jpg | https://polyhaven.com/a/plastic_bottle_gallon | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_bottle_gallon/textures/plastic_bottle_gallon_diff_1k.jpg | https://polyhaven.com/a/plastic_bottle_gallon | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_bottle_gallon/textures/plastic_bottle_gallon_nor_gl_1k.jpg | https://polyhaven.com/a/plastic_bottle_gallon | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_bottle_gallon/plastic_bottle_gallon.bin | https://polyhaven.com/a/plastic_bottle_gallon | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/standing_chalkboard_01_1k.gltf | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/standing_chalkboard_01.bin | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/textures/standing_chalkboard_01_frame_nor_gl_1k.jpg | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/textures/standing_chalkboard_01_board_arm_1k.jpg | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/textures/standing_chalkboard_01_board_diff_1k.jpg | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/textures/standing_chalkboard_01_frame_arm_1k.jpg | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/textures/standing_chalkboard_01_board_nor_gl_1k.jpg | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/standing_chalkboard_01/textures/standing_chalkboard_01_frame_diff_1k.jpg | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 | 2026-12-22 |
+| sources/polyhaven/strawberry_chocolate_cake/strawberry_chocolate_cake_1k.gltf | https://polyhaven.com/a/strawberry_chocolate_cake | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/strawberry_chocolate_cake/textures/strawberry_chocolate_cake_arm_1k.jpg | https://polyhaven.com/a/strawberry_chocolate_cake | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/strawberry_chocolate_cake/strawberry_chocolate_cake.bin | https://polyhaven.com/a/strawberry_chocolate_cake | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/strawberry_chocolate_cake/textures/strawberry_chocolate_cake_diff_1k.jpg | https://polyhaven.com/a/strawberry_chocolate_cake | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/strawberry_chocolate_cake/textures/strawberry_chocolate_cake_nor_gl_1k.jpg | https://polyhaven.com/a/strawberry_chocolate_cake | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/television_02/television_02_1k.gltf | https://polyhaven.com/a/television_02 | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/television_02/textures/television_02_nor_gl_1k.jpg | https://polyhaven.com/a/television_02 | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/television_02/textures/television_02_diff_1k.jpg | https://polyhaven.com/a/television_02 | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/television_02/textures/television_02_arm_1k.jpg | https://polyhaven.com/a/television_02 | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/television_02/television_02.bin | https://polyhaven.com/a/television_02 | Benny Weimer | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_bucket_01/wooden_bucket_01_1k.gltf | https://polyhaven.com/a/wooden_bucket_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_bucket_01/textures/wooden_bucket_01_arm_1k.jpg | https://polyhaven.com/a/wooden_bucket_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_bucket_01/wooden_bucket_01.bin | https://polyhaven.com/a/wooden_bucket_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_bucket_01/textures/wooden_bucket_01_diff_1k.jpg | https://polyhaven.com/a/wooden_bucket_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_bucket_01/textures/wooden_bucket_01_nor_gl_1k.jpg | https://polyhaven.com/a/wooden_bucket_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_02/wooden_crate_02_1k.gltf | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_02/textures/wooden_crate_02_diff_1k.jpg | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_02/textures/wooden_crate_02_arm_1k.jpg | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_02/wooden_crate_02.bin | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_02/textures/wooden_crate_02_nor_gl_1k.jpg | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_display_shelves_01/wooden_display_shelves_01_1k.gltf | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_display_shelves_01/textures/wooden_display_shelves_01_arm_1k.jpg | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_display_shelves_01/textures/wooden_display_shelves_01_nor_gl_1k.jpg | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_display_shelves_01/wooden_display_shelves_01.bin | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_display_shelves_01/textures/wooden_display_shelves_01_diff_1k.jpg | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/rocketbox/motion/static/m_trolley_idle.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_trolley_idle.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_sit_chair_idle_relaxed_01.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_sit_chair_idle_relaxed_01.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_crouch_gestic.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_crouch_gestic.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_work_table.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_work_table.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/rocketbox/motion/static/m_documents_out.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_static/m_documents_out.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/round6-outdoor/tree-pit.glb | https://www.innerscene.com/tools/library/3d-parts/segmented-square-tree-grate-aecb1051 | Innerscene | CC0 | 2026-12-22 |
+| sources/round6-outdoor/cellar-hatch.glb | https://www.innerscene.com/tools/library/3d-parts/service-hatch-floor-service-hatch-38b01e38 | Innerscene | CC0 | 2026-12-22 |
+| sources/round6-outdoor/mailbox.glb | https://mint.gg/free-3d-models/curbside-collection-mailbox | Mint | CC0 | 2026-12-22 |
+| sources/round6-outdoor/kettle-grill.glb | https://mint.gg/free-3d-models/charcoal-kettle-grill | Mint | CC0 | 2026-12-22 |
+| sources/round6-outdoor/napkin-dispenser.glb | https://grab3d.com/models/food/napkin-dispenser/ | Grab3D | CC0 | 2026-12-22 |
+| sources/round6-outdoor/apple-pie.glb | https://mint.gg/free-3d-models/apple-pie | Mint | CC0 | 2026-12-22 |
+| sources/ambientcg/3DBread001/3DBread001_LQ-1K-JPG.obj | https://ambientcg.com/view?id=3DBread001 | ambientCG | CC0 | 2026-12-22 |
+| sources/ambientcg/3DBread001/3DBread001_LQ-1K-JPG_Color.jpg | https://ambientcg.com/view?id=3DBread001 | ambientCG | CC0 | 2026-12-22 |
+| sources/ambientcg/3DBread001/3DBread001_LQ-1K-JPG_NormalGL.jpg | https://ambientcg.com/view?id=3DBread001 | ambientCG | CC0 | 2026-12-22 |
+| tools/assets/round6_goods.py | KADE shop menu and grocery-label artwork | KADE | Original | 2026-12-22 |
+| sources/polyhaven/CheeseBox_01/CheeseBox_01_1k.gltf | https://polyhaven.com/a/CheeseBox_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/CheeseBox_01/textures/CheeseBox_01_diff_1k.jpg | https://polyhaven.com/a/CheeseBox_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/CheeseBox_01/CheeseBox_01.bin | https://polyhaven.com/a/CheeseBox_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/CheeseBox_01/textures/CheeseBox_01_arm_1k.jpg | https://polyhaven.com/a/CheeseBox_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/CheeseBox_01/textures/CheeseBox_01_nor_gl_1k.jpg | https://polyhaven.com/a/CheeseBox_01 | Gabriel Radić | CC0 | 2026-12-22 |
+| sources/polyhaven/steel_frame_shelves_01/steel_frame_shelves_01_1k.gltf | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/steel_frame_shelves_01/textures/steel_frame_shelves_01_diff_1k.jpg | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/steel_frame_shelves_01/textures/steel_frame_shelves_01_nor_gl_1k.jpg | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/steel_frame_shelves_01/textures/steel_frame_shelves_01_arm_1k.jpg | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/steel_frame_shelves_01/steel_frame_shelves_01.bin | https://polyhaven.com/a/steel_frame_shelves_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/round6-outdoor/cast-iron-tree-grate.glb | https://mint.gg/free-3d-models/cast-iron-tree-grate | Mint | CC0 | 2026-12-22 |

@@ -1,6 +1,6 @@
 import source from "./corner-source.json" with { type: "json" };
 import { ACTOR_WORDS, CLIP, ERA, INSTANCE_WORDS, LIGHT_WORDS, NODE_WORDS } from "../../shared/contract.ts";
-import { BlockSource } from "./source.ts";
+import { approval, BlockSource } from "./source.ts";
 import { blockReviewPose } from "./viewpoints.ts";
 import { touchesCollider } from "../spawn.ts";
 
@@ -16,7 +16,8 @@ for (const key of ["instances", "colliders", "lights", "nodes", "edges", "actors
 }
 const actorF = new Float32Array(chunk.actors!), actorU = new Uint32Array(chunk.actors!);
 const actors = actorF.length / ACTOR_WORDS;
-require(actors >= 14 && actors <= 18, "Unexpected authored actor count");
+const alwaysPresent = approval.places.flatMap(place => place.actors ?? []).filter(actor => !actor.requires).length;
+require(actors === alwaysPresent && actors >= 12, "Unexpected authored actor count before asset loading");
 for (let o = 0; o < actorF.length; o += ACTOR_WORDS) {
   require(actorU[o + 4] < CLIP.COUNT && actorU[o + 6] === ERA.PRESENT, "Invalid actor record");
   require(actorF.subarray(o, o + 4).every(Number.isFinite), "Invalid actor position");

@@ -170,7 +170,7 @@ def lamp(name, location, target, energy, rgb, size):
     aim(obj, target)
 
 
-def street(target, location, lens, outfile, night=True, width=780, height=530, samples=16, match=None, dry_ground=False):
+def street(target, location, lens, outfile, night=True, width=780, height=530, samples=16, match=None, dry_ground=False, readable_fill=False):
     scene = bpy.context.scene
     wet = bpy.data.materials.new('Rain-speckled asphalt')
     wet.use_nodes = True
@@ -220,6 +220,9 @@ def street(target, location, lens, outfile, night=True, width=780, height=530, s
         sky=scene.world.node_tree.nodes['Background']
         sky.inputs['Strength'].default_value=.18
         sky.inputs['Color'].default_value=(1,1,1,1) if neutral else (.33,.60,1,1)
+    if readable_fill:
+        lamp('Open-sky fill', (1.6, 3.6, -2.1), target, 220, (.76,.86,1), 3.2)
+        scene.view_settings.exposure = .4
     camera = bpy.data.cameras.new('Street camera')
     camera.lens = lens
     if match:

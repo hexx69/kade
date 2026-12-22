@@ -45,30 +45,33 @@ export function northShops(b: ChunkBuilder, model: PlaceMesh): void {
       rotation: [0, Math.PI, 0], tint: windowTint,
     });
 
-    // Goods sit against the existing shop-depth backing, above the sill.
+    // The barber's chair keeps the lower window open. Grocery and repair stock
+    // sit against the shallow backing, where they read from the opposite kerb.
     for (const height of [.62, 1.17, 1.82]) {
+      if (title === "SPLIT ENDS") continue;
       b.box(M.PAINTED_METAL, window, height, 12.04, 2.50, .042, .23, paint);
-      for (const [offset, name, yaw] of [
-        [-.82, "prop/cardboard-box-01/main", .08],
-        [-.29, "prop/cardboard-box-01/main", -.12],
-        [.62, "prop/cardboard-box-01/main", .20],
-      ] as const) {
-        if (title === "SPLIT ENDS" && (height > 1.08 || offset < 0)) continue;
-        model({
-          name, at: [window + offset, height + .025, 12.07],
-          size: offset < 0 ? [.28, .25, .22] : [.34, .34, .23],
-          rotation: [0, yaw, 0], tint: windowTint,
-        });
-      }
+      const items = title === "WHOLE DEBTS"
+        ? ["stacked-drinks", height < 1 ? "fruit-crate" : "stacked-drinks"]
+        : ["repair-phone", "repair-cables"];
+      items.forEach((name, i) => model({
+        name: "prop/" + name + "/main", at: [window + i * .83 - .52, height + .022, 12.07],
+        rotation: [0, i ? -.18 : .12, 0],
+      }));
+      model({ name: "prop/cardboard-box-01/main", at: [window - 1.03, height + .025, 12.07],
+        size: [.26, .22, .22], rotation: [0, .08, 0], tint: windowTint });
     }
     b.light(window, 2.29, 12.59, 4.2, title === "WHOLE DEBTS" ? .79 : 1, .81, .56, 17,
       0, 0, -.66, .75, .22);
     b.light(window, 2.24, 12.27, 2.20, 1, .84, .60, 12);
   }
-  model({ name: "prop/diner-stool/main", at: [11.83, .012, 12.13], size: [.50, .66, .42] });
-  model({ name: "prop/diner-stool/main", at: [12.67, .012, 12.12], size: [.50, .66, .42] });
+  model({ name: "prop/barber-chair/main", at: [11.63, .015, 11.96], rotation: [0, .67, 0] });
+  model({ name: "prop/barber-pole/main", at: [13.48, 1.67, 12.56] });
+  model({ name: "prop/barber-mirror-shelf/main", at: [12.38, .87, 11.92], rotation: [0, Math.PI, 0] });
+  for (const [x, z, yaw] of [[22.84, 13.18, .22], [23.15, 13.28, -.42], [24.65, 13.14, .63]]) {
+    model({ name: "prop/flower-bucket/main", at: [x, .005, z], rotation: [0, yaw, 0], solid: true });
+  }
   model({ name: "prop/crate/main", at: [23.44, .005, 13.29], rotation: [0, .09, 0], solid: true });
-  model({ name: "prop/crate/main", at: [24.30, .005, 13.30], rotation: [0, -.18, 0], solid: true });
+  model({ name: "prop/fruit-crate/main", aliases: ["prop/crate/main"], at: [24.30, .005, 13.30], rotation: [0, -.18, 0], solid: true });
   model({ name: "prop/milk-crate/main", at: [24.29, .356, 13.30], rotation: [0, .12, 0] });
   model({ name: "prop/cardboard-box-01/main", at: [22.65, .005, 13.47], rotation: [0, -.28, 0], solid: true });
 }
@@ -80,7 +83,8 @@ function groundMark(model: PlaceMesh, name: string, x: number, y: number, z: num
 export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
   model({ name: "street/parking-meter/main", at: [27.1, .006, 26.12], rotation: [0, .91, 0] });
   model({ name: "street/metered-parking-sign/main", at: [27.51, .006, 26.21], rotation: [0, .17, 0] });
-  model({ name: "prop/newspaper-box/main", at: [36.95, .005, 15.81], rotation: [0, -2.91, 0], solid: true });
+  model({ name: "street/utility-box-02/main", at: [36.95, .005, 15.81], rotation: [0, -2.91, 0], solid: true,
+    tint: [170, 192, 153] });
   model({ name: "prop/trashbag/main", at: [35.92, .005, 28.04], size: [.36, .38, .45], rotation: [0, 1.11, 0] });
   groundMark(model, "ground-stain", 38.34, .007, 26.19, 1.51, .60, -.11);
   groundMark(model, "concrete-crack", 34.72, .005, 15.58, 1.8, 1.1, 2.03);
@@ -88,17 +92,38 @@ export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
   groundMark(model, "leaf-litter", 23.44, .006, 13.77, 1.11, .59, .42);
 
   // Soil and grit sit flush where the packed tree meets the old pavement.
-  for (const [x, z, w, d, yaw] of [[26.86, 28.91, 1.08, 1.15, .02], [37.31, 16.05, 1.12, .76, -.04]]) {
+  for (const [x, z, w, d, yaw] of [[26.86, 28.91, 1.08, 1.15, .02], [36.82, 14.36, 1.12, .76, -.04]]) {
     groundMark(model, "ground-stain", x, .006, z, w, d, yaw);
     groundMark(model, "leaf-litter", x + .27, .009, z - .12, w + .67, d + .52, yaw + .27);
   }
   model({ name: "street/street-lamp-01/main", at: [53.98, .003, 24.94], rotation: [0, -Math.PI / 2, 0] });
   b.light(53.69, 3.70, 24.94, 13.2, .95, .77, .50, 76, 0, -.52, -.72, -.46, .29);
+  model({ name: "street/street-lamp-01/main", at: [40.04, .005, 14.95], rotation: [0, Math.PI / 2, 0],
+    collision: { offset: [0, 0, 0], size: [.24, 2.1, .24] } });
+  b.light(40.36, 3.70, 14.95, 12.5, 1, .74, .48, 79, 0, .42, -.61, .67, .65);
+  b.light(40.36, 3.63, 14.95, 5.9, 1, .72, .48, 12);
+  b.light(36.82, 2.86, 28.62, 7.7, 1, .53, .27, 27, 0, .46, -.74, -.49, .44);
+  model({ name: "prop/slatted-bench/main", at: [39.46, .003, 15.94], rotation: [0, -2.95, 0], solid: true });
+  model({ name: "street/kerb-inlet/main", at: [37.63, -.35, 25.53], rotation: [0, Math.PI, 0] });
+
+  // Cinder Street runs nearly parallel to the afternoon light. Plant the
+  // casters west of the open strip of road, close to the north kerb.
+  model({ name: "plant/tree-small-02/main", at: [29.39, .004, 16.06], size: [4.91, 5.78, 5.34],
+    rotation: [0, 1.12, 0], collision: { offset: [0, 0, 0], size: [.33, 2.2, .33] } });
+  model({ name: "plant/tree-small-02/main", at: [22.41, .004, 15.85], size: [4.36, 5.19, 4.74],
+    rotation: [0, -1.22, 0], collision: { offset: [0, 0, 0], size: [.34, 2.2, .34] } });
 }
 
 export function yardLife(b: ChunkBuilder, model: PlaceMesh): void {
   b.put(MESH.PLANE, M.CONCRETE, 25.54, .001, 52.56, 18.71, 1, 12.42, rgb(118, 105, 91));
-  b.put(MESH.PLANE, M.ASPHALT, 28.74, .002, 54.4, 5.4, 1, 3.55, rgb(132, 122, 111), 0, .02);
+  for (const [x, z, width, depth, yaw] of [[27.78, 54.46, 3.61, 2.31, .11], [30.25, 54.14, 2.18, 2.94, -.16], [28.38, 52.81, 2.83, 1.29, -.065]]) {
+    groundMark(model, "ground-stain", x, .008, z, width, depth, yaw);
+    groundMark(model, "concrete-crack", x + .61, .009, z - .37, width * .71, depth * .43, yaw - .21);
+  }
+  for (const [x, z, yaw] of [[26.45, 56.94, .36], [33.38, 56.91, -.84], [32.93, 58.56, .12], [27.94, 58.46, -.29]]) {
+    groundMark(model, "leaf-litter", x, .008, z, 1.45, .63, yaw);
+    model({ name: "plant/weed-plant-02/main", at: [x, .005, z], size: [.82, .062, .24], rotation: [0, yaw, 0] });
+  }
   model({ name: "prop/laundry-line/main", at: [25.1, .02, 57.85], rotation: [0, -.17, 0] });
   model({ name: "prop/metal-trash-can/main", variant: "dirty", at: [33.41, .01, 57.37], rotation: [0, .95, 0] });
   model({ name: "prop/milk-crate/main", at: [32.9, .014, 56.98], rotation: [0, .27, 0] });

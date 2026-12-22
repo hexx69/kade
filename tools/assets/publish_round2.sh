@@ -53,6 +53,10 @@ JS
         cp "$work/$stage/index.json" "public/packs/${stage#round2-}.json"
     else
         rsync -a --ignore-existing "$work/$stage/"*.kpk public/packs/
+        if [[ "$stage" == round6-* ]]; then
+            cp "$work/$stage/planned.json" public/packs/planned.round6.tmp
+            mv public/packs/planned.round6.tmp public/packs/planned.json
+        fi
         cp "$work/$stage/index.json" public/packs/index.round2.tmp
         mv public/packs/index.round2.tmp public/packs/index.json
         printf '%s\n' "$stage published"

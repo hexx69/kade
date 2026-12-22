@@ -113,7 +113,8 @@ fn cull(@builtin(global_invocation_id) gid: vec3u) {
       if (d - r > F.cullDist) { ok = false; }
       // projected radius in pixels; emissive things stay visible a little longer
       let px = r / max(d, 0.1) * (F.renderSize.y * 0.5 / F.tanHalfFov);
-      if (bucket==MESH_BEVEL_BOX && px<8.0) { drawing=MESH_BOX; }
+      let displayDiameter=2.0*px*F.outSize.y/F.renderSize.y;
+      if (bucket==MESH_BEVEL_BOX && (d-r>6.0 || displayDiameter<40.0)) { drawing=MESH_BOX; }
       if (px < F.minPx * select(1.0, 0.4, inst.emissive > 0.5)) { ok = false; }
       for (var k = 0u; k < 6u && ok; k++) {
         let p = F.planes[k];

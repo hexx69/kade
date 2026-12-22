@@ -196,13 +196,46 @@ export class PresentationCadence {
   private period = 1000 / 60;
   private previous = -Infinity;
   private due = -Infinity;
+  private alternate = false;
+  private lastRefresh = -Infinity;
+  private tickHz = 120;
+  private phase = 0;
 
   setRate(hz: number): void {
     this.period = 1000 / hz;
     this.previous = this.due = -Infinity;
+    this.alternate = hz === 30;
+    this.lastRefresh = -Infinity;
+    this.tickHz = 120;
+    this.phase = 0;
   }
 
   ready(now: number): boolean {
+    if (this.alternate) {
+      const elapsed = now - this.lastRefresh;
+      this.lastRefresh = now;
+      let quantum = 1000 / this.tickHz;
+      let ticks = Math.round(elapsed / quantum);
+      if (Number.isFinite(elapsed) && Math.abs(elapsed - ticks * quantum) >= 1.2) {
+        const other = this.tickHz === 120 ? 90 : 120;
+        const step = 1000 / other;
+        const count = Math.round(elapsed / step);
+        if (count >= 1 && Math.abs(elapsed - count * step) < 1.2) {
+          this.tickHz = other;
+          this.phase = 0;
+          quantum = step;
+          ticks = count;
+        }
+      }
+      if (ticks >= 1 && elapsed < 250 && Math.abs(elapsed - ticks * quantum) < 1.2) {
+        // Advance the display phase even when a refresh or submission was
+        // skipped. A Cinematic slot is two refreshes on a 60 Hz display.
+        this.phase = (this.phase + ticks) % (this.tickHz / 30);
+        return this.phase === 0 && now - this.previous >= this.period * .80;
+      }
+      // Re-anchor after suspension or use elapsed time on other refresh grids.
+      this.phase = 0;
+    }
     return now - this.previous >= this.period * .80 && now + 1.2 >= this.due;
   }
 

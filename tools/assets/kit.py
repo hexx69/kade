@@ -75,8 +75,8 @@ def file_set(slug):
     return model,spec
 
 
-def stage(sources):
-    available=json.loads(Path('work/poly/models.json').read_text())
+def stage(sources, catalog=Path('work/poly/models.json')):
+    available=json.loads(catalog.read_text())
     for slug in sources:
         model,spec=file_set(slug)
         sources_to_get=[(model,spec)]
@@ -90,7 +90,7 @@ def stage(sources):
             print(f'| {path} | https://polyhaven.com/a/{slug} | {creator} | CC0 | 2026-12-22 |',flush=True)
 
 
-def gltf(slug):
+def gltf(slug, reset=True):
     model,spec=file_set(slug)
     registered(str(model))
     for relative in spec['include']:
@@ -98,14 +98,18 @@ def gltf(slug):
     document=json.loads(model.read_text())
     for i, material in enumerate(document['materials']):
         material['name']=f'KPK {i:02d} '+material.get('name','material')
+        if not reset:
+            material['name']=f'{slug} {i:02d}'
     if slug=='tree_small_02':
         from tree_lod import compact_leaves
         compact_leaves(document,model.parent)
     scratch=model.parent/'converted-material-names.gltf'
     scratch.write_text(json.dumps(document))
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if reset:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+    existing=set(bpy.context.scene.objects)
     bpy.ops.import_scene.gltf(filepath=str(scratch.resolve()))
-    objects={clean(o.name):o for o in bpy.context.scene.objects if o.type=='MESH'}
+    objects={clean(o.name):o for o in bpy.context.scene.objects if o.type=='MESH' and o not in existing}
     transforms={o:o.matrix_world.copy() for o in objects.values()}
     for obj,matrix in transforms.items():
         obj.matrix_world=ROTATE@matrix

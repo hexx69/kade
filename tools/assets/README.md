@@ -144,3 +144,53 @@ needs retargeting and contact work before it can ship as its own new `CLIP`.
 The licensed and converted assets in this release are registered in
 `docs/ASSETS.md`. The source comparison sheets are under
 `tools/assets/review-round5`.
+
+## Round 6 review
+
+Work in a copy of the active catalogue under `work/` on the build server.
+Run `round6_prune.py`, `round6_collars.py`, and `round6_outfits.py` in that order.
+`round6_people_review.py <stage> collars|outfits` compares the source and
+packed looks at two metres. Use `round6_hold.py <stage> <baseline> <mesh...>`
+to restore the prior recipes for held outfits without changing mesh IDs of
+the retained catalogue. Run `neck_review.py <stage> <sheet> --body-type all`
+on the resulting stage.
+
+`round6_windows.py <stage> rooms-only` keeps the existing window frame levels
+and switches the curtains and blinds to their 44- and 54-triangle levels at
+10 m. `round6_windows.py <before> contact <candidate>` makes a fixed-distance
+late-sun comparison. The experimental frame comparison uses 25 m for both.
+The frame candidate missed the 2 cm geometry tolerance and remains a review
+artifact.
+
+Use `round6_goods.py stage <names...>` to fetch the named Poly Haven
+inputs. After adding their register entries, run
+`round6_goods.py build <stage> <names...>` to pack the recipes, and
+`round6_goods.py contact <stage> <names...>` for the two-metre comparison.
+Provide an explicit selection. The recipe list contains held candidates.
+Run `round6_order.py <stage>` before each publication. It prioritises player,
+terrain and opening street silhouettes in the first 60 MB. The remaining
+packs follow in the sequential loader. Publish through
+`publish_round2.sh <stage>` and check the production build.
+
+### Activity attachments
+
+Run `round6_motion.py stage` to register the Rocketbox donor takes, then
+`round6_motion.py build <base.kan> <output.kan>`. The converter retains the
+existing bank and validates all six added clips. The positions below are
+metres in right-hand bone space, relative to the **hand centre** from the
+sim snapshot. Use the right hand quaternion to rotate the offset, then add
+the hand centre. The render tool `round6_motion_review.py <bank> <pack-stage>`
+draws contact guides over the existing player mesh. The sleeping setup uses
+a bench with a seat about 0.45 m above the ground.
+
+| Clip | Point | Right-hand local XYZ |
+| --- | --- | --- |
+| CARRY | Centre of a 0.35 m wide, 0.21 m high, 0.24 m deep box | `(-0.175, -0.020, -0.040)` |
+| SLEEP | Bench-seat plane near the right wrist, fixed to the actor origin for placement | `(0.120, 0.020, 0.000)` |
+| FEED_BIRDS | Feed release from the fingertips around 48% of the loop | `(0.000, -0.041, 0.000)` |
+| LEAN_SILL | Sill top contact under the right forearm | `(0.000, 0.180, 0.000)` |
+| HAND_OVER | Handheld item's transfer point around 51% of the loop | `(0.000, -0.033, 0.000)` |
+| SWEEP | Broom tip, nominally 0.012 m above floor, with both hands on the shaft | `(0.000, -0.930, 0.000)` |
+
+For the left carry grip use `(+0.175, -0.020, -0.040)`. Set the sill top
+near 1.10 m. The sweep's left grip is 0.25 m higher along the shaft.
