@@ -36,6 +36,45 @@ def neck_normal(row, body_type, blend):
             *(round(t*127/length) for t in tangent), *row[10:])
 
 
+def round_bridge(faces, rows, weights, rim_vertices, body_type):
+    """Give the upper chest a short tangent section before it flares."""
+    split = {}
+
+    def between(a, b):
+        key = (a, b) if a in rim_vertices else (b, a)
+        if key in split:
+            return split[key]
+        a, b = key
+        source, target = rows[a], rows[b]
+        drop = source[1]-target[1] + .24*(target[2]-source[2])
+        t = min(.6, .008/max(.008,drop))
+        x,y,z = (u+(v-u)*t for u,v in zip(source[:3],target[:3]))
+        theta = angle((x,y,z))
+        drop *= t
+        # Transfer the neck taper into the insert. The original outer edge
+        # and garment boundary remain paired at identical positions.
+        point = rim(body_type,theta,drop=max(.002,drop),inset=-.20*max(.002,drop))
+        uv = tuple(u+(v-u)*t for u,v in zip(source[11:13],target[11:13]))
+        i = len(rows)
+        rows.append(neck_normal((*point,*source[3:11],*uv,*source[13:]),body_type,1))
+        weights.append(weights[a])
+        split[key] = i
+        return i
+
+    result = []
+    for face in faces:
+        on_edge = sum(i in rim_vertices for i in face)
+        if not 0 < on_edge < 3:
+            result.append(face)
+            continue
+        # Preserve winding on each side of the new contour.
+        a,b,c = next(face[i:]+face[:i] for i in range(3)
+                     if (face[i] in rim_vertices) == (on_edge==1))
+        p,q = between(a,b),between(a,c)
+        result.extend(((a,p,q),(p,b,c),(p,c,q)))
+    return result
+
+
 def finish(level, body_type, head, materials):
     screen, verts, skin_data, indices, parts = level
     rows = list(VERT.iter_unpack(verts))
@@ -45,7 +84,8 @@ def finish(level, body_type, head, materials):
               for i in range(SEGMENTS)} for drop, inset in
              ((0, 0), (.018, .004), (.018, -.003))]
     keys = [tuple(round(v, 5) for v in row[:3]) for row in rows]
-    if not rings[0].intersection(keys):
+    rim_vertices = {i for i,key in enumerate(keys) if key in rings[0]}
+    if not rim_vertices:
         return level
     output = []
     out_parts = []
@@ -58,16 +98,17 @@ def finish(level, body_type, head, materials):
             # the head in motion. Only the chest-facing bridge is exposed.
             buried = rings[1] | rings[2]
             subset = [f for f in subset if all(keys[i] not in buried for i in f)]
+            subset = round_bridge(subset,rows,weights,rim_vertices,body_type)
         if subset:
             out_parts.append(dict(p, firstIndex=3*len(output), indexCount=3*len(subset)))
             output.extend(subset)
     region = {i for f in output for i in f} if head else {
-        i for f in output if any(keys[j] in rings[0] for j in f) for i in f}
+        i for f in output if any(j in rim_vertices for j in f) for i in f if i < len(keys)}
     for i in region:
         row = rows[i]
         x, y, z = row[:3]
         height = y - 1.530 - .24*(z-CENTRE_Z)
-        if keys[i] in rings[0]:
+        if i in rim_vertices:
             rows[i] = neck_normal(row, body_type, 1)
         elif head and 0 < height < .031 and math.hypot(x,z-CENTRE_Z) < .075:
             theta = angle(row)

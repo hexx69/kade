@@ -39,7 +39,7 @@ def project(points, view):
     return result
 
 
-def raster(projected, faces, depth, pixels, colour, attrs=None, texture=None, light=None):
+def raster(projected, faces, depth, pixels, colour, attrs=None, texture=None, light=None, coverage=None):
     for face in faces:
         corners = projected[face]
         x, y = corners[:, :2].T
@@ -60,6 +60,9 @@ def raster(projected, faces, depth, pixels, colour, attrs=None, texture=None, li
         window = depth[y0:y1, x0:x1]
         hit = (u >= -1e-8) & (v >= -1e-8) & (u+v <= 1.00000001) & (z > window)
         window[hit] = z[hit]
+        if coverage is not None:
+            labels, label = coverage
+            labels[y0:y1,x0:x1][hit] = label
         if attrs is None:
             pixels[y0:y1, x0:x1][hit] = colour
         elif np.any(hit):

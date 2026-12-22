@@ -101,4 +101,7 @@ pavement only. Promotion and demotion happen off-screen where possible, with a f
 Resolving, copying and mapping GPU timestamps every other frame made Smooth miss 7.3% of its frames (55.6/s). With only that switched off, the same scene presented
 59.98/s with 0.03% missed over 60 s (headless Chrome, 55% scale). An empty page held 60.00. Rules: no GPU readback in normal play; measure with presented frames; use
 timestamps only in tests or while the overlay is open. Always compare a performance fault with an empty page first, and suspect the instruments before the picture.
-All sustained results before this date were taken with the readback running and understate what the engine can do.
+The switched-off part was the resolve/copy/map of timestamps **and** of indirect draw counters. Sparse reading (every 30 frames) missed 4.14%, but that run began at load average
+21 against 2 for the clean one, so its cause is open; readback stays off in play. All earlier Smooth results and the failed Cinematic runs at 85% and native were taken with
+readback and must be measured again; GPU ms per pass from then only show where work is, not what the game can hold.
+A sustained run counts only if the machine is quiet: load average below 4 at the start and noted at the end, together with swap.

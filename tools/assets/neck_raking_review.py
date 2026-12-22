@@ -18,7 +18,6 @@ VIEWS = {'Front': (0,0,-1), 'Three-quarter': (.707,0,-.707), 'Side': (1,0,0)}
 LUMA = np.array((.2126, .7152, .0722))
 LUMA_LIMIT = 14      # Maximum 95th-percentile display-luma jump, in 8-bit levels.
 OUTLINE_LIMIT = 2.5  # Maximum outward step in millimetres.
-POSE = gap.POSES['rest']
 
 
 def capture(head, outfit, view):
@@ -28,13 +27,14 @@ def capture(head, outfit, view):
     light = np.array((-.89*view[2]+.34*view[0], .30, .89*view[0]+.34*view[2]))
     light /= np.linalg.norm(light)
     for level, is_head in ((outfit,False),(head,True)):
-        _, _, (projected, attrs, batches) = gap.render_level(level,POSE,view,is_head)
+        points, _, _, attrs, batches = level
+        projected = gap.project(points,view)
+        attrs = attrs.copy()
+        attrs[:,2:] /= 127
         for i, (faces, texture) in enumerate(batches):
             tag = 1 if is_head else 2+i
             # The diagnostic shading uses the packed normals and base color.
-            mask_depth = depth.copy()
-            gap.raster(projected,faces,mask_depth,labels,tag)
-            gap.raster(projected,faces,depth,image,None,attrs,texture,light)
+            gap.raster(projected,faces,depth,image,None,attrs,texture,light,(labels,tag))
     return image, depth, labels
 
 
@@ -49,24 +49,23 @@ def measure(image, depth, labels, body_type, view):
         # sides. A cloth neckline or hair occlusion is a separate edge.
         if abs(depth[y,x]-z) > .004 or y < 5 or y >= labels.shape[0]-5:
             continue
-        if all(labels[k,x] == q for k,q in ((y-3,1),(y-2,1),(y+2,3),(y+3,3))):
-            jumps.append(abs(np.mean(luma[y-3:y-1,x])-np.mean(luma[y+2:y+4,x])))
+        if labels[y-1,x] == 1 and labels[y+1,x] == 3:
+            jumps.append(abs(luma[y-1,x]-luma[y+1,x]))
 
     bump = 0
     for sign, edge in ((-1,seam[seam[:,0].argmin()]),(1,seam[seam[:,0].argmax()])):
-        x,y = map(int,edge[:2])
-        def silhouette(row):
-            hits = np.flatnonzero(labels[row] == 1)
-            hits = hits[abs(hits-x) < 15]
-            return None if not len(hits) else sign*(hits[-1] if sign > 0 else hits[0])
-        before, after = silhouette(y-8), silhouette(y-3)
-        if before is None or after is None:
-            continue
-        for row in range(y-2,y+2):
-            visible = silhouette(row)
-            if visible is not None:
-                predicted = after+(row-y+3)*(after-before)/5
-                bump = max(bump,visible-predicted)
+        x,y,z = edge
+        # Measure the silhouette at the fitted edge. Compare against the
+        # projected rim rather than extrapolating slopes from quantized
+        # pixels several rows away.
+        for row in range(int(y)-2,int(y)+2):
+            hits = np.flatnonzero(labels[row])
+            if not len(hits):
+                continue
+            px = hits[-1] if sign > 0 else hits[0]
+            if labels[row,px] not in (1,3) or abs(depth[row,px]-z) > .010:
+                continue
+            bump = max(bump,sign*(px+.5-x))
     return (float(np.percentile(jumps,95)) if jumps else None,
             float(bump*1000/gap.PIXELS_PER_METRE))
 

@@ -199,3 +199,23 @@ a bench with a seat about 0.45 m above the ground.
 
 For the left carry grip use `(+0.175, -0.020, -0.040)`. Set the sill top
 near 1.10 m. The sweep's left grip is 0.25 m higher along the shaft.
+
+### Opening sedan and neck finish
+
+In a fresh copy of the published stage, run
+`bash tools/run.sh opening_sedan.py <stage>` and
+`bash tools/run.sh neck_finish.py <stage>`. The sedan stage retains all four
+parked LODs and its original atlas. Its separately streamable movable parts
+have local copies of the materials they use.
+
+Run `neck_review.py <stage> <gap-sheet.png> --body-type all` for the
+pose and mixed-LOD gap matrix. Run
+`neck_raking_review.py <stage> <contact-sheet.jpg>` for the 1.5 m
+front, three-quarter and side views of all published looks at matching
+detail levels. The test limits the 95th-percentile skin-to-skin luma
+step to 14 levels and the outward silhouette step to 2.5 mm.
+Cloth-covered neck edges contribute to the outline check where the neck
+tangent is visible. Inspect the sheet separately for hair and collar overlap.
+Publish through the independent browser gate, then run
+`python3 -I scripts/order-packs.py` and confirm the parked mesh's pack stays
+within `first`.

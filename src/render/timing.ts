@@ -150,6 +150,11 @@ export class ScaleController {
   private misses = 0;
   private pressured = 0;
   private stable = 0;
+  private trialOrigin = 0;
+  private trialWindows = 0;
+  private retryScale = Infinity;
+  private retryRemaining = 0;
+  private retryDelay = 30000;
 
   constructor(minimum: number, maximum: number, start: number) {
     this.minimum = minimum;
@@ -168,6 +173,9 @@ export class ScaleController {
   reset(): void {
     this.elapsed = this.frames = this.misses = 0;
     this.pressured = this.stable = 0;
+    this.trialOrigin = this.trialWindows = this.retryRemaining = 0;
+    this.retryScale = Infinity;
+    this.retryDelay = 30000;
   }
 
   step(dt: number): boolean {
@@ -185,13 +193,32 @@ export class ScaleController {
     this.misses += Math.max(0, Math.round(dt / this.period) - 1);
     if (this.elapsed < 1500) return false;
     const dropRate = this.misses / (this.frames + this.misses);
+    this.retryRemaining = Math.max(0, this.retryRemaining - this.elapsed);
+    if(this.trialOrigin && ++this.trialWindows>4) this.trialOrigin=0;
     this.pressured = dropRate > .032 ? this.pressured + 1 : 0;
     this.stable = dropRate < .008 ? this.stable + 1 : 0;
     this.elapsed = this.frames = this.misses = 0;
 
     let next = this.scale;
-    if (this.pressured >= 2) next = Math.max(this.minimum, this.scale - 1 / 16);
-    else if (this.stable >= 3) next = Math.min(this.maximum, this.scale + 1 / 32);
+    if (this.pressured >= 2) {
+      next = Math.max(this.minimum, this.scale - 1 / 16);
+      if(this.trialOrigin) {
+        // A recent promotion lost slots. Restore the last stable scale and
+        // give this ceiling a cooldown before trying it again.
+        next=this.trialOrigin;
+        this.trialOrigin=0;
+        this.retryScale=this.scale;
+        this.retryRemaining=this.retryDelay;
+        this.retryDelay=Math.min(120000,this.retryDelay*2);
+      }
+    } else if (this.stable >= 3) {
+      next = Math.min(this.maximum, this.scale + 1 / 32);
+      if(next>=this.retryScale && this.retryRemaining>0) return false;
+      if(next>this.scale) {
+        this.trialOrigin=this.scale;
+        this.trialWindows=0;
+      }
+    }
     if (next === this.scale) return false;
     this.scale = next;
     this.pressured = this.stable = 0;
