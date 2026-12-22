@@ -20,13 +20,15 @@ export const DYN_BASE = STATIC_CAPACITY;
 export const RENDER_DYNAMIC = C.MAX_DYNAMIC + 3_000;
 export const TOTAL_INSTANCES = STATIC_CAPACITY + RENDER_DYNAMIC;
 export const MAX_LIGHTS = 1024;
+export const BUILTIN_GLASS_MESHES = [C.MESH.BOX,C.MESH.BEVEL_BOX,C.MESH.PLANE] as const;
+export const FIRST_PACK_BUCKET = C.MESH.COUNT + BUILTIN_GLASS_MESHES.length;
 export const NUM_VIEWS = 7; // camera, three moving-caster views, three static-caster views
 export const MATERIAL_SLOTS = 256;
 /** The high bits of a GPU cull assignment store one draw bucket. */
 export const CULL_INSTANCE_BITS = 17;
 export function drawBucketCapacity(catalogLength: number | undefined): number {
   const meshCount=catalogLength ?? 80;
-  const estimated=C.MESH.COUNT + Math.ceil(meshCount * MAX_LODS * 1.25) + 32;
+  const estimated=FIRST_PACK_BUCKET + Math.ceil(meshCount * MAX_LODS * 1.25) + 32;
   const limit=2 ** (32 - CULL_INSTANCE_BITS);
   return Math.min(limit,Math.ceil(estimated/64)*64);
 }
@@ -126,6 +128,9 @@ export function wgslHeader(drawCapacity:number): string {
 `;
   s += `const INSTANCE_WORDS = ${C.INSTANCE_WORDS}u;\nconst LIGHT_WORDS = ${C.LIGHT_WORDS}u;\n`;
   s += `const DYN_BASE = ${DYN_BASE}u;\nconst TOTAL_INSTANCES = ${TOTAL_INSTANCES}u;\nconst NUM_VIEWS = ${NUM_VIEWS}u;\n`;
+  s += `const GLASS_BOX_BUCKET = ${C.MESH.COUNT+BUILTIN_GLASS_MESHES.indexOf(C.MESH.BOX)}u;\n`;
+  s += `const GLASS_BEVEL_BUCKET = ${C.MESH.COUNT+BUILTIN_GLASS_MESHES.indexOf(C.MESH.BEVEL_BOX)}u;\n`;
+  s += `const GLASS_PLANE_BUCKET = ${C.MESH.COUNT+BUILTIN_GLASS_MESHES.indexOf(C.MESH.PLANE)}u;\n`;
   s += `const CL_X = ${CLUSTER.X}u; const CL_Y = ${CLUSTER.Y}u; const CL_Z = ${CLUSTER.Z}u;\n`;
   s += `const CL_MAXL = ${CLUSTER.MAX_LIGHTS_PER}u; const CL_NEAR = ${CLUSTER.NEAR}; const CL_FAR = ${CLUSTER.FAR};\n`;
   s += `const MAX_LIGHTS = ${MAX_LIGHTS}u;\nconst MATERIAL_SLOTS = ${MATERIAL_SLOTS};\n`;

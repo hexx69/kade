@@ -304,7 +304,11 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     if(F.daylight>.004 && hazeDepth>0.0) { haze=mix(haze,atmosphere(normalize(si.wp-F.camPos),Lk,false),F.daylight); }
     col=mix(col,haze,1.0-exp(-density*hazeDepth));
   }
-  return vec4f(validColor(col,S.albedo*.12),select(1.0,sat(S.alpha),in.decal!=0u));
+  let materialKind=packMaterials[min(id,MATERIAL_SLOTS-1u)].flags>>8u;
+  var reactive=select(0.0,.47,materialKind==1u || id==MATERIAL_FOLIAGE);
+  if(S.fiber>.8){reactive=max(reactive,.43+.32*S.edge);}
+  reactive=max(reactive,max(S.puddle*.32,f32(in.lodFade!=0u)*.47));
+  return vec4f(validColor(col,S.albedo*.12),select(reactive,sat(S.alpha),in.decal!=0u));
 }
 
 // ---- sky ------------------------------------------------------------------------------------------------------------------
@@ -322,5 +326,5 @@ fn fs_sky(in: SkyOut) -> @location(0) vec4f {
   let P = worldFromDepth(uv, 0.02);
   let dir = normalize(P - F.camPos);
   let m = eraMixAt(F.camPos + vec3f(dir.x, 0.0, dir.z) * 300.0);
-  return vec4f(skyColor(dir, m, true), 1.0);
+  return vec4f(skyColor(dir,m,true),0.0);
 }

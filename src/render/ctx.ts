@@ -1,7 +1,7 @@
 // Shared renderer context: persistent buffers, bind group layouts, samplers and small helpers for building pipelines.
-import { INSTANCE_WORDS, LIGHT_WORDS } from "../shared/contract.ts";
+import { MESH, INSTANCE_WORDS, LIGHT_WORDS } from "../shared/contract.ts";
 import type { Quality } from "../shared/contract.ts";
-import { FRAME, MATERIAL_SLOTS, MAX_LIGHTS, NUM_VIEWS, TOTAL_INSTANCES, VISIBLE_CAPACITY, CLUSTER, wgslHeader, GEOMETRY_STRIDE, VERTEX_CAPACITY, INDEX_CAPACITY, ASSET_MESH_SLOTS, RENDER_DYNAMIC, CLOTH_JOBS, CLOTH_JOB_SIZE } from "./consts.ts";
+import { BUILTIN_GLASS_MESHES, FRAME, MATERIAL_SLOTS, MAX_LIGHTS, NUM_VIEWS, TOTAL_INSTANCES, VISIBLE_CAPACITY, CLUSTER, wgslHeader, GEOMETRY_STRIDE, VERTEX_CAPACITY, INDEX_CAPACITY, ASSET_MESH_SLOTS, RENDER_DYNAMIC, CLOTH_JOBS, CLOTH_JOB_SIZE } from "./consts.ts";
 import { compile, type Gpu } from "./gpu.ts";
 import type { QualityPreset } from "./looks.ts";
 import type { Timing } from "./timing.ts";
@@ -110,23 +110,24 @@ export const VERTEX_LAYOUT: GPUVertexBufferLayout = {
 export function createBuffers(device: GPUDevice, meshes: MeshSet, drawCapacity:number): Buffers {
   const mk = (label: string, size: number, usage: number) => device.createBuffer({ label, size: Math.max(16, size), usage });
   const S = GPUBufferUsage;
+  const debugCopy=import.meta.env.DEV ? S.COPY_SRC : 0;
   const b: Buffers = {
     frame: mk("frame", FRAME.bytes, S.UNIFORM | S.COPY_DST),
     materials: mk("materials", MATERIAL_SLOTS * 32, S.UNIFORM | S.COPY_DST),
-    instances: mk("instances", TOTAL_INSTANCES * INSTANCE_WORDS * 4, S.STORAGE | S.COPY_DST),
+    instances: mk("instances", TOTAL_INSTANCES * INSTANCE_WORDS * 4, S.STORAGE | S.COPY_DST | debugCopy),
     dynPrev: mk("dynPrev", RENDER_DYNAMIC * INSTANCE_WORDS * 4, S.STORAGE | S.COPY_DST),
     meshInfo: mk("meshInfo", drawCapacity * 48 + ASSET_MESH_SLOTS * 48, S.STORAGE | S.COPY_DST),
     lights: mk("lights", MAX_LIGHTS * LIGHT_WORDS * 4, S.STORAGE | S.COPY_DST),
     vertex: mk("vertex", VERTEX_CAPACITY * GEOMETRY_STRIDE, S.VERTEX | S.COPY_DST),
     index: mk("index", INDEX_CAPACITY * 4, S.INDEX | S.COPY_DST),
-    visible: mk("visible", VISIBLE_CAPACITY * 4, S.STORAGE),
-    args: mk("args", NUM_VIEWS * drawCapacity * 20, S.STORAGE | S.INDIRECT | S.COPY_SRC | S.COPY_DST),
+    visible: mk("visible", VISIBLE_CAPACITY * 4, S.STORAGE | debugCopy),
+    args: mk("args", (NUM_VIEWS + 1) * drawCapacity * 20, S.STORAGE | S.INDIRECT | S.COPY_SRC | S.COPY_DST),
     drawParams: mk("drawParams", NUM_VIEWS * drawCapacity * 256, S.UNIFORM | S.COPY_DST),
     shelter: mk("rain shelter heights",2*64*64*4,S.STORAGE),
     cloth: mk("loose cloth vertex offsets",CLOTH_JOBS*CLOTH_JOB_SIZE*32,S.STORAGE),
     rigs: mk("renderer rig references",RENDER_DYNAMIC*32,S.STORAGE|S.COPY_DST),
     sway: mk("dynamic sway springs",RENDER_DYNAMIC*80,S.STORAGE),
-    cullScratch: mk("cull offsets and bucket assignments", (NUM_VIEWS * drawCapacity + (NUM_VIEWS + 2) * TOTAL_INSTANCES) * 4, S.STORAGE),
+    cullScratch: mk("cull offsets and bucket assignments", (NUM_VIEWS * drawCapacity + (NUM_VIEWS + 2) * TOTAL_INSTANCES) * 4, S.STORAGE | debugCopy),
     clusterCount: mk("clusterCount", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * 4, S.STORAGE),
     clusterIdx: mk("clusterIdx", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * CLUSTER.MAX_LIGHTS_PER * 4, S.STORAGE),
     lightsView: mk("lightsView", MAX_LIGHTS * 16, S.STORAGE),
@@ -143,6 +144,11 @@ export function createBuffers(device: GPUDevice, meshes: MeshSet, drawCapacity:n
     u[k * 12] = m.indexCount; u[k * 12 + 1] = m.firstIndex; i[k * 12 + 2] = m.baseVertex; f[k * 12 + 3] = m.radius;
     f[k * 12 + 4] = m.center[0]; f[k * 12 + 5] = m.center[1]; f[k * 12 + 6] = m.center[2];
   });
+  for(let i=0;i<BUILTIN_GLASS_MESHES.length;i++) {
+    const mesh=BUILTIN_GLASS_MESHES[i], base=(MESH.COUNT+i)*12;
+    u.copyWithin(base,mesh*12,mesh*12+12);
+    u[base+11]=u[base];
+  }
   device.queue.writeBuffer(b.meshInfo, 0, info);
   device.queue.writeBuffer(b.exposure, 0, new Float32Array([1, 1, 0, 0, 0, 0, 0, 0]));
   return b;
@@ -151,7 +157,7 @@ export function createBuffers(device: GPUDevice, meshes: MeshSet, drawCapacity:n
 /** Fills the indirect arguments and the per-draw parameters once; the GPU only ever rewrites instanceCount. */
 export function initDraws(ctx: Ctx): void {
   const n = NUM_VIEWS * ctx.drawCapacity;
-  const args = new Uint32Array(n * 5);
+  const args = new Uint32Array((n + ctx.drawCapacity) * 5);
   const argsI = new Int32Array(args.buffer);
   const params = new Uint32Array(n * 64); // 256 bytes each
   for (let v = 0; v < NUM_VIEWS; v++) for (let m = 0; m < ctx.drawCapacity; m++) {
@@ -162,6 +168,11 @@ export function initDraws(ctx: Ctx): void {
     params[k * 64] = k;
     params[k * 64 + 1] = v;
     ctx.drawOffsets[k] = k * 256;
+  }
+  for(let i=0;i<BUILTIN_GLASS_MESHES.length;i++) {
+    const info=ctx.meshes.infos[BUILTIN_GLASS_MESHES[i]];
+    const at=(n+MESH.COUNT+i)*5;
+    args[at]=info.indexCount; args[at+2]=info.firstIndex; argsI[at+3]=info.baseVertex;
   }
   ctx.device.queue.writeBuffer(ctx.b.args, 0, args);
   ctx.device.queue.writeBuffer(ctx.b.drawParams, 0, params);

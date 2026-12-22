@@ -1,6 +1,7 @@
-import { BONE, ERA, FLAG, I, INSTANCE_WORDS, LOOK_SHIFT, MESH_ASSET_BASE } from "../shared/contract.ts";
+import { BONE, ERA, FLAG, I, INSTANCE_WORDS, LOOK_SHIFT, MATERIAL, MESH_ASSET_BASE } from "../shared/contract.ts";
 import { MAX_LODS, SKIN_BYTES, VERTEX_BYTES, type PackIndex, type PackLod, type PackLook, type PackManifest, type PackMesh } from "../shared/assets.ts";
 import { ASSET_MESH_SLOTS, GEOMETRY_STRIDE, INDEX_CAPACITY, MATERIAL_SLOTS, NUM_VIEWS, VERTEX_CAPACITY, RENDER_DYNAMIC } from "./consts.ts";
+import type { AuditMesh } from "./draw-audit.ts";
 import type { Ctx } from "./ctx.ts";
 import type { Cloth } from "./cloth.ts";
 import { clothGraph } from "./cloth-graph.ts";
@@ -226,6 +227,11 @@ export class Packs {
     return [...ids];
   }
 
+  private splitGlazing=false;
+  readonly auditMeshes=import.meta.env.DEV?[] as AuditMesh[]:undefined;
+
+  enableGlazing(enabled:boolean):void { this.splitGlazing=enabled; }
+
   private uploadMesh(pack: ArrayBuffer, blob: number, mesh: PackMesh, drawAt: number): number {
     const meta = new Float32Array(12);
     const u = new Uint32Array(meta.buffer);
@@ -233,9 +239,9 @@ export class Packs {
     const decal = mesh.name.startsWith("decal/");
     mesh.lods.forEach((lod,i) => {
       const bucket = drawAt++;
+      if(this.auditMeshes)this.auditMeshes[bucket]={mesh,level:i};
       u[i]=bucket; meta[4+i]=lod.screen;
       this.c.decals[bucket]=+decal;
-      this.c.glazing[bucket]=+lod.parts.some(p=>this.materialKinds.get(p.material)==="glass");
       this.c.cards[bucket]=+lod.parts.some(part=>{
         const kind=this.materialKinds.get(part.material);
         return kind==="hair" || kind==="masked";
@@ -253,7 +259,18 @@ export class Packs {
     const source = new DataView(pack,blob+lod.vertexOffset,lod.vertexCount*VERTEX_BYTES);
     const skin = lod.skinOffset===undefined ? undefined : new DataView(pack,blob+lod.skinOffset,lod.vertexCount*SKIN_BYTES);
     const first = this.indexAt, baseVertex = this.vertexAt;
-    for (const part of lod.parts) {
+    // Keep one culling bucket for the whole mesh. Both draws use its shared
+    // instance list, but their contiguous index ranges cover different parts.
+    const opaqueParts:PackLod["parts"]=[], glassParts:PackLod["parts"]=[];
+    for(const part of lod.parts) {
+      const glass=this.splitGlazing && !decal &&
+        (part.material===MATERIAL.GLASS || this.materialKinds.get(part.material)==="glass");
+      (glass?glassParts:opaqueParts).push(part);
+    }
+    this.c.glazing[bucket]=glassParts.length===0?0:opaqueParts.length===0?2:1;
+    let glassCount=0;
+    for(const part of glassParts) glassCount+=part.indexCount;
+    for (const part of [...opaqueParts,...glassParts]) {
       const indices = new Uint32Array(pack,blob+lod.indexOffset+part.firstIndex*4,part.indexCount);
       const mapped = new Uint32Array(part.indexCount);
       const remap = new Int32Array(lod.vertexCount).fill(-1);
@@ -286,14 +303,18 @@ export class Packs {
     }
     const count = this.indexAt-first;
     const bounds = new Float32Array(12), bu = new Uint32Array(bounds.buffer);
-    bu[0]=count; bu[1]=first; bu[2]=baseVertex;
+    bu[0]=count; bu[1]=first; bu[2]=baseVertex; bu[11]=glassCount;
     bounds[3]=Math.hypot(mesh.max[0]-mesh.min[0],mesh.max[1]-mesh.min[1],mesh.max[2]-mesh.min[2])*.5;
     for(let i=0;i<3;i++) bounds[4+i]=(mesh.min[i]+mesh.max[i])*.5;
     for(let i=0;i<3;i++) bounds[8+i]=(mesh.max[i]-mesh.min[i])*.5;
     q.writeBuffer(c.b.meshInfo,bucket*48,bounds);
     for (let v=0;v<NUM_VIEWS;v++) {
-      const args = new Uint32Array([count,0,first,baseVertex,0]);
+      const args = new Uint32Array([count-glassCount,0,first,baseVertex,0]);
       q.writeBuffer(c.b.args,(v*c.drawCapacity+bucket)*20,args);
+    }
+    if(glassCount) {
+      const args=new Uint32Array([glassCount,0,first+count-glassCount,baseVertex,0]);
+      q.writeBuffer(c.b.args,(NUM_VIEWS*c.drawCapacity+bucket)*20,args);
     }
   }
 

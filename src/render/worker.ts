@@ -1,5 +1,5 @@
 import { ERA, INSTANCE_WORDS, S, type FromRender, type PerformanceMode, type ToRender, type Tune } from "../shared/contract.ts";
-import { DYN_BASE, FRAME, MATERIAL_SLOTS, NUM_VIEWS, drawBucketCapacity } from "./consts.ts";
+import { BUILTIN_GLASS_MESHES, FIRST_PACK_BUCKET, DYN_BASE, FRAME, MATERIAL_SLOTS, NUM_VIEWS, drawBucketCapacity } from "./consts.ts";
 import { createBuffers, createLayouts, createSamplers, headerFor, initDraws, type Ctx } from "./ctx.ts";
 import { initGpu } from "./gpu.ts";
 import { fillMaterials, LOOK_FUTURE, LOOK_PRESENT, QUALITY } from "./looks.ts";
@@ -11,6 +11,7 @@ import { Targets } from "./targets.ts";
 import { PASS_NAMES, PresentationCadence, ScaleController, Timing } from "./timing.ts";
 import type { PackLook } from "../shared/assets.ts";
 import { Cloth } from "./cloth.ts";
+import { DrawAudit } from "./draw-audit.ts";
 import { HiZ } from "./hiz.ts";
 import { Packs } from "./packs.ts";
 import { Weather } from "./weather.ts";
@@ -78,6 +79,7 @@ function updatePerformanceBudget(quality:typeof QUALITY.high):void {
   history=false;
 }
 let ready = false;
+let drawAudit:DrawAudit|undefined;
 let running = false;
 let paused=false;
 let visualTime=0;
@@ -135,12 +137,12 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   const benchScale=Number(perfParams?.get("kadescale"));
   if(benchScale>=.5 && benchScale<=1) scaler.fixed=benchScale;
   const decals=new Uint8Array(drawCapacity),cards=new Uint8Array(drawCapacity),glazing=new Uint8Array(drawCapacity);
-  glazing[MESH.BOX]=1;glazing[MESH.BEVEL_BOX]=1;glazing[MESH.PLANE]=1;
+  for(let i=0;i<BUILTIN_GLASS_MESHES.length;i++) glazing[MESH.COUNT+i]=2;
   c={
     gpu, device: d, header: headerFor(drawCapacity), quality: m.quality, q, outW: canvas.width, outH: canvas.height,
     rw: 1, rh: 1, scale: scaler.scale, b, meshes, samplers, bgl: layouts, frameBG: layouts.frameBG,
     t: new Targets(d, canvas.width, canvas.height, q), ts: new Timing(d,gpu.timestamps,profileReview,decals,cards),
-    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * drawCapacity), drawCount: MESH.COUNT, drawCapacity, diagnostic,decals,cards,glazing,report,
+    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * drawCapacity), drawCount: FIRST_PACK_BUCKET, drawCapacity, diagnostic,decals,cards,glazing,report,
   };
   initDraws(c);
   const mats = new Float32Array(MATERIAL_SLOTS * 8);
@@ -163,6 +165,7 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
     optional("Sway springs",()=>Sway.create(c,progress)),
   ]);
   if (dead) return;
+  packs.enableGlazing(world.hasGlass);
   ready = true;
   send({ type: "ready" });
   for (const item of pending) handle(item);
@@ -200,7 +203,16 @@ function handle(m: ToRender): void {
       lensDuration=Number.isFinite(m.ease)?Math.max(0,Math.min(10,m.ease)):0;
       lensElapsed=0;
       break;
-    case "tune": Object.assign(tune, m.tune); history = false; break;
+    case "tune":
+      Object.assign(tune,m.tune);history=false;
+      // The existing debug view selector also works as a console command.
+      if(import.meta.env.DEV && m.tune.view==="overdraw" && packs.auditMeshes) {
+        try {
+          drawAudit??=new DrawAudit(c,packs.auditMeshes);
+          drawAudit.request();
+        } catch(e) { report("Draw bucket inspection unavailable. "+String(e),false); }
+      }
+      break;
     case "chunk": statics.add(m.cx, m.cz, m.instances); lights.add(m.cx, m.cz, m.lights); chunksChanged = true; break;
     case "dropChunk": statics.drop(m.cx, m.cz); lights.drop(m.cx, m.cz); chunksChanged = true; break;
     case "assets":
@@ -434,9 +446,11 @@ function draw(now: number): void {
   q.submit(submission);
   enc=c.device.createCommandEncoder({label:"present"});
   post.encodeFinish(enc,bloom);
+  const auditEncoded=import.meta.env.DEV && drawAudit?.encode(enc,cam,fov,statics.high,dynamicCount);
   if ((c.frameNo&1)===0) c.ts.resolve(enc,c.b.args);
   submission[0] = enc.finish();
   q.submit(submission);
+  if(auditEncoded)drawAudit?.readSubmitted();
   gpuInFlight++;
   void q.onSubmittedWorkDone().then(gpuFrameFinished,gpuFrameFinished);
   c.ts.mapPending();

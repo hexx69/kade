@@ -91,7 +91,7 @@ fn fs_composite(@builtin(position) pos: vec4f) -> Presented {
 
   let cvec=(uv-.5)*vec2f(ar,1);
   let uvd=uv+duv;
-  var col=taa.rgb;
+  var col=taa.display;
   if(F.lensStrength>.001){ col=lensBlur(col,pos.xy); }
   if (split>0.00001) {
     let dir=normalize(cvec+vec2f(1e-4,0));
@@ -123,5 +123,5 @@ fn fs_composite(@builtin(position) pos: vec4f) -> Presented {
   }
   var o = oetf(col);
   o += (hash12(pos.xy * 1.37 + 11.0 + f32(F.frame & 63u)) - 0.5) / 255.0;
-  return Presented(taa,vec4f(o,1.0));
+  return Presented(taa.history,vec4f(o,1.0));
 }

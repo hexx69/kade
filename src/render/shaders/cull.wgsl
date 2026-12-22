@@ -166,6 +166,15 @@ fn cull(@builtin(global_invocation_id) gid: vec3u) {
         if (dot(p.xyz, c) + p.w < -r) { ok = false; }
       }
     }
+    if (ok && F.transmission>.5 && inst.mesh<MESH_COUNT && inst.material==MATERIAL_GLASS) {
+      if(v>0u){continue;}
+      switch drawing {
+        case MESH_BOX: {drawing=GLASS_BOX_BUCKET;}
+        case MESH_BEVEL_BOX: {drawing=GLASS_BEVEL_BUCKET;}
+        case MESH_PLANE: {drawing=GLASS_PLANE_BUCKET;}
+        default: {}
+      }
+    }
     if (ok) {
       scratch[ASSIGNMENTS+v*TOTAL_INSTANCES+i]=appendInstance(v,drawing);
     }
@@ -180,7 +189,11 @@ fn prefixCounts(@builtin(global_invocation_id) gid: vec3u) {
   for (var m=0u;m<F.drawCount;m++) {
     let b=view*DRAW_BUCKETS+m;
     scratch[b]=at;
-    at+=atomicLoad(&args[b*5u+1u]);
+    let count=atomicLoad(&args[b*5u+1u]);
+    if(view==0u && geometry.meshes[m].glassCount>0u) {
+      atomicStore(&args[(NUM_VIEWS*DRAW_BUCKETS+m)*5u+1u],count);
+    }
+    at+=count;
   }
 }
 

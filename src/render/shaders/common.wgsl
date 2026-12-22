@@ -12,7 +12,7 @@ struct Light {
   dir: vec3f, cosOuter: f32,
   era: u32, flicker: f32, pad0: f32, pad1: f32,
 }
-struct MeshInfo { indexCount: u32, firstIndex: u32, baseVertex: i32, radius: f32, center: vec3f, pad: f32, halfExtent: vec3f, pad2: f32 }
+struct MeshInfo { indexCount: u32, firstIndex: u32, baseVertex: i32, radius: f32, center: vec3f, pad: f32, halfExtent: vec3f, glassCount: u32 }
 struct AssetInfo { lod: vec4u, screen: vec4f, flags: vec4u }
 struct GeometryInfo { meshes: array<MeshInfo,DRAW_BUCKETS>, assets: array<AssetInfo,ASSET_MESH_SLOTS> }
 // a: roughness, metallic, wet response, unused    b: base albedo rgb, unused

@@ -242,10 +242,11 @@ export class WorldPasses {
   private drawView(p: GPURenderPassEncoder, view: number, decal=0, cards=-1, glass=false): void {
     const c = this.c;
     for (let m = 0; m < c.drawCount; m++) {
-      if(c.decals[m]!==decal || (cards>=0&&c.cards[m]!==cards) || (c.diagnostic===6&&c.cards[m]) || (glass&&!c.glazing[m])) continue;
+      if(c.decals[m]!==decal || (cards>=0&&c.cards[m]!==cards) || (c.diagnostic===6&&c.cards[m])) continue;
+      if(glass ? c.glazing[m]===0 : c.glazing[m]===2) continue;
       const k = view * c.drawCapacity + m;
       p.setBindGroup(1, this.drawBG, c.drawOffsets, k, 1);
-      p.drawIndexedIndirect(c.b.args, k * 20);
+      p.drawIndexedIndirect(c.b.args,(glass?NUM_VIEWS*c.drawCapacity+m:k)*20);
     }
   }
 
