@@ -13,7 +13,7 @@
         {"name":"ground/pavement", "at":[20.1472, -0.35, 44.786], "size":[40.2944, 0.35, 38.428], "tint":[154, 149, 138], "material":"PAVEMENT", "solid":true},
         {"name":"ground/pavement", "at":[58.853, -0.35, 8.214], "size":[10.2944, 0.35, 16.428], "tint":[155, 151, 142], "material":"PAVEMENT", "solid":true},
         {"name":"ground/pavement", "at":[58.853, -0.35, 44.786], "size":[10.2944, 0.35, 38.428], "tint":[149, 143, 131], "material":"PAVEMENT", "solid":true},
-        {"name":"street/water-manhole-cover/main", "at":[42.66, -0.199, 20.07], "size":[0.66, 0.05, 0.66], "tint":[118, 112, 100], "rotation":[0, 0.31, 0], "material":"METAL"},
+        {"name":"street/water-manhole-cover/main", "at":[40.75, -0.199, 20.85], "size":[0.66, 0.05, 0.66], "tint":[32, 29, 26], "rotation":[0, 0.31, 0], "material":"METAL"},
         {"name":"street/utility-box-02/main", "at":[36.95, 0.005, 15.81], "tint":[170, 192, 153], "rotation":[0, -2.91, 0], "solid":true},
         {"name":"street/street-lamp-01/main", "aliases":["prop/lamp"], "at":[35.94, 0.006, 15.98], "size":[0.7, 3.871, 0.39], "rotation":[0, 0.03, 0], "collision":{"offset":[0, 0, 0], "size":[0.28, 2.1, 0.28]}},
         {"name":"street/street-lamp-01/main", "aliases":["prop/lamp"], "at":[17.4, 0.002, 15.51], "size":[0.7, 3.871, 0.39], "rotation":[0, 3.125, 0], "collision":{"offset":[0, 0, 0], "size":[0.28, 2.1, 0.28]}},

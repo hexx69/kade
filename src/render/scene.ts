@@ -3,31 +3,61 @@
 import {
   ERA, EVENT, EVENT_WORDS, FLAG, H, I, MAX_EVENTS, INSTANCE_WORDS, L, LIGHT_WORDS, MAX_DYNAMIC, SNAP_CONTROL, SNAP_CONTROL_WORDS, SNAP_SLOTS, SNAP_HEADER_WORDS, SNAP_WORDS, TICK_HZ,
 } from "../shared/contract.ts";
-import { MAX_LIGHTS, STATIC_CAPACITY, RENDER_DYNAMIC } from "./consts.ts";
+import { CHUNK_FADE_SECONDS, MAX_LIGHTS, STATIC_CAPACITY, RENDER_DYNAMIC } from "./consts.ts";
 import { lerpAngle } from "./math.ts";
 
 const INSTANCE_BYTES = INSTANCE_WORDS * 4;
+interface StaticChunk {start:number; count:number; data:ArrayBuffer; keep:number; timer:number}
+
+function hashInstance(words:Uint32Array, index:number):number {
+  const start=index*INSTANCE_WORDS;
+  let hash=2166136261;
+  for(let i=0;i<INSTANCE_WORDS;i++)hash=Math.imul(hash^words[start+i],16777619);
+  return hash;
+}
+
+function sameInstance(a:Uint32Array,ai:number,b:Uint32Array,bi:number):boolean {
+  for(let i=0;i<INSTANCE_WORDS;i++)
+    if(a[ai*INSTANCE_WORDS+i]!==b[bi*INSTANCE_WORDS+i])return false;
+  return true;
+}
 
 // ---- static instances -----------------------------------------------------------------------------------------------------
 export class StaticStore {
   private freeStart: number[] = [0];
   private freeLen: number[] = [STATIC_CAPACITY];
-  private chunks = new Map<number, { start: number; count: number }>();
+  private chunks = new Map<number,StaticChunk>();
   /** One past the highest used slot; the cull dispatch covers [0, high). */
   high = 0;
   total = 0;
+  fading = 0;
   private zero = new Uint8Array(1 << 20);
 
   private device: GPUDevice;
   private buffer: GPUBuffer;
   private report: (m: string) => void;
+  private fadeBuffer?:GPUBuffer;
+  private fadeOffset=0;
   constructor(device: GPUDevice, buffer: GPUBuffer, report: (m: string) => void) { this.device = device; this.buffer = buffer; this.report = report;}
+
+  enableFade(buffer:GPUBuffer,offset:number):void {this.fadeBuffer=buffer;this.fadeOffset=offset;}
 
   static key(cx: number, cz: number): number { return ((cx & 0xffff) << 16) | (cz & 0xffff); }
 
-  add(cx: number, cz: number, data: ArrayBuffer): void {
+  add(cx: number, cz: number, data: ArrayBuffer, fadeTime?:number): boolean {
     const key = StaticStore.key(cx, cz);
-    if (this.chunks.has(key)) this.drop(cx, cz);
+    let previous=this.chunks.get(key);
+    if(previous?.timer) {
+      this.finishFade(key,previous);
+      previous=this.chunks.get(key);
+    }
+    if(previous && fadeTime!==undefined && this.fadeBuffer && this.fade(key,cx,cz,data,previous,fadeTime))return true;
+    this.drop(cx,cz);
+    this.store(key,cx,cz,data,data);
+    return false;
+  }
+
+  private store(key:number,cx:number,cz:number,data:ArrayBuffer,desired:ArrayBuffer):StaticChunk|undefined {
     let count = Math.floor(data.byteLength / INSTANCE_BYTES);
     if (count === 0) return;
     let slot = -1;
@@ -46,9 +76,76 @@ export class StaticStore {
     this.freeLen[slot] -= count;
     if (this.freeLen[slot] === 0) { this.freeStart.splice(slot, 1); this.freeLen.splice(slot, 1); }
     this.device.queue.writeBuffer(this.buffer, start * INSTANCE_BYTES, data, 0, count * INSTANCE_BYTES);
-    this.chunks.set(key, { start, count });
+    const entry={start,count,data:desired,keep:Math.min(count,Math.floor(desired.byteLength/INSTANCE_BYTES)),timer:0};
+    this.chunks.set(key,entry);
     this.total += count;
     this.recomputeHigh();
+    return entry;
+  }
+
+  private fade(key:number,cx:number,cz:number,data:ArrayBuffer,previous:StaticChunk,time:number):boolean {
+    const targetCount=Math.floor(data.byteLength/INSTANCE_BYTES);
+    const before=new Uint32Array(previous.data,0,previous.count*INSTANCE_WORDS);
+    const after=new Uint32Array(data,0,targetCount*INSTANCE_WORDS);
+    const candidates=new Map<number,number[]>();
+    for(let i=0;i<previous.count;i++) {
+      const hash=hashInstance(before,i);
+      const possible=candidates.get(hash);
+      if(possible)possible.push(i);
+      else candidates.set(hash,[i]);
+    }
+    const kept=new Uint8Array(previous.count);
+    const entering=new Uint8Array(targetCount);
+    let matches=0;
+    for(let i=0;i<targetCount;i++) {
+      const possible=candidates.get(hashInstance(after,i));
+      let found=false;
+      if(possible)for(const j of possible) {
+        if(kept[j] || !sameInstance(before,j,after,i))continue;
+        kept[j]=1; matches++; found=true; break;
+      }
+      if(!found)entering[i]=1;
+    }
+    if(matches===targetCount && matches===previous.count)return true;
+    const count=targetCount+previous.count-matches;
+    // Keep the existing scene under memory pressure and use the ordinary
+    // atomic replacement when we cannot reserve space for both sides.
+    if(count>previous.count && !this.freeLen.some(length=>length>=count))return false;
+    const combined=new Uint32Array(count*INSTANCE_WORDS);
+    combined.set(after);
+    const weights=new Float32Array(count);
+    const startTime=time+1;
+    for(let i=0;i<targetCount;i++)if(entering[i])weights[i]=startTime;
+    let at=targetCount;
+    for(let j=0;j<previous.count;j++) {
+      if(kept[j])continue;
+      combined.set(before.subarray(j*INSTANCE_WORDS,(j+1)*INSTANCE_WORDS),at*INSTANCE_WORDS);
+      weights[at++]=-startTime;
+    }
+    this.drop(cx,cz);
+    const entry=this.store(key,cx,cz,combined.buffer,data);
+    if(!entry)return false;
+    this.device.queue.writeBuffer(this.fadeBuffer!,this.fadeOffset+entry.start*4,weights);
+    this.fading++;
+    entry.timer=setTimeout(()=>this.finishFade(key,entry),(CHUNK_FADE_SECONDS+.04)*1000);
+    return true;
+  }
+
+  private finishFade(key:number,entry:StaticChunk):void {
+    clearTimeout(entry.timer);
+    entry.timer=0;
+    this.fading--;
+    this.device.queue.writeBuffer(this.fadeBuffer!,this.fadeOffset+entry.start*4,this.zero,0,entry.count*4);
+    const retired=entry.count-entry.keep;
+    if(retired>0) {
+      const first=entry.start+entry.keep;
+      this.clearInstances(first,retired);
+      this.release(first,retired);
+      this.total-=retired;
+      entry.count=entry.keep;
+      if(entry.count===0)this.chunks.delete(key);
+      this.recomputeHigh();
+    }
   }
 
   drop(cx: number, cz: number): void {
@@ -57,16 +154,25 @@ export class StaticStore {
     if (!c) return;
     this.chunks.delete(key);
     this.total -= c.count;
+    if(c.timer) {
+      clearTimeout(c.timer);
+      this.fading--;
+      this.device.queue.writeBuffer(this.fadeBuffer!,this.fadeOffset+c.start*4,this.zero,0,c.count*4);
+    }
     // zero it so a stale instance can never be culled in: the era mask 0 rejects it
-    let left = c.count * INSTANCE_BYTES;
-    let at = c.start * INSTANCE_BYTES;
+    this.clearInstances(c.start,c.count);
+    this.release(c.start, c.count);
+    this.recomputeHigh();
+  }
+
+  private clearInstances(start:number,count:number):void {
+    let left = count * INSTANCE_BYTES;
+    let at = start * INSTANCE_BYTES;
     while (left > 0) {
       const n = Math.min(left, this.zero.byteLength);
       this.device.queue.writeBuffer(this.buffer, at, this.zero, 0, n);
       at += n; left -= n;
     }
-    this.release(c.start, c.count);
-    this.recomputeHigh();
   }
 
   private release(start: number, count: number): void {

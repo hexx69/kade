@@ -13,6 +13,7 @@ const KPK_HEADER = 8;
 const KPK_ALIGNMENT = 256;
 const UPLOAD_BYTES = 4 * 1024 * 1024;
 const UPLOAD_MS = 2;
+const profileUploads=import.meta.env.VITE_KADE_UPLOAD_PROFILE==="1";
 type SurfaceRef = { size: number; layer: number; metres: number };
 const KIND = { opaque: 0, masked: 1, glass: 2, skin: 3, hair: 4, cloth: 5, carpaint: 6 };
 const bad = (reason: string): never => { throw new Error(reason); };
@@ -46,6 +47,7 @@ class UploadSlice {
   private failure: GPUError|null=null;
   private readonly device:GPUDevice;
   private readonly nextFrame?:()=>Promise<void>;
+  private readonly trace=profileUploads?[] as {step:string; at:number; bytes:number}[]:undefined;
   constructor(device:GPUDevice,nextFrame?:()=>Promise<void>) {
     this.device=device;
     this.nextFrame=nextFrame;
@@ -63,14 +65,24 @@ class UploadSlice {
 
   add(bytes:number):void { this.bytes+=bytes; }
 
+  mark(step:string):void {
+    if(this.trace)this.trace.push({step,at:performance.timeOrigin+performance.now(),bytes:this.bytes});
+  }
+
+  report(size:number):void {
+    if(this.trace)console.info("pack upload profile",JSON.stringify({size,streaming:this.nextFrame!==undefined,steps:this.trace}));
+  }
+
   async next():Promise<void> {
     if(!this.nextFrame)return;
+    this.mark("yield");
     const resumeScope=this.scope;
     const error=await this.close();
     if(error)bad(error.message);
     await this.nextFrame();
     this.bytes=0;
     this.started=performance.now();
+    this.mark("resume");
     if(resumeScope)this.begin();
   }
 
@@ -197,12 +209,15 @@ export class Packs {
   async load(pack: ArrayBuffer, nextFrame?:()=>Promise<void>): Promise<number[]> {
     const c=this.c,q=c.device.queue;
     const slice=new UploadSlice(c.device,nextFrame);
+    slice.mark("received");
+    if(nextFrame)await slice.next();
     if (pack.byteLength < KPK_HEADER) bad("Pack header is truncated");
     const raw = new DataView(pack);
     if (raw.getUint32(0,false) !== 0x4b504b31) bad("Expected a KPK1 archive");
     const jsonSize = raw.getUint32(4,true);
     if (jsonSize > pack.byteLength-KPK_HEADER) bad("Pack index is truncated");
     const index = JSON.parse(new TextDecoder().decode(new Uint8Array(pack,KPK_HEADER,jsonSize))) as PackIndex;
+    slice.mark("parsed");
     const blob = Math.ceil((KPK_HEADER+jsonSize)/KPK_ALIGNMENT)*KPK_ALIGNMENT;
     if (!index || !Array.isArray(index.surfaces) || !Array.isArray(index.materials) || !Array.isArray(index.meshes)) bad("Invalid pack index");
     const span = (offset:number, bytes:number, alignment:number): void => {
@@ -279,6 +294,7 @@ export class Packs {
       accepted.push(mesh);
     }
     if(skipped.length) this.c.report("Geometry capacity reached. Skipped "+skipped.join(", "),false);
+    slice.mark("validated");
 
     if(slice.spent())await slice.next();
     const oldDraw = c.drawCount, oldVertex = this.vertexAt, oldIndex = this.indexAt;
@@ -287,6 +303,7 @@ export class Packs {
     try {
       await this.expand(small,0,slice);
       await this.expand(large,1,slice);
+      slice.mark("arrays ready");
       for (const entry of index.surfaces) {
         if (!this.compressed) continue;
         const ref = surfaces.get(entry.id)!;
@@ -302,11 +319,13 @@ export class Packs {
           }
         }
       }
+      slice.mark("textures queued");
       for(const m of index.materials) this.materialKinds.set(m.id,m.kind);
       for (const mesh of accepted) {
         if(slice.spent())await slice.next();
         drawAt=await this.uploadMesh(pack,blob,mesh,drawAt,slice);
       }
+      slice.mark("geometry queued");
       const validation = await slice.close();
       if(validation)bad(validation.message);
     } catch(error) {
@@ -316,13 +335,16 @@ export class Packs {
       for (const id of ids) q.writeBuffer(c.b.meshInfo,c.drawCapacity*48+(id-MESH_ASSET_BASE)*48,new Uint32Array(12));
       throw error;
     }
+    slice.mark("scopes checked");
     for (const m of index.materials) {
       const s = surfaces.get(m.surface)!;
       const table = new Float32Array([this.compressed ? 1 : 0,s.layer,s.size,s.metres,m.mapping==="world"?1:0,m.tintable?1:0,m.roughnessScale,m.emissive]);
       new Uint32Array(table.buffer)[0] = (this.compressed ? 1 : 0) | KIND[m.kind] << 8;
       q.writeBuffer(this.materialTable,m.id*32,table);
     }
+    slice.mark("fence pending");
     await q.onSubmittedWorkDone();
+    slice.mark("fence complete");
     this.surfaces.clear();
     for (const [id,surface] of surfaces) this.surfaces.set(id,surface);
     this.small = small; this.large = large;
@@ -337,6 +359,8 @@ export class Packs {
       }
     }
     this.rebuildLookAvailability();
+    slice.mark("drawable");
+    slice.report(pack.byteLength);
     return [...ids];
   }
 

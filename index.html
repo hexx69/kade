@@ -12,12 +12,9 @@
   <canvas id="scene" aria-label="KADE game view" tabindex="0"></canvas>
   <div id="crosshair" aria-hidden="true" hidden></div>
   <header id="hud" hidden><button id="pause-button" type="button" aria-label="Pause">Ⅱ</button></header>
-  <div id="capture" hidden>Click to look around</div>
-  <p id="hint" hidden></p>
   <p id="notice" role="status" hidden></p>
   <div id="era-caption" role="status" hidden></div>
   <pre id="performance" hidden></pre>
-  <div id="bark" aria-live="polite" hidden></div>
   <aside id="gallery" aria-label="Asset gallery" hidden>
     <label>Asset <select id="gallery-asset"></select></label>
     <div class="gallery-controls"><button id="gallery-previous" type="button">Previous</button><button id="gallery-next" type="button">Next</button></div>
@@ -32,7 +29,7 @@
     </div>
     <div id="progress" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
   </section>
-  <p id="opening-subtitle" role="status" aria-live="polite">They say your life flashes before your eyes.</p>
+  <p id="street-line" role="status" aria-live="polite" aria-atomic="true">They say your life flashes before your eyes.</p>
   <div id="opening" hidden><h1 id="opening-title"></h1></div>
   <nav id="arrival-menu" aria-label="Main menu" hidden>
     <button id="walk-in" type="button">Continue</button>

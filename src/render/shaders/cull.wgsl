@@ -11,6 +11,11 @@ const REJECTED = 0xffffffffu;
 const FADE_ASSIGNMENTS=ASSIGNMENTS+NUM_VIEWS*TOTAL_INSTANCES;
 const FADE_WEIGHTS=FADE_ASSIGNMENTS+TOTAL_INSTANCES;
 
+fn chunkFade(idx:u32) -> f32 {
+  if(F.chunkFades==0u || idx>=DYN_BASE){return 0.0;}
+  return bitcast<f32>(scratch[CHUNK_FADE_AT+idx]);
+}
+
 // Clip the projected mesh bounds to the viewport. Offscreen geometry must not
 // force a highly tessellated LOD for the small part actually being drawn.
 fn projectedArea(center:vec3f, extent:vec3f, rotation:vec4f) -> f32 {
@@ -102,6 +107,7 @@ fn cull(@builtin(global_invocation_id) gid: vec3u) {
   let extent=mi.halfExtent*select(abs(inst.scale),vec3f(maxS),character);
   let r=select(mi.radius*maxS,length(extent)*select(1.0,1.12,character),lodCount>0u);
   let isDyn = idx >= DYN_BASE;
+  let chunk=chunkFade(idx);
 
   for (var v = 0u; v < NUM_VIEWS; v++) {
     if ((F.viewMask & (1u << v)) == 0u) { continue; }
@@ -142,7 +148,7 @@ fn cull(@builtin(global_invocation_id) gid: vec3u) {
           let fineRatio=max(densityRatio,authorRatio);
           if(fineRatio>=1.0){break;}
           drawing=coarser;
-          if(fineRatio>.85) {
+          if(fineRatio>.85 && chunk==0.0) {
             let fineWeight=smoothstep(.85,1.0,fineRatio);
             scratch[FADE_ASSIGNMENTS+i]=appendInstance(0u,finer);
             scratch[FADE_WEIGHTS+i]=u32(round(fineWeight*255.0));
@@ -153,7 +159,7 @@ fn cull(@builtin(global_invocation_id) gid: vec3u) {
         drawing=geometry.assets[assetNumber].lod.x;
       }
     } else {
-      if ((inst.flags & FLAG_CAST_SHADOW)==0u || (v>3u)==isDyn) { continue; }
+      if ((inst.flags & FLAG_CAST_SHADOW)==0u || (v>3u)==isDyn || chunk<0.0) { continue; }
       let cv=(v-1u)%3u;
       if (bucket==MESH_BEVEL_BOX && r < F.cascadeInfo[cv].x*13.0) { drawing=MESH_BOX; }
       if(lodCount>1u) {
@@ -220,6 +226,12 @@ fn scatterVisible(@builtin(global_invocation_id) gid: vec3u) {
           let fineSlot=fade>>DRAW_INDEX_BITS;
           visible[scratch[fineSlot]+(fade&INDEX_MASK)]=idx|((256u|weight)<<DRAW_INDEX_BITS);
           record|=(512u|weight)<<DRAW_INDEX_BITS;
+        }
+        let chunk=chunkFade(idx);
+        if(chunk!=0.0) {
+          let t=smoothstep(0.0,CHUNK_FADE_SECONDS,F.time-(abs(chunk)-1.0));
+          let mask=select(512u,256u,chunk>0.0);
+          record=idx|((mask|u32(round(t*255.0)))<<DRAW_INDEX_BITS);
         }
       }
       visible[scratch[slot]+(assignment&INDEX_MASK)]=record;

@@ -72,7 +72,7 @@ function nearbyRecords(buffer: ArrayBuffer | undefined, stride: number, kind: "i
     }
     // Include the object's bounds and a margin for camera movement between
     // focus reports. A nearby change on either side of the camera is held.
-    const reach = 5.8 + radius, dx = x - fx, dz = z - fz;
+    const reach = 7.2 + radius, dx = x - fx, dz = z - fz;
     if (dx * dx + dz * dz > reach * reach) continue;
     const record = u.subarray(o, o + stride).join(",");
     records.set(record, (records.get(record) ?? 0) + 1);
@@ -153,7 +153,7 @@ async function pump(): Promise<void> {
             prior.staleSince ??= now;
             const deadline = prior.staleSince + MAX_DEFERRAL;
             fade = prior.previous !== undefined && changedNearby(prior.previous, chunk);
-            if (fade && now < deadline || now < nextLateDelivery) {
+            if ((fade && now < deadline) || now < nextLateDelivery) {
               retryAt = Math.min(retryAt, Math.max(fade ? deadline : now, nextLateDelivery));
               continue;
             }
@@ -201,7 +201,7 @@ function handle(message: MessageEvent<ToStream>): void {
     case "focus":
       if (!readySent || !Number.isFinite(data.x) || !Number.isFinite(data.z)) return;
       fx = data.x; fz = data.z;
-      if (deferNear && [...loaded.values()].some(chunk => chunk.revision !== revision)
+      if ((deferNear && [...loaded.values()].some(chunk => chunk.revision !== revision))
           || Math.hypot(fx - planX, fz - planZ) >= CHUNK_SIZE / 16) {
         dirty = true;
         failures.clear();

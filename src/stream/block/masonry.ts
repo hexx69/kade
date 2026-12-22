@@ -1,4 +1,4 @@
-import { ChunkBuilder, rgb } from "../gen/builder.ts";
+import { ChunkBuilder, Frame, rgb } from "../gen/builder.ts";
 import { MATERIAL, MESH } from "../../shared/contract.ts";
 import type { Piece } from "./schema.ts";
 
@@ -23,6 +23,14 @@ export function finishMasonry(piece: Piece): Piece {
 }
 
 export function dressMasonry(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
+  // The grocery's old ad wraps around the end wall facing the avenue.
+  const returnWall = new Frame(34.99, 10.88, Math.PI / 2);
+  b.ftext(returnWall, "WHOLE DEBTS", 0, 2.09, .044, .28, rgb(118, 104, 82), 0, .007, MATERIAL.CONCRETE);
+  b.ftext(returnWall, "FRESH BREAD", 0, 1.70, .045, .16, rgb(130, 116, 94), 0, .006, MATERIAL.CONCRETE);
+  model({ name: "decal/masonry-grime-large", at: [35.048, 1.32, 10.92],
+    size: [2.34, 1.44, .018], rotation: [0, -Math.PI / 2, 0] });
+  model({ name: "decal/yard-night-bus-poster", at: [35.047, .68, 10.17],
+    size: [.32, .48, .018], rotation: [0, -Math.PI / 2, 0] });
   for (const {x, z, yaw, height} of sections) {
     for (let base = .15; base < height; base += 3) model({
       name: brick + "wall-pier-standard-01",

@@ -4,6 +4,7 @@ import {
 } from "./shared/contract.ts";
 import type { FromRender, FromSim, FromStream, PerformanceMode, Quality, ToRender, ToSim, ToStream, Tune } from "./shared/contract.ts";
 import { bark } from "./ui/barks.ts";
+import { streetText } from "./ui/street-text.ts";
 import { fetchPlanned } from "./stream/block/schema.ts";
 import { exhibitList, exhibitX } from "./stream/block/gallery-layout.ts";
 import type { Exhibit } from "./stream/block/gallery-layout.ts";
@@ -19,7 +20,7 @@ const canvas = find<HTMLCanvasElement>("scene"), loading = find("loading");
 fillTitle(find("opening-title"));
 const progress = find("progress"), hud = find("hud"), pauseMenu = find("pause"), sandbox = find("sandbox");
 const caption = find("era-caption"), crosshair = find("crosshair"), perf = find("performance"), touch = find("touch");
-const captureHint = find("capture"), switchEra = find<HTMLButtonElement>("switch-era");
+const switchEra = find<HTMLButtonElement>("switch-era");
 const noteForm = find<HTMLFormElement>("note-form"), note = find<HTMLTextAreaElement>("note");
 const marks = find<HTMLTextAreaElement>("marks"), markStatus = find("mark-status");
 const audio = cityAudio();
@@ -31,8 +32,9 @@ const initialLighting = mode === "block" ? afterRain : mode === "city" ? { hour:
 const tune: Tune = { hour: initialLighting.hour, rain: initialLighting.rain, fog: 1, bounce: 1, exposure: 1, view: "final" };
 const seedParam = params.get("seed");
 const galleryPanel = find("gallery"), galleryStatus = find("gallery-status"), gallerySelect = find<HTMLSelectElement>("gallery-asset");
-const subtitle = find("bark"), opening = find("opening"), walkIn = find<HTMLButtonElement>("walk-in"), hint = find("hint"), notice = find("notice");
-const openingSubtitle = find("opening-subtitle"), menu = find("arrival-menu");
+const opening = find("opening"), walkIn = find<HTMLButtonElement>("walk-in"), notice = find("notice");
+const menu = find("arrival-menu"), streetLine = streetText(find("street-line"));
+const hintText = ["Click to look around", "WASD to move", "Right mouse to aim", ""] as const;
 type CinemaCamera = NonNullable<Extract<ToSim, {type: "cinemaCamera"}>["pose"]>;
 type Arrival = "loading" | "matching" | "title" | "menu" | "entering" | "live";
 const arrivalStart = performance.now();
@@ -43,7 +45,7 @@ const cinemaMessage: Extract<ToSim, {type: "cinemaCamera"}> = { type: "cinemaCam
 let playerCamera: CinemaCamera | undefined;
 let blendFrom: CinemaCamera | undefined, blendTo: CinemaCamera | undefined, blendDuration = 0, blendAt = 0;
 let arrivalSound = false, enterWhenReady = false, openToolsOnEntry = false;
-let hintStage = 0, hintUntil = 0, lastProgress = 0;
+let hintStage = 0, lastProgress = 0;
 const stills = document.querySelectorAll<HTMLElement>(".arrival-still");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let galleryIndex = 0, exhibits: Exhibit[] = [], pendingGallery = 0, barkTimer = 0, lastBark = -Infinity, lastBarkLine = "";
@@ -96,9 +98,8 @@ function sendStream(message: ToStream): void { stream?.postMessage(message); }
 function active(): boolean { return ready && arrival === "live" && !paused && !failed && !document.hidden && sandbox.hidden === true && !reviewing; }
 
 function syncControls(): void {
-  captureHint.hidden = !active() || touchPreferred() || document.pointerLockElement === canvas;
+  streetLine.hint(active() && mode === "block" && !touchPreferred() ? hintText[hintStage] : "");
   touch.hidden = !active() || !touchPreferred();
-  if (!active()) hint.hidden = true;
 }
 
 function syncPause(): void {
@@ -218,10 +219,10 @@ async function shot(index: number): Promise<NonNullable<ReturnType<typeof snapsh
   if (!ready || !spawn || failed) throw new Error("The district is still loading.");
   if (arrival !== "live") completeHandoff(false);
   if (mode !== "city") {
-    await Promise.all([packWork, clipWork]);
     reviewing = true;
     syncPause();
     try {
+      await Promise.all([packWork, clipWork]);
       if (!reviewCatalog && manifest) reviewCatalog = publishCatalog(false);
       await waitForCatalog(reviewCatalog);
       const { hour, rain, ...pose } = blockReviewPose(index);
@@ -481,7 +482,9 @@ function fatal(message: string): void {
   sim?.terminate();
   stream?.terminate();
   arrival = "loading";
-  loading.hidden = opening.hidden = menu.hidden = openingSubtitle.hidden = hud.hidden = true;
+  loading.hidden = opening.hidden = menu.hidden = hud.hidden = true;
+  streetLine.opening("");
+  streetLine.dialogue("");
   document.body.classList.remove("in-opening", "live", "reviewing");
   find("fatal").hidden = false;
   const gpu = /webgpu|device|gpu|shader|pipeline/i.test(message);
@@ -508,8 +511,7 @@ function showStill(index: number): void {
   for (let i = 0; i < stills.length; i++) stills[i].classList.toggle("shown", i === index);
 }
 function subtitleLine(text: string): void {
-  openingSubtitle.textContent = text;
-  openingSubtitle.hidden = !text;
+  streetLine.opening(text);
 }
 
 function advance(): void {
@@ -666,15 +668,12 @@ async function waitForCatalog(revision: number): Promise<void> {
 
 type Pack = PackManifest["packs"][number];
 
-async function downloadWithRetry(url: URL, bytes?: number): Promise<Response | ArrayBuffer> {
+async function requestWithRetry<T>(url: URL, read: (response: Response) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       const result = await fetch(url, { signal: AbortSignal.timeout(25000) });
       if (!result.ok) throw new Error(`HTTP ${result.status}`);
-      if (bytes === undefined) return result;
-      const data = await result.arrayBuffer();
-      if (data.byteLength !== bytes) throw new Error("Unexpected pack size");
-      return data;
+      return await read(result);
     } catch (cause) {
       if (attempt >= 3 || failed) throw cause;
       const backoff = 260 * 2 ** attempt;
@@ -686,7 +685,11 @@ async function downloadWithRetry(url: URL, bytes?: number): Promise<Response | A
 async function loadGroup(packs: readonly Pack[], base: URL, lanes: number, openingGroup: boolean): Promise<void> {
   async function download(pack: Pack): Promise<ArrayBuffer | undefined> {
     try {
-      return await downloadWithRetry(new URL(pack.url, base), pack.bytes) as ArrayBuffer;
+      return await requestWithRetry(new URL(pack.url, base), async (response) => {
+        const data = await response.arrayBuffer();
+        if (data.byteLength !== pack.bytes) throw new Error("Unexpected pack size");
+        return data;
+      });
     } catch (cause) {
       console.warn("Asset pack unavailable", pack.url, cause);
       return undefined;
@@ -714,9 +717,10 @@ async function loadPacks(): Promise<void> {
   const url = new URL(import.meta.env.BASE_URL + "packs/index.json", location.href);
   let rest: Pack[] = [];
   try {
-    const response = await downloadWithRetry(url) as Response;
-    if (!response.headers.get("content-type")?.includes("json")) throw new Error("Expected the pack manifest");
-    manifest = await response.json() as PackManifest;
+    manifest = await requestWithRetry(url, async (response): Promise<PackManifest> => {
+      if (!response.headers.get("content-type")?.includes("json")) throw new Error("Expected the pack manifest");
+      return await response.json() as PackManifest;
+    });
     updateGallery();
     const first = Number.isInteger(manifest.first) ? Math.max(0, Math.min(manifest.packs.length, manifest.first!))
       : manifest.packs.length;
@@ -785,7 +789,7 @@ function finishLoading(): void {
     });
   }
 }
-function hideBark(): void { subtitle.hidden = true; }
+function hideBark(): void { streetLine.dialogue(""); }
 function frame(now: number): void {
   if (failed) return;
   requestAnimationFrame(frame);
@@ -801,12 +805,7 @@ function frame(now: number): void {
     if (hintStage === 0 && document.pointerLockElement === canvas) hintStage = 1;
     if (hintStage === 1 && (Atomics.load(inputWords, IN.MOVE_X) || Atomics.load(inputWords, IN.MOVE_Y))) hintStage = 2;
     if (hintStage === 2 && aim) hintStage = 3;
-    const text = hintStage === 1 ? "WASD to move" : hintStage === 2 ? "Right mouse to aim" : "";
-    if (hintStage !== oldHint) {
-      hint.textContent = text;
-      hintUntil = now + 4800;
-    }
-    hint.hidden = !text || now > hintUntil || touchPreferred() || !openingSubtitle.hidden || !subtitle.hidden;
+    if (hintStage !== oldHint) syncControls();
   }
   const nextEra = snapU[o + H.ERA];
   if (nextEra !== era && (nextEra === ERA.PRESENT || nextEra === ERA.FUTURE)) {
@@ -832,14 +831,12 @@ function frame(now: number): void {
         const kind = snapU[event], value = snapF[event + 4];
         if (kind === EVENT.BARK) {
           const px = snapF[header + H.PLAYER_POS], pz = snapF[header + H.PLAYER_POS + 2];
-          if (active() && openingSubtitle.hidden && now - lastBark > 1900 && Math.hypot(snapF[event + 1] - px, snapF[event + 3] - pz) <= 8) {
+          if (active() && !streetLine.openingActive && now - lastBark > 1900 && Math.hypot(snapF[event + 1] - px, snapF[event + 3] - pz) <= 8) {
             const variation = tick * 31 + i * 29;
             let line = bark(value, variation);
             if (line && line === lastBarkLine) line = bark(value, variation + 1);
             if (line) {
-              subtitle.textContent = line;
-              subtitle.hidden = false;
-              hint.hidden = true;
+              streetLine.dialogue(line);
               lastBarkLine = line;
               lastBark = now;
               window.clearTimeout(barkTimer);
@@ -941,5 +938,5 @@ if (mode === "block") {
     if (age < 840) return;
     showStill(enterWhenReady || age >= 4200 ? 2 : Math.floor((age - 840) / 1680));
   }, 180);
-} else openingSubtitle.hidden = true;
+} else subtitleLine("");
 boot();

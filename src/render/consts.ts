@@ -15,6 +15,7 @@ function block(prefix: string, obj: Record<string, number>, skip: string[] = [])
 // Cluster grid and other renderer-internal constants. These are not shared with other threads.
 export const CLUSTER = { X: 16, Y: 9, Z: 24, MAX_LIGHTS_PER: 48, NEAR: 0.3, FAR: 260 } as const;
 export const STATIC_CAPACITY = 100_000;
+export const CHUNK_FADE_SECONDS = .6;
 export const DYN_BASE = STATIC_CAPACITY;
 // Look pieces are private renderer records. Snapshot capacity and bone order stay unchanged.
 export const RENDER_DYNAMIC = C.MAX_DYNAMIC + 3_000;
@@ -23,6 +24,8 @@ export const MAX_LIGHTS = 1024;
 export const BUILTIN_GLASS_MESHES = [C.MESH.BOX,C.MESH.BEVEL_BOX,C.MESH.PLANE] as const;
 export const FIRST_PACK_BUCKET = C.MESH.COUNT + BUILTIN_GLASS_MESHES.length;
 export const NUM_VIEWS = 7; // camera, three moving-caster views, three static-caster views
+export const chunkFadeOffset = (drawCapacity:number):number =>
+  (NUM_VIEWS*drawCapacity+(NUM_VIEWS+2)*TOTAL_INSTANCES)*4;
 export const MATERIAL_SLOTS = 256;
 /** The high bits of a GPU cull assignment store one draw bucket. */
 export const CULL_INSTANCE_BITS = 17;
@@ -80,6 +83,7 @@ export const FRAME = makeStruct("Frame", [
   { name: "firstPerson", type: "u32" },
   { name: "dynBase", type: "u32" },
   { name: "staticCount", type: "u32" },
+  { name: "chunkFades", type: "u32" },
   { name: "dynCount", type: "u32" },
   { name: "lightCount", type: "u32" },
   { name: "viewMask", type: "u32" },
@@ -130,6 +134,8 @@ export function wgslHeader(drawCapacity:number): string {
 `;
   s += `const INSTANCE_WORDS = ${C.INSTANCE_WORDS}u;\nconst LIGHT_WORDS = ${C.LIGHT_WORDS}u;\n`;
   s += `const DYN_BASE = ${DYN_BASE}u;\nconst TOTAL_INSTANCES = ${TOTAL_INSTANCES}u;\nconst NUM_VIEWS = ${NUM_VIEWS}u;\n`;
+  s += `const CHUNK_FADE_AT = NUM_VIEWS*DRAW_BUCKETS+(NUM_VIEWS+2u)*TOTAL_INSTANCES;
+const CHUNK_FADE_SECONDS = ${CHUNK_FADE_SECONDS};\n`;
   s += `const GLASS_BOX_BUCKET = ${C.MESH.COUNT+BUILTIN_GLASS_MESHES.indexOf(C.MESH.BOX)}u;\n`;
   s += `const GLASS_BEVEL_BUCKET = ${C.MESH.COUNT+BUILTIN_GLASS_MESHES.indexOf(C.MESH.BEVEL_BOX)}u;\n`;
   s += `const GLASS_PLANE_BUCKET = ${C.MESH.COUNT+BUILTIN_GLASS_MESHES.indexOf(C.MESH.PLANE)}u;\n`;

@@ -1,9 +1,11 @@
 @group(1) @binding(0) var<storage, read_write> grid: array<atomic<u32>>;
+@group(1) @binding(1) var<storage, read> chunkState: array<f32>;
 
 @compute @workgroup_size(64)
 fn voxelize(@builtin(global_invocation_id) id: vec3u) {
   let idx = id.x;
   if (idx >= F.staticCount) { return; }
+  if (F.chunkFades!=0u && chunkState[CHUNK_FADE_AT+idx]<0.0) { return; }
   let it = instances[idx];
   if (!eraVisible(it.flags & FLAG_ERA_MASK, it.pos)) { return; }
   let material = min(it.material, MATERIAL_COUNT - 1u);

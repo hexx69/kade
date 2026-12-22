@@ -1,7 +1,7 @@
 // Shared renderer context: persistent buffers, bind group layouts, samplers and small helpers for building pipelines.
 import { MESH, INSTANCE_WORDS, LIGHT_WORDS } from "../shared/contract.ts";
 import type { Quality } from "../shared/contract.ts";
-import { BUILTIN_GLASS_MESHES, FRAME, MATERIAL_SLOTS, MAX_LIGHTS, NUM_VIEWS, TOTAL_INSTANCES, VISIBLE_CAPACITY, CLUSTER, wgslHeader, GEOMETRY_STRIDE, VERTEX_CAPACITY, INDEX_CAPACITY, ASSET_MESH_SLOTS, RENDER_DYNAMIC, CLOTH_JOBS, CLOTH_JOB_SIZE } from "./consts.ts";
+import { BUILTIN_GLASS_MESHES, FRAME, MATERIAL_SLOTS, MAX_LIGHTS, NUM_VIEWS, TOTAL_INSTANCES, VISIBLE_CAPACITY, CLUSTER, wgslHeader, GEOMETRY_STRIDE, VERTEX_CAPACITY, INDEX_CAPACITY, ASSET_MESH_SLOTS, RENDER_DYNAMIC, CLOTH_JOBS, CLOTH_JOB_SIZE, STATIC_CAPACITY, chunkFadeOffset } from "./consts.ts";
 import { compile, type Gpu } from "./gpu.ts";
 import type { QualityPreset } from "./looks.ts";
 import type { Timing } from "./timing.ts";
@@ -127,7 +127,7 @@ export function createBuffers(device: GPUDevice, meshes: MeshSet, drawCapacity:n
     cloth: mk("loose cloth vertex offsets",CLOTH_JOBS*CLOTH_JOB_SIZE*32,S.STORAGE),
     rigs: mk("renderer rig references",RENDER_DYNAMIC*32,S.STORAGE|S.COPY_DST),
     sway: mk("dynamic sway springs",RENDER_DYNAMIC*80,S.STORAGE),
-    cullScratch: mk("cull offsets and bucket assignments", (NUM_VIEWS * drawCapacity + (NUM_VIEWS + 2) * TOTAL_INSTANCES) * 4, S.STORAGE | debugCopy),
+    cullScratch: mk("cull offsets and bucket assignments",chunkFadeOffset(drawCapacity)+STATIC_CAPACITY*4,S.STORAGE|S.COPY_DST|debugCopy),
     clusterCount: mk("clusterCount", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * 4, S.STORAGE),
     clusterIdx: mk("clusterIdx", CLUSTER.X * CLUSTER.Y * CLUSTER.Z * CLUSTER.MAX_LIGHTS_PER * 4, S.STORAGE),
     lightsView: mk("lightsView", MAX_LIGHTS * 16, S.STORAGE),

@@ -26,7 +26,9 @@ export class Voxels {
     this.shelterGroup=c.device.createBindGroup({layout:shelter.getBindGroupLayout(1),entries:[
       {binding:0,resource},{binding:1,resource:{buffer:c.b.shelter}},
     ]});
-    this.gridBG = c.device.createBindGroup({layout:builder.getBindGroupLayout(1), entries:[{binding:0,resource}]});
+    this.gridBG = c.device.createBindGroup({layout:builder.getBindGroupLayout(1), entries:[
+      {binding:0,resource},{binding:1,resource:{buffer:c.b.cullScratch}},
+    ]});
     this.traceBG = probes.map((current,i) => c.device.createBindGroup({layout:tracer.getBindGroupLayout(1), entries:[
       {binding:0,resource}, {binding:1,resource:{buffer:probes[i^1]}}, {binding:2,resource:{buffer:current}},
     ]}));
@@ -36,7 +38,7 @@ export class Voxels {
     const d = c.device, storage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST;
     const buffer = d.createBuffer({ label:"voxel occupancy",size:2*64*20*64*4, usage:storage });
     const probes = Array.from({length:2}, () => d.createBuffer({label:"irradiance lobes",size:2*16*5*16*6*16,usage:storage}));
-    const buildLayout = makeBgl(d,"voxelize",[[0,STAGE.C,"sw"]]);
+    const buildLayout = makeBgl(d,"voxelize",[[0,STAGE.C,"sw"],[1,STAGE.C,"sr"]]);
     const traceLayout = makeBgl(d,"trace irradiance",[[0,STAGE.C,"sr"],[1,STAGE.C,"sr"],[2,STAGE.C,"sw"]]);
     const shelterLayout=makeBgl(d,"rain shelter",[[0,STAGE.C,"sr"],[1,STAGE.C,"sw"]]);
     try {

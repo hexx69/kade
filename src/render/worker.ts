@@ -1,5 +1,5 @@
 import { ERA, INSTANCE_WORDS, S, type FromRender, type PerformanceMode, type ToRender, type Tune } from "../shared/contract.ts";
-import { BUILTIN_GLASS_MESHES, FIRST_PACK_BUCKET, DYN_BASE, FRAME, MATERIAL_SLOTS, NUM_VIEWS, drawBucketCapacity } from "./consts.ts";
+import { BUILTIN_GLASS_MESHES, FIRST_PACK_BUCKET, DYN_BASE, FRAME, MATERIAL_SLOTS, NUM_VIEWS, chunkFadeOffset, drawBucketCapacity } from "./consts.ts";
 import { createBuffers, createLayouts, createSamplers, headerFor, initDraws, type Ctx } from "./ctx.ts";
 import { initGpu } from "./gpu.ts";
 import { fillMaterials, LOOK_FUTURE, LOOK_PRESENT, QUALITY } from "./looks.ts";
@@ -69,6 +69,7 @@ let hiz: HiZ|undefined;
 let sway: Sway|undefined;
 let cloth: Cloth|undefined;
 let packJobs = Promise.resolve();
+let packsReceived=0;
 let lastWave = -1;
 let lastHour = -1;
 let canvas: OffscreenCanvas;
@@ -81,13 +82,22 @@ let performanceMode:PerformanceMode="smooth";
 const cadence=new PresentationCadence();
 let gpuInFlight=0;
 const gpuFrameFinished=()=>{gpuInFlight=Math.max(0,gpuInFlight-1);};
+const profileUploads=import.meta.env.VITE_KADE_UPLOAD_PROFILE==="1";
+const uploadFrames=profileUploads?new Float64Array(240*6):undefined;
+let uploadFrameCount=0,traceLatePack=false,loggedLatePack=false;
 
 function nextPackSlice():Promise<void> {
   return new Promise(resolve=>{
-    const refresh=scope.requestAnimationFrame(()=>{
+    let refresh=0;
+    const nextRefresh=()=>{
+      if(running && gpuInFlight>=2) {
+        refresh=scope.requestAnimationFrame(nextRefresh);
+        return;
+      }
       scope.clearTimeout(fallback);
       resolve();
-    });
+    };
+    refresh=scope.requestAnimationFrame(nextRefresh);
     // A hidden page no longer receives refresh callbacks.
     const fallback=scope.setTimeout(()=>{
       scope.cancelAnimationFrame(refresh);
@@ -133,6 +143,7 @@ let previousTransition = false;
 let lastX = Infinity, lastY = Infinity, lastZ = Infinity, lastYaw = Infinity, lastPitch = Infinity;
 let resizePending = false;
 let chunksChanged = true;
+let chunkLightingChanged=false;
 const send = (message: FromRender) => scope.postMessage(message);
 function report(message: string, fatal: boolean): void {
   if (fatal) dead = true;
@@ -182,6 +193,7 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   f.set(LOOK_FUTURE, O.looks + LOOK_PRESENT.length);
   snapshots = new Snapshots(m.snapshot);
   statics = new StaticStore(d, b.instances, message => report(message, false));
+  statics.enableFade(b.cullScratch,chunkFadeOffset(drawCapacity));
   lights = new LightStore(d, b.lights);
   stats = new Float32Array(m.stats);
   cloth=await optional("Loose cloth",()=>Cloth.create(c,progress));
@@ -245,19 +257,31 @@ function handle(m: ToRender): void {
       }
       break;
     }
-    case "chunk":
+    case "chunk": {
       if(m.cx===0&&m.cz===0)meterCutLoaded=hasMeterLamp(m.lights);
-      statics.add(m.cx,m.cz,m.instances);lights.add(m.cx,m.cz,m.lights);chunksChanged=true;
+      const faded=statics.add(m.cx,m.cz,m.instances,m.fade?visualTime:undefined);
+      lights.add(m.cx,m.cz,m.lights);
+      chunksChanged ||= !faded;
+      chunkLightingChanged=true;
       break;
+    }
     case "dropChunk":
       if(m.cx===0&&m.cz===0)meterCutLoaded=false;
       statics.drop(m.cx,m.cz);lights.drop(m.cx,m.cz);chunksChanged=true;
       break;
     case "assets":
       packJobs = packJobs.then(async () => {
-        const ids = await packs.load(m.pack,running?nextPackSlice:undefined);
+        const late=running;
+        const warm=packsReceived++===0;
+        if(profileUploads && late && !loggedLatePack)traceLatePack=true;
+        const ids = await packs.load(m.pack,late||warm?nextPackSlice:undefined);
         chunksChanged = true; history = false;
         send({type:"assetMeshes",ids});
+        if(traceLatePack&&uploadFrames) {
+          traceLatePack=false;
+          loggedLatePack=true;
+          console.info("pack upload frames",JSON.stringify(Array.from(uploadFrames.subarray(0,uploadFrameCount*6))));
+        }
       }).catch(e => report("Could not load asset pack: " + (e instanceof Error ? e.message : String(e)),false));
       break;
   }
@@ -291,7 +315,19 @@ function cascade(index: number, lx: number, ly: number, lz: number): void {
 function frame(now: number): void {
   if (dead) return;
   try {
+    const before=c.frameNo;
+    const pendingGpu=gpuInFlight;
+    const started=profileUploads?performance.now():0;
     if(cadence.ready(now) && gpuInFlight<2) draw(now);
+    if(traceLatePack && uploadFrames && uploadFrameCount<240) {
+      const at=uploadFrameCount++*6;
+      uploadFrames[at]=performance.timeOrigin+now;
+      uploadFrames[at+1]=performance.timeOrigin+started;
+      uploadFrames[at+2]=performance.now()-started;
+      uploadFrames[at+3]=c.frameNo-before;
+      uploadFrames[at+4]=pendingGpu;
+      uploadFrames[at+5]=c.ts.gpuMs;
+    }
   }
   catch (e) { report(e instanceof Error ? e.message : String(e), true); return; }
   scope.requestAnimationFrame(frame);
@@ -404,7 +440,7 @@ function draw(now: number): void {
     const turned=Math.abs(yaw)>cacheTurn[i] || Math.abs(cam.pitch-shadowOrigin[b+4])>cacheTurn[i];
     // Deliberately phase the plant refreshes apart. A camera cut never uses an invalid cache.
     const refresh=i===0 ? c.frameNo%16===3 : i===1 ? c.frameNo%32===13 : c.frameNo%64===29;
-    if(!valid || hourChanged || moved>cacheTravel[i] || turned || refresh) {
+    if(!valid || chunkLightingChanged || hourChanged || moved>cacheTravel[i] || turned || refresh) {
       staticShadows|=1<<i;
       shadowOrigin[b]=cam.x;shadowOrigin[b+1]=cam.y;shadowOrigin[b+2]=cam.z;
       shadowOrigin[b+3]=cam.yaw;shadowOrigin[b+4]=cam.pitch;
@@ -431,6 +467,7 @@ function draw(now: number): void {
   f[O.historyValid] = +valid; u[O.frame] = c.frameNo + 1;
   const dynamicCount=packs.applyCharacters(snapshots);
   u[O.drawCount] = c.drawCount; u[O.dynBase] = DYN_BASE; u[O.staticCount] = statics.high; u[O.dynCount] = dynamicCount;
+  u[O.chunkFades]=statics.fading;
   u[O.lightCount] = lights.count; u[O.viewMask]=1|(movingShadows<<1)|(staticShadows<<4);
   f[O.cullDist] = 350;
   f[O.minPx] = .68 + Math.max(0,.80-c.scale)*2.7; f[O.rainAmount] = weather.rain;
@@ -444,7 +481,7 @@ function draw(now: number): void {
   f[O.fogAmount] = weather.fog; f[O.bounceAmount] = tune.bounce; f[O.exposureBias] = tune.exposure;
   u[O.debugView] = views.indexOf(tune.view);
   const wave = transition ? Math.floor(f[O.waveRadius] / 2) : -1;
-  let rebuild = chunksChanged || hourChanged || era !== previousEra || wave !== lastWave;
+  let rebuild = chunksChanged || chunkLightingChanged || hourChanged || era !== previousEra || wave !== lastWave;
   lastHour=hour;
   for (let i=0;i<2;i++) {
     const cell = i === 0 ? .5 : 1.5;
@@ -500,7 +537,7 @@ function draw(now: number): void {
   gpuInFlight++;
   void q.onSubmittedWorkDone().then(gpuFrameFinished,gpuFrameFinished);
   c.ts.mapPending();
-  history = true; chunksChanged = false; previousEra = era; previousTransition = transition;
+  history=true; chunksChanged=false; chunkLightingChanged=false; previousEra=era; previousTransition=transition;
   lastX = cam.x; lastY = cam.y; lastZ = cam.z; lastYaw = cam.yaw; lastPitch = cam.pitch;
   stats[S.FPS] += (1000 / dt - stats[S.FPS]) * .08;
   stats[S.CPU_MS] += (performance.now() - cpuStart - stats[S.CPU_MS]) * .1;

@@ -64,7 +64,7 @@ textarea { display: block; width: 100%; resize: vertical; margin: 5px 0; padding
 #touch-look { inset: 15% 0 20% 38%; }
 .touch-actions { bottom: 7%; right: 6%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .touch-actions button { min-height: 42px; background: #342319b3; }
-.reviewing #hud, .reviewing #capture, .reviewing #era-caption, .reviewing #crosshair, .reviewing #hint, .reviewing #bark,
+.reviewing #hud, .reviewing #era-caption, .reviewing #crosshair, .reviewing #street-line,
 .reviewing #performance, .reviewing #sandbox, .reviewing #pause, .reviewing #touch { display: none !important; }
 @media (max-width: 500px) {
   .bill { padding: 27px 20px 25px; }
@@ -92,7 +92,12 @@ textarea { display: block; width: 100%; resize: vertical; margin: 5px 0; padding
 @keyframes near-drift { from { transform: scale(1.035) translateX(.7%); } to { transform: scale(1.095) translateX(-.6%); } }
 #progress { position: absolute; z-index: 1; inset: auto 0 0; height: 1px; width: 100%; clip-path: none; background: #c3bca832; }
 #progress::after { position: absolute; content: ""; inset: 0; transform: scaleX(var(--loaded,0)); transform-origin: left; background: #d4c5aa; transition: transform .22s ease; }
-#opening-subtitle, #bark, #hint, #capture { position: fixed; z-index: 7; bottom: max(35px, 8vh); left: max(22px, 7vw); padding: 0; margin: 0; max-width: min(42ch, 84vw); color: #f1e9dc; font: 400 clamp(14px, 1.4vw, 19px)/1.5 system-ui, sans-serif; text-shadow: 0 2px 8px #000, 0 1px 3px #000; pointer-events: none; }
+#street-line {
+  position: fixed; z-index: 7; bottom: max(35px, 8vh); left: max(22px, 7vw);
+  padding: 0; margin: 0; max-width: min(42ch, 84vw); pointer-events: none;
+  color: #f1e9dc; font: 400 clamp(14px, 1.4vw, 19px)/1.5 system-ui, sans-serif;
+  text-shadow: 0 1px 2px #070605, 0 -1px 2px #070605, 1px 0 2px #070605, -1px 0 2px #070605, 0 2px 8px #000a;
+}
 #opening { pointer-events: none; display: block; background: none; }
 #opening::before, #opening::after { position: absolute; content: ""; inset: 0 0 auto; height: 5.2vh; background: #070708; }
 #opening::after { inset: auto 0 0; }
@@ -103,7 +108,7 @@ textarea { display: block; width: 100%; resize: vertical; margin: 5px 0; padding
 #arrival-menu { position: fixed; z-index: 5; top: 49%; left: max(22px, 7vw); display: grid; align-items: start; gap: 8px; }
 #arrival-menu button { display: block; text-align: left; padding: 5px 11px 5px 0; margin: 0; background: none; color: #f2e8da; font: 400 clamp(17px, 2vw, 27px)/1.2 system-ui,sans-serif; text-shadow: 0 2px 9px #090605, 0 1px 2px #090605; }
 #arrival-menu button:hover, #arrival-menu button:focus-visible { background: transparent; text-decoration: underline; text-underline-offset: .23em; }
-.reviewing #opening-subtitle, .reviewing #arrival-menu, .reviewing #opening { display: none !important; }
+.reviewing #arrival-menu, .reviewing #opening { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .arrival-still .still-back, .arrival-still .still-near { animation: none !important; }
 }
