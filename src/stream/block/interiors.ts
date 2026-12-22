@@ -166,7 +166,7 @@ export function dinerStorefront(b: ChunkBuilder, model: PlaceMesh): void {
   model({ name: "prop/diner-menu-board/main", at: [26.59, .895, 37.84], rotation: [0, .11, 0] });
   for (const [x, y, z, yaw] of [
     [29.37, .895, 37.65, -.31], [29.49, .895, 37.78, 1.09],
-    [24.94, 1.194, 33.53, .33], [27.37, 1.194, 33.54, -1.38],
+    [24.94, 1.194, 33.53, .33], [28.25, 1.194, 33.24, -1.38],
   ]) model({ name: "prop/diner-coffee-cup/main", at: [x, y, z], rotation: [0, yaw, 0] });
   model({ name: "prop/diner-napkin-holder/main", at: [26.99, 1.191, 33.34] });
   model({ name: "prop/diner-pie-stand/main", at: [25.57, 1.191, 33.29], rotation: [0, -.23, 0] });

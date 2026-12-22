@@ -204,7 +204,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     // The film and uncovered binder share one lobe. A patchy damp film does
     // not reflect as much direct light as a continuous surface of water.
     let film=asphaltFilm(S.wet);
-    specWeight=mix(mix(drySpec,mix(.62,.085,F.daylight),film),mix(.92,.45,F.daylight),standingWater(S.puddle));
+    specWeight=mix(mix(drySpec,mix(.62,.045,F.daylight),film),mix(.92,.30,F.daylight),standingWater(S.puddle));
   }
   if (NoLk > 0.0 || S.sss > 0.0 || S.fiber > .1) {
     let shadow=shadowAt(in.wpos,si.n,viewZ,NoLk);

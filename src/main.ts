@@ -53,10 +53,13 @@ let quality: Quality = "high", ready = false, paused = false, failed = false;
 let starting = false, presenting = false, reviewing = false;
 let packWork: Promise<void> | undefined, clipWork: Promise<void> | undefined;
 let scenePacksLoaded = false;
-let packDone: (() => void) | undefined;
+let packDone: ((installed: boolean) => void) | undefined;
+let playStarted: (() => void) | undefined;
+const untilPlay = new Promise<void>((resolve) => { playStarted = resolve; });
 let manifest: PackManifest | undefined;
 const acknowledgedMeshes = new Set<number>();
-const receivedChunks = new Set<string>();
+const receivedChunks = new Map<string, number>();
+let catalogRevision = 0, placedMeshCount = -1, reviewCatalog = 0;
 let planned: Awaited<ReturnType<typeof fetchPlanned>> = [];
 let clipsLoaded = false;
 let renderReady = false, simReady = false, renderProgress = 0;
@@ -215,10 +218,19 @@ async function shot(index: number): Promise<NonNullable<ReturnType<typeof snapsh
   if (!ready || !spawn || failed) throw new Error("The district is still loading.");
   if (arrival !== "live") completeHandoff(false);
   if (mode !== "city") {
-    await Promise.race([Promise.all([packWork, clipWork]), new Promise<void>((resolve) => window.setTimeout(resolve, 5500))]);
-    const { hour, rain, ...pose } = blockReviewPose(index);
-    lighting({ hour, rain, wetness: rain ? rainyNight.wetness : afterRain.wetness });
-    return aimReview(pose);
+    await Promise.all([packWork, clipWork]);
+    reviewing = true;
+    syncPause();
+    try {
+      if (!reviewCatalog && manifest) reviewCatalog = publishCatalog(false);
+      await waitForCatalog(reviewCatalog);
+      const { hour, rain, ...pose } = blockReviewPose(index);
+      lighting({ hour, rain, wetness: rain ? rainyNight.wetness : afterRain.wetness });
+      return await aimReview(pose);
+    } catch (cause) {
+      endReview();
+      throw cause;
+    }
   }
   return aimReview(reviewPose(index, seed, spawn));
 }
@@ -462,7 +474,8 @@ function resize(): void {
 function fatal(message: string): void {
   failed = true;
   window.clearInterval(loadAside);
-  packDone?.();
+  packDone?.(false);
+  playStarted?.();
   syncPause();
   render?.terminate();
   sim?.terminate();
@@ -504,7 +517,7 @@ function advance(): void {
   paintProgress((1 + Number(simReady) + Number(!!spawn) + 2 * renderProgress) / 6);
   if (!renderReady || !simReady || !spawn) return;
   starting = true;
-  sendSim({ type: "start", x: spawn[0], y: spawn[1], z: spawn[2], yaw: spawn[3] });
+  if (mode !== "block") sendSim({ type: "start", x: spawn[0], y: spawn[1], z: spawn[2], yaw: spawn[3] });
   startPresenting();
   requestAnimationFrame(frame);
 }
@@ -514,11 +527,7 @@ function startPresenting(): void {
   presenting = true;
   sendRender({ type: "performanceMode", mode: performanceMode });
   if (mode !== "block") sendRender({ type: "start" });
-  packWork = loadPacks().finally(() => {
-    scenePacksLoaded = true;
-    // Upload the approval set while the loading stills cover the canvas.
-    if (mode === "block" && !failed) sendRender({ type: "start" });
-  });
+  packWork = loadPacks();
   clipWork = loadClips();
 }
 
@@ -527,7 +536,7 @@ function armSound(): void {
   if (arrivalSound) return;
   arrivalSound = true;
   audio.setPlaying(!paused && !document.hidden);
-  // The first image is a wet memory. The block opens in dry afternoon light.
+  // The opening sound remembers the rain before the street comes into view.
   audio.setRain(1);
   audio.beginOpening(OPENING_LINES, subtitleLine);
 }
@@ -615,6 +624,8 @@ function beginEntering(): void {
 function completeHandoff(capture: boolean): void {
   if (arrival === "live") return;
   arrival = "live";
+  playStarted?.();
+  playStarted = undefined;
   blendFrom = blendTo = undefined;
   document.body.classList.remove("in-opening");
   document.body.classList.add("live");
@@ -633,39 +644,105 @@ function completeHandoff(capture: boolean): void {
   else if (capture) controls.capture();
 }
 
-async function loadPacks(): Promise<void> {
-  try {
-    const url = new URL(import.meta.env.BASE_URL + "packs/index.json", location.href);
-    const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-    if (!response.ok || !response.headers.get("content-type")?.includes("json")) return;
-    manifest = await response.json() as PackManifest;
-    updateGallery();
-    if (mode === "gallery" && galleryIndex === 0 && exhibits.length) void selectExhibit(0);
-    let received = 0;
-    for (const pack of manifest.packs) {
-      if (failed) return;
-      try {
-        const result = await fetch(new URL(pack.url, url), { signal: AbortSignal.timeout(12000) });
-        if (!result.ok) throw new Error(String(result.status));
-        const data = await result.arrayBuffer();
-        if (data.byteLength !== pack.bytes) throw new Error("Unexpected pack size");
-        await installPack(data);
-      } catch (cause) { console.warn("Asset pack unavailable", pack.url, cause); }
-      received++;
-      if (!ready) paintProgress(.77 + .22 * received / manifest.packs.length);
-    }
-  } catch (cause) { console.warn("Asset catalogue unavailable", cause); }
+function publishCatalog(deferNear: boolean): number {
+  if (!manifest || failed) return 0;
+  const meshes = manifest.catalog.filter((mesh) => acknowledgedMeshes.has(mesh.id)
+    && (mode === "gallery" || mesh.category !== "character"));
+  if (deferNear && meshes.length === placedMeshCount) return catalogRevision;
+  placedMeshCount = meshes.length;
+  sendStream({ type: "assetCatalog", meshes, deferNear: deferNear && mode === "block", revision: ++catalogRevision });
+  return catalogRevision;
 }
 
-function installPack(data: ArrayBuffer): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = window.setTimeout(finish, 4000);
-    function finish(): void {
-      window.clearTimeout(timer);
-      if (packDone === finish) packDone = undefined;
-      resolve();
+async function waitForCatalog(revision: number): Promise<void> {
+  if (!revision) return;
+  const deadline = performance.now() + 6000;
+  while (!failed) {
+    if ([...receivedChunks.values()].every((received) => received >= revision)) return;
+    if (performance.now() >= deadline) throw new Error("The street layout did not acknowledge the loaded pack catalogue.");
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 25));
+  }
+}
+
+type Pack = PackManifest["packs"][number];
+
+async function downloadWithRetry(url: URL, bytes?: number): Promise<Response | ArrayBuffer> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const result = await fetch(url, { signal: AbortSignal.timeout(25000) });
+      if (!result.ok) throw new Error(`HTTP ${result.status}`);
+      if (bytes === undefined) return result;
+      const data = await result.arrayBuffer();
+      if (data.byteLength !== bytes) throw new Error("Unexpected pack size");
+      return data;
+    } catch (cause) {
+      if (attempt >= 3 || failed) throw cause;
+      const backoff = 260 * 2 ** attempt;
+      await new Promise<void>((resolve) => window.setTimeout(resolve, backoff * (1 + Math.random() * .5)));
     }
-    packDone = finish;
+  }
+}
+
+async function loadGroup(packs: readonly Pack[], base: URL, lanes: number, openingGroup: boolean): Promise<void> {
+  async function download(pack: Pack): Promise<ArrayBuffer | undefined> {
+    try {
+      return await downloadWithRetry(new URL(pack.url, base), pack.bytes) as ArrayBuffer;
+    } catch (cause) {
+      console.warn("Asset pack unavailable", pack.url, cause);
+      return undefined;
+    }
+  }
+  // Downloads run concurrently. Install in manifest order so material and
+  // look recipes keep their priority and each GPU reply belongs to one pack.
+  const pending = packs.slice(0, lanes).map(download);
+  for (let i = 0; i < packs.length && !failed; i++) {
+    const slot = i % lanes;
+    const data = await pending[slot];
+    if (failed) return;
+    const next = packs[i + lanes];
+    if (next) pending[slot] = download(next);
+    if (data && await installPack(data) && !openingGroup) {
+      publishCatalog(true);
+      // Let the render worker present between uploads even on a warm cache.
+      if (i + 1 < packs.length) await new Promise<void>((resolve) => window.setTimeout(resolve, 125));
+    }
+    if (openingGroup) paintProgress(.77 + .22 * (i + 1) / packs.length);
+  }
+}
+
+async function loadPacks(): Promise<void> {
+  const url = new URL(import.meta.env.BASE_URL + "packs/index.json", location.href);
+  let rest: Pack[] = [];
+  try {
+    const response = await downloadWithRetry(url) as Response;
+    if (!response.headers.get("content-type")?.includes("json")) throw new Error("Expected the pack manifest");
+    manifest = await response.json() as PackManifest;
+    updateGallery();
+    const first = Number.isInteger(manifest.first) ? Math.max(0, Math.min(manifest.packs.length, manifest.first!))
+      : manifest.packs.length;
+    rest = manifest.packs.slice(first);
+    await loadGroup(manifest.packs.slice(0, first), url, 6, true);
+    await waitForCatalog(publishCatalog(false));
+  } catch (cause) { console.warn("Asset catalogue unavailable", cause); }
+  if (failed) return;
+  scenePacksLoaded = true;
+  if (mode === "block" && spawn) {
+    sendSim({ type: "start", x: spawn[0], y: spawn[1], z: spawn[2], yaw: spawn[3] });
+    sendRender({ type: "start" });
+  }
+  if (mode === "gallery" && galleryIndex === 0 && exhibits.length) void selectExhibit(0);
+  if (rest.length) {
+    await untilPlay;
+    if (!failed) await loadGroup(rest, url, 2, false);
+  }
+}
+
+function installPack(data: ArrayBuffer): Promise<boolean> {
+  return new Promise((resolve) => {
+    packDone = (installed) => {
+      packDone = undefined;
+      resolve(installed);
+    };
     sendRender({ type: "assets", pack: data }, [data]);
   });
 }
@@ -778,7 +855,7 @@ function frame(now: number): void {
   if (now - lastPoll < 240) return;
   lastPoll = now;
   const px = snapF[o + H.CAM_POS], pz = snapF[o + H.CAM_POS + 2];
-  if (Math.hypot(px - lastFocusX, pz - lastFocusZ) > 4) {
+  if (Math.hypot(px - lastFocusX, pz - lastFocusZ) > (mode === "block" ? .5 : 4)) {
     lastFocusX = px;
     lastFocusZ = pz;
     sendStream({ type: "focus", x: px, z: pz });
@@ -812,18 +889,13 @@ function boot(): void {
     stream.onerror = (event) => fatal("City streaming failed to start. " + event.message);
     render.onmessage = ({ data }: MessageEvent<FromRender>) => {
       if (data.type === "error") {
-        if (data.message.startsWith("Could not load asset pack:")) packDone?.();
+        if (data.message.startsWith("Could not load asset pack:")) packDone?.(false);
         error(data.message, data.fatal);
       }
       else if (data.type === "assetMeshes") {
         for (const id of data.ids) acknowledgedMeshes.add(id);
-        if (manifest) {
-          const meshes = manifest.catalog.filter((mesh) => acknowledgedMeshes.has(mesh.id)
-            && (mode === "gallery" || mesh.category !== "character"));
-          sendStream({ type: "assetCatalog", meshes });
-        }
         showGalleryStatus();
-        packDone?.();
+        packDone?.(true);
       } else if (data.type === "ready") { renderReady = true; renderProgress = 1; advance(); }
       else { renderProgress = Math.min(1, data.done / Math.max(1, data.total)); advance(); }
     };
@@ -837,8 +909,8 @@ function boot(): void {
         case "error": error(data.message, data.fatal); break;
         case "chunk": {
           const { cx, cz, instances, lights, colliders, nodes, edges, actors } = data.chunk;
-          receivedChunks.add(cx + "," + cz);
-          sendRender({ type: "chunk", cx, cz, instances, lights }, [instances, lights]);
+          receivedChunks.set(cx + "," + cz, data.assetRevision ?? 0);
+          sendRender({ type: "chunk", cx, cz, instances, lights, fade: data.fade }, [instances, lights]);
           const transfer: Transferable[] = [colliders, nodes, edges];
           if (actors) transfer.push(actors);
           sendSim({ type: "chunk", cx, cz, colliders, nodes, edges, actors }, transfer);

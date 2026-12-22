@@ -26,7 +26,7 @@
         {"name":"prop/trashbag/main", "at":[36.12, 0.006, 28.51], "rotation":[0, 1.7, 0]},
         {"name":"prop/trashbag/main", "at":[15.96, 0.004, 29.37], "rotation":[0, 0.59, 0]},
         {"name":"prop/cardboard-box-01/main", "at":[39.14, 0.006, 28.63], "rotation":[0, 0.44, 0]},
-        {"name":"prop/milk-crate/main", "at":[38.72, 0.006, 28.98], "rotation":[0, 0.85, 0], "aliases":["prop/industrial-pastic-container/main"]},
+        {"name":"prop/crate/main", "at":[38.72, 0.006, 28.98], "rotation":[0, 0.85, 0], "aliases":["prop/industrial-pastic-container/main"]},
         {"name":"prop/cardboard-box-01/main", "at":[38.27, 0.006, 30.15], "rotation":[0, -0.19, 0]},
         {"name":"vehicle/street-bike/main", "at":[19.10, 0.005, 30.08], "rotation":[0, 0.15, 0]},
         {"name":"vehicle/1970s-sedan", "at":[16.92, -0.15, 18.04], "rotation":[0, -1.56, 0], "tint":[181, 164, 133], "solid":true},
@@ -68,7 +68,7 @@
       ],
       "actors": [
         {"at": [22.25, 0.008, 13.92], "yaw": 2.2, "clip": "WORK", "look": 21, "seed": 855},
-        {"at": [39.30, -0.045, 15.78], "yaw": -2.95, "clip": "SLEEP", "look": 13, "seed": 2573, "requires":"prop/slatted-bench/main"}
+        {"at": [39.30, -0.060, 15.88], "yaw": -2.95, "clip": "SLEEP", "look": 13, "seed": 2573, "requires":"prop/slatted-bench/main"}
       ]
     },
     {

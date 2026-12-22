@@ -82,6 +82,20 @@ const cadence=new PresentationCadence();
 let gpuInFlight=0;
 const gpuFrameFinished=()=>{gpuInFlight=Math.max(0,gpuInFlight-1);};
 
+function nextPackSlice():Promise<void> {
+  return new Promise(resolve=>{
+    const refresh=scope.requestAnimationFrame(()=>{
+      scope.clearTimeout(fallback);
+      resolve();
+    });
+    // A hidden page no longer receives refresh callbacks.
+    const fallback=scope.setTimeout(()=>{
+      scope.cancelAnimationFrame(refresh);
+      resolve();
+    },100);
+  });
+}
+
 function updatePerformanceBudget(quality:typeof QUALITY.high):void {
   const cinematic=performanceMode==="cinematic";
   const hz=cinematic?30:60;
@@ -171,7 +185,7 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   lights = new LightStore(d, b.lights);
   stats = new Float32Array(m.stats);
   cloth=await optional("Loose cloth",()=>Cloth.create(c,progress));
-  packs=new Packs(c,cloth);
+  packs=new Packs(c,cloth,manifest);
   packs.setLooks(reviewLook?[reviewLook]:manifest?.looks);
   voxels = await Voxels.create(c, progress);
   [world,post,hiz,sway]=await Promise.all([
@@ -241,7 +255,7 @@ function handle(m: ToRender): void {
       break;
     case "assets":
       packJobs = packJobs.then(async () => {
-        const ids = await packs.load(m.pack);
+        const ids = await packs.load(m.pack,running?nextPackSlice:undefined);
         chunksChanged = true; history = false;
         send({type:"assetMeshes",ids});
       }).catch(e => report("Could not load asset pack: " + (e instanceof Error ? e.message : String(e)),false));

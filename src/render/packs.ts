@@ -11,10 +11,87 @@ import { LookRoster } from "./look-roster.ts";
 const LAYERS_SMALL = 96, LAYERS_LARGE = 12;
 const KPK_HEADER = 8;
 const KPK_ALIGNMENT = 256;
+const UPLOAD_BYTES = 4 * 1024 * 1024;
+const UPLOAD_MS = 2;
 type SurfaceRef = { size: number; layer: number; metres: number };
 const KIND = { opaque: 0, masked: 1, glass: 2, skin: 3, hair: 4, cloth: 5, carpaint: 6 };
 const bad = (reason: string): never => { throw new Error(reason); };
 const whole = (n: number, max: number): boolean => Number.isSafeInteger(n) && n >= 0 && n <= max;
+
+function surfaceBytes(side: number): number {
+  let bytes=0;
+  for(let size=side;size>=1;size>>=1) bytes+=Math.max(1,size>>2)**2*32;
+  return bytes;
+}
+
+function reserveLayers(manifest?: PackManifest): number[] {
+  const capacity=[12,1];
+  if(!Array.isArray(manifest?.packs))return capacity;
+  const smallBytes=surfaceBytes(1024), largeBytes=surfaceBytes(2048);
+  let small=0,large=0;
+  for(const pack of manifest.packs) {
+    if(!whole(pack.bytes,Number.MAX_SAFE_INTEGER))continue;
+    small+=Math.floor(pack.bytes/smallBytes);
+    large+=Math.floor(pack.bytes/largeBytes);
+  }
+  capacity[0]=Math.max(capacity[0],Math.min(LAYERS_SMALL,small));
+  capacity[1]=Math.max(capacity[1],Math.min(LAYERS_LARGE,large));
+  return capacity;
+}
+
+class UploadSlice {
+  private started=performance.now();
+  private bytes=0;
+  private scope=false;
+  private failure: GPUError|null=null;
+  private readonly device:GPUDevice;
+  private readonly nextFrame?:()=>Promise<void>;
+  constructor(device:GPUDevice,nextFrame?:()=>Promise<void>) {
+    this.device=device;
+    this.nextFrame=nextFrame;
+  }
+
+  begin():void {
+    this.device.pushErrorScope("validation");
+    this.scope=true;
+  }
+
+  spent(bytes=0):boolean {
+    return this.nextFrame!==undefined &&
+      (this.bytes+bytes>UPLOAD_BYTES || performance.now()-this.started>=UPLOAD_MS);
+  }
+
+  add(bytes:number):void { this.bytes+=bytes; }
+
+  async next():Promise<void> {
+    if(!this.nextFrame)return;
+    const resumeScope=this.scope;
+    const error=await this.close();
+    if(error)bad(error.message);
+    await this.nextFrame();
+    this.bytes=0;
+    this.started=performance.now();
+    if(resumeScope)this.begin();
+  }
+
+  async close():Promise<GPUError|null> {
+    if(this.scope) {
+      this.scope=false;
+      const error=await this.device.popErrorScope();
+      this.failure??=error;
+    }
+    return this.failure;
+  }
+
+  async write(queue:GPUQueue,buffer:GPUBuffer,offset:number,data:ArrayBuffer,bytes:number):Promise<void> {
+    for(let start=0;start<bytes;start+=UPLOAD_BYTES) {
+      const size=Math.min(UPLOAD_BYTES,bytes-start);
+      if(this.spent(size))await this.next();
+      queue.writeBuffer(buffer,offset+start,data,start,size);
+      this.add(size);
+    }
+  }
+}
 
 export class Packs {
   readonly layout: GPUBindGroupLayout;
@@ -35,18 +112,19 @@ export class Packs {
   private readonly roster = new LookRoster();
   private readonly present: number[] = [];
   private readonly future: number[] = [];
-  private capacities=[12,1];
+  private readonly capacities:number[];
   private small = 0;
   private large = 0;
   private vertexAt: number;
   private indexAt: number;
 
-  constructor(c: Ctx,cloth?: Cloth) {
+  constructor(c: Ctx,cloth?: Cloth, manifest?:PackManifest) {
     this.c=c; this.cloth=cloth;
     this.vertexAt = c.meshes.vertices.byteLength / 20;
     this.indexAt = c.meshes.indices.length;
     const d = c.device, visibility = GPUShaderStage.FRAGMENT;
     this.compressed = d.features.has("texture-compression-bc");
+    this.capacities=reserveLayers(manifest);
     this.textures=Array.from({length:4},(_,i)=>this.texture(i,this.capacities[i>>>1]));
     this.materialTable = d.createBuffer({label:"pack material table",size:MATERIAL_SLOTS*32,usage:GPUBufferUsage.STORAGE|GPUBufferUsage.COPY_DST});
     const entries: GPUBindGroupLayoutEntry[] = this.textures.map((_,binding) => ({binding,visibility,texture:{viewDimension:"2d-array"}}));
@@ -73,31 +151,52 @@ export class Packs {
     return this.c.device.createBindGroup({layout:this.layout,entries:resources});
   }
 
-  private expand(required: number, category: number): void {
+  private async expand(required: number, category: number, slice:UploadSlice): Promise<void> {
     if(!this.compressed || required<=this.capacities[category]) return;
     const batch=category===0 ? 8 : 2;
     const capacity=Math.ceil(required/batch)*batch;
     const count=category===0?this.small:this.large;
     const d=this.c.device;
-    const enc=d.createCommandEncoder({label:"grow BC7 surface arrays"});
-    const retired: GPUTexture[]=[];
-    for(let channel=0;channel<2;channel++) {
-      const i=category*2+channel, old=this.textures[i];
-      const texture=this.texture(i,capacity);
-      if(count) for(let mipLevel=0;mipLevel<old.mipLevelCount;mipLevel++) {
-        const size=Math.max(4,old.width>>mipLevel);
-        enc.copyTextureToTexture({texture:old,mipLevel},{texture,mipLevel},[size,size,count]);
+    const pair=category*2;
+    const previous=[this.textures[pair],this.textures[pair+1]];
+    const next=[this.texture(pair,capacity),this.texture(pair+1,capacity)];
+    let enc:GPUCommandEncoder|undefined;
+    try {
+      for(let channel=0;channel<2;channel++) {
+        const old=previous[channel],texture=next[channel];
+        for(let mipLevel=0;mipLevel<old.mipLevelCount;mipLevel++) {
+          const size=Math.max(4,old.width>>mipLevel);
+          const rows=Math.floor(UPLOAD_BYTES/(size*size));
+          for(let layer=0;layer<count;layer+=rows) {
+            const layers=Math.min(rows,count-layer), bytes=size*size*layers;
+            if(slice.spent(bytes)) {
+              if(enc)d.queue.submit([enc.finish()]);
+              enc=undefined;
+              await slice.next();
+            }
+            enc??=d.createCommandEncoder({label:"grow BC7 surface arrays"});
+            enc.copyTextureToTexture({texture:old,mipLevel,origin:[0,0,layer]},
+              {texture,mipLevel,origin:[0,0,layer]},[size,size,layers]);
+            slice.add(bytes);
+          }
+        }
       }
-      this.textures[i]=texture; retired.push(old);
+      if(enc)d.queue.submit([enc.finish()]);
+    } catch(error) {
+      for(const texture of next)texture.destroy();
+      throw error;
     }
+    this.textures[pair]=next[0];
+    this.textures[pair+1]=next[1];
     this.group=this.createGroup();
     this.capacities[category]=capacity;
-    d.queue.submit([enc.finish()]);
     // Commands recorded before the swap retain the old bind group and views.
-    for(const texture of retired) texture.destroy();
+    for(const texture of previous) texture.destroy();
   }
 
-  async load(pack: ArrayBuffer): Promise<number[]> {
+  async load(pack: ArrayBuffer, nextFrame?:()=>Promise<void>): Promise<number[]> {
+    const c=this.c,q=c.device.queue;
+    const slice=new UploadSlice(c.device,nextFrame);
     if (pack.byteLength < KPK_HEADER) bad("Pack header is truncated");
     const raw = new DataView(pack);
     if (raw.getUint32(0,false) !== 0x4b504b31) bad("Expected a KPK1 archive");
@@ -151,6 +250,7 @@ export class Packs {
         if (lod.skinOffset!==undefined) {
           span(lod.skinOffset,lod.vertexCount*SKIN_BYTES,4);
           for (let v=0;v<lod.vertexCount;v++) {
+            if((v&4095)===0 && slice.spent())await slice.next();
             const at = blob + lod.skinOffset + v*SKIN_BYTES;
             for (let j=0;j<4;j++) if (raw.getUint8(at+j)>=BONE.COUNT) bad("Invalid skin joint");
           }
@@ -160,7 +260,10 @@ export class Packs {
               !whole(part.material,MATERIAL_SLOTS-1)) bad("Invalid mesh part");
           span(lod.indexOffset+part.firstIndex*4,part.indexCount*4,4);
           const indices = new Uint32Array(pack,blob+lod.indexOffset+part.firstIndex*4,part.indexCount);
-          for (const v of indices) if (v>=lod.vertexCount) bad("Index is outside the vertex range");
+          for(let i=0;i<indices.length;i++) {
+            if((i&4095)===0 && slice.spent())await slice.next();
+            if(indices[i]>=lod.vertexCount)bad("Index is outside the vertex range");
+          }
           vertices+=Math.min(lod.vertexCount,part.indexCount);
           indicesNeeded+=part.indexCount;
         }
@@ -177,31 +280,41 @@ export class Packs {
     }
     if(skipped.length) this.c.report("Geometry capacity reached. Skipped "+skipped.join(", "),false);
 
-    const c = this.c, q = c.device.queue;
-    c.device.pushErrorScope("validation");
-    this.expand(small,0); this.expand(large,1);
-    for (const entry of index.surfaces) {
-      if (!this.compressed) continue;
-      const ref = surfaces.get(entry.id)!;
-      for (let channel=0;channel<2;channel++) {
-        const chain = channel===0 ? entry.a : entry.b;
-        chain.forEach((mip,mipLevel) => {
-          const physical = Math.max(4,entry.size>>mipLevel);
-          q.writeTexture({texture:this.textures[(entry.size===1024?0:2)+channel],mipLevel,origin:[0,0,ref.layer]},
-            new Uint8Array(pack,blob+mip.offset,mip.bytes),{bytesPerRow:physical*4,rowsPerImage:physical/4},[physical,physical,1]);
-        });
-      }
-    }
-    for(const m of index.materials) this.materialKinds.set(m.id,m.kind);
+    if(slice.spent())await slice.next();
     const oldDraw = c.drawCount, oldVertex = this.vertexAt, oldIndex = this.indexAt;
     let drawAt = oldDraw;
-    for (const mesh of accepted) drawAt = this.uploadMesh(pack,blob,mesh,drawAt);
-    const validation = await c.device.popErrorScope();
-    if (validation) {
+    slice.begin();
+    try {
+      await this.expand(small,0,slice);
+      await this.expand(large,1,slice);
+      for (const entry of index.surfaces) {
+        if (!this.compressed) continue;
+        const ref = surfaces.get(entry.id)!;
+        for (let channel=0;channel<2;channel++) {
+          const chain = channel===0 ? entry.a : entry.b;
+          for(let mipLevel=0;mipLevel<chain.length;mipLevel++) {
+            const mip=chain[mipLevel];
+            if(slice.spent(mip.bytes))await slice.next();
+            const physical = Math.max(4,entry.size>>mipLevel);
+            q.writeTexture({texture:this.textures[(entry.size===1024?0:2)+channel],mipLevel,origin:[0,0,ref.layer]},
+              new Uint8Array(pack,blob+mip.offset,mip.bytes),{bytesPerRow:physical*4,rowsPerImage:physical/4},[physical,physical,1]);
+            slice.add(mip.bytes);
+          }
+        }
+      }
+      for(const m of index.materials) this.materialKinds.set(m.id,m.kind);
+      for (const mesh of accepted) {
+        if(slice.spent())await slice.next();
+        drawAt=await this.uploadMesh(pack,blob,mesh,drawAt,slice);
+      }
+      const validation = await slice.close();
+      if(validation)bad(validation.message);
+    } catch(error) {
+      await slice.close();
       this.vertexAt = oldVertex; this.indexAt = oldIndex;
       // A queued erroneous upload must never change a previously drawable mesh.
       for (const id of ids) q.writeBuffer(c.b.meshInfo,c.drawCapacity*48+(id-MESH_ASSET_BASE)*48,new Uint32Array(12));
-      bad(validation.message);
+      throw error;
     }
     for (const m of index.materials) {
       const s = surfaces.get(m.surface)!;
@@ -232,13 +345,14 @@ export class Packs {
 
   enableGlazing(enabled:boolean):void { this.splitGlazing=enabled; }
 
-  private uploadMesh(pack: ArrayBuffer, blob: number, mesh: PackMesh, drawAt: number): number {
+  private async uploadMesh(pack: ArrayBuffer, blob: number, mesh: PackMesh, drawAt: number, slice:UploadSlice): Promise<number> {
     const meta = new Float32Array(12);
     const u = new Uint32Array(meta.buffer);
     u[8]=mesh.lods.length; u[9]=mesh.category==="character" && mesh.slot!=="accessory" ? 1 : 0; u[10]=mesh.name.startsWith("decal/")?1:0;
     u[11]=+mesh.name.startsWith("plant/tree");
     const decal = mesh.name.startsWith("decal/");
-    mesh.lods.forEach((lod,i) => {
+    for(let i=0;i<mesh.lods.length;i++) {
+      const lod=mesh.lods[i];
       const bucket = drawAt++;
       if(this.auditMeshes)this.auditMeshes[bucket]={mesh,level:i};
       u[i]=bucket; meta[4+i]=lod.screen;
@@ -249,13 +363,13 @@ export class Packs {
       });
       const graph=i===0 && mesh.category==="character" ? clothGraph(pack,blob,lod,this.materialKinds) : undefined;
       const mapping=graph && this.cloth?.add(mesh.id,graph) ? graph.nodeByVertex : undefined;
-      this.uploadLod(pack,blob,mesh,lod,bucket,decal,mapping);
-    });
+      await this.uploadLod(pack,blob,mesh,lod,bucket,decal,mapping,slice);
+    }
     this.c.device.queue.writeBuffer(this.c.b.meshInfo,this.c.drawCapacity*48+(mesh.id-MESH_ASSET_BASE)*48,meta);
     return drawAt;
   }
 
-  private uploadLod(pack: ArrayBuffer, blob: number, mesh: PackMesh, lod: PackLod, bucket: number, decal: boolean, clothNodes: Int16Array|undefined): void {
+  private async uploadLod(pack: ArrayBuffer, blob: number, mesh: PackMesh, lod: PackLod, bucket: number, decal: boolean, clothNodes: Int16Array|undefined,slice:UploadSlice): Promise<void> {
     const c = this.c, q = c.device.queue;
     const source = new DataView(pack,blob+lod.vertexOffset,lod.vertexCount*VERTEX_BYTES);
     const skin = lod.skinOffset===undefined ? undefined : new DataView(pack,blob+lod.skinOffset,lod.vertexCount*SKIN_BYTES);
@@ -277,13 +391,16 @@ export class Packs {
     let glassCount=0;
     for(const part of glassParts) glassCount+=part.indexCount;
     for (const part of [...opaqueParts,...glassParts]) {
+      if(slice.spent())await slice.next();
       const indices = new Uint32Array(pack,blob+lod.indexOffset+part.firstIndex*4,part.indexCount);
       const mapped = new Uint32Array(part.indexCount);
       const remap = new Int32Array(lod.vertexCount).fill(-1);
       const buffer = new ArrayBuffer(Math.min(lod.vertexCount,part.indexCount)*GEOMETRY_STRIDE);
       const view = new DataView(buffer);
       let n=0;
-      indices.forEach((id,i) => {
+      for(let i=0;i<indices.length;i++) {
+        if((i&2047)===0 && slice.spent())await slice.next();
+        const id=indices[i];
         if (remap[id]<0) {
           remap[id]=n++;
           const dst = remap[id]*GEOMETRY_STRIDE, src = id*VERTEX_BYTES;
@@ -302,9 +419,9 @@ export class Packs {
           }
         }
         mapped[i] = this.vertexAt-baseVertex+remap[id];
-      });
-      q.writeBuffer(c.b.vertex,this.vertexAt*GEOMETRY_STRIDE,buffer,0,n*GEOMETRY_STRIDE);
-      q.writeBuffer(c.b.index,this.indexAt*4,mapped);
+      }
+      await slice.write(q,c.b.vertex,this.vertexAt*GEOMETRY_STRIDE,buffer,n*GEOMETRY_STRIDE);
+      await slice.write(q,c.b.index,this.indexAt*4,mapped.buffer,mapped.byteLength);
       this.vertexAt+=n; this.indexAt+=mapped.length;
     }
     const count = this.indexAt-first;
