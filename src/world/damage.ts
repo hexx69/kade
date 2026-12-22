@@ -1,6 +1,6 @@
 import { DataTexture, FloatType, RGBAFormat, Vector3, Quaternion, MeshStandardNodeMaterial } from "three/webgpu";
 import type { Node, NodeMaterial } from "three/webgpu";
-import { float, instanceIndex, int, ivec2, mix, mul, positionGeometry, sin, textureLoad, vec3 } from "three/tsl";
+import { float, instanceIndex, int, ivec2, mix, mul,  positionGeometry, positionLocal, sin, textureLoad, vec3 } from "three/tsl";
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 
 export const DAMAGE = {
@@ -208,13 +208,14 @@ export class Damage<C extends DamageCar> {
 export class DamageInstances {
   readonly texels: Float32Array;
   readonly texture: DataTexture;
-  private readonly stride = (1 + DAMAGE.dentSlots * 2) * 4;
+  private readonly stride = (2 + DAMAGE.dentSlots * 2) * 4;
   constructor(count: number) {
     this.texels = new Float32Array(this.stride * count);
     this.texture = new DataTexture(this.texels, this.stride / 4, count, RGBAFormat, FloatType);
     this.texture.needsUpdate = true;
   }
-  write(slot: number, state?: CarDamageState) {
+  /** heading: which way the car points, so that dents turn with it. */
+  write(slot: number, state: CarDamageState | undefined, heading: { x: number; z: number }) {
     const i = slot * this.stride, data = this.texels;
     data[i] = state?.dirt ?? 0;
     data[i + 1] = state?.scratches ?? 0;
@@ -222,6 +223,8 @@ export class DamageInstances {
     data[i + 3] = state?.windows ?? 0;
     if (state) data.set(state.dents, i + 4);
     else data.fill(0, i + 4, i + this.stride);
+    data[i + this.stride - 4] = heading.x;
+    data[i + this.stride - 3] = heading.z;
   }
   upload() { this.texture.needsUpdate = true; }
 }
@@ -231,15 +234,17 @@ export function damageMaterial(material: NodeMaterial, surface: "body" | "glass"
   const row = int(instanceIndex);
   const read = (slot: number) => textureLoad(bank.texture, ivec2(slot, row));
   const wear = read(0);
-  let position = positionGeometry.add(vec3(0));
+  let dent: Node<"vec3"> = vec3(0);
   let scar: Node<"float"> = float(0);
   for (let i = 0; i < DAMAGE.dentSlots; i++) {
     const at = read(1 + i * 2), push = read(2 + i * 2);
     const falloff = float(1).sub(positionGeometry.distance(at.xyz).div(at.w.max(.001))).clamp(0, 1);
-    position = position.add(push.xyz.mul(falloff.pow(2)));
+    dent = dent.add(push.xyz.mul(falloff.pow(2)));
     scar = scar.max(falloff.mul(push.w));
   }
-  m.positionNode = position;
+  // positionLocal already carries the place of this copy: add to it, never replace it
+  const way = read(1 + DAMAGE.dentSlots * 2);
+  m.positionNode = positionLocal.add(vec3(dent.x.mul(way.y).add(dent.z.mul(way.x)), dent.y, dent.z.mul(way.y).sub(dent.x.mul(way.x))));
   const side = positionGeometry.x.greaterThanEqual(0).select(float(1), float(0));
   const rear = positionGeometry.z.lessThan(0).select(float(2), float(0));
   if (surface === "glass") {

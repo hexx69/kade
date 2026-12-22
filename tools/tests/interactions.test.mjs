@@ -77,8 +77,8 @@ test("damage compacts independent dents and progresses to a single explosion", (
   assert.equal(s.lamps, 2);
   assert.equal(s.windows, 2);
   assert.equal(s.bumper, 1);
-  inst.write(0, s);
-  inst.write(1);
+  inst.write(0, s, { x: 0, z: 1 });
+  inst.write(1, undefined, { x: 0, z: 1 });
   assert.equal(inst.texels[2], 2);
   assert.equal(inst.texels[32], 0);
   damage.step(step);

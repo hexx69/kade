@@ -83,7 +83,7 @@ try {
   carMat.emissiveNode = vec3(.012, .007, .003);
   const shape = new T.BoxGeometry(1.3, .46, 2.4, 18, 8, 22).translate(0, .38, 0);
   const bank = new DamageInstances(1);
-  bank.write(0, damageState);
+  bank.write(0, damageState, { x: 0, z: 1 });
   bank.upload();
   const model = new T.InstancedMesh(shape, damageMaterial(carMat, "body", bank), 1);
   model.setMatrixAt(0, new T.Matrix4().makeTranslation(.35, .08, .95));
