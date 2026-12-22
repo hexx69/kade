@@ -102,7 +102,15 @@ function syncControls(): void {
   touch.hidden = !active() || !touchPreferred();
 }
 
+let looksImmediate = true;
+function syncLooks(): void {
+  const next = (arrival !== "live" && arrival !== "entering") || reviewing || paused;
+  if (next === looksImmediate) return;
+  looksImmediate = next;
+  sendRender({ type: "lookChanges", immediate: next });
+}
 function syncPause(): void {
+  syncLooks();
   sendSim({ type: "pause", paused: paused || reviewing || document.hidden });
   const nextRenderPause = paused || document.hidden;
   if (nextRenderPause !== renderPaused) {
@@ -619,6 +627,7 @@ function chooseEntry(tools: boolean): void {
 function beginEntering(): void {
   if (!playerCamera) return;
   arrival = "entering";
+  syncLooks(); // not syncPause: that would let go of the mouse the starting click has just captured
   opening.hidden = menu.hidden = true;
   startCameraMove(playerCamera, 1950);
   sendRender({ type: "lens", focus: 5, strength: 0, ease: reduceMotion.matches ? 0 : 1.65 });

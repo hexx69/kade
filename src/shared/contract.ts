@@ -236,6 +236,9 @@ export type ToRender =
   // Lens blur for title, menu and scenes. focus: metres to the sharp plane; strength 0 = off (play), 1 = long-lens title look;
   // ease: seconds to get there. Stays until the next lens message.
   | { type: "lens"; focus: number; strength: number; ease: number }
+  // May people change from a substitute to their own look in full view? true (the initial state): loading, title, menu, pause,
+  // review pictures. false: play; then only while unseen or far away.
+  | { type: "lookChanges"; immediate: boolean }
   | { type: "pause"; paused: boolean } // freeze every time-driven effect (rain, wind, cloth, clouds, flicker); keep presenting
   | { type: "start" }; // everything for the first view is in; begin presenting
 export type FromRender =
