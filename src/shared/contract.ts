@@ -207,6 +207,8 @@ export interface WorldChunk {
 }
 
 export type Quality = "low" | "medium" | "high";
+/** smooth: 60 presented frames/s, internal scale gives way. cinematic: evenly paced 30, higher internal scale. The renderer owns both. */
+export type PerformanceMode = "smooth" | "cinematic";
 
 /** Sandbox controls. Multipliers are 1 by default. */
 export interface Tune {
@@ -223,6 +225,7 @@ export type ToRender =
   | { type: "resize"; width: number; height: number } // physical pixels
   | { type: "quality"; quality: Quality }
   | { type: "tune"; tune: Partial<Tune> }
+  | { type: "performanceMode"; mode: PerformanceMode } // default "smooth"; independent of quality, which sets the features
   | { type: "assets"; pack: ArrayBuffer } // one .kpk file, see assets.ts; may arrive before or after "start"
   | { type: "chunk"; cx: number; cz: number; instances: ArrayBuffer; lights: ArrayBuffer }
   | { type: "dropChunk"; cx: number; cz: number }
