@@ -249,6 +249,7 @@ export class Hero {
   private eyes: Object3D[];
   private hips: Object3D;
   private arms: Foot[];
+  rightHand(out: Vector3) { return this.arms[1].ankle.getWorldPosition(out); }
   private poseKeys: readonly (keyof ActionPose)[] = [
     "lift", "pitch", "yaw", "lean", "left", "right", "leftElbow", "rightElbow", "leftHip", "rightHip", "leftKnee", "rightKnee",
   ];

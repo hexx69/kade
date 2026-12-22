@@ -85,11 +85,12 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
     return down.has(code);
   };
   function pressed(action: Action, device?: Device): boolean {
+    if (!allowed(action)) return false;
     const binding = bindings[action];
     const key = device !== "pad" && edges.delete(binding.key);
     const pad = device !== "key" && edges.delete(binding.pad);
     const changed = key || pad;
-    return allowed(action) && changed;
+    return changed;
   }
   function bind(action: Action): boolean {
     const binding = bindings[action];
@@ -102,13 +103,13 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
     if (!down.has(e.code)) edges.add(e.code);
     down.add(e.code);
   }, {capture:true,signal});
-  window.addEventListener("keyup", e => { down.delete(e.code); edges.delete(e.code); }, {capture:true,signal});
+  window.addEventListener("keyup", e => { down.delete(e.code); }, {capture:true,signal});
   window.addEventListener("mousedown", e => {
     if (!gameplay() || (!(e.target instanceof HTMLCanvasElement) && !document.pointerLockElement)) return;
     const code = "Mouse" + e.button;
     down.add(code); edges.add(code);
   }, {capture:true,signal});
-  window.addEventListener("mouseup", e => { const code = "Mouse" + e.button; down.delete(code); edges.delete(code); }, {signal});
+  window.addEventListener("mouseup", e => { const code = "Mouse" + e.button; down.delete(code); }, {signal});
   window.addEventListener("wheel", e => {
     if (!gameplay() || !e.deltaY) return;
     wheelCode = e.deltaY > 0 ? "WheelDown" : "WheelUp";

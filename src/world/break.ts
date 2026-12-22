@@ -194,7 +194,9 @@ export class StreetBreaks {
       this.velocity.y = velocity.y;
       this.velocity.z = dz * retained;
       body.setLinvel(this.velocity, true);
+      return true;
     }
+    return false;
   }
 
   private clear(piece: Piece) {
