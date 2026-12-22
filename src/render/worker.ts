@@ -41,8 +41,21 @@ const radii = [20,64,160];
 const cacheTravel=[1.5,5.0,15.0];
 const cacheTurn=[.22,.35,.51];
 const shadowOrigin=new Float32Array(15).fill(Infinity);
-const haltonX = [0, -.25, .25, -.375, .125, -.125, .375, -.4375];
-const haltonY = [-1/6, 1/6, -7/18, -1/18, 5/18, -5/18, 1/18, 7/18];
+const jitterMax=32;
+const haltonX=new Float32Array(jitterMax);
+const haltonY=new Float32Array(jitterMax);
+function radicalInverse(index:number,base:number):number {
+  let value=0,factor=1/base;
+  for(let digits=index;digits>0;digits=Math.floor(digits/base)) {
+    value+=(digits%base)*factor;
+    factor/=base;
+  }
+  return value-.5;
+}
+for(let i=0;i<jitterMax;i++) {
+  haltonX[i]=radicalInverse(i+1,2);
+  haltonY[i]=radicalInverse(i+1,3);
+}
 const frameTimes = new Float32Array(120);
 const frameSorted = new Float32Array(120);
 const submission: GPUCommandBuffer[] = [];
@@ -285,7 +298,9 @@ function draw(now: number): void {
   const aspect = c.rw / c.rh;
   const fov = Math.max(.25, Math.min(2.5, cam.fov || 1));
   const near = .12;
-  const j = c.frameNo & 7;
+  const scale=c.rh/c.outH;
+  const jitterCount=Math.min(jitterMax,Math.ceil(8/(scale*scale)));
+  const j=c.frameNo%jitterCount;
   const jx=portrait?0:2*haltonX[j]/c.rw, jy=portrait?0:2*haltonY[j]/c.rh;
   forwardOf(forward, cam.yaw, cam.pitch);
   viewFromYawPitch(view, cam.x, cam.y, cam.z, cam.yaw, cam.pitch);
@@ -377,6 +392,7 @@ function draw(now: number): void {
   f[O.time]=visualTime; f[O.dt]=effectDt;
   f[O.renderSize] = c.rw; f[O.renderSize+1] = c.rh;
   f[O.outSize] = c.outW; f[O.outSize+1] = c.outH;
+  f[O.materialMipBias]=Math.min(0,Math.log2(scale));
   const effectStep=c.scale<.68?3:2;
   f[O.effectStep]=effectStep;
   f[O.halfSize]=Math.ceil(c.rw/effectStep);f[O.halfSize+1]=Math.ceil(c.rh/effectStep);

@@ -167,6 +167,8 @@ export function initDraws(ctx: Ctx): void {
     args[k * 5 + 4] = 0;
     params[k * 64] = k;
     params[k * 64 + 1] = v;
+    const builtInGlass=BUILTIN_GLASS_MESHES[m-MESH.COUNT];
+    if(builtInGlass===MESH.BOX || builtInGlass===MESH.BEVEL_BOX)params[k*64+2]=1;
     ctx.drawOffsets[k] = k * 256;
   }
   for(let i=0;i<BUILTIN_GLASS_MESHES.length;i++) {

@@ -163,7 +163,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let id=materialId(inst,in);
   if(F.transmission>.5 && paneMaterial(id)){discard;}
   if(F.probeMode==1u) {
-    if(cutout(id,in.assetUV,uvFootprint)<.5) { discard; }
+    if(cutout(id,in.assetUV,uvFootprint,true)<.5) { discard; }
     return vec4f(.20,.15,.12,1.0);
   }
   var base: Surf;
@@ -211,7 +211,12 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
 
   // clustered lights
   let lampStrength=select((1.0-F.daylight)*(1.0-F.daylight),1.0,F.portrait>.5);
-  if(lampStrength>0.0 && F.lightCount>0u && F.probeMode!=3u) {
+  var roomLight=0.0;
+  if(F.daylight>.5 && F.portrait<.5 && F.transmission>.5 && F.lightCount>0u) {
+    let underRoof=1.0-precipitationExposure(in.wpos,vec3f(0,1,0));
+    roomLight=smoothstep(.45,.9,underRoof)*F.daylight*.44;
+  }
+  if((lampStrength>0.0 || roomLight>0.0) && F.lightCount>0u && F.probeMode!=3u) {
     let ci=clusterOf(uv,viewZ);
     let cnt=clusterCount[ci];
     var localId=0u;
@@ -235,7 +240,12 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
         let sp = smoothstep(l.cosOuter, mix(l.cosOuter, 1.0, 0.35), cd);
         att *= sp * sp;
       }
-      let rad=l.color*(l.intensity*lightFlicker(li,l.flicker)*att*lampStrength);
+      var power=lampStrength;
+      if(roomLight>0.0) {
+        let shelteredLamp=1.0-precipitationExposure(l.pos,vec3f(0,1,0));
+        power+=roomLight*smoothstep(.45,.9,shelteredLamp);
+      }
+      let rad=l.color*(l.intensity*lightFlicker(li,l.flicker)*att*power);
       let shadow = select(1.0,mix(.15,1.0,contact.a),li+1u==localId);
       col += lightContrib(N,V,Lv,NoV,diffC,f0,max(rough,.08),S,rad*shadow,specWeight);
     }

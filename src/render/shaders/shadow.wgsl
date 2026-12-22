@@ -4,5 +4,5 @@ fn fs_shadow(in: ShadowOut) {
   let id=in.material;
   if(F.transmission>.5 && paneMaterial(id)){discard;}
   let kind=select(0u,packMaterials[min(id,MATERIAL_SLOTS-1u)].flags>>8u,id<MATERIAL_SLOTS);
-  if(cutout(id,in.uv,footprint)<select(.50,.44,kind==4u)){discard;}
+  if(cutout(id,in.uv,footprint,false)<select(.50,.44,kind==4u)){discard;}
 }

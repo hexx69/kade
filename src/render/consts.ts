@@ -52,7 +52,7 @@ export const FRAME = makeStruct("Frame", [
   { name: "cascadeVP", type: "mat4x4f", count: 3 },
   { name: "planes", type: "vec4f", count: 6 },
   { name: "cascadePlanes", type: "vec4f", count: 18 },
-  { name: "cascadeInfo", type: "vec4f", count: 3 }, // x texel size (m), y radius, z far split (view depth), w 1/shadow res
+  { name: "cascadeInfo", type: "vec4f", count: 3 }, // x texel size (m), y radius, z far split (view depth), w Y texel size (m)
   { name: "looks", type: "vec4f", count: 16 },
   { name: "camPos", type: "vec3f" },
   { name: "time", type: "f32" },
@@ -62,6 +62,7 @@ export const FRAME = makeStruct("Frame", [
   { name: "waveRadius", type: "f32" },
   { name: "renderSize", type: "vec2f" },
   { name: "outSize", type: "vec2f" },
+  { name: "materialMipBias", type: "f32" },
   { name: "effectStep", type: "f32" },
   { name: "halfSize", type: "vec2f" },
   { name: "jitter", type: "vec2f" },

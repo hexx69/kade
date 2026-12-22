@@ -48,8 +48,9 @@ final Rocketbox LOD pass. It fits every head and outfit in the staged release
 to a shared, torso-weighted collar rim for its body type. Then run
 `bash tools/run.sh neck_review.py <stage> <contact-sheet.png>`. The review
 rasterizes each compatible pair at every head and outfit LOD combination in
-five views and three poses. It counts uncovered pixels inside the projected
-opening and visible skin from below the fitted rim.
+five views and three poses. It defaults to Kade’s body type. Pass `--body-type all`
+to include both. The review counts uncovered pixels inside the opening and
+visible skin from below the fitted rim.
 
 The dog uses its source standing pose. Animation needs a separate quadruped rig
 contract, locomotion clips and four-foot contact handling. The 15-bone human
@@ -106,3 +107,15 @@ variants. Each alternate keeps its source wall dimensions and openings.
 Place `decal/masonry-grime-large`, `decal/masonry-leak-large` and
 `decal/masonry-repair-large` facing the street, with a small offset toward
 the street from the wall plane. The decal origin is at the bottom centre.
+
+### Street tree and sedan distance levels
+
+Copy the source release into a fresh server staging directory, then run
+`bash tools/run.sh street_lods.py <stage>`. Run
+`bash tools/run.sh street_lod_review.py <source> <stage> <contact-sheet.png>`
+to compare adjacent levels with the same switch-distance camera and inspect
+tree coverage against sky and brick. The script needs the source tree pack
+with its original geometry and crossed-card level. The four-slot contract
+publishes the 300-triangle crown as the furthest level. A fifth visual slot is
+needed to add the original crossed cards after it. The current renderer
+chooses shadows from the visual levels.

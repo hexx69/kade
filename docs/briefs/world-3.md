@@ -10,3 +10,8 @@ State: docs/progress/16-corner.png and 16-new-york.png. Walls, windows, road and
 6. **Yard (shot 2):** ground of patched concrete, weeds and dirt instead of clean paving; string lights, laundry, tools, a grill; people related to each other.
 7. **Night:** lit windows (about 20%), shop light on wet pavement, foreground reflections for Kade's position, more pools of light with dark between.
 Budget: at most 350k triangles in view and 13 ms at the present scale; prefer decals and few good props. Check from the playing camera while walking the whole block, not only from the six shots. Three rounds.
+
+## Carried into round 4 (lead, playable-3)
+- The long tree shadows across the foreground of shot 1 have disappeared since the trees were trimmed. They made the picture: put a tree (or two) back between sun and road, outside the view.
+- Blue utility box: replace when the detailed one is published. Tree trunk and lamp post stand in one line before the bodega: separate them.
+- White sliver at the right end of the street; stone steps in front of the shop window lead nowhere.

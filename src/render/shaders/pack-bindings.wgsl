@@ -21,12 +21,18 @@ fn hairCoverage(alpha:f32,pos:vec2f,footprint:f32,lash:f32) -> bool {
   return noise < mix(strandCoverage,lashCoverage,lash);
 }
 
-fn cutout(material: u32, uv: vec2f, footprint: f32) -> f32 {
+fn outputMipBias(kind:u32,wet:f32) -> f32 {
+  let noisy=kind==1u || kind==4u || wet>.32;
+  return F.materialMipBias*select(1.0,.70,noisy);
+}
+
+fn cutout(material: u32, uv: vec2f, footprint: f32, camera:bool) -> f32 {
   if (material >= MATERIAL_SLOTS) { return 1.0; }
   let m = packMaterials[material];
   let kind = m.flags >> 8u;
   if ((kind!=1u && kind!=4u) || (m.flags & 1u)==0u) { return 1.0; }
-  let lod=max(0.0,log2(max(1.0,footprint*m.side))-select(0.0,.65,kind==4u));
+  let mipBias=select(-select(0.0,.65,kind==4u),outputMipBias(kind,0.0),camera);
+  let lod=max(0.0,log2(max(1.0,footprint*m.side))+mipBias);
   if (m.side<1500.0) { return textureSampleLevel(smallA,smpRepeat,uv,i32(m.layer),lod).a; }
   return textureSampleLevel(largeA,smpRepeat,uv,i32(m.layer),lod).a;
 }

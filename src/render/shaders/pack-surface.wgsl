@@ -27,7 +27,7 @@ fn samplePackRoughness(id: u32, v: VOut, i: SIn, footprint: f32, wet: vec2f) -> 
   let kind=m.flags>>8u;
   let p=planar(i.ns,i.wp);
   let uv=select(v.assetUV,p.uv/m.metres,m.world>.5);
-  let lod=max(0.0,log2(max(1.0,m.side*select(footprint,i.fp/m.metres,m.world>.5))));
+  let lod=max(0.0,log2(max(1.0,m.side*select(footprint,i.fp/m.metres,m.world>.5)))+outputMipBias(kind,wet.y));
   var rough=0.0;
   if(m.side<1500.0) { rough=textureSampleLevel(smallB,smpRepeat,uv,i32(m.layer),lod).b; }
   else { rough=textureSampleLevel(largeB,smpRepeat,uv,i32(m.layer),lod).b; }
@@ -50,7 +50,8 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
   let pf = planar(i.ns,i.wp);
   let uv = select(v.assetUV,pf.uv/m.metres,m.world>.5);
   let mip = max(0.0, log2(max(1.0,m.side*select(uvFootprint,i.fp/m.metres,m.world>.5))));
-  let lod=select(select(min(5.0,mip),mip,m.world>.5),max(0.0,mip-.65),kind==4u);
+  let bound=select(min(5.0,mip),mip,m.world>.5 || kind==1u || kind==4u);
+  let lod=max(0.0,bound+outputMipBias(kind,max(s.wet,s.puddle)));
   var a: vec4f;
   var b: vec4f;
   if (m.side < 1500.0) {

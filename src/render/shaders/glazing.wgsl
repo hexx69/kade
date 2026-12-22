@@ -11,7 +11,7 @@ fn fs_glass(in:VOut,@builtin(front_facing) front:bool) -> @location(0) vec4f {
   if(!lodVisible(in)){discard;}
   let inst=instances[in.inst];
   let id=materialId(inst,in);
-  if(!paneMaterial(id)) { discard; }
+  if(!paneMaterial(id) || (!front && draw.closedGlass!=0u)) { discard; }
   let em=eraMixAt(in.wpos);
   let ng=normalize(select(-in.nrm,in.nrm,front));
   var si=makeSIn(in,fp,inst,em);
@@ -23,7 +23,11 @@ fn fs_glass(in:VOut,@builtin(front_facing) front:bool) -> @location(0) vec4f {
   let n=ng;
   let view=normalize(F.camPos-in.wpos);
   let angle=max(dot(n,view),.012);
-  let fresnel=.041+.959*pow(1.0-angle,5.0);
+  let architectural=id==MATERIAL_GLASS || draw.closedGlass!=0u;
+  let daylightReduction=select(0.0,F.daylight,architectural);
+  let f0=mix(.041,.028,daylightReduction);
+  let grazing=pow(1.0-angle,mix(5.0,6.5,daylightReduction));
+  let fresnel=mix(f0,1.0,grazing);
   let reflection=reflect(-view,n);
   let sky=skyColor(reflection,em,false);
   let nearby=voxelReflection(in.wpos,n,reflection);
@@ -42,7 +46,7 @@ fn fs_glass(in:VOut,@builtin(front_facing) front:bool) -> @location(0) vec4f {
     radiance+=lamp.color*(lamp.intensity*fade*fade/(d2+.45))*min(spread,2.0)*sat(dot(n,dir))*.45;
   }
   let tint=unpack4x8unorm(inst.tint).rgb;
-  let loss=.031+.025*(1.0-luma(tint));
+  let loss=mix(.031,.019,daylightReduction)+.021*(1.0-luma(tint));
   let opacity=clamp(fresnel+loss*(1.0-fresnel),0.0,1.0);
   return vec4f(radiance*fresnel*mix(vec3f(1),tint,.18),opacity);
 }

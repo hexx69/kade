@@ -268,6 +268,11 @@ export class Packs {
       (glass?glassParts:opaqueParts).push(part);
     }
     this.c.glazing[bucket]=glassParts.length===0?0:opaqueParts.length===0?2:1;
+    // The Second Shift panes are closed thin boxes. Other glazing includes
+    // single sheets, which must remain visible from either side.
+    const closedPane=glassParts.length>0 && (mesh.name==="facade/second-shift/window-bay" ||
+      mesh.name==="facade/second-shift/corner-entry");
+    q.writeBuffer(c.b.drawParams,bucket*256+8,new Uint32Array([+closedPane]));
     let glassCount=0;
     for(const part of glassParts) glassCount+=part.indexCount;
     for (const part of [...opaqueParts,...glassParts]) {

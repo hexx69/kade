@@ -14,6 +14,16 @@ fn expandRadiance(c:vec3f) -> vec3f {
   return validColor(c/max(1.0-luma(c),.015),vec3f(0));
 }
 
+// Luminance-compressed YCoCg keeps the history clamp from clipping RGB
+// channels independently at dark borders and specular highlights.
+fn perceptual(c:vec3f) -> vec3f {
+  return vec3f(dot(c,vec3f(.25,.5,.25)),(c.r-c.b)*.5,c.g*.5-c.r*.25-c.b*.25);
+}
+
+fn fromPerceptual(p:vec3f) -> vec3f {
+  return vec3f(p.x+p.y-p.z,p.x+p.z,p.x-p.y-p.z);
+}
+
 struct Temporal {
   history: vec4f,
   display: vec3f,
@@ -67,7 +77,11 @@ fn resolveTemporal(pos:vec4f) -> Temporal {
   let bottom=max(dc,dd);
   let nearest=max(top,bottom);
   let motionPixel=select(select(a,b,db>da),select(c,d,dd>dc),bottom>top);
-  let reactive=sat(max(max(ca.a,cb.a),max(cc.a,cd.a)));
+  let coverage=sat(max(max(ca.a,cb.a),max(cc.a,cd.a)));
+  let back=min(min(da,db),min(dc,dd));
+  let silhouette=smoothstep(max(.00010,nearest*.013),max(.00054,nearest*.053),nearest-back);
+  let contrast=smoothstep(.08,.32,luma(high-low));
+  let reactive=max(coverage,contrast*mix(.20,.67,silhouette));
   // Prefer the real jittered sample when it lands near this output pixel.
   // Repeated bilinear resampling would blur detail even with long history.
   let nearby=1.0-smoothstep(.10,.63,separation);
@@ -85,13 +99,23 @@ fn resolveTemporal(pos:vec4f) -> Temporal {
       let depthDelta=abs(z-linZ(past.a));
       let threshold=.044+z*.036+min(speed,18.0)*.013;
       let agreement=select(1.0,1.0-smoothstep(threshold,threshold*2.8,depthDelta),nearest>0.0||past.a>0.0);
-      let pad=mix(.009,.002,reactive)+(high-low)*.09;
-      let change=compressRadiance(past.rgb)-current;
-      let bound=select(current-low,high-current,change>vec3f(0))+pad;
+      let pa=perceptual(va);
+      let pb=perceptual(vb);
+      let pc=perceptual(vc);
+      let pd=perceptual(vd);
+      let floorColour=min(min(pa,pb),min(pc,pd));
+      let ceilingColour=max(max(pa,pb),max(pc,pd));
+      let sampleColour=perceptual(current);
+      let historyColour=perceptual(compressRadiance(past.rgb));
+      let change=historyColour-sampleColour;
+      let pad=vec3f(mix(.006,.002,reactive),.004,.004)+(ceilingColour-floorColour)*.045;
+      let bound=max(vec3f(0),select(sampleColour-floorColour,ceilingColour-sampleColour,change>vec3f(0)))+pad;
       let ratio=max(abs(change.x)/bound.x,max(abs(change.y)/bound.y,abs(change.z)/bound.z));
-      let clipped=current+change/max(1.0,ratio);
+      let clipped=clamp(fromPerceptual(sampleColour+change/max(1.0,ratio)),low-.002,high+.002);
+      let lumaGap=abs(change.x)/max(.16,sampleColour.x);
+      let lumaAgreement=1.0-reactive*smoothstep(.14,.85,lumaGap)*.72;
       let weight=clamp(.91-.21*pointWeight-speed*.058-reactive*(.16+min(speed*.10,.39)),0.0,.91);
-      resolved=mix(current,clipped,weight*agreement);
+      resolved=mix(current,clipped,weight*agreement*lumaAgreement);
     }
   }
   let gain=clamp((1.0-scale)*.40,0.0,.16)*(1.0-reactive)/(1.0+speed*.10);

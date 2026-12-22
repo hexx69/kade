@@ -28,7 +28,7 @@ fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
   let id = select(inst.material,in.assetMaterial-1u,in.assetMaterial>0u);
   if(F.transmission>.5 && paneMaterial(id)){discard;}
   if (textureReady(id)) {
-    let alpha=cutout(id,in.assetUV,uvFootprint);
+    let alpha=cutout(id,in.assetUV,uvFootprint,true);
     let hair=(packMaterials[id].flags>>8u)==4u;
     if(hair) { if(!hairCoverage(alpha,in.pos.xy,uvFootprint,in.skinZone.w)){discard;} }
     else if(alpha<.50){discard;}

@@ -1,5 +1,6 @@
 """Render and count holes and exposed under-collar skin from packed LODs."""
 from collections import defaultdict
+import argparse
 import itertools
 import math
 from pathlib import Path
@@ -143,14 +144,24 @@ def collar_outline(body_type, view):
 
 
 def interior_gap(composite, outline):
+    # Exterior silhouette pixels can sit inside the projected volume when
+    # the head bends. Count enclosed background, using a padded flood fill.
     covered = composite != 0
     horizontal = np.maximum.accumulate(covered, axis=1) & np.maximum.accumulate(covered[:, ::-1], axis=1)[:, ::-1]
     vertical = np.maximum.accumulate(covered, axis=0) & np.maximum.accumulate(covered[::-1, :], axis=0)[::-1, :]
-    return np.count_nonzero(outline & horizontal & vertical & ~covered)
+    candidates = outline & horizontal & vertical & ~covered
+    if not candidates.any():
+        return 0
+    mask = np.pad(covered, 1)
+    image = Image.fromarray(mask.astype(np.uint8)).copy()
+    ImageDraw.floodfill(image, (0, 0), 2)
+    return np.count_nonzero(candidates & (np.asarray(image)[1:-1, 1:-1] == 0))
 
 
-def run(directory, sheet_path):
+def run(directory, sheet_path, body_type=None):
     kit = read_kit(directory)
+    if body_type is not None:
+        kit = {body_type: kit[body_type]}
     sheet = Image.new('RGB', ((SIZE[0]+4)*len(VIEWS), (SIZE[1]+23)*len(POSES)+27), '#141c23')
     labels = ImageDraw.Draw(sheet)
     labels.text((10, 7), 'Finn / Kade   |   packed LOD0   |   textured neckline', fill='white')
@@ -193,5 +204,9 @@ def run(directory, sheet_path):
 
 
 if __name__ == '__main__':
-    directory, sheet = map(Path, sys.argv[sys.argv.index('--')+1:])
-    run(directory, sheet)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('sheet', type=Path)
+    parser.add_argument('--body-type', choices=('m-average', 'f-average', 'all'), default='m-average')
+    args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
+    run(args.directory, args.sheet, None if args.body_type == 'all' else args.body_type)

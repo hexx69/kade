@@ -1,5 +1,5 @@
 // Vertex stages for the camera and the shadow cascades. Instances come from the GPU-built visible lists.
-struct Draw { base: u32, view: u32, p0: u32, p1: u32 }
+struct Draw { base: u32, view: u32, closedGlass: u32, p1: u32 }
 @group(1) @binding(0) var<storage, read> visible: array<u32>;
 @group(1) @binding(1) var<uniform> draw: Draw;
 @group(1) @binding(2) var<storage, read> bucketOffsets: array<u32>;
