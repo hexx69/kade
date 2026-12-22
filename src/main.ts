@@ -102,12 +102,13 @@ function syncControls(): void {
   touch.hidden = !active() || !touchPreferred();
 }
 
-let looksImmediate = true;
+let looksImmediate = true, looksInstant = false;
 function syncLooks(): void {
   const next = (arrival !== "live" && arrival !== "entering") || reviewing || paused;
-  if (next === looksImmediate) return;
+  if (next === looksImmediate && reviewing === looksInstant) return;
   looksImmediate = next;
-  sendRender({ type: "lookChanges", immediate: next });
+  looksInstant = reviewing;
+  sendRender({ type: "lookChanges", immediate: next, instant: reviewing });
 }
 function syncPause(): void {
   syncLooks();
