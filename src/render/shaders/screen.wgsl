@@ -75,6 +75,8 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
       }
     }
     let angle = ign(vec2f(outPixel), 0u) * TAU;
+    // The longer kernel contributes colour bleed. Occlusion is confined
+    // to nearby geometry so wall intersections do not grow a broad dark fringe.
     let rad = min(28.0,F.renderSize.y*1.3/z);
     for (var i = 0u; i < F.aoSteps * 2u; i++) {
       let a = angle + f32(i) * 2.39996;
@@ -88,7 +90,10 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
       let l = diff * inverseSqrt(max(d2, .001));
       let facing = sat(dot(n, l) - .06);
       let close = exp(-d2 * 1.1);
-      ao += facing * close;
+      let separation=dot(n,diff);
+      let nearOccluder=1.0-smoothstep(.055,.30,d2);
+      let deliberateContact=smoothstep(.012,.070,separation);
+      ao+=facing*nearOccluder*deliberateContact;
       let other = textureLoad(normalTex, q, 0).xyz;
       let emit = sat(dot(other, -l));
       indirect += min(historyAt(coord, q), vec3f(5)) * facing * emit * close;
@@ -145,7 +150,7 @@ fn screen(@builtin(global_invocation_id) id: vec3u) {
     }
   }
   let count = max(f32(F.aoSteps * 2u), 1.0);
-  textureStore(aoOut, outPixel, vec4f(exp(-ao * 5.0 / count), z, sunContact, localContact));
+  textureStore(aoOut, outPixel, vec4f(exp(-ao * 2.7 / count), z, sunContact, localContact));
   textureStore(ssrOut, outPixel, reflected);
   textureStore(bounceOut, outPixel, vec4f(indirect, localId));
 }

@@ -5,6 +5,7 @@ from pathlib import Path
 import bmesh
 import bpy
 from PIL import Image
+import kade_finish
 from convert import BASE, BONE, CONTRACT, ERA, convert, registered
 from pack import Pack, publish, require
 from rocketbox import AVATARS, CROWD, SOURCE, retarget, source_tile
@@ -113,6 +114,10 @@ def actor(pack,index,descriptor,atlas,region,main_surface,head_surface,hair):
         target=hair_pack if label=='opacity' else pack
         x,y,w,h=hair_region if label=='opacity' else region[label]
         a,b=source_tile(texture_directory,prefix,label,(w,h))
+        if short == 'kade' and label == 'body':
+            a = kade_finish.outfit(a)
+        if short == 'finn' and label == 'head':
+            a = kade_finish.head(a)
         dedicated=(head_surface if label=='head' else BASE+209 if label=='body' and index==1 else None)
         sid=hair_surface if label=='opacity' else dedicated or main_surface
         if dedicated:
@@ -162,7 +167,7 @@ def recipes(catalog, accessories=None):
         palette=WHITE if i==j and v==0 else rgba(COLOURS[j%len(COLOURS)][v])
         looks.append(dict(look=len(looks)+1,name=name,eraMask=ERA['PRESENT'],
                           parts=parts_of(catalog[i],catalog[j],palette,accessory,show_hair=accessory is None or accessory!=(accessories or {}).get('hat')),dirt=dirt,tags=tags))
-    push('Kade • worn zip jacket',0,0,0,.37,['kade','resident'])
+    push('Kade • worn zip jacket',7,0,0,.37,['kade','resident'])
     male=[0,7,8,9,10,11]
     female=[1,2,3,4,5,6,12]
     names=[short for _,_,short in AVATARS+CROWD]
@@ -185,6 +190,10 @@ def recipes(catalog, accessories=None):
     # Block actor 14 is a unique face. Keep alternate Kade outfits outside
     # the set of authored street actors.
     looks[12]['look'],looks[13]['look']=14,13
+    looks[0]['parts'] = parts_of(catalog[7], catalog[0], WHITE)
+    looks.append(dict(look=len(looks)+1,name='Leon',eraMask=ERA['PRESENT'],
+                      parts=parts_of(catalog[0],catalog[9],rgba(COLOURS[1][2])),
+                      dirt=.26,tags=['resident']))
     return looks
 
 

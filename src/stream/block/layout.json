@@ -1,6 +1,6 @@
 {
   "title": "Cinder Corner",
-  "spawn": [30.4, 0.05, 18.1, -3.03],
+  "spawn": [42.4, 0.05, 19.42, 1.49],
   "places": [
     {
       "name": "Cinder Street",
@@ -9,20 +9,51 @@
         {"name":"ground/asphalt", "at":[32, -0.5, 21], "size":[64, 0.35, 9.144], "tint":[105, 101, 96], "material":"ASPHALT", "solid":true},
         {"name":"ground/asphalt", "at":[47, -0.5, 8.214], "size":[13.4112, 0.35, 16.428], "tint":[101, 98, 95], "material":"ASPHALT", "solid":true},
         {"name":"ground/asphalt", "at":[47, -0.5, 44.786], "size":[13.4112, 0.35, 38.428], "tint":[99, 96, 93], "material":"ASPHALT", "solid":true},
-        {"name":"ground/pavement", "at":[9.83,-0.35,16.92], "size":[1.42,0.35,1.48], "material":"PAVEMENT","solid":true},
-        {"name":"ground/pavement", "at":[20.65,-0.35,16.92], "size":[1.4,0.35,1.48], "material":"PAVEMENT","solid":true},
         {"name":"ground/pavement", "at":[20.1472, -0.35, 8.214], "size":[40.2944, 0.35, 16.428], "tint":[163, 154, 140], "material":"PAVEMENT", "solid":true},
         {"name":"ground/pavement", "at":[20.1472, -0.35, 44.786], "size":[40.2944, 0.35, 38.428], "tint":[154, 149, 138], "material":"PAVEMENT", "solid":true},
         {"name":"ground/pavement", "at":[58.853, -0.35, 8.214], "size":[10.2944, 0.35, 16.428], "tint":[155, 151, 142], "material":"PAVEMENT", "solid":true},
         {"name":"ground/pavement", "at":[58.853, -0.35, 44.786], "size":[10.2944, 0.35, 38.428], "tint":[149, 143, 131], "material":"PAVEMENT", "solid":true},
-        {"name":"street/water-manhole-cover/main", "at":[30.37, -0.154, 20.22], "size":[0.66, 0.01, 0.66], "rotation":[0, 0.31, 0], "material":"METAL"},
+        {"name":"street/water-manhole-cover/main", "at":[42.66, -0.148, 20.07], "size":[0.66, 0.01, 0.66], "rotation":[0, 0.31, 0], "material":"METAL"},
         {"name":"street/utility-box-01/main", "at":[35.8, 0.008, 28.95], "size":[0.67, 1.05, 0.45], "rotation":[0, 0.09, 0], "solid":true},
         {"name":"street/street-lamp-01/main", "aliases":["prop/lamp"], "at":[34.02, 0.006, 26.76], "size":[0.7, 3.871, 0.39], "rotation":[0, 0.03, 0], "collision":{"offset":[0, 0, 0], "size":[0.28, 2.1, 0.28]}},
         {"name":"street/street-lamp-01/main", "aliases":["prop/lamp"], "at":[17.4, 0.002, 15.51], "size":[0.7, 3.871, 0.39], "rotation":[0, 3.125, 0], "collision":{"offset":[0, 0, 0], "size":[0.28, 2.1, 0.28]}},
-        {"name":"street/fire-hydrant/main", "aliases":["prop/hydrant"], "at":[38.42, 0.005, 31.67], "size":[0.33, 0.72, 0.38], "rotation":[0, 0.54, 0], "solid":true}
+        {"name":"street/fire-hydrant/main", "aliases":["prop/hydrant"], "at":[38.37, 0.006, 25.85], "size":[0.33, 0.72, 0.38], "rotation":[0, 0.54, 0], "solid":true, "variant":"dirty"},
+        {"name":"street/modular-electricity-poles/main", "at":[38.3, 0.004, 15.29], "rotation":[0, 0.44, 0], "collision":{"offset":[0, 0, 0], "size":[0.26, 2, 0.26]}},
+        {"name":"street/modular-electricity-poles/main", "at":[21.72, 0.006, 27.92], "rotation":[0, 2.85, 0], "collision":{"offset":[0, 0, 0], "size":[0.26, 2, 0.26]}},
+        {"name":"prop/metal-trash-can/main", "at":[35.71, 0.01, 27.83], "rotation":[0, -0.24, 0], "variant":"dirty"},
+        {"name":"prop/metal-trash-can/main", "at":[36.5, 0.006, 28.36], "rotation":[0, 1.19, 0]},
+        {"name":"prop/trashbag/main", "at":[35.57, 0.007, 28.21], "rotation":[0, -0.62, 0]},
+        {"name":"prop/trashbag/main", "at":[36.12, 0.006, 28.51], "rotation":[0, 1.7, 0]},
+        {"name":"prop/trashbag/main", "at":[15.96, 0.004, 29.37], "rotation":[0, 0.59, 0]},
+        {"name":"prop/cardboard-box-01/main", "at":[39.14, 0.006, 28.63], "rotation":[0, 0.44, 0]},
+        {"name":"prop/milk-crate/main", "at":[38.72, 0.006, 28.98], "rotation":[0, 0.85, 0], "aliases":["prop/industrial-pastic-container/main"]},
+        {"name":"prop/cardboard-box-01/main", "at":[38.27, 0.006, 30.15], "rotation":[0, -0.19, 0]},
+        {"name":"vehicle/street-bike/main", "at":[36.64, 0.005, 29.12], "rotation":[0, 0.15, 0]},
+        {"name":"vehicle/street-bike/main", "at":[19.04, 0.005, 29.78], "rotation":[0, -0.25, 0]},
+        {"name":"vehicle/1970s-sedan", "at":[16.92, -0.15, 18.04], "rotation":[0, -1.56, 0], "tint":[181, 164, 133], "solid":true},
+        {"name":"vehicle/covered-car/main", "at":[38.64, -0.15, 23.93], "size":[1.79, 1.41, 4.38], "rotation":[0, 1.58, 0], "solid":true},
+        {"name":"prop/potted-plant-02/main", "at":[34.18, 0.006, 30.31], "size":[0.65, 0.77, 0.62], "rotation":[0, 0.53, 0]},
+        {"name":"decal/fly-poster", "at":[34.7, 1.08, 30.82], "size":[0.36, 0.49, 0.009]},
+        {"name":"prop/cardboard-box-01/main", "at":[38.26, 0.346, 30.13], "rotation":[0, 0.19, 0]},
+        {"name":"prop/newspaper-box/main", "at":[31.26, 0.005, 26.34], "rotation":[0, 0.31, 0]},
+        {"name":"street/parking-meter/main", "at":[34.91, 0.007, 26.03], "rotation":[0, 0.18, 0]},
+        {"name":"street/metered-parking-sign/main", "at":[19.73, 0.005, 16.07], "rotation":[0, 3.0, 0]},
+        {"name":"animal/city-pigeon/main", "at":[33.6, -0.147, 23.75], "size":[0.15, 0.29, 0.31], "rotation":[0, 0.23, 0]},
+        {"name":"prop/laundry-line/main", "at":[13.22, 4.43, 30.45], "size":[3.45, 1.54, 0.46], "rotation":[0, 0.01, 0]},
+        {"name":"decal/yard-fix-it-sticker", "at":[35.79, 0.79, 28.72], "size":[0.08, 0.11, 0.01]}
       ],
       "decals": [
-        {"name":"decal/leaf-litter", "at":[27.4, 0.003, 25.76], "size":[2.4, 0.69, 0.012], "rotation":[1.5707963267948966, -0.11, 0]}
+        {"name":"decal/leaf-litter", "at":[27.4, 0.003, 25.76], "size":[2.4, 0.69, 0.012], "rotation":[1.5707963267948966, -0.11, 0]},
+        {"name":"decal/ground-stain", "at":[37.8, -0.141, 25.33], "size":[1.48, 0.64, 0.015], "rotation":[1.5707963267948966, 0.41, 0]},
+        {"name":"decal/ground-stain", "at":[26.3, -0.141, 24.22], "size":[3.12, 0.86, 0.012], "rotation":[1.5707963267948966, -0.16, 0]},
+        {"name":"decal/ground-stain", "at":[41.04, -0.141, 20.17], "size":[2.26, 2.8, 0.012], "rotation":[1.5707963267948966, -0.14, 0]},
+        {"name":"decal/concrete-crack", "at":[38.32, 0.004, 26.77], "size":[1.4, 1.6, 0.012], "rotation":[1.5707963267948966, 0.52, 0]},
+        {"name":"decal/concrete-crack", "at":[19.31, 0.003, 16.09], "size":[1.04, 0.67, 0.012], "rotation":[1.5707963267948966, -0.34, 0]},
+        {"name":"decal/leaf-litter", "at":[34.45, 0.004, 26.07], "size":[2.15, 1.06, 0.012], "rotation":[1.5707963267948966, -1.1, 0]},
+        {"name":"decal/leaf-litter", "at":[37.01, 0.004, 15.91], "size":[1.92, 0.7, 0.012], "rotation":[1.5707963267948966, 0.04, 0]},
+        {"name":"decal/leaf-litter", "at":[51.64, -0.141, 24.28], "size":[1.63, 0.68, 0.012], "rotation":[1.5707963267948966, -0.94, 0]},
+        {"name":"decal/yard-chalk-mark", "at":[30.91, 0.006, 27.01], "size":[0.55, 0.018, 0.71], "rotation":[0, 0.86, 0]},
+        {"name":"decal/ground-stain", "at":[11.2, -0.141, 18.08], "size":[2.15, 0.8, 0.012], "rotation":[1.5707963267948966, 0.03, 0]}
       ],
       "lights": [
         {"at":[34.04, 3.72, 25.92], "range":11, "color":[1, 0.59, 0.29], "watts":36, "direction":[0, -1, 0], "cone":0.58},
@@ -31,7 +62,14 @@
       "cables": [
         {"at":[4.8, 7.13, 30.91], "to":[17.0, 6.25, 31.02], "sag":0.79},
         {"at":[34.75, 4.09, 32.0], "to":[38.75, 4.12, 43.8], "sag":0.61},
-        {"at":[11.2, 8.2, 30.87], "to":[14.4, 6.35, 30.7], "sag":0.28}
+        {"at":[11.2, 8.2, 30.87], "to":[14.4, 6.35, 30.7], "sag":0.28},
+        {"at":[38.55, 5.77, 15.32], "to":[21.77, 5.77, 27.92], "sag":0.65},
+        {"at":[21.91, 5.51, 27.94], "to":[14.98, 5.3, 30.69], "sag":0.43},
+        {"at":[38.55, 5.55, 15.32], "to":[34.9, 6.4, 12.51], "sag":0.3},
+        {"at":[11.9, 6.0, 30.76], "to":[15.88, 5.98, 30.61], "sag":0.16}
+      ],
+      "actors": [
+        {"at":[38.78, 0.009, 29.81], "yaw":2.07, "clip":"WORK", "look":18, "seed":855}
       ]
     },
     {
@@ -1424,8 +1462,7 @@
       ],
       "actors": [
         {"at":[12.46, 0.01, 29.85], "yaw":0.31, "clip":"PHONE", "look":3, "seed":339},
-        {"at":[9.28, 0.01, 29.78], "yaw":-0.58, "clip":"SMOKE", "look":9, "seed":370},
-        {"at":[7.93, 0.01, 29.63], "yaw":-2.15, "clip":"TALK", "look":5, "seed":372}
+        {"at":[9.28, 0.01, 29.78], "yaw":-0.58, "clip":"SMOKE", "look":9, "seed":370}
       ],
       "colliders": [
         {"at":[4.7, 0, 42.93], "size":[6.35, 27.4, 24.17]},
@@ -1445,63 +1482,6 @@
       "name": "Second Shift Diner",
       "tags": ["diner", "diner-door", "counter", "corner"],
       "pieces": [
-        {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[17.46, 3.61, 30.79], "size":[2.69, 0.27, 0.53], "material":"CONCRETE"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[17.46, 0.38, 30.89], "size":[2.65, 0.3, 0.18], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[17.46, 0.82, 30.8], "size":[2.31, 0.09, 0.3], "material":"CONCRETE"},
-        {"name":"ground/diner-transom", "at":[17.46, 2.82, 30.89], "size":[2.27, 0.24, 0.018], "material":"GLASS"},
-        {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[20.17, 3.61, 30.79], "size":[2.69, 0.27, 0.53], "material":"CONCRETE"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[20.17, 0.38, 30.89], "size":[2.65, 0.3, 0.18], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[22.87, 3.61, 30.79], "size":[2.69, 0.27, 0.53], "material":"CONCRETE"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[22.87, 0.38, 30.89], "size":[2.65, 0.3, 0.18], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[22.87, 0.82, 30.8], "size":[2.31, 0.09, 0.3], "material":"CONCRETE"},
-        {"name":"ground/diner-transom", "at":[22.87, 2.82, 30.89], "size":[2.27, 0.24, 0.018], "material":"GLASS"},
-        {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[25.55, 3.61, 30.79], "size":[2.69, 0.27, 0.53], "material":"CONCRETE"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[25.55, 0.38, 30.89], "size":[2.65, 0.3, 0.18], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[25.55, 0.82, 30.8], "size":[2.31, 0.09, 0.3], "material":"CONCRETE"},
-        {"name":"ground/diner-transom", "at":[25.55, 2.82, 30.89], "size":[2.27, 0.24, 0.018], "material":"GLASS"},
-        {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[28.26, 3.61, 30.79], "size":[2.69, 0.27, 0.53], "material":"CONCRETE"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[28.26, 0.38, 30.89], "size":[2.65, 0.3, 0.18], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[28.26, 0.82, 30.8], "size":[2.31, 0.09, 0.3], "material":"CONCRETE"},
-        {"name":"ground/diner-transom", "at":[28.26, 2.82, 30.89], "size":[2.27, 0.24, 0.018], "material":"GLASS"},
-        {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[30.96, 3.61, 30.79], "size":[2.69, 0.27, 0.53], "material":"CONCRETE"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[30.96, 0.38, 30.89], "size":[2.65, 0.3, 0.18], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[33.66, 3.61, 30.79], "size":[2.69, 0.27, 0.53], "material":"CONCRETE"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[33.66, 0.38, 30.89], "size":[2.65, 0.3, 0.18], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/dado-standard-standard-01", "at":[33.66, 0.82, 30.8], "size":[2.31, 0.09, 0.3], "material":"CONCRETE"},
-        {"name":"ground/diner-transom", "at":[33.66, 2.82, 30.89], "size":[2.27, 0.24, 0.018], "material":"GLASS"},
-        {"name":"facade/modular-urban-apartments-facade/wall-pier-standard-01", "at":[16.2, 0, 30.81], "size":[0.21, 3.44, 0.31], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/wall-pier-standard-01", "at":[19.02, 0, 30.81], "size":[0.21, 3.44, 0.31], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/wall-pier-standard-01", "at":[24.23, 0, 30.81], "size":[0.21, 3.44, 0.31], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/wall-pier-standard-01", "at":[27.0, 0, 30.81], "size":[0.21, 3.44, 0.31], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/wall-pier-standard-01", "at":[32.24, 0, 30.81], "size":[0.21, 3.44, 0.31], "material":"BRICK"},
-        {"name":"facade/modular-urban-apartments-facade/wall-pier-standard-01", "at":[34.82, 0, 30.81], "size":[0.21, 3.44, 0.31], "material":"BRICK"},
-        {"name":"prop/sofa-02/main", "at":[19.38, 0.004, 33.24], "size":[1.87, 0.74, 0.84], "rotation":[0, 1.57, 0]},
-        {"name":"prop/sofa-02/main", "at":[32.82, 0.004, 34.62], "size":[1.87, 0.74, 0.84], "rotation":[0, -1.57, 0]},
-        {"name":"prop/plastic-monobloc-chair-01/main", "at":[25.38, 0.01, 34.19], "size":[0.63, 0.83, 0.63], "rotation":[0, -0.81, 0]},
-        {"name":"prop/plastic-monobloc-chair-01/main", "at":[21.08, 0.01, 34.3], "size":[0.63, 0.83, 0.63], "rotation":[0, 0.82, 0]},
-        {"name":"street/utility-box-01/main", "at":[24.18, 0.01, 38.19], "size":[0.73, 0.8, 0.51], "rotation":[0, -0.02, 0]},
-        {"name":"prop/diner-counter/main", "at":[23.06, 0.01, 37.16], "size":[8.45, 1.01, 0.69], "rotation":[0, -0.014, 0], "solid":true},
-        {"name":"prop/diner-stool/main", "at":[23.68, 0.005, 36.24], "size":[0.43, 0.72, 0.43], "rotation":[0, 0.18, 0], "solid":true},
-        {"name":"prop/diner-stool/main", "at":[22.54, 0.005, 36.19], "size":[0.43, 0.72, 0.43], "solid":true},
-        {"name":"prop/diner-booth/main", "at":[32.65, 0.007, 33.49], "size":[2.15, 1.04, 1.39], "rotation":[0, -1.57, 0], "solid":true},
-        {"name":"prop/diner-booth/main", "at":[19.82, 0.007, 33.32], "size":[2.15, 1.04, 1.39], "rotation":[0, 1.52, 0], "solid":true},
-        {"name":"prop/boombox/main", "at":[27.14, 1.015, 37.14], "size":[0.5, 0.25, 0.17], "rotation":[0, -0.09, 0]},
-        {"name":"facade/modular-factory-facade/wall-window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/wall-window-centered-large-01"], "at":[17.45, 0.0, 30.93], "size":[2.7, 3.61, 0.072], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[17.45, 3.46, 30.93], "size":[2.7, 0.15, 0.36], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-door-centered-small-01", "aliases":["facade/modular-urban-apartments-facade/wall-door-centered-small-02"], "at":[20.15, 0.0, 30.93], "size":[2.7, 3.61, 0.072], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/door-centered-small-01", "aliases":["facade/modular-urban-apartments-facade/door-centered-small-02"], "at":[20.15, 0.0, 30.93], "size":[1.134, 2.33, 0.31], "material":"PAINTED_METAL"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[20.15, 3.46, 30.93], "size":[2.7, 0.15, 0.36], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/wall-window-centered-large-01"], "at":[22.85, 0.0, 30.93], "size":[2.7, 3.61, 0.072], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[22.85, 3.46, 30.93], "size":[2.7, 0.15, 0.36], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/wall-window-centered-large-01"], "at":[25.55, 0.0, 30.93], "size":[2.7, 3.61, 0.072], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[25.55, 3.46, 30.93], "size":[2.7, 0.15, 0.36], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/wall-window-centered-large-01"], "at":[28.25, 0.0, 30.93], "size":[2.7, 3.61, 0.072], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[28.25, 3.46, 30.93], "size":[2.7, 0.15, 0.36], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-door-centered-small-01", "aliases":["facade/modular-urban-apartments-facade/wall-door-centered-small-02"], "at":[30.95, 0.0, 30.93], "size":[2.7, 3.61, 0.072], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/door-centered-small-01", "aliases":["facade/modular-urban-apartments-facade/door-centered-small-02"], "at":[30.95, 0.0, 30.93], "size":[1.134, 2.33, 0.31], "material":"PAINTED_METAL"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[30.95, 3.46, 30.93], "size":[2.7, 0.15, 0.36], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/wall-window-centered-large-01"], "at":[33.65, 0.0, 30.93], "size":[2.7, 3.61, 0.072], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[33.65, 3.46, 30.93], "size":[2.7, 0.15, 0.36], "material":"CONCRETE"},
         {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[16.1, 0.0, 40.943], "size":[2.875, 3.9, 0.072], "rotation":[0, 1.5708, 0], "material":"BRICK"},
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[16.1, 3.75, 40.943], "size":[2.875, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
         {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[16.1, 0.0, 38.068], "size":[2.875, 3.9, 0.072], "rotation":[0, 1.5708, 0], "material":"BRICK"},
@@ -1510,10 +1490,6 @@
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[16.1, 3.75, 35.193], "size":[2.875, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
         {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[16.1, 0.0, 32.318], "size":[2.875, 3.9, 0.072], "rotation":[0, 1.5708, 0], "material":"BRICK"},
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[16.1, 3.75, 32.318], "size":[2.875, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[34.99, 0.0, 32.318], "size":[2.875, 3.9, 0.072], "rotation":[0, -1.5708, 0], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[34.99, 3.75, 32.318], "size":[2.875, 0.15, 0.36], "rotation":[0, -1.5708, 0], "material":"CONCRETE"},
-        {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[34.99, 0.0, 35.193], "size":[2.875, 3.9, 0.072], "rotation":[0, -1.5708, 0], "material":"BRICK"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[34.99, 3.75, 35.193], "size":[2.875, 0.15, 0.36], "rotation":[0, -1.5708, 0], "material":"CONCRETE"},
         {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[34.99, 0.0, 38.068], "size":[2.875, 3.9, 0.072], "rotation":[0, -1.5708, 0], "material":"BRICK"},
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[34.99, 3.75, 38.068], "size":[2.875, 0.15, 0.36], "rotation":[0, -1.5708, 0], "material":"CONCRETE"},
         {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[34.99, 0.0, 40.943], "size":[2.875, 3.9, 0.072], "rotation":[0, -1.5708, 0], "material":"BRICK"},
@@ -1533,42 +1509,57 @@
         {"name":"facade/modular-factory-facade/wall-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/wall-standard-standard-01"], "at":[17.454, 0.0, 42.28], "size":[2.6986, 3.9, 0.072], "rotation":[0, 3.14159, 0], "material":"BRICK"},
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[17.454, 3.75, 42.28], "size":[2.6986, 0.15, 0.36], "rotation":[0, 3.14159, 0], "material":"CONCRETE"},
         {"name":"ground/roof", "at":[25.55, 3.62, 36.61], "size":[19.35, 0.28, 11.9], "material":"ASPHALT"},
-        {"name":"prop/dining-chair-02/main", "at":[20.2, 0.003, 35.31], "size":[0.49, 0.81, 0.51], "rotation":[0, 2.91, 0], "material":"CLOTH"},
-        {"name":"prop/dining-chair-02/main", "at":[24.1, 0.003, 35.31], "size":[0.49, 0.81, 0.51], "rotation":[0, 2.91, 0], "material":"CLOTH"},
-        {"name":"prop/dining-chair-02/main", "at":[28.7, 0.003, 35.31], "size":[0.49, 0.81, 0.51], "rotation":[0, 2.91, 0], "material":"CLOTH"},
-        {"name":"prop/dining-chair-02/main", "at":[31.83, 0.003, 35.31], "size":[0.49, 0.81, 0.51], "rotation":[0, 2.91, 0], "material":"CLOTH"}
+        {"name":"prop/diner-counter/main", "at":[24.79, 0.012, 34.31], "solid":true},
+        {"name":"prop/diner-counter/main", "at":[28.42, 0.012, 34.31], "solid":true},
+        {"name":"prop/diner-booth/main", "at":[18.08, 0.012, 33.26], "rotation":[0, 1.57, 0]},
+        {"name":"prop/diner-booth/main", "at":[32.63, 0.012, 35.58], "rotation":[0, -1.57, 0]},
+        {"name":"prop/sofa-02/main", "at":[18.09, 0.012, 33.26], "size":[1.77, 0.83, 0.81], "rotation":[0, 1.57, 0], "unless":"prop/diner-booth/main"},
+        {"name":"prop/diner-table/main", "at":[33.2, 0.008, 33.6], "size":[1.06, 0.75, 0.68]},
+        {"name":"prop/dining-chair-02/main", "at":[32.4, 0.008, 33.54], "rotation":[0, -1.1, 0]},
+        {"name":"prop/dining-chair-02/main", "at":[33.17, 0.008, 34.33], "rotation":[0, 0.13, 0]},
+        {"name":"prop/boombox/main", "at":[29.21, 1.194, 34.28], "size":[0.56, 0.31, 0.17], "rotation":[0, -0.13, 0], "requires":"prop/diner-counter/main"},
+        {"name":"prop/diner-coffee-machine/main", "at":[24.02, 1.194, 34.27], "requires":"prop/diner-counter/main"},
+        {"name":"prop/diner-stool/main", "at":[22.7, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]},
+        {"name":"prop/diner-stool/main", "at":[23.65, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]},
+        {"name":"prop/diner-stool/main", "at":[24.64, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]},
+        {"name":"prop/diner-stool/main", "at":[25.63, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]},
+        {"name":"prop/diner-stool/main", "at":[26.63, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]},
+        {"name":"prop/diner-stool/main", "at":[27.62, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]},
+        {"name":"prop/diner-stool/main", "at":[28.7, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]},
+        {"name":"prop/diner-stool/main", "at":[29.65, 0.008, 34.25], "size":[0.43, 0.73, 0.43], "rotation":[0, 0.18, 0]}
       ],
       "actors": [
-        {"at":[32.13, 0.01, 29.26], "yaw":0.87, "clip":"TALK", "look":4, "seed":623},
-        {"at":[31.23, 0.01, 28.64], "yaw":-2.14, "clip":"LISTEN", "look":10, "seed":739},
-        {"at":[23.54, 0.01, 37.81], "yaw":0.41, "clip":"WORK", "look":11, "seed":101}
+        {"at":[33.73, 0.008, 29.28], "yaw":1.03, "clip":"TALK", "look":4, "seed":623},
+        {"at":[32.88, 0.008, 28.62], "yaw":-2.33, "clip":"LISTEN", "look":10, "seed":739},
+        {"at":[28.37, 0.012, 35.24], "yaw":0.37, "clip":"WORK", "look":11, "seed":101},
+        {"at":[31.42, 0.012, 32.28], "yaw":-2.13, "clip":"PHONE", "look":20, "seed":129}
       ],
       "lights": [
-        {"at":[20.45, 2.95, 33.13], "range":11, "color":[1, 0.66, 0.39], "watts":29},
-        {"at":[30.49, 2.93, 34.42], "range":12, "color":[1, 0.68, 0.43], "watts":35},
-        {"at":[26.33, 2.68, 31.05], "range":9, "color":[1, 0.66, 0.39], "watts":21}
+        {"at":[29.77, 3.83, 29.96], "range":9.5, "color":[1, 0.28, 0.11], "watts":24},
+        {"at":[35.65, 3.64, 31.88], "range":8.2, "color":[1, 0.37, 0.16], "watts":18},
+        {"at":[30.4, 2.55, 32.25], "range":8, "color":[1, 0.76, 0.44], "watts":13}
       ],
       "colliders": [
         {"at":[16.1, 0, 36.63], "size":[0.24, 3.9, 11.5]},
-        {"at":[34.99, 0, 36.63], "size":[0.24, 3.9, 11.5]},
+        {"at":[34.99, 0, 39.5], "size":[0.24, 3.9, 5.75]},
         {"at":[25.55, 0, 42.28], "size":[18.89, 3.9, 0.24]}
       ],
       "signs": [
-        {"title":"SECOND SHIFT", "lit":true, "line":"DINER", "at":[26.03, 4.11, 30.67], "size":[8.0, 1.04], "colors":[[56, 84, 78], [233, 205, 155]]},
-        {"title":"EGGS AGAIN", "line":"ASK ABOUT YESTERDAY", "at":[22.7, 2.63, 30.82], "size":[2.72, 0.4], "colors":[[124, 74, 51], [236, 217, 175]]},
-        {"title":"SIGH COLA", "line":"FLAT SINCE 1998", "at":[32.7, 2.49, 30.76], "size":[1.25, 0.59], "colors":[[72, 81, 105], [227, 216, 172]]}
+        {"title":"SECOND SHIFT", "model":"facade/second-shift/second-shift-sign", "lit":true, "at":[29.77, 4.13, 30.52], "size":[8.21, 1.02], "colors":[[56, 43, 38], [244, 111, 62]]},
+        {"title":"DINER", "lit":true, "at":[35.36, 3.94, 32.42], "size":[2.94, 0.82], "yaw":-1.5708, "colors":[[59, 40, 33], [244, 120, 70]]}
       ]
     },
     {
       "name": "Front Kerb Repair",
       "tags": ["car", "repair", "curbside"],
       "pieces": [
-        {"name":"vehicle/covered-car/main", "at":[27.71, -0.15, 24.28], "size":[1.83, 1.43, 4.62], "rotation":[0, 1.564, 0], "solid":true, "variant":"dusty"},
+        {"name":"vehicle/1970s-sedan", "at":[27.71, -0.15, 24.28], "rotation":[0, 1.564, 0], "tint":[115, 54, 48], "solid":true},
+        {"name":"vehicle/covered-car/main", "at":[27.71, -0.15, 24.28], "size":[1.83, 1.43, 4.62], "rotation":[0, 1.564, 0], "solid":true, "variant":"dusty", "unless":"vehicle/1970s-sedan"},
         {"name":"prop/toolbox/main", "at":[25.82, 0.003, 26.15], "size":[0.49, 0.25, 0.25], "rotation":[0, -0.38, 0], "solid":true},
         {"name":"prop/old-tyre/main", "at":[24.39, 0.01, 27.29], "size":[0.63, 0.23, 0.64], "rotation":[0, 0.22, 0], "solid":true}
       ],
       "actors": [
-        {"at":[24.98, -0.15, 24.13], "yaw":-1.60, "clip":"WORK", "look":7, "seed":812},
+        {"at":[24.62, -0.15, 24.13], "yaw":-1.60, "clip":"WORK", "look":7, "seed":812},
         {"at":[29.13, -0.14, 25.52], "yaw":3.06, "clip":"LEAN", "look":8, "seed":731}
       ]
     },
@@ -1636,8 +1627,8 @@
         {"name":"prop/plastic-monobloc-chair-01/main", "at":[32.09, 0.006, 54.82], "size":[0.59, 0.91, 0.65], "rotation":[0, 0.91, 0], "solid":true},
         {"name":"prop/crate/main", "aliases":["prop/crate"], "at":[30.92, 0.003, 55.74], "size":[0.48, 0.39, 0.42], "rotation":[0, 0.24, 0], "solid":true},
         {"name":"prop/boombox/main", "at":[30.89, 0.39, 55.74], "size":[0.45, 0.25, 0.18], "rotation":[0, -0.16, 0]},
-        {"name":"plant/jacaranda-tree/main", "aliases":["plant/tree-small-02/main"], "at":[31.38, 0.004, 50.7], "size":[8.6, 10.5, 8.1], "rotation":[0, -0.37, 0], "collision":{"offset":[0, 0, 0], "size":[0.46, 2.2, 0.46]}},
-        {"name":"animal/dog-german-shepard/main", "at":[28.01, 0.005, 53.51], "size":[0.39, 0.55, 0.84], "rotation":[0, 0.74, 0]},
+        {"name":"plant/jacaranda-tree/main", "aliases":["plant/tree-small-02/main"], "at":[25.76, 0.004, 56.76], "size":[8.6, 8.85, 8.1], "rotation":[0, -0.37, 0], "collision":{"offset":[0, 0, 0], "size":[0.46, 2.2, 0.46]}},
+        {"name":"animal/dog-german-shepard/main", "at":[28.23, 0.005, 55.10], "size":[0.39, 0.55, 0.84], "rotation":[0, 0.74, 0]},
         {"name":"vehicle/covered-car/main", "at":[19.25, 0.005, 49.13], "size":[1.91, 1.46, 4.56], "rotation":[0, 0.19, 0], "solid":true},
         {"name":"facade/modular-urban-apartments-facade/wall-standard-standard-01", "at":[17.468, 0.0, 58.95], "size":[2.925, 1.51, 0.072], "material":"BRICK"},
         {"name":"facade/modular-urban-apartments-facade/cornice-standard-standard-01", "at":[17.468, 1.36, 58.95], "size":[2.925, 0.15, 0.36], "material":"CONCRETE"},
@@ -1662,13 +1653,15 @@
       ],
       "decals": [
         {"name":"decal/leaf-litter", "at":[31.25, 0.003, 52.24], "size":[2.7, 1.79, 0.012], "rotation":[1.5707963267948966, 0.47, 0]},
-        {"name":"decal/concrete-crack", "at":[25.24, 0.003, 53.63], "size":[2.2, 2.19, 0.012], "rotation":[1.5707963267948966, -0.44, 0]}
+        {"name":"decal/concrete-crack", "at":[25.24, 0.003, 53.63], "size":[2.2, 2.19, 0.012], "rotation":[1.5707963267948966, -0.44, 0]},
+        {"name":"decal/ground-stain", "at":[28.64, 0.004, 55.32], "size":[2.91, 1.39, 0.012], "rotation":[1.5707963267948966, 0.11, 0]},
+        {"name":"decal/leaf-litter", "at":[26.36, 0.004, 55.04], "size":[3.03, 1.72, 0.012], "rotation":[1.5707963267948966, 0.51, 0]},
+        {"name":"decal/leaf-litter", "at":[32.08, 0.004, 56.05], "size":[2.17, 1.45, 0.012], "rotation":[1.5707963267948966, -1.12, 0]}
       ],
       "actors": [
         {"at":[29.0, -0.015, 56.14], "yaw":-0.12, "clip":"SIT_TALK", "look":2, "seed":2005},
         {"at":[27.23, -0.018, 54.92], "yaw":-2.14, "clip":"SIT", "look":12, "seed":2026},
-        {"at":[30.05, 0.008, 55.02], "yaw":-1.04, "clip":"LISTEN", "look":6, "seed":2043},
-        {"at":[31.16, 0.01, 54.37], "yaw":2.10, "clip":"TALK", "look":14, "seed":2081}
+        {"at":[30.05, 0.008, 55.02], "yaw":-1.04, "clip":"LISTEN", "look":6, "seed":2043}
       ],
       "colliders": [
         {"at":[24.78, 0, 58.95], "size":[17.55, 1.51, 0.25]},
@@ -2442,7 +2435,11 @@
         {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[91.0, 38.85, -7.8], "size":[2.8, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
         {"name":"facade/modular-factory-facade/wall-window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/wall-window-centered-large-01"], "at":[91.0, 36.0, -10.6], "size":[2.8, 3.0, 0.072], "rotation":[0, 1.5708, 0], "material":"BRICK"},
         {"name":"facade/modular-factory-facade/window-centered-large-01", "aliases":["facade/modular-urban-apartments-facade/window-centered-large-01"], "at":[91.032, 36.54, -10.6], "size":[2.072, 1.7447, 0.26], "rotation":[0, 1.5708, 0], "material":"PAINTED_METAL"},
-        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[91.0, 38.85, -10.6], "size":[2.8, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"}
+        {"name":"facade/modular-factory-facade/cornice02-standard-standard-01", "aliases":["facade/modular-urban-apartments-facade/cornice-standard-standard-01"], "at":[91.0, 38.85, -10.6], "size":[2.8, 0.15, 0.36], "rotation":[0, 1.5708, 0], "material":"CONCRETE"},
+        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 17.77], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
+        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 19.65], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
+        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 21.52], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]},
+        {"name":"street/modular-chainlink-fence/modular-chainlink-fence-double", "at":[3.42, -0.149, 23.4], "size":[1.91, 2.36, 0.054], "rotation":[0, -1.5707963267948966, 0]}
       ],
       "signs": [
         {"title":"WORKS EVENTUALLY", "line":"THE DEPARTMENT OF PLANS", "at":[58.55, 0.9, 30.03], "size":[1.58, 0.63], "colors":[[175, 111, 61], [48, 44, 38]], "yaw":1.571}
@@ -2456,9 +2453,10 @@
         {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[20.65, 0.005, 17.16], "size":[7.04, 10.24, 6.84], "rotation":[0, -0.42, 0], "collision":{"offset":[0, 0, 0], "size":[0.38, 2, 0.38]}},
         {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[26.86, 0.005, 28.91], "size":[3.12, 5.5, 2.87], "rotation":[0, 1.48, 0], "collision":{"offset":[0, 0, 0], "size":[0.16, 2, 0.16]}},
         {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[40.75, 0.005, 10.02], "size":[4.95, 6.53, 4.3], "rotation":[0, -0.24, 0], "collision":{"offset":[0, 0, 0], "size":[0.23, 2, 0.23]}},
-        {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[61.99, 0.005, 28.82], "size":[2.9, 5.0, 2.84], "rotation":[0, 0.68, 0], "collision":{"offset":[0, 0, 0], "size":[0.13, 2, 0.13]}}
+        {"name":"plant/island-tree-01/main", "aliases":["plant/tree-small-02/main"], "at":[61.99, 0.005, 28.82], "size":[2.9, 5.0, 2.84], "rotation":[0, 0.68, 0], "collision":{"offset":[0, 0, 0], "size":[0.13, 2, 0.13]}},
+        {"name":"plant/island-tree-01/main", "at":[37.31, 0.008, 16.05], "size":[5.45, 6.17, 5.35], "rotation":[0, 0.71, 0], "collision":{"offset":[0, 0, 0], "size":[0.39, 2, 0.39]}, "aliases":["plant/tree-small-02/main"]}
       ]
     }
   ],
-  "walk": {"points": [[5, 0, 14.8], [12.9, 0, 14.9], [20.5, 0, 15.03], [31.8, 0, 15.03], [38.9, 0, 14.8], [39.1, 0, 10], [38.9, 0, 5.5], [39, 0, 27.5], [38, 0, 29.25], [36.5, 0, 34.5], [36.54, 0, 42.24], [36.54, 0, 46], [36.46, 0, 53], [36.52, 0, 57.1], [32.54, 0, 46.07], [26.11, 0, 46.49], [24.63, 0, 51.53], [24.6, 0, 55.28], [30.43, 0, 52.82], [32.72, 0, 27.2], [27.13, 0, 27.19], [21.71, 0, 27.28], [16.7, 0, 27.17], [10.8, 0, 27.16], [5.13, 0, 27.18], [57.1, 0, 29.9], [57.08, 0, 14.9], [57.07, 0, 40.9], [57.04, 0, 53.4], [39.85, 0, 42.9], [39.85, 0, 52.0], [39.85, 0, 57.45]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [4, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [11, 14], [14, 15], [15, 16], [16, 17], [16, 18], [18, 14], [8, 19], [19, 20], [20, 21], [21, 22], [22, 23], [23, 24], [7, 25], [25, 26], [26, 4], [25, 27], [27, 28], [7, 29], [29, 30], [30, 31]]}
+  "walk": {"points": [[5, 0, 14.8], [12.9, 0, 14.9], [20.5, 0, 15.03], [31.8, 0, 15.03], [38.9, 0, 14.8], [39.1, 0, 10], [38.9, 0, 5.5], [39, 0, 27.5], [38, 0, 29.25], [36.5, 0, 34.5], [36.54, 0, 42.24], [36.54, 0, 46], [36.46, 0, 53], [36.52, 0, 57.1], [32.54, 0, 46.07], [26.11, 0, 46.49], [24.63, 0, 51.53], [24.6, 0, 55.28], [30.43, 0, 52.82], [32.72, 0, 27.2], [27.13, 0, 27.19], [21.71, 0, 27.28], [16.7, 0, 27.17], [10.8, 0, 27.16], [5.13, 0, 27.18], [57.1, 0, 29.9], [57.08, 0, 14.9], [57.07, 0, 40.9], [57.04, 0, 53.4], [39.85, 0, 42.9], [39.85, 0, 52.0], [39.85, 0, 57.45], [44.5, -0.15, 16.25], [44.6, -0.15, 25.6], [31.65, -0.15, 20.81], [11.2, -0.15, 20.45]], "edges": [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [4, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 12], [12, 13], [11, 14], [14, 15], [15, 16], [16, 17], [16, 18], [18, 14], [8, 19], [19, 20], [20, 21], [21, 22], [22, 23], [23, 24], [7, 25], [25, 26], [26, 4], [25, 27], [27, 28], [7, 29], [29, 30], [30, 31], [4, 32], [32, 33], [33, 7], [3, 34], [34, 19], [1, 35], [35, 23]]}
 }

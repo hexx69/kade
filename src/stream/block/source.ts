@@ -1,24 +1,42 @@
 import { ERA, MATERIAL } from "../../shared/contract.ts";
 import type { WorldChunk } from "../../shared/contract.ts";
-import { ChunkBuilder, Frame, rgb } from "../gen/builder.ts";
+import { Frame, rgb } from "../gen/builder.ts";
 import { AuthoredSource, actorBuffer } from "./placement.ts";
-import { readLayout } from "./schema.ts";
+import { dressMasonry, finishMasonry } from "./masonry.ts";
+import { apartmentShell, apartmentWindow, dinerStorefront } from "./interiors.ts";
+import { BlockBuilder } from "./builder.ts";
+import { SET_YAW, setPoint } from "./orientation.ts";
+import { closeServiceCut, streetKerbs, westLoadingDock } from "./street.ts";
+import { readLayout, type Piece } from "./schema.ts";
 import scene from "./layout.json" with { type: "json" };
 import shots from "./shots.json" with { type: "json" };
 
 export const approval = readLayout({ ...scene, shots });
 
 export class BlockSource extends AuthoredSource {
-  spawn(): [number, number, number, number] { return approval.spawn; }
+  spawn(): [number, number, number, number] {
+    const [x, y, z, yaw] = approval.spawn;
+    return [...setPoint([x, y, z]), yaw + SET_YAW];
+  }
   load(cx: number, cz: number): WorldChunk {
-    const b = new ChunkBuilder(cx, cz);
+    const b = new BlockBuilder(cx, cz);
     b.era = ERA.PRESENT;
     if (cx !== 0 || cz !== 0) return b.finish();
     const actors = [];
+    const model = (piece: Piece) => this.piece(b, piece);
     for (const group of approval.places) {
-      for (const piece of group.pieces ?? []) this.piece(b, piece);
+      const apartments = group.tags.includes("apartments");
+      for (const piece of group.pieces ?? []) {
+        const loaded = model(apartments ? finishMasonry(piece) : piece);
+        if (piece.name.includes("/window-centered-")) apartmentWindow(b, piece, loaded, model);
+      }
+      if (group.tags.includes("intersection") && group.pieces) streetKerbs(b, group.pieces);
+      if (group.tags.includes("diner")) dinerStorefront(b, model);
+      if (apartments) dressMasonry(model);
+      if (group.tags.includes("closure")) westLoadingDock(b, model);
+      if (group.tags.includes("alley")) closeServiceCut(model);
       for (const decal of group.decals ?? []) this.piece(b, decal);
-      for (const actor of group.actors ?? []) actors.push(actor);
+      for (const actor of group.actors ?? []) actors.push({ ...actor, at: setPoint(actor.at), yaw: actor.yaw + SET_YAW });
       for (const light of group.lights ?? []) {
         const [x, y, z] = light.at, [r, g, blue] = light.color;
         if (light.direction) b.light(x, y, z, light.range, r, g, blue, light.watts, light.flicker ?? 0, ...light.direction, light.cone ?? .6);
@@ -27,10 +45,18 @@ export class BlockSource extends AuthoredSource {
       for (const collider of group.colliders ?? []) {
         const [x, y, z] = collider.at, [w, h, d] = collider.size;
         b.colBox(x, y + h / 2, z, w / 2, h / 2, d / 2);
+        if (apartments) apartmentShell(b, collider.at, collider.size);
       }
       for (const cable of group.cables ?? []) b.cable(...cable.at, ...cable.to, cable.sag, 8, .027, rgb(42, 39, 33));
       for (const sign of group.signs ?? []) {
         const [x, y, z] = sign.at, [width, height] = sign.size;
+        if (sign.model && this.ready.has(sign.model)) {
+          model({
+            name: sign.model, at: [x, y - height / 2, z], size: [width, height, .21],
+            rotation: [0, sign.yaw ?? 0, 0],
+          });
+          continue;
+        }
         const frame = new Frame(x, z, (sign.yaw ?? 0) + Math.PI);
         const [base, ink] = sign.colors;
         b.fbox(frame, MATERIAL.PAINTED_METAL, 0, y, 0, width, height, .045, rgb(...base));

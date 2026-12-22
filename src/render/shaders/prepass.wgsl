@@ -8,6 +8,7 @@ fn fs_prepass(in: VOut,@builtin(front_facing) front: bool) -> PO {
   let dpy = dpdy(in.wpos);
   let fp = max(length(dpx), length(dpy));
   let uvFootprint=max(length(dpdx(in.assetUV)),length(dpdy(in.assetUV)));
+  if(!lodVisible(in)){discard;}
   let inst = instances[in.inst];
   let mat = min(inst.material, MATERIAL_COUNT - 1u);
   let em = eraMixAt(in.wpos);

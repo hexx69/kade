@@ -428,3 +428,42 @@ the indicated join faces. The layout-scene pivot is useful for reconstructing gr
 - Fire-escape platforms, railing, stairs, and ladder retain their authored relative pivots.
   For an assembled object use the `main` entry or the indicated variant, such as
   `prop/metal-trash-can/main@dirty`.
+
+### Round 2 source register
+
+| File | Source URL or project source | Author | Licence | Verified |
+| --- | --- | --- | --- | --- |
+| sources/polyhaven/white_bricks/white_bricks_diff_1k.jpg | https://polyhaven.com/a/white_bricks | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/white_bricks/white_bricks_nor_gl_1k.jpg | https://polyhaven.com/a/white_bricks | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/polyhaven/white_bricks/white_bricks_arm_1k.jpg | https://polyhaven.com/a/white_bricks | Rob Tuytel | CC0 | 2026-12-22 |
+| sources/grab3d/diner-booth/diner-booth.glb | https://grab3d.com/models/furniture/diner-booth/ | Grab3D | CC0 | 2026-12-22 |
+| sources/grab3d/diner-counter/diner-counter.glb | https://grab3d.com/models/furniture/diner-counter/ | Grab3D | CC0 | 2026-12-22 |
+| sources/grab3d/roadside-diner-small/roadside-diner-small.glb | https://grab3d.com/models/buildings/roadside-diner-small/ | Grab3D | CC0 | 2026-12-22 |
+| sources/grab3d/1970s-sedan/1970s-sedan.glb | https://grab3d.com/models/vehicles/1970s-sedan/ | Grab3D | CC0 | 2026-12-22 |
+| sources/polyhaven/hanging_industrial_lamp/hanging_industrial_lamp_1k.gltf | https://polyhaven.com/a/hanging_industrial_lamp | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_emissive_1k.jpg | https://polyhaven.com/a/hanging_industrial_lamp | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_nor_gl_1k.jpg | https://polyhaven.com/a/hanging_industrial_lamp | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_diff_1k.jpg | https://polyhaven.com/a/hanging_industrial_lamp | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_arm_1k.jpg | https://polyhaven.com/a/hanging_industrial_lamp | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/hanging_industrial_lamp/textures/hanging_industrial_lamp_glass_nor_gl_1k.jpg | https://polyhaven.com/a/hanging_industrial_lamp | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/polyhaven/hanging_industrial_lamp/hanging_industrial_lamp.bin | https://polyhaven.com/a/hanging_industrial_lamp | Kuutti Siitonen | CC0 | 2026-12-22 |
+| sources/rocketbox/motion/xy/m_crouch_out.max.fbx | https://github.com/microsoft/Microsoft-Rocketbox/blob/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Animations/all_animations_max_motextr_xy/m_crouch_out.max.fbx | Microsoft | MIT | 2026-12-22 |
+| sources/grab3d/mountain-bike/mountain-bike.glb | https://grab3d.com/models/vehicles/mountain-bike/ | Grab3D | CC0 | 2026-12-22 |
+| sources/polyhaven/cardboard_box_01/cardboard_box_01_1k.gltf | https://polyhaven.com/a/cardboard_box_01 | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/cardboard_box_01/textures/cardboard_box_01_arm_1k.jpg | https://polyhaven.com/a/cardboard_box_01 | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/cardboard_box_01/cardboard_box_01.bin | https://polyhaven.com/a/cardboard_box_01 | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/cardboard_box_01/textures/cardboard_box_01_diff_1k.jpg | https://polyhaven.com/a/cardboard_box_01 | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/cardboard_box_01/textures/cardboard_box_01_nor_gl_1k.jpg | https://polyhaven.com/a/cardboard_box_01 | Rahul Chaudhary | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_crate_01/plastic_crate_01_1k.gltf | https://polyhaven.com/a/plastic_crate_01 | PierreB3D | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_crate_01/textures/plastic_crate_01_nor_gl_1k.jpg | https://polyhaven.com/a/plastic_crate_01 | PierreB3D | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_crate_01/textures/plastic_crate_01_diff_1k.jpg | https://polyhaven.com/a/plastic_crate_01 | PierreB3D | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_crate_01/textures/plastic_crate_01_arm_1k.jpg | https://polyhaven.com/a/plastic_crate_01 | PierreB3D | CC0 | 2026-12-22 |
+| sources/polyhaven/plastic_crate_01/plastic_crate_01.bin | https://polyhaven.com/a/plastic_crate_01 | PierreB3D | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_01/wooden_crate_01_1k.gltf | https://polyhaven.com/a/wooden_crate_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_01/textures/wooden_crate_01_diff_1k.jpg | https://polyhaven.com/a/wooden_crate_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_01/textures/wooden_crate_01_nor_gl_1k.jpg | https://polyhaven.com/a/wooden_crate_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_01/wooden_crate_01.bin | https://polyhaven.com/a/wooden_crate_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/polyhaven/wooden_crate_01/textures/wooden_crate_01_arm_1k.jpg | https://polyhaven.com/a/wooden_crate_01 | James Ray Cock | CC0 | 2026-12-22 |
+| sources/mint/city-pigeon/city-pigeon.glb | https://mint.gg/free-3d-models/city-pigeon | Mint | CC0 | 2026-12-22 |
+| sources/grab3d/clothesline/clothesline.glb | https://grab3d.com/models/props/clothesline/ | Grab3D | CC0 | 2026-12-22 |
+| tools/assets/street_marks.py | KADE street graphics | KADE | Original | 2026-12-22 |

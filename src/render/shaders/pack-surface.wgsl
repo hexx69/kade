@@ -139,6 +139,14 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     s.albedo=mix(s.albedo,vec3f(.027,.016,.010),scalp);
     s.sss*=mix(.51+heat*.28+v.skinZone.z*.19,.05,scalp);
     s.rough=mix(s.rough,.84,scalp);
+    let lightChannel=min(a.r,min(a.g,a.b));
+    let spread=max(a.r,max(a.g,a.b))-lightChannel;
+    let sclera=v.skinZone.w*smoothstep(.16,.50,lightChannel)*(1.0-smoothstep(.09,.24,spread));
+    s.albedo*=mix(1.0,.70,sclera);
+    s.ao*=mix(1.0,.64,sclera);
+    s.fill*=mix(1.0,.42,sclera);
+    s.sss*=mix(1.0,.21,sclera);
+    s.rough=mix(s.rough,.27,sclera);
   }
   // Atlas detail already contains the fabric weave and skin normals. Its mip
   // footprint sets the cutoff, so a second procedural pattern would alias.

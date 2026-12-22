@@ -1,5 +1,5 @@
-import { ERA, INSTANCE_WORDS, S, type FromRender, type ToRender, type Tune } from "../shared/contract.ts";
-import { DYN_BASE, FRAME, MATERIAL_SLOTS, NUM_VIEWS, DRAW_BUCKETS } from "./consts.ts";
+import { ERA, INSTANCE_WORDS, S, type FromRender, type PerformanceMode, type ToRender, type Tune } from "../shared/contract.ts";
+import { DYN_BASE, FRAME, MATERIAL_SLOTS, NUM_VIEWS, drawBucketCapacity } from "./consts.ts";
 import { createBuffers, createLayouts, createSamplers, headerFor, initDraws, type Ctx } from "./ctx.ts";
 import { initGpu } from "./gpu.ts";
 import { fillMaterials, LOOK_FUTURE, LOOK_PRESENT, QUALITY } from "./looks.ts";
@@ -8,7 +8,7 @@ import { buildMeshes } from "./meshes.ts";
 import { Post } from "./post.ts";
 import { LightStore, Snapshots, StaticStore } from "./scene.ts";
 import { Targets } from "./targets.ts";
-import { PASS_NAMES, ScaleController, Timing } from "./timing.ts";
+import { PASS_NAMES, PresentationCadence, ScaleController, Timing } from "./timing.ts";
 import type { PackLook } from "../shared/assets.ts";
 import { Cloth } from "./cloth.ts";
 import { HiZ } from "./hiz.ts";
@@ -36,7 +36,10 @@ const previous = new Float32Array(16);
 const inverse = new Float32Array(16);
 const forward = new Float32Array(3);
 const splits = [20, 63, 165];
-const radii = [20, 64, 160];
+const radii = [20,64,160];
+const cacheTravel=[1.5,5.0,15.0];
+const cacheTurn=[.22,.35,.51];
+const shadowOrigin=new Float32Array(15).fill(Infinity);
 const haltonX = [0, -.25, .25, -.375, .125, -.125, .375, -.4375];
 const haltonY = [-1/6, 1/6, -7/18, -1/18, 5/18, -5/18, 1/18, 7/18];
 const frameTimes = new Float32Array(120);
@@ -59,6 +62,21 @@ let statics: StaticStore;
 let lights: LightStore;
 let stats: Float32Array;
 let scaler: ScaleController;
+let performanceMode:PerformanceMode="smooth";
+const cadence=new PresentationCadence();
+let gpuInFlight=0;
+const gpuFrameFinished=()=>{gpuInFlight=Math.max(0,gpuInFlight-1);};
+
+function updatePerformanceBudget(quality:typeof QUALITY.high):void {
+  const cinematic=performanceMode==="cinematic";
+  const hz=cinematic?30:60;
+  const minimum=Math.max(quality.minScale,cinematic?.67:.55);
+  const maximum=Math.min(quality.maxScale,cinematic?1.0:.67);
+  scaler.setRange(minimum,maximum,Math.min(quality.startScale,cinematic?.85:.625),hz);
+  cadence.setRate(hz);
+  last=0;
+  history=false;
+}
 let ready = false;
 let running = false;
 let paused=false;
@@ -101,23 +119,28 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   canvas = m.canvas;
   canvas.width = Math.max(1, m.width);
   canvas.height = Math.max(1, m.height);
-  const gpu = await initGpu(canvas, report);
-  const d = gpu.device;
+  const [gpu,manifest]=await Promise.all([
+    initGpu(canvas,report),
+    Packs.manifest().catch(e=>{report("Could not read asset catalog: "+String(e),false);return undefined;}),
+  ]);
+  const d=gpu.device;
+  const drawCapacity=drawBucketCapacity(manifest?.catalog.length);
   progress("WebGPU device");
-  const meshes = buildMeshes(), b = createBuffers(d, meshes), samplers = createSamplers(d);
+  const meshes=buildMeshes(), b=createBuffers(d,meshes,drawCapacity), samplers=createSamplers(d);
   const layouts = createLayouts(d, b, samplers);
   const q = QUALITY[m.quality];
-  scaler = new ScaleController(q.minScale, q.maxScale, q.startScale, 12.25);
+  scaler=new ScaleController(q.minScale,q.maxScale,q.startScale);
+  updatePerformanceBudget(q);
   if(portrait) scaler.fixed=1;
   const benchScale=Number(perfParams?.get("kadescale"));
   if(benchScale>=.5 && benchScale<=1) scaler.fixed=benchScale;
-  const decals=new Uint8Array(DRAW_BUCKETS),cards=new Uint8Array(DRAW_BUCKETS),glazing=new Uint8Array(DRAW_BUCKETS);
+  const decals=new Uint8Array(drawCapacity),cards=new Uint8Array(drawCapacity),glazing=new Uint8Array(drawCapacity);
   glazing[MESH.BOX]=1;glazing[MESH.BEVEL_BOX]=1;glazing[MESH.PLANE]=1;
   c={
-    gpu, device: d, header: headerFor(), quality: m.quality, q, outW: canvas.width, outH: canvas.height,
+    gpu, device: d, header: headerFor(drawCapacity), quality: m.quality, q, outW: canvas.width, outH: canvas.height,
     rw: 1, rh: 1, scale: scaler.scale, b, meshes, samplers, bgl: layouts, frameBG: layouts.frameBG,
     t: new Targets(d, canvas.width, canvas.height, q), ts: new Timing(d,gpu.timestamps,profileReview,decals,cards),
-    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * DRAW_BUCKETS), drawCount: MESH.COUNT, diagnostic,decals,cards,glazing,report,
+    parity: 0, frameNo: 0, drawOffsets: new Uint32Array(NUM_VIEWS * drawCapacity), drawCount: MESH.COUNT, drawCapacity, diagnostic,decals,cards,glazing,report,
   };
   initDraws(c);
   const mats = new Float32Array(MATERIAL_SLOTS * 8);
@@ -132,8 +155,7 @@ async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   stats = new Float32Array(m.stats);
   cloth=await optional("Loose cloth",()=>Cloth.create(c,progress));
   packs=new Packs(c,cloth);
-  if(reviewLook) packs.setLooks([reviewLook]);
-  else void packs.loadLooks().then(()=>{history=false;}).catch(e=>report("Could not read character recipes: "+String(e),false));
+  packs.setLooks(reviewLook?[reviewLook]:manifest?.looks);
   voxels = await Voxels.create(c, progress);
   [world,post,hiz,sway]=await Promise.all([
     WorldPasses.create(c,packs,voxels,progress),Post.create(c,voxels,progress),
@@ -160,8 +182,14 @@ function handle(m: ToRender): void {
     case "quality":
       if (c.quality !== m.quality) {
         c.quality = m.quality; c.q = QUALITY[m.quality];
-        scaler.setRange(c.q.minScale, c.q.maxScale, c.q.startScale);
+        updatePerformanceBudget(c.q);
         lights.dirty = true; resizePending = true;
+      }
+      break;
+    case "performanceMode":
+      if(performanceMode!==m.mode) {
+        performanceMode=m.mode;
+        updatePerformanceBudget(c.q);
       }
       break;
     case "pause": paused=m.paused; break;
@@ -206,7 +234,10 @@ function cascade(index: number, lx: number, ly: number, lz: number): void {
 
 function frame(now: number): void {
   if (dead) return;
-  try { draw(now); }
+  try {
+    const maxPending=performanceMode==="cinematic"?1:2;
+    if(gpuInFlight<maxPending && cadence.ready(now)) draw(now);
+  }
   catch (e) { report(e instanceof Error ? e.message : String(e), true); return; }
   scope.requestAnimationFrame(frame);
 }
@@ -214,7 +245,8 @@ function frame(now: number): void {
 function draw(now: number): void {
   const cpuStart = performance.now();
   if (!snapshots.update(now / 1000)) return;
-  const dt = last ? Math.max(1, now - last) : 16.7;
+  cadence.record(now);
+  const dt=last?Math.max(1,now-last):performanceMode==="cinematic"?1000/30:1000/60;
   last = now;
   if (resizePending) {
     resizePending = false;
@@ -224,7 +256,7 @@ function draw(now: number): void {
     world.rebuild(); post.rebuild(); hiz?.rebuild(); old.destroy();
     history = false;
   }
-  const scaleChanged = scaler.step(c.ts.gpuMs, c.ts.fresh);
+  const scaleChanged=scaler.step(dt,c.ts.gpuMs,c.ts.fresh);
   c.ts.fresh = false;
   c.scale = scaler.scale;
   c.rw = Math.max(1, Math.round(c.outW * c.scale));
@@ -253,11 +285,10 @@ function draw(now: number): void {
   const valid = history && !snapshots.cut && !chunksChanged && era === previousEra && transition === previousTransition;
   const stable = cam.x === lastX && cam.y === lastY && cam.z === lastZ && cam.yaw === lastYaw && cam.pitch === lastPitch;
   const shadowMask = (1 << c.q.cascades) - 1;
-  let mask = shadowMask;
-  if (valid) {
-    if (c.frameNo%2!==0) mask&=~2;
-    if (c.frameNo%4!==0) mask&=~4;
-    if (stable && c.frameNo%3===1) mask&=~1;
+  let movingShadows=shadowMask;
+  if(valid) {
+    if(c.frameNo%2!==0) movingShadows&=~2;
+    if(c.frameNo%4!==0) movingShadows&=~4;
   }
   const effectDt=paused?0:Math.min(.1,dt/1000);
   visualTime+=effectDt;
@@ -288,7 +319,7 @@ function draw(now: number): void {
   const lyMix = LOOK_PRESENT[1]*(1-sunlit)+sunY*sunlit;
   const lzMix = LOOK_PRESENT[2]*(1-sunlit)+lz*sunlit;
   const ll = Math.hypot(lxMix,lyMix,lzMix);
-  const nx=portrait?-.47:lxMix/ll, ny=portrait?.70:lyMix/ll, nz=portrait?.536:lzMix/ll;
+  const nx=portrait?.49:lxMix/ll, ny=portrait?.40:lyMix/ll, nz=portrait?.775:lzMix/ll;
   const look = O.looks;
   f[O.daylight] = daylight; f[O.hour] = hour;
   for (let i=0;i<2;i++) {
@@ -306,8 +337,22 @@ function draw(now: number): void {
     }
   }
   const hourChanged = Math.abs(hour-lastHour) > .01;
-  const renderMask = hourChanged ? shadowMask : mask;
-  for (let i = 0; i < c.q.cascades; i++) if (renderMask & (1 << i)) cascade(i,nx,ny,nz);
+  let staticShadows=0;
+  for(let i=0;i<c.q.cascades;i++) {
+    const b=i*5;
+    const moved=Math.hypot(cam.x-shadowOrigin[b],cam.y-shadowOrigin[b+1],cam.z-shadowOrigin[b+2]);
+    const yaw=Math.atan2(Math.sin(cam.yaw-shadowOrigin[b+3]),Math.cos(cam.yaw-shadowOrigin[b+3]));
+    const turned=Math.abs(yaw)>cacheTurn[i] || Math.abs(cam.pitch-shadowOrigin[b+4])>cacheTurn[i];
+    // Deliberately phase the plant refreshes apart. A camera cut never uses an invalid cache.
+    const refresh=i===0 ? c.frameNo%16===3 : i===1 ? c.frameNo%32===13 : c.frameNo%64===29;
+    if(!valid || hourChanged || moved>cacheTravel[i] || turned || refresh) {
+      staticShadows|=1<<i;
+      shadowOrigin[b]=cam.x;shadowOrigin[b+1]=cam.y;shadowOrigin[b+2]=cam.z;
+      shadowOrigin[b+3]=cam.yaw;shadowOrigin[b+4]=cam.pitch;
+      cascade(i,nx,ny,nz);
+    }
+  }
+  movingShadows|=staticShadows;
   lights.update(cam.x, cam.z, c.q.maxLights);
   f[O.camPos] = cam.x; f[O.camPos+1] = cam.y; f[O.camPos+2] = cam.z;
   f.set(forward, O.camFwd); f.set(snapshots.player, O.playerPos);
@@ -326,7 +371,7 @@ function draw(now: number): void {
   f[O.historyValid] = +valid; u[O.frame] = c.frameNo + 1;
   const dynamicCount=packs.applyCharacters(snapshots);
   u[O.drawCount] = c.drawCount; u[O.dynBase] = DYN_BASE; u[O.staticCount] = statics.high; u[O.dynCount] = dynamicCount;
-  u[O.lightCount] = lights.count; u[O.viewMask] = (renderMask << 1) | 1;
+  u[O.lightCount] = lights.count; u[O.viewMask]=1|(movingShadows<<1)|(staticShadows<<4);
   f[O.cullDist] = 350;
   f[O.minPx] = .68 + Math.max(0,.80-c.scale)*2.7; f[O.rainAmount] = weather.rain;
   u[O.cascadeCount] = c.q.cascades; u[O.ssrSteps]=Math.min(c.q.ssrSteps,daylight>.83?16:c.scale<.62?18:27);
@@ -364,12 +409,12 @@ function draw(now: number): void {
     q.writeBuffer(c.b.dynPrev, 0, snapshots.prevOut, 0, bytes);
     q.writeBuffer(c.b.rigs,0,packs.rigWords,0,dynamicCount*8);
   }
-  const enc = c.device.createCommandEncoder();
+  let enc=c.device.createCommandEncoder({label:"scene"});
   world.encodeCull(enc,statics.high+dynamicCount);
   if(!paused) { sway?.encode(enc,dynamicCount); cloth?.encode(enc); }
   world.encodeLights(enc, lights.count);
   if (fog) world.encodeFog(enc);
-  world.encodeShadows(enc, renderMask);
+  world.encodeShadows(enc,staticShadows,movingShadows);
   world.encodePrepass(enc);
   if(hiz) {
     if(stable && snapshots.count===0 && c.q.hiz) hiz.encode(enc);
@@ -378,10 +423,17 @@ function draw(now: number): void {
   voxels.encode(enc, statics.high, rebuild);
   post.encodeEffects(enc);
   world.encodeMain(enc,reviewPost ? Math.round(c.q.rain*weather.rain) : 0);
+  // Give the compositor a command-buffer boundary before publishing a canvas
+  // image. The GPU workload can overlap with the previous displayed frame.
+  submission[0]=enc.finish();
+  q.submit(submission);
+  enc=c.device.createCommandEncoder({label:"present"});
   post.encodeFinish(enc,bloom);
   if ((c.frameNo&1)===0) c.ts.resolve(enc,c.b.args);
   submission[0] = enc.finish();
   q.submit(submission);
+  gpuInFlight++;
+  void q.onSubmittedWorkDone().then(gpuFrameFinished,gpuFrameFinished);
   c.ts.mapPending();
   history = true; chunksChanged = false; previousEra = era; previousTransition = transition;
   lastX = cam.x; lastY = cam.y; lastZ = cam.z; lastYaw = cam.yaw; lastPitch = cam.pitch;
@@ -395,7 +447,7 @@ function draw(now: number): void {
     frameSorted.set(frameTimes); frameSorted.sort(); stats[S.FRAME_P99] = frameSorted[118];
   }
   if(profileReview && c.frameNo%120===119) console.info("render profile",JSON.stringify({
-    mode:perfFlags[diagnostic],scale:c.scale,internal:[c.rw,c.rh],gpu:c.ts.gpuMs,cpu:stats[S.CPU_MS],
+    mode:perfFlags[diagnostic],performanceMode,scale:c.scale,internal:[c.rw,c.rh],gpu:c.ts.gpuMs,cpu:stats[S.CPU_MS],gpuInFlight,
     triangles:Array.from(c.ts.triangles),maskedTriangles:Array.from(c.ts.maskedTriangles),
     pass:Object.fromEntries(PASS_NAMES.map((name,i)=>[name,c.ts.passMs[i]])),
   }));

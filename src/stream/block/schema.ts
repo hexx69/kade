@@ -19,6 +19,7 @@ export interface Piece {
   /** Alternate catalogue names for older versions of the same piece. */
   aliases?: string[];
   requires?: string;
+  unless?: string;
 }
 interface Actor { at: Point; yaw: number; clip: Activity; look: number; seed: number }
 interface Light { at: Point; color: Point; range: number; watts: number; direction?: Point; cone?: number; flicker?: number }
@@ -29,7 +30,7 @@ interface Place {
   decals?: Piece[];
   actors?: Actor[];
   lights?: Light[];
-  signs?: { title: string; line?: string; at: Point; size: [number, number]; colors: [Point, Point]; yaw?: number; lit?: boolean }[];
+  signs?: { title: string; model?: string; line?: string; at: Point; size: [number, number]; colors: [Point, Point]; yaw?: number; lit?: boolean }[];
   cables?: { at: Point; to: Point; sag: number }[];
   colliders?: { at: Point; size: Point }[];
 }
@@ -56,6 +57,7 @@ function validatePiece(piece: Piece): void {
       || piece.tint && !tuple(piece.tint, 3)
       || piece.material && (!Object.hasOwn(MATERIAL, piece.material) || MATERIAL[piece.material] >= MATERIAL.COUNT)
       || piece.requires && typeof piece.requires !== "string"
+      || piece.unless && typeof piece.unless !== "string"
       || piece.aliases && !piece.aliases.every((name) => typeof name === "string" && name.includes("/"))
       || piece.collision && (!tuple(piece.collision.offset, 3) || !tuple(piece.collision.size, 3) || piece.collision.size.some((n) => n <= 0))) {
     throw new Error("Invalid block piece " + piece?.name);
@@ -84,6 +86,7 @@ export function readLayout(source: unknown): BlockLayout {
     }
     for (const sign of place.signs ?? []) {
       if (!sign.title || !tuple(sign.at, 3) || !tuple(sign.size, 2) || !sign.colors.every((color) => tuple(color, 3))
+          || sign.model !== undefined && (typeof sign.model !== "string" || !sign.model.includes("/"))
           || sign.yaw !== undefined && !Number.isFinite(sign.yaw)) throw new Error("Invalid sign at " + place.name);
     }
     for (const cable of place.cables ?? []) {

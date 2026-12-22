@@ -86,7 +86,7 @@ if(params.has("glass")) {
   light(-1.8,2.7,-3.8,5,1,.86,.58,7);
 } else if(portrait) {
   // A neutral stage keeps background and accent lighting identical between subjects.
-  light(1.8,2.6,-.6,4.5,1,1,1,1.6);
+  light(-1.45,1.62,1.65,6,.96,.98,1,7.0);
 } else if (shot === 2) {
   box(-2.74,3.8,-6,.5,7.7,28,M.BRICK,0x857977,MESH.BOX);
   box(2.74,3.8,-6,.5,7.7,28,M.BRICK,0xc0b0a0,MESH.BOX);

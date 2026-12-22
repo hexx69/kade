@@ -1,5 +1,5 @@
 // World passes: GPU culling, light clustering, shadow cascades, depth/normal/velocity prepass, main HDR pass.
-import { DRAW_BUCKETS, NUM_VIEWS, CLUSTER } from "./consts.ts";
+import { NUM_VIEWS, CLUSTER } from "./consts.ts";
 import { computePipeline, makeBgl, module, STAGE, VERTEX_LAYOUT, type Ctx } from "./ctx.ts";
 import { PASS } from "./timing.ts";
 import { HDR_FORMAT } from "./targets.ts";
@@ -39,7 +39,11 @@ export class WorldPasses {
   private rainBG: GPUBindGroup;
   private rainLayout: GPUBindGroupLayout;
   private dCull: GPUComputePassDescriptor; private dLights: GPUComputePassDescriptor;
-  private dShadow: GPURenderPassDescriptor[] = [];
+  private dShadow:GPURenderPassDescriptor[]=[];
+  private dStaticShadow:GPURenderPassDescriptor[]=[];
+  private copySource:GPUTexelCopyTextureInfo[]=[];
+  private copyDest:GPUTexelCopyTextureInfo[]=[];
+  private copySize:GPUExtent3D=[1,1,1];
   private dPre!: GPURenderPassDescriptor; private dMain!: GPURenderPassDescriptor;
 
   private c: Ctx;
@@ -177,13 +181,16 @@ export class WorldPasses {
     this.drawBG = d.createBindGroup({ label: "draw", layout: c.bgl.draw, entries: [
       { binding: 0, resource: { buffer: b.visible } }, { binding: 1, resource: { buffer: b.drawParams, size: 16 } }, {binding:2,resource:{buffer:b.cullScratch}}, {binding:3,resource:{buffer:b.sway}}, {binding:4,resource:{buffer:b.rigs}}, {binding:5,resource:{buffer:b.cloth}},
     ] });
-    this.dShadow = [];
-    for (let i = 0; i < 3; i++) {
-      this.dShadow.push({
-        label: "shadow" + i,
-        colorAttachments: [],
-        depthStencilAttachment: { view: t.shadowLayer[i], depthClearValue: 0, depthLoadOp: "clear", depthStoreOp: "store" },
-      });
+    this.dShadow.length=0;this.dStaticShadow.length=0;
+    this.copySource.length=0;this.copyDest.length=0;
+    this.copySize=[c.q.shadowRes,c.q.shadowRes,1];
+    for(let i=0;i<3;i++) {
+      this.dShadow.push({label:"moving shadow "+i,colorAttachments:[],
+        depthStencilAttachment:{view:t.shadowLayer[i],depthLoadOp:"load",depthStoreOp:"store"}});
+      this.dStaticShadow.push({label:"cache shadow "+i,colorAttachments:[],
+        depthStencilAttachment:{view:t.shadowStaticLayer[i],depthLoadOp:"clear",depthStoreOp:"store",depthClearValue:0}});
+      this.copySource.push({texture:t.shadowStatic,origin:[0,0,i],aspect:"depth-only"});
+      this.copyDest.push({texture:t.shadow,origin:[0,0,i],aspect:"depth-only"});
     }
     this.dPre = {
       label: "prepass",
@@ -209,7 +216,7 @@ export class WorldPasses {
     p.setBindGroup(0, c.frameBG);
     p.setBindGroup(1, this.cullBG);
     p.setPipeline(this.reset);
-    p.dispatchWorkgroups(Math.ceil(DRAW_BUCKETS * NUM_VIEWS / 64));
+    p.dispatchWorkgroups(Math.ceil(c.drawCapacity * NUM_VIEWS / 64));
     p.setPipeline(this.cull);
     p.dispatchWorkgroups(Math.max(1, Math.ceil(total / 64)));
     p.setPipeline(this.prefix);
@@ -236,29 +243,38 @@ export class WorldPasses {
     const c = this.c;
     for (let m = 0; m < c.drawCount; m++) {
       if(c.decals[m]!==decal || (cards>=0&&c.cards[m]!==cards) || (c.diagnostic===6&&c.cards[m]) || (glass&&!c.glazing[m])) continue;
-      const k = view * DRAW_BUCKETS + m;
+      const k = view * c.drawCapacity + m;
       p.setBindGroup(1, this.drawBG, c.drawOffsets, k, 1);
       p.drawIndexedIndirect(c.b.args, k * 20);
     }
   }
 
-  /** `mask` bit i set = cascade i is rendered this frame. */
-  encodeShadows(enc: GPUCommandEncoder, mask: number): void {
-    const c = this.c;
-    let first = -1, last = -1;
-    for (let i = 0; i < c.q.cascades; i++) if (mask & (1 << i)) { if (first < 0) first = i; last = i; }
-    for (let i = 0; i < c.q.cascades; i++) {
-      if (!(mask & (1 << i))) continue;
-      const desc = this.dShadow[i];
-      desc.timestampWrites = first === last ? c.ts.both[PASS.shadow] : i === first ? c.ts.begin[PASS.shadow] : i === last ? c.ts.end[PASS.shadow] : undefined;
-      const p = enc.beginRenderPass(desc);
-      p.setPipeline(this.shadowPipe);
-      p.setBindGroup(3,this.packs.group);
-      p.setBindGroup(0, c.frameBG);
-      p.setVertexBuffer(0, c.b.vertex);
-      p.setIndexBuffer(c.b.index, "uint32");
-      this.drawView(p, i + 1);
-      p.end();
+  encodeShadows(enc:GPUCommandEncoder, statics:number, moving:number): void {
+    const c=this.c;
+    let count=0;
+    for(let i=0;i<c.q.cascades;i++) {
+      count+=(statics>>i)&1;
+      count+=(moving>>i)&1;
+    }
+    let at=0;
+    for(let kind=0;kind<2;kind++) {
+      const mask=kind===0?statics:moving;
+      for(let i=0;i<c.q.cascades;i++) {
+        if(!(mask&(1<<i)))continue;
+        const desc=kind===0?this.dStaticShadow[i]:this.dShadow[i];
+        if(kind===1) enc.copyTextureToTexture(this.copySource[i],this.copyDest[i],this.copySize);
+        desc.timestampWrites=count===1?c.ts.both[PASS.shadow]:
+          at===0?c.ts.begin[PASS.shadow]:at===count-1?c.ts.end[PASS.shadow]:undefined;
+        at++;
+        const p=enc.beginRenderPass(desc);
+        p.setPipeline(this.shadowPipe);
+        p.setBindGroup(0,c.frameBG);
+        p.setBindGroup(3,this.packs.group);
+        p.setVertexBuffer(0,c.b.vertex);
+        p.setIndexBuffer(c.b.index,"uint32");
+        this.drawView(p,(kind===0?4:1)+i);
+        p.end();
+      }
     }
   }
 

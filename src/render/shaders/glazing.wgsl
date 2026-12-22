@@ -8,6 +8,7 @@
 fn fs_glass(in:VOut,@builtin(front_facing) front:bool) -> @location(0) vec4f {
   let fp=max(length(dpdx(in.wpos)),length(dpdy(in.wpos)));
   let footprint=max(length(dpdx(in.assetUV)),length(dpdy(in.assetUV)));
+  if(!lodVisible(in)){discard;}
   let inst=instances[in.inst];
   let id=materialId(inst,in);
   if(!paneMaterial(id)) { discard; }

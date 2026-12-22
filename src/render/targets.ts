@@ -16,6 +16,7 @@ export class Targets {
   bloom: GPUTexture[] = []; bloomView: GPUTextureView[] = [];
   hiz!: GPUTexture; hizAll!: GPUTextureView; hizMipViews: GPUTextureView[] = []; hizMips = 1;
   shadow!: GPUTexture; shadowAll!: GPUTextureView; shadowLayer: GPUTextureView[] = [];
+  shadowStatic!:GPUTexture; shadowStaticLayer:GPUTextureView[]=[];
   fogAcc!: GPUTexture; fogAccView!: GPUTextureView;
   halfW = 1; halfH = 1;
   bloomSizes: [number, number][] = [];
@@ -70,9 +71,14 @@ export class Targets {
     this.hiz = this.tex("hiz", w, h, "r32float", U.STORAGE_BINDING | U.TEXTURE_BINDING, 1, this.hizMips);
     this.hizAll = this.hiz.createView();
     for (let m = 0; m < this.hizMips; m++) this.hizMipViews.push(this.hiz.createView({ baseMipLevel: m, mipLevelCount: 1 }));
-    this.shadow = this.tex("shadow", q.shadowRes, q.shadowRes, "depth32float", RT, 3);
+    this.shadow=this.tex("combined shadow",q.shadowRes,q.shadowRes,"depth32float",RT|U.COPY_DST,3);
+    this.shadowStatic=this.tex("cached static shadow",q.shadowRes,q.shadowRes,"depth32float",U.RENDER_ATTACHMENT|U.COPY_SRC,3);
     this.shadowAll = this.shadow.createView({ dimension: "2d-array" });
-    for (let i = 0; i < 3; i++) this.shadowLayer.push(this.shadow.createView({ dimension: "2d", baseArrayLayer: i, arrayLayerCount: 1 }));
+    for(let i=0;i<3;i++) {
+      const layer:GPUTextureViewDescriptor={dimension:"2d",baseArrayLayer:i,arrayLayerCount:1};
+      this.shadowLayer.push(this.shadow.createView(layer));
+      this.shadowStaticLayer.push(this.shadowStatic.createView(layer));
+    }
     this.fogDim = q.fog;
     this.fogAcc = this.tex("fogAcc", q.fog[0], q.fog[1], HDR_FORMAT, U.STORAGE_BINDING | U.TEXTURE_BINDING, q.fog[2], 1, "3d");
     this.fogAccView = this.fogAcc.createView({ dimension: "3d" });

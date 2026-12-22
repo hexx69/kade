@@ -43,6 +43,14 @@ struct VOut {
   @location(10) @interpolate(flat) decal: u32,
   @location(11) @interpolate(flat) kit: vec4f,
   @location(12) skinZone: vec4f,
+  @location(13) @interpolate(flat) lodFade: u32,
+}
+
+fn lodVisible(in:VOut) -> bool {
+  if(in.lodFade==0u){return true;}
+  let t=f32(in.lodFade&255u)/255.0;
+  let pattern=fract(52.9829189*fract(dot(floor(in.pos.xy),vec2f(.06711056,.00583715))));
+  return (pattern<t)==((in.lodFade&256u)!=0u);
 }
 
 fn xformP(q: vec4f, s: vec3f, t: vec3f, p: vec3f) -> vec3f { return qrot(q, p * s) + t; }
@@ -94,7 +102,8 @@ fn skinPosition(v: VIn, idx: u32, previous: bool) -> vec3f {
 
 @vertex
 fn vs_main(v: VIn) -> VOut {
-  let idx = visible[bucketOffsets[draw.base]+v.ii];
+  let record=visible[bucketOffsets[draw.base]+v.ii];
+  let idx=record&((1u<<DRAW_INDEX_BITS)-1u);
   let inst = instances[idx];
   var wp = xformP(inst.rot, inst.scale, inst.pos, v.pos);
   var pwp = wp;
@@ -141,6 +150,7 @@ fn vs_main(v: VIn) -> VOut {
   o.assetTangent = vec4f(normalize(tangent+vec3f(1e-6,0,0)),v.tangent.w);
   o.assetAux = v.aux;
   o.inst = idx;
+  o.lodFade=record>>DRAW_INDEX_BITS;
   o.part = u32(round(v.nrm.w * 32.767));
   o.cur = F.viewProjU * vec4f(wp, 1.0);
   o.prev = F.prevViewProjU * vec4f(pwp, 1.0);
@@ -160,7 +170,7 @@ fn vs_shadow(v: VIn) -> ShadowOut {
   if (v.weights.x+v.weights.y+v.weights.z+v.weights.w > 0.0 && idx >= DYN_BASE) { wp = skinPosition(v,idx,false); }
   wp=swayPosition(v,idx,wp,false);
   var out: ShadowOut;
-  out.pos = F.cascadeVP[draw.view-1u]*vec4f(wp,1);
+  out.pos = F.cascadeVP[(draw.view-1u)%3u]*vec4f(wp,1);
   out.uv = v.uv;
   out.material = select(inst.material,(v.material&511u)-1u,(v.material&511u)>0u);
   return out;

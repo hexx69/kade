@@ -2,14 +2,14 @@ import {
   CHUNK_SIZE, ERA, EVENT, EVENT_WORDS, H, IN, INPUT_WORDS, MAX_EVENTS, S, SNAP_BYTES, SNAP_CONTROL, SNAP_CONTROL_WORDS,
   SNAP_SLOTS, SNAP_WORDS, STATS_WORDS,
 } from "./shared/contract.ts";
-import type { FromRender, FromSim, FromStream, Quality, ToRender, ToSim, ToStream, Tune } from "./shared/contract.ts";
+import type { FromRender, FromSim, FromStream, PerformanceMode, Quality, ToRender, ToSim, ToStream, Tune } from "./shared/contract.ts";
 import { bark } from "./ui/barks.ts";
 import { fetchPlanned } from "./stream/block/schema.ts";
 import { exhibitList, exhibitX } from "./stream/block/gallery-layout.ts";
 import type { Exhibit } from "./stream/block/gallery-layout.ts";
 import { blockReviewPose } from "./stream/block/viewpoints.ts";
 import type { PackManifest } from "./shared/assets.ts";
-import { fillTitle, MENU_POSES, OPENING_LINES, OPENING_STILL } from "./ui/arrival.ts";
+import { fillTitle, MENU_POSES, OPENING_LINES, OPENING_MOVE, OPENING_STILL } from "./ui/arrival.ts";
 import { cityAudio } from "./ui/audio.ts";
 import { reviewPose } from "./stream/review.ts";
 import { connectInput, touchPreferred } from "./ui/input.ts";
@@ -40,14 +40,16 @@ const cinemaMessage: Extract<ToSim, {type: "cinemaCamera"}> = { type: "cinemaCam
 let playerCamera: CinemaCamera | undefined;
 let blendFrom: CinemaCamera | undefined, blendTo: CinemaCamera | undefined, blendDuration = 0, blendAt = 0;
 let arrivalSound = false, enterWhenReady = false, openToolsOnEntry = false;
-let hintStage = 0, lastProgress = 0;
+let hintStage = 0, hintUntil = 0, lastProgress = 0;
 const stills = document.querySelectorAll<HTMLElement>(".arrival-still");
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let galleryIndex = 0, exhibits: Exhibit[] = [], pendingGallery = 0, barkTimer = 0, lastBark = -Infinity, lastBarkLine = "";
 const seed = seedParam === null ? 1 : Number(seedParam) >>> 0;
+let performanceMode: PerformanceMode = "smooth";
 let quality: Quality = "high", ready = false, paused = false, failed = false;
 let starting = false, presenting = false, reviewing = false;
 let packWork: Promise<void> | undefined, clipWork: Promise<void> | undefined;
+let scenePacksLoaded = false;
 let packDone: (() => void) | undefined;
 let manifest: PackManifest | undefined;
 const acknowledgedMeshes = new Set<number>();
@@ -242,7 +244,7 @@ async function aimReview(pose: Omit<Extract<ToSim, {type: "reviewShot"}>, "type"
 function markState() {
   return {
     date: new Date().toISOString(), scene: mode, seed, year: era === ERA.PRESENT ? 2026 : 2226,
-    snapshot: snapshot(), settings: { ...tune, quality, crowd: crowd.valueAsNumber }, stats: stats(),
+    snapshot: snapshot(), settings: { ...tune, quality, performanceMode, crowd: crowd.valueAsNumber }, stats: stats(),
   };
 }
 function markProblem(): void {
@@ -411,6 +413,18 @@ qualitySelect.onchange = () => {
   sendRender({ type: "quality", quality });
   resize();
 };
+const performanceSelect = find<HTMLSelectElement>("performance-mode");
+const performancePreference = "kade-performance-mode";
+try {
+  if (localStorage.getItem(performancePreference) === "cinematic") performanceMode = "cinematic";
+} catch { /* The default is usable with storage disabled. */ }
+performanceSelect.value = performanceMode;
+performanceSelect.onchange = () => {
+  performanceMode = performanceSelect.value === "cinematic" ? "cinematic" : "smooth";
+  try { localStorage.setItem(performancePreference, performanceMode); }
+  catch { /* The choice still applies to this session. */ }
+  sendRender({ type: "performanceMode", mode: performanceMode });
+};
 if (mode !== "block") document.addEventListener("pointerdown", audio.start, { once: true });
 document.addEventListener("visibilitychange", () => {
   syncPause();
@@ -493,8 +507,13 @@ function advance(): void {
 function startPresenting(): void {
   if (presenting) return;
   presenting = true;
-  sendRender({ type: "start" });
-  packWork = loadPacks();
+  sendRender({ type: "performanceMode", mode: performanceMode });
+  if (mode !== "block") sendRender({ type: "start" });
+  packWork = loadPacks().finally(() => {
+    scenePacksLoaded = true;
+    // Upload the approval set while the loading stills cover the canvas.
+    if (mode === "block" && !failed) sendRender({ type: "start" });
+  });
   clipWork = loadClips();
 }
 
@@ -530,15 +549,18 @@ function cameraOpening(now: number, offset: number): void {
       arrival = "title";
       arrivalAt = now;
       opening.hidden = false;
+      if (!arrivalSound) subtitleLine("");
       document.body.classList.add("in-opening", "arrival-exit");
       window.setTimeout(() => { loading.hidden = true; }, 650);
       audio.setRain(tune.rain);
       if (enterWhenReady) beginEntering();
+      else startCameraMove(OPENING_MOVE, 3980);
     }
   } else if (arrival === "title" && now - arrivalAt >= 4000) {
     arrival = "menu";
     opening.hidden = true;
     menu.hidden = false;
+    previewMenu(0);
   }
   if (blendFrom && blendTo) {
     const k = Math.max(0, Math.min(1, (now - blendAt) / blendDuration));
@@ -565,9 +587,10 @@ function cameraMatches(o: number, pose: CinemaCamera): boolean {
 }
 
 function previewMenu(index: number): void {
-  if (arrival !== "menu" || paused || reduceMotion.matches) return;
+  if (arrival !== "menu" || paused) return;
   const p = MENU_POSES[index];
-  startCameraMove({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, pitch: p.pitch, fov: p.fov ?? .87266 }, 980);
+  startCameraMove(p, 980);
+  sendRender({ type: "lens", focus: p.focus, strength: .34, ease: .98 });
 }
 
 function chooseEntry(tools: boolean): void {
@@ -582,6 +605,7 @@ function beginEntering(): void {
   arrival = "entering";
   opening.hidden = menu.hidden = true;
   startCameraMove(playerCamera, 1950);
+  sendRender({ type: "lens", focus: 5, strength: 0, ease: reduceMotion.matches ? 0 : 1.65 });
 }
 function completeHandoff(capture: boolean): void {
   if (arrival === "live") return;
@@ -590,7 +614,10 @@ function completeHandoff(capture: boolean): void {
   document.body.classList.remove("in-opening");
   document.body.classList.add("live");
   opening.hidden = loading.hidden = menu.hidden = true;
-  if (mode === "block") sendSim({ type: "cinemaCamera", pose: null });
+  if (mode === "block") {
+    sendSim({ type: "cinemaCamera", pose: null });
+    sendRender({ type: "lens", focus: 5, strength: 0, ease: 0 });
+  }
   audio.endOpening(!capture);
   audio.setRain(tune.rain);
   hud.hidden = mode === "gallery";
@@ -604,20 +631,23 @@ function completeHandoff(capture: boolean): void {
 async function loadPacks(): Promise<void> {
   try {
     const url = new URL(import.meta.env.BASE_URL + "packs/index.json", location.href);
-    const response = await fetch(url);
+    const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
     if (!response.ok || !response.headers.get("content-type")?.includes("json")) return;
     manifest = await response.json() as PackManifest;
     updateGallery();
     if (mode === "gallery" && galleryIndex === 0 && exhibits.length) void selectExhibit(0);
+    let received = 0;
     for (const pack of manifest.packs) {
       if (failed) return;
       try {
-        const result = await fetch(new URL(pack.url, url));
+        const result = await fetch(new URL(pack.url, url), { signal: AbortSignal.timeout(12000) });
         if (!result.ok) throw new Error(String(result.status));
         const data = await result.arrayBuffer();
         if (data.byteLength !== pack.bytes) throw new Error("Unexpected pack size");
         await installPack(data);
       } catch (cause) { console.warn("Asset pack unavailable", pack.url, cause); }
+      received++;
+      if (!ready) paintProgress(.77 + .22 * received / manifest.packs.length);
     }
   } catch (cause) { console.warn("Asset catalogue unavailable", cause); }
 }
@@ -658,8 +688,8 @@ function finishLoading(): void {
     arrival = "matching";
     arrivalAt = performance.now();
     if (enterWhenReady || performance.now() - arrivalStart >= 4200) showStill(2);
-    const p = OPENING_STILL;
-    putCinema({ x:p.x, y:p.y, z:p.z, yaw:p.yaw, pitch:p.pitch, fov:p.fov ?? .87266 });
+    putCinema(OPENING_STILL);
+    sendRender({ type: "lens", focus: 5.6, strength: .44, ease: 0 });
   } else {
     loading.hidden = true;
     completeHandoff(false);
@@ -679,18 +709,22 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
   const seq = Atomics.load(snapControl, SNAP_CONTROL.SEQ);
   if (!seq) return;
-  if (!ready) finishLoading();
+  if (!ready && (mode !== "block" || scenePacksLoaded)) finishLoading();
   const o = latestOffset();
   cameraOpening(now, o);
   const aim = controls.tick();
   crosshair.hidden = !aim;
   if (active() && mode === "block") {
+    const oldHint = hintStage;
     if (hintStage === 0 && document.pointerLockElement === canvas) hintStage = 1;
     if (hintStage === 1 && (Atomics.load(inputWords, IN.MOVE_X) || Atomics.load(inputWords, IN.MOVE_Y))) hintStage = 2;
     if (hintStage === 2 && aim) hintStage = 3;
     const text = hintStage === 1 ? "WASD to move" : hintStage === 2 ? "Right mouse to aim" : "";
-    if (hint.textContent !== text) hint.textContent = text;
-    hint.hidden = !text || touchPreferred();
+    if (hintStage !== oldHint) {
+      hint.textContent = text;
+      hintUntil = now + 4800;
+    }
+    hint.hidden = !text || now > hintUntil || touchPreferred() || !openingSubtitle.hidden || !subtitle.hidden;
   }
   const nextEra = snapU[o + H.ERA];
   if (nextEra !== era && (nextEra === ERA.PRESENT || nextEra === ERA.FUTURE)) {
@@ -723,6 +757,7 @@ function frame(now: number): void {
             if (line) {
               subtitle.textContent = line;
               subtitle.hidden = false;
+              hint.hidden = true;
               lastBarkLine = line;
               lastBark = now;
               window.clearTimeout(barkTimer);
@@ -777,7 +812,11 @@ function boot(): void {
       }
       else if (data.type === "assetMeshes") {
         for (const id of data.ids) acknowledgedMeshes.add(id);
-        if (manifest) sendStream({ type: "assetCatalog", meshes: manifest.catalog.filter((mesh) => acknowledgedMeshes.has(mesh.id)) });
+        if (manifest) {
+          const meshes = manifest.catalog.filter((mesh) => acknowledgedMeshes.has(mesh.id)
+            && (mode === "gallery" || mesh.category !== "character"));
+          sendStream({ type: "assetCatalog", meshes });
+        }
         showGalleryStatus();
         packDone?.();
       } else if (data.type === "ready") { renderReady = true; renderProgress = 1; advance(); }
@@ -811,7 +850,7 @@ function boot(): void {
     if (mode === "city") { crowd.value = "32"; inputWords[IN.CROWD] = 32; find("crowd-value").textContent = "32"; }
     if (mode !== "city") {
       switchEra.textContent = "2226 · Later";
-      if (mode === "block") { crowd.value = "6"; inputWords[IN.CROWD] = 6; find("crowd-value").textContent = "6"; }
+      if (mode === "block") { crowd.value = "2"; inputWords[IN.CROWD] = 2; find("crowd-value").textContent = "2"; }
       if (mode === "gallery") { crowd.value = "0"; inputWords[IN.CROWD] = 0; find("crowd-value").textContent = "0"; }
     }
     lighting(tune.hour, tune.rain);

@@ -1,10 +1,11 @@
 import { BONE, ERA, FLAG, I, INSTANCE_WORDS, LOOK_SHIFT, MESH_ASSET_BASE } from "../shared/contract.ts";
 import { MAX_LODS, SKIN_BYTES, VERTEX_BYTES, type PackIndex, type PackLod, type PackLook, type PackManifest, type PackMesh } from "../shared/assets.ts";
-import { ASSET_MESH_SLOTS, DRAW_BUCKETS, GEOMETRY_STRIDE, INDEX_CAPACITY, MATERIAL_SLOTS, NUM_VIEWS, VERTEX_CAPACITY, RENDER_DYNAMIC } from "./consts.ts";
+import { ASSET_MESH_SLOTS, GEOMETRY_STRIDE, INDEX_CAPACITY, MATERIAL_SLOTS, NUM_VIEWS, VERTEX_CAPACITY, RENDER_DYNAMIC } from "./consts.ts";
 import type { Ctx } from "./ctx.ts";
 import type { Cloth } from "./cloth.ts";
 import { clothGraph } from "./cloth-graph.ts";
 import type { Snapshots } from "./scene.ts";
+import { LookRoster } from "./look-roster.ts";
 
 const LAYERS_SMALL = 96, LAYERS_LARGE = 12;
 const KPK_HEADER = 8;
@@ -30,6 +31,7 @@ export class Packs {
   readonly rigWords = new Uint32Array(RENDER_DYNAMIC*8);
   private readonly rigFloats = new Float32Array(this.rigWords.buffer);
   private hasLooks = false;
+  private readonly roster = new LookRoster();
   private readonly present: number[] = [];
   private readonly future: number[] = [];
   private capacities=[12,1];
@@ -127,14 +129,18 @@ export class Packs {
           !Number.isFinite(m.roughnessScale) || m.roughnessScale < 0 || !Number.isFinite(m.emissive) || m.emissive < 0 ||
           (m.mapping!=="world" && m.mapping!=="uv")) bad("Invalid material " + m.id);
     }
-    const ids = new Set<number>();
-    let va = this.vertexAt, ia = this.indexAt, da = this.c.drawCount;
+    const ids=new Set<number>();
+    const seen=new Set<number>();
+    const accepted:PackMesh[]=[];
+    const skipped:string[]=[];
+    let va=this.vertexAt, ia=this.indexAt, da=this.c.drawCount;
     for (const mesh of index.meshes) {
-      if (!whole(mesh.id-MESH_ASSET_BASE,ASSET_MESH_SLOTS-1) || this.meshIds.has(mesh.id) || ids.has(mesh.id) ||
+      if (!whole(mesh.id-MESH_ASSET_BASE,ASSET_MESH_SLOTS-1) || this.meshIds.has(mesh.id) || seen.has(mesh.id) ||
           !Array.isArray(mesh.min) || !Array.isArray(mesh.max) || mesh.min.length!==3 || mesh.max.length!==3 ||
           !mesh.min.every((n,i)=>Number.isFinite(n) && Number.isFinite(mesh.max[i]) && n<=mesh.max[i]) ||
           !Array.isArray(mesh.lods) || mesh.lods.length===0 || mesh.lods.length>MAX_LODS) bad("Invalid or duplicate mesh " + mesh.id);
-      ids.add(mesh.id);
+      seen.add(mesh.id);
+      let vertices=0,indicesNeeded=0;
       for (const lod of mesh.lods) {
         if (!whole(lod.vertexCount,VERTEX_CAPACITY) || lod.vertexCount===0 || !Number.isFinite(lod.screen) ||
             !Array.isArray(lod.parts) || lod.parts.length===0) bad("Invalid LOD for mesh " + mesh.id);
@@ -154,13 +160,21 @@ export class Packs {
           span(lod.indexOffset+part.firstIndex*4,part.indexCount*4,4);
           const indices = new Uint32Array(pack,blob+lod.indexOffset+part.firstIndex*4,part.indexCount);
           for (const v of indices) if (v>=lod.vertexCount) bad("Index is outside the vertex range");
-          va += Math.min(lod.vertexCount,part.indexCount);
-          ia += part.indexCount;
+          vertices+=Math.min(lod.vertexCount,part.indexCount);
+          indicesNeeded+=part.indexCount;
         }
-        da++;
       }
+      if(da+mesh.lods.length>this.c.drawCapacity || va+vertices>VERTEX_CAPACITY || ia+indicesNeeded>INDEX_CAPACITY){
+        skipped.push(mesh.name);
+        continue;
+      }
+      da+=mesh.lods.length;
+      va+=vertices;
+      ia+=indicesNeeded;
+      ids.add(mesh.id);
+      accepted.push(mesh);
     }
-    if (va>VERTEX_CAPACITY || ia>INDEX_CAPACITY || da>DRAW_BUCKETS) bad("Pack geometry exceeds the renderer capacity");
+    if(skipped.length) this.c.report("Geometry capacity reached. Skipped "+skipped.join(", "),false);
 
     const c = this.c, q = c.device.queue;
     c.device.pushErrorScope("validation");
@@ -180,12 +194,12 @@ export class Packs {
     for(const m of index.materials) this.materialKinds.set(m.id,m.kind);
     const oldDraw = c.drawCount, oldVertex = this.vertexAt, oldIndex = this.indexAt;
     let drawAt = oldDraw;
-    for (const mesh of index.meshes) drawAt = this.uploadMesh(pack,blob,mesh,drawAt);
+    for (const mesh of accepted) drawAt = this.uploadMesh(pack,blob,mesh,drawAt);
     const validation = await c.device.popErrorScope();
     if (validation) {
       this.vertexAt = oldVertex; this.indexAt = oldIndex;
       // A queued erroneous upload must never change a previously drawable mesh.
-      for (const id of ids) q.writeBuffer(c.b.meshInfo,DRAW_BUCKETS*48+(id-MESH_ASSET_BASE)*48,new Uint32Array(12));
+      for (const id of ids) q.writeBuffer(c.b.meshInfo,c.drawCapacity*48+(id-MESH_ASSET_BASE)*48,new Uint32Array(12));
       bad(validation.message);
     }
     for (const m of index.materials) {
@@ -199,7 +213,7 @@ export class Packs {
     for (const [id,surface] of surfaces) this.surfaces.set(id,surface);
     this.small = small; this.large = large;
     c.drawCount = drawAt;
-    for (const mesh of index.meshes) {
+    for (const mesh of accepted) {
       this.meshIds.add(mesh.id);
       if (mesh.category==="character") this.characterMeshes.set(mesh.id,mesh);
       if (mesh.category==="character" && !mesh.slot) {
@@ -208,6 +222,7 @@ export class Packs {
         if (mask & ERA.FUTURE) this.future.push(mesh.id);
       }
     }
+    this.rebuildLookAvailability();
     return [...ids];
   }
 
@@ -229,7 +244,7 @@ export class Packs {
       const mapping=graph && this.cloth?.add(mesh.id,graph) ? graph.nodeByVertex : undefined;
       this.uploadLod(pack,blob,mesh,lod,bucket,decal,mapping);
     });
-    this.c.device.queue.writeBuffer(this.c.b.meshInfo,DRAW_BUCKETS*48+(mesh.id-MESH_ASSET_BASE)*48,meta);
+    this.c.device.queue.writeBuffer(this.c.b.meshInfo,this.c.drawCapacity*48+(mesh.id-MESH_ASSET_BASE)*48,meta);
     return drawAt;
   }
 
@@ -278,101 +293,143 @@ export class Packs {
     q.writeBuffer(c.b.meshInfo,bucket*48,bounds);
     for (let v=0;v<NUM_VIEWS;v++) {
       const args = new Uint32Array([count,0,first,baseVertex,0]);
-      q.writeBuffer(c.b.args,(v*DRAW_BUCKETS+bucket)*20,args);
+      q.writeBuffer(c.b.args,(v*c.drawCapacity+bucket)*20,args);
     }
   }
 
-  async loadLooks(): Promise<void> {
-    const response=await fetch(import.meta.env.BASE_URL+"packs/index.json");
-    if (!response.ok) return;
+  static async manifest():Promise<PackManifest|undefined> {
+    const response=await fetch(import.meta.env.BASE_URL+"packs/index.json", {
+      signal:AbortSignal.timeout(2500),
+    });
+    if(!response.ok)return undefined;
     const manifest=await response.json() as PackManifest;
-    this.setLooks(manifest.looks);
+    return Array.isArray(manifest.catalog)?manifest:undefined;
   }
 
   setLooks(looks: PackLook[] | undefined): void {
     this.looks.fill(undefined);
     this.hasLooks=Array.isArray(looks) && looks.length>0;
-    if (!this.hasLooks || !looks) return;
-    for(const look of looks) {
+    for(const look of looks ?? []) {
       if (!look || !whole(look.look,255) || look.look===0 || !whole(look.eraMask,ERA.BOTH) || !look.eraMask ||
           !Array.isArray(look.parts) || !look.parts.length || look.parts.length>8 ||
           !look.parts.every(p=>p && whole(p.mesh-MESH_ASSET_BASE,ASSET_MESH_SLOTS-1) && whole(p.tint,0xffffffff)) ||
           !Number.isFinite(look.dirt)) continue;
       this.looks[look.look]=look;
     }
+    this.rebuildLookAvailability();
   }
 
-  private readyLook(look: PackLook, flags: number): boolean {
-    if (!(look.eraMask & flags & FLAG.ERA_MASK)) return false;
-    let bodyType: string | undefined;
-    for(let j=0;j<look.parts.length;j++) {
-      const m=this.characterMeshes.get(look.parts[j].mesh);
-      if (!m || !((m.eraMask??ERA.BOTH)&look.eraMask)) return false;
-      if (m.slot!=="accessory" && m.bodyType) {
-        if(bodyType!==undefined && m.bodyType!==bodyType) return false;
-        bodyType=m.bodyType;
+  private rebuildLookAvailability(): void {
+    this.roster.ready.fill(0);
+    this.roster.declared.fill(0);
+    for (const look of this.looks) {
+      if (!look) continue;
+      let era = look.eraMask;
+      this.roster.declared[look.look] = era;
+      let bodyType: string | undefined;
+      for (const part of look.parts) {
+        const mesh = this.characterMeshes.get(part.mesh);
+        if (!mesh || (mesh.slot !== "accessory" && mesh.bodyType && bodyType && mesh.bodyType !== bodyType)) {
+          era = 0;
+          break;
+        }
+        era &= mesh.eraMask ?? ERA.BOTH;
+        if (mesh.slot !== "accessory") bodyType ??= mesh.bodyType;
       }
+      this.roster.ready[look.look] = era;
     }
-    return true;
+    this.roster.rebuild();
   }
 
   applyCharacters(s: Snapshots): number {
-    const a=s.outU, b=s.prevOutU;
+    const a = s.outU, b = s.prevOutU;
     this.rigWords.fill(0);
     this.cloth?.begin();
-    let count=s.count;
-    if (!this.hasLooks && this.present.length===0 && this.future.length===0) return count;
-    for(let i=0;i+BONE.COUNT<=s.count;i++) {
-      const base=i*INSTANCE_WORDS;
-      const flags=a[base+I.FLAGS];
-      const look=flags>>>LOOK_SHIFT&255;
-      if (!look || (flags&FLAG.PERSON)===0) continue;
-      const entity=a[base+I.ENTITY];
-      let valid=true;
-      for(let j=1;j<BONE.COUNT;j++) {
-        const o=base+j*INSTANCE_WORDS;
-        if((a[o+I.FLAGS]&FLAG.PERSON)===0 || a[o+I.ENTITY]!==entity+j) { valid=false; break; }
-      }
-      if(!valid) continue;
-      const recipe=this.looks[look];
-      const distance=Math.hypot(s.cam.x-s.outF[base+I.POS],s.cam.y-s.outF[base+I.POS+1],s.cam.z-s.outF[base+I.POS+2]);
-      if(recipe && count+recipe.parts.length<=RENDER_DYNAMIC && this.readyLook(recipe,flags)) {
-        let hasHair=0;
-        for(let j=0;j<recipe.parts.length;j++) {
-          if(this.characterMeshes.get(recipe.parts[j].mesh)?.slot==="hair") hasHair=1;
+    this.roster.begin();
+    for (let i = 0; i + BONE.COUNT <= s.count; i++) {
+      const base = i * INSTANCE_WORDS;
+      const flags = a[base + I.FLAGS];
+      const look = flags >>> LOOK_SHIFT & 255;
+      const entity = a[base + I.ENTITY];
+      if (!look || !entity || !(flags & FLAG.PERSON)) continue;
+      let valid = true;
+      for (let j = 1; j < BONE.COUNT; j++) {
+        const part = base + j * INSTANCE_WORDS;
+        if (!(a[part + I.FLAGS] & FLAG.PERSON) || a[part + I.ENTITY] !== entity + j) {
+          valid = false;
+          break;
         }
-        for(let j=0;j<recipe.parts.length;j++) {
-          const part=recipe.parts[j];
-          const mesh=this.characterMeshes.get(part.mesh)!;
-          const accessory=mesh.slot==="accessory";
-          const source=base+(accessory?(mesh.bone??0):0)*INSTANCE_WORDS;
-          const dest=count*INSTANCE_WORDS;
-          for(let w=0;w<INSTANCE_WORDS;w++) {
-            a[dest+w]=a[source+w]; b[dest+w]=b[source+w];
+      }
+      if (!valid) continue;
+      this.roster.add(base, entity, look, flags);
+      i += BONE.COUNT - 1;
+    }
+    this.roster.resolve(s.outF);
+
+    let count = s.count;
+    for (let n = 0; n < this.roster.count; n++) {
+      const base = this.roster.base[n], root = base / INSTANCE_WORDS;
+      const flags = a[base + I.FLAGS];
+      const distance = Math.hypot(s.cam.x - s.outF[base + I.POS], s.cam.y - s.outF[base + I.POS + 1],
+        s.cam.z - s.outF[base + I.POS + 2]);
+      const chosen = this.roster.chosen[n];
+      const recipe = this.looks[chosen];
+      if (recipe && count + recipe.parts.length <= RENDER_DYNAMIC) {
+        let hasHair = 0;
+        for (let j = 0; j < recipe.parts.length; j++) {
+          if (this.characterMeshes.get(recipe.parts[j].mesh)?.slot === "hair") hasHair = 1;
+        }
+        for (let j = 0; j < recipe.parts.length; j++) {
+          const part = recipe.parts[j];
+          const mesh = this.characterMeshes.get(part.mesh)!;
+          const accessory = mesh.slot === "accessory";
+          // Head and hair bounds describe just those pieces. Anchor them to the
+          // head bone so the camera cannot reject a close-up using pelvis depth.
+          const anchor = accessory ? mesh.bone ?? BONE.PELVIS :
+            mesh.slot === "head" || mesh.slot === "hair" ? BONE.HEAD : BONE.PELVIS;
+          const source = base + anchor * INSTANCE_WORDS;
+          const dest = count * INSTANCE_WORDS;
+          for (let w = 0; w < INSTANCE_WORDS; w++) {
+            a[dest + w] = a[source + w];
+            b[dest + w] = b[source + w];
           }
-          a[dest+I.FLAGS]=b[dest+I.FLAGS]=flags;
-          a[dest+I.MESH]=b[dest+I.MESH]=part.mesh;
-          a[dest+I.TINT]=b[dest+I.TINT]=part.tint;
-          if(accessory) for(let k=0;k<3;k++) s.outF[dest+I.SCALE+k]=s.prevOutF[dest+I.SCALE+k]=1;
-          this.rigWords[count*8]=i+1;
-          this.rigFloats[count*8+2]=Math.max(0,Math.min(1,recipe.dirt));
-          this.rigFloats[count*8+5]=1;
-          this.rigWords[count*8+6]=hasHair;
-          if(!accessory) this.cloth?.choose(i,count,part.mesh,distance);
+          a[dest + I.FLAGS] = b[dest + I.FLAGS] = flags & (~FLAG.ERA_MASK | this.roster.ready[chosen]);
+          a[dest + I.MESH] = b[dest + I.MESH] = part.mesh;
+          a[dest + I.TINT] = b[dest + I.TINT] = part.tint;
+          if (accessory) {
+            for (let k = 0; k < 3; k++) s.outF[dest + I.SCALE + k] = s.prevOutF[dest + I.SCALE + k] = 1;
+          }
+          this.rigWords[count*8] = root + 1;
+          this.rigFloats[count*8 + 2] = Math.max(0, Math.min(1, recipe.dirt));
+          this.rigFloats[count*8 + 5] = 1;
+          this.rigWords[count*8 + 6] = hasHair;
+          if (!accessory) this.cloth?.choose(root, count, part.mesh, distance);
           count++;
         }
-        for(let j=0;j<BONE.COUNT;j++) a[base+j*INSTANCE_WORDS+I.FLAGS]&=~FLAG.ERA_MASK;
-      } else {
-        const candidates=(flags&FLAG.ERA_MASK)===ERA.FUTURE?this.future:this.present;
-        if(!candidates.length) continue;
-        const mesh=candidates[(look-1)%candidates.length];
-        a[base+I.MESH]=b[base+I.MESH]=mesh;
-        this.cloth?.choose(i,i,mesh,distance);
-        for(let j=1;j<BONE.COUNT;j++) a[base+j*INSTANCE_WORDS+I.FLAGS]&=~FLAG.ERA_MASK;
+        this.hideRig(a, base, root, s.count, 0);
+      } else if (this.hasLooks || this.characterMeshes.size > 0) {
+        const candidates = (flags & FLAG.ERA_MASK) === ERA.FUTURE ? this.future : this.present;
+        if (!this.hasLooks && candidates.length) {
+          const look = flags >>> LOOK_SHIFT & 255;
+          const mesh = candidates[(look - 1) % candidates.length];
+          a[base + I.MESH] = b[base + I.MESH] = mesh;
+          this.cloth?.choose(root, root, mesh, distance);
+          this.hideRig(a, base, root, s.count, 1);
+        } else {
+          this.hideRig(a, base, root, s.count, 0);
+        }
       }
-      i+=BONE.COUNT-1;
     }
-    this.cloth?.finish(a,this.rigWords);
+    this.cloth?.finish(a, this.rigWords);
     return count;
+  }
+
+  private hideRig(words: Uint32Array, base: number, root: number, count: number, first: number): void {
+    for (let j = first; j < BONE.COUNT; j++) words[base + j*INSTANCE_WORDS + I.FLAGS] &= ~FLAG.ERA_MASK;
+    if (root + BONE.COUNT >= count) return;
+    const accessory = base + BONE.COUNT * INSTANCE_WORDS;
+    if ((words[accessory + I.FLAGS] & FLAG.PERSON) && words[accessory + I.ENTITY] === words[base + I.ENTITY] + BONE.COUNT) {
+      words[accessory + I.FLAGS] &= ~FLAG.ERA_MASK;
+    }
   }
 }

@@ -239,12 +239,12 @@ def street(target, location, lens, outfile, night=True, width=780, height=530, s
     bpy.ops.render.render(write_still=True)
 
 
-def load_stage(stage, names=None, parity=False):
-    manifest = json.loads(Path('out/index.json').read_text())
+def load_stage(stage, names=None, parity=False, directory=Path('out')):
+    manifest = json.loads((directory/'index.json').read_text())
     assets = {}
     for entry in manifest['packs']:
-        file = Path('out') / Path(entry['url']).name
-        if not file.name.startswith(stage + '-'):
+        file = directory / Path(entry['url']).name
+        if stage is not None and not file.name.startswith(stage + '-'):
             continue
         index, blob = read(file.read_bytes(), CONTRACT)
         meshes=[item for item in index['meshes'] if names is None or item['name'] in names]
@@ -257,7 +257,7 @@ def load_stage(stage, names=None, parity=False):
                 continue
             sid, size = surface['id'], surface['size']
             surfaces[sid] = [texture(blob[m['offset']:m['offset']+m['bytes']], size, key=='a',
-                                     f'{stage}-{sid}-{key}') for key in ('a','b') if (m := surface[key][0])]
+                                     f'{file.stem}-{sid}-{key}') for key in ('a','b') if (m := surface[key][0])]
         materials = {m['id']:preview_material(m,surfaces[m['surface']],f'{stage}/{m["id"]}',parity)
                      for m in entries}
         for asset in meshes:

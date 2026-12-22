@@ -1,5 +1,5 @@
 // GPU timestamps through a small ring of readback buffers (never waits on the GPU), plus the dynamic resolution controller.
-import { DRAW_BUCKETS, NUM_VIEWS } from "./consts.ts";
+import { NUM_VIEWS } from "./consts.ts";
 
 export const PASS = {
   cull: 0, lights: 1, shadow: 2, prepass: 3, hiz: 4, ao: 5, ssr: 6, fog: 7, main: 8, atmos: 9, taa: 10, bloom: 11, exposure: 12, composite: 13, cloth: 14, irradiance: 15, springs: 16, COUNT: 17,
@@ -7,10 +7,7 @@ export const PASS = {
 export const PASS_NAMES = Object.keys(PASS).filter((k) => k !== "COUNT");
 
 const RING = 4;
-const VIEW_BYTES=DRAW_BUCKETS*20;
-const VIS_BYTES=VIEW_BYTES*NUM_VIEWS;
 const QUERY_BYTES = PASS.COUNT * 2 * 8;
-const SLOT_BYTES = Math.ceil((QUERY_BYTES + VIS_BYTES) / 256) * 256;
 
 type TW = GPURenderPassTimestampWrites;
 
@@ -33,18 +30,23 @@ export class Timing {
   readonly triangles=new Float64Array(NUM_VIEWS);
   readonly maskedTriangles=new Float64Array(NUM_VIEWS);
   private readonly profile: boolean;
+  private readonly drawBytes: number;
+  private readonly drawCapacity: number;
   private readonly decals: Uint8Array;
   private readonly cards: Uint8Array;
   /** Set true when a new measurement arrived since the last controller step. */
   fresh = false;
 
   constructor(device:GPUDevice,enabled:boolean,profile:boolean,decals:Uint8Array,cards:Uint8Array) {
+    this.drawCapacity=decals.length;
+    this.drawBytes=this.drawCapacity*20*(profile?NUM_VIEWS:1);
+    const slotBytes=Math.ceil((QUERY_BYTES+this.drawBytes)/256)*256;
     this.profile=profile;this.decals=decals;this.cards=cards;
     this.enabled = enabled;
     for (let i = 0; i < PASS.COUNT; i++) { this.begin.push(undefined); this.end.push(undefined); this.both.push(undefined); }
     if (enabled) {
       this.querySet = device.createQuerySet({ type: "timestamp", count: PASS.COUNT * 2, label: "timestamps" });
-      this.resolveBuf = device.createBuffer({ size: QUERY_BYTES + VIS_BYTES + 256, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST, label: "ts-resolve" });
+      this.resolveBuf = device.createBuffer({ size: QUERY_BYTES, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST, label: "ts-resolve" });
       for (let i = 0; i < PASS.COUNT; i++) {
         this.begin[i] = { querySet: this.querySet, beginningOfPassWriteIndex: i * 2 };
         this.end[i] = { querySet: this.querySet, endOfPassWriteIndex: i * 2 + 1 };
@@ -52,7 +54,7 @@ export class Timing {
       }
     }
     for (let i = 0; i < RING; i++) {
-      this.ring.push(device.createBuffer({ size: SLOT_BYTES, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST, label: "ts-read" + i }));
+      this.ring.push(device.createBuffer({ size: slotBytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST, label: "ts-read" + i }));
       this.busy.push(false);
       const slot=i;
       this.mapped.push(()=>this.read(slot));
@@ -69,7 +71,7 @@ export class Timing {
       enc.resolveQuerySet(this.querySet, 0, PASS.COUNT * 2, this.resolveBuf, 0);
       enc.copyBufferToBuffer(this.resolveBuf, 0, this.ring[slot], 0, QUERY_BYTES);
     }
-    enc.copyBufferToBuffer(args,0,this.ring[slot],QUERY_BYTES,this.profile?VIS_BYTES:VIEW_BYTES);
+    enc.copyBufferToBuffer(args,0,this.ring[slot],QUERY_BYTES,this.drawBytes);
     this.busy[slot] = true;
     this.pendingSlot = slot;
   }
@@ -99,15 +101,15 @@ export class Timing {
       const tot = total1 > total0 && total0 > 0 ? (total1 - total0) / 1e6 : 0;
       if (tot > 0 && tot < 500) { this.gpuMs = this.gpuMs === 0 ? tot : this.gpuMs + (tot - this.gpuMs) * 0.15; this.fresh = true; }
     }
-    const a=new Uint32Array(ab,QUERY_BYTES,DRAW_BUCKETS*5*(this.profile?NUM_VIEWS:1));
+    const a=new Uint32Array(ab,QUERY_BYTES,this.drawCapacity*5*(this.profile?NUM_VIEWS:1));
     let vis = 0;
-    for (let m = 0; m < DRAW_BUCKETS; m++) vis += a[m * 5 + 1];
+    for (let m = 0; m < this.drawCapacity; m++) vis += a[m * 5 + 1];
     this.visible = vis;
     if(this.profile) for(let view=0;view<NUM_VIEWS;view++) {
       let tri=0,masked=0;
-      for(let m=0;m<DRAW_BUCKETS;m++) {
+      for(let m=0;m<this.drawCapacity;m++) {
         if(this.decals[m]) continue;
-        const i=(view*DRAW_BUCKETS+m)*5;
+        const i=(view*this.drawCapacity+m)*5;
         const count=a[i]*a[i+1]/3;
         tri+=count;
         if(this.cards[m]) masked+=count;
@@ -120,30 +122,95 @@ export class Timing {
   }
 }
 
-/** Steers the render scale towards a GPU time target. */
+/** Uses rendered-frame cadence for pressure and fresh GPU queries for available headroom. */
 export class ScaleController {
   scale: number;
   fixed = 0;
-  private cooldown = 0;
-  private min: number;
-  private max: number;
-  private target: number;
-  constructor(min: number, max: number, start: number, target: number = 13.0) { this.min = min; this.max = max; this.target = target; this.scale = start; }
-  setRange(min: number, max: number, start: number) { this.min = min; this.max = max; this.scale = Math.min(max, Math.max(min, start)); }
-  step(gpuMs: number, fresh: boolean): boolean {
-    if (this.fixed > 0) { const changed = this.scale !== this.fixed; this.scale = this.fixed; return changed; }
-    if (!fresh || gpuMs <= 0) return false;
-    if (this.cooldown-- > 0) return false;
+  private minimum: number;
+  private maximum: number;
+  private period = 1000 / 60;
+  private elapsed = 0;
+  private frames = 0;
+  private misses = 0;
+  private gpuTotal = 0;
+  private gpuSamples = 0;
+  private pressured = 0;
+  private stable = 0;
+
+  constructor(minimum: number, maximum: number, start: number) {
+    this.minimum = minimum;
+    this.maximum = maximum;
+    this.scale = start;
+  }
+
+  setRange(minimum: number, maximum: number, start: number, hz: number): void {
+    this.minimum = minimum;
+    this.maximum = maximum;
+    this.period = 1000 / hz;
+    this.scale = Math.min(maximum, Math.max(minimum, start));
+    this.reset();
+  }
+
+  reset(): void {
+    this.elapsed = this.frames = this.misses = this.gpuTotal = this.gpuSamples = 0;
+    this.pressured = this.stable = 0;
+  }
+
+  step(dt: number, gpuMs: number, fresh: boolean): boolean {
+    if (this.fixed > 0) {
+      const changed = this.scale !== this.fixed;
+      this.scale = this.fixed;
+      return changed;
+    }
+    if (dt > 250) {
+      this.reset();
+      return false;
+    }
+    this.elapsed += dt;
+    this.frames++;
+    this.misses += Math.max(0, Math.round(dt / this.period) - 1);
+    if (fresh && gpuMs > 0) {
+      this.gpuTotal += gpuMs;
+      this.gpuSamples++;
+    }
+    if (this.elapsed < 1500) return false;
+    const dropRate = this.misses / (this.frames + this.misses);
+    const gpu = this.gpuSamples ? this.gpuTotal / this.gpuSamples : 0;
+    const nearBudget = gpu === 0 || gpu >= this.period * .60;
+    this.pressured = dropRate > .032 && nearBudget ? this.pressured + 1 : 0;
+    this.stable = dropRate < .008 && (gpu === 0 || gpu < this.period * .64) ? this.stable + 1 : 0;
+    this.elapsed = this.frames = this.misses = this.gpuTotal = this.gpuSamples = 0;
+
     let next = this.scale;
-    if (gpuMs > this.target * 1.04) next = this.scale * Math.max(0.9, Math.sqrt(this.target / gpuMs));
-    else if (gpuMs < this.target * 0.85) next = this.scale * Math.min(1.04, Math.sqrt(this.target / gpuMs));
-    next = Math.min(this.max, Math.max(this.min, next));
-    // quantise to 1/64 so tiny changes do not churn uniforms and history
-    next = Math.round(next * 64) / 64;
+    if (this.pressured >= 2) next = Math.max(this.minimum, this.scale - 1 / 16);
+    else if (this.stable >= 3) next = Math.min(this.maximum, this.scale + 1 / 32);
     if (next === this.scale) return false;
     this.scale = next;
-    this.cooldown = 3;
+    this.pressured = this.stable = 0;
     return true;
   }
 }
+
+/** Anchors a deadline to rAF without submitting a short frame after a missed slot. */
+export class PresentationCadence {
+  private period = 1000 / 60;
+  private previous = -Infinity;
+  private due = -Infinity;
+
+  setRate(hz: number): void {
+    this.period = 1000 / hz;
+    this.previous = this.due = -Infinity;
+  }
+
+  ready(now: number): boolean {
+    return now - this.previous >= this.period * .80 && now + 1.2 >= this.due;
+  }
+
+  record(now: number): void {
+    this.previous = now;
+    this.due = Math.max(now + this.period * .82, this.due + this.period);
+    if (!Number.isFinite(this.due) || now - this.due > this.period) this.due = now + this.period;
+  }
+}
+
 export { NUM_VIEWS };

@@ -229,8 +229,14 @@ def load(data):
     return result
 
 
-def build(path, extra=False):
+def build(path, extra=False, recovery=False):
     clips=[clip(*source) for source in FIRST+EXTRA if extra or source in FIRST]
+    if recovery:
+        from motion_sources import RECOVERY
+        from recovery_motion import lean, recovery as get_up
+        capture=clip(*RECOVERY[0])
+        idle=next(item for item in clips if item[0]==CONTRACT['CLIP']['IDLE'])
+        clips.extend([lean(idle),get_up(capture,True),get_up(capture,False)])
     data=data_file(clips)
     load(data)
     path=Path(path)
@@ -242,4 +248,4 @@ def build(path, extra=False):
 
 if __name__=='__main__':
     args=sys.argv[sys.argv.index('--')+1:]
-    build(args[0] if args else 'work/anim.kan','extra' in args[1:])
+    build(args[0] if args else 'work/anim.kan','extra' in args[1:],'recovery' in args[1:])

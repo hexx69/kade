@@ -66,13 +66,15 @@ fn sampleHalf(frag: vec2f, viewZ: f32, tex: texture_2d<f32>) -> vec4f {
   return sum / ws;
 }
 
-fn diffuseScreen(frag: vec2f, viewZ: f32) -> vec4f {
+fn diffuseScreen(frag:vec2f,viewZ:f32,depthGradient:vec2f) -> vec4f {
   let h=frag/F.effectStep-.5;
   let base=vec2i(floor(h));
   let sub=fract(h);
   let hi=vec2i(F.halfSize)-1;
-  var sum=vec4f(0);
-  var weights=0.0;
+  var bounced=vec3f(0);
+  var bounceWeights=0.0;
+  var ao=0.0;
+  var aoWeights=0.0;
   for (var i=0u;i<4u;i++) {
     let off=vec2i(i32(i&1u),i32(i>>1u));
     let p=clamp(base+off,vec2i(0),hi);
@@ -80,10 +82,16 @@ fn diffuseScreen(frag: vec2f, viewZ: f32) -> vec4f {
     let b=textureLoad(bounceTex,p,0).rgb;
     let w=mix(1.0-sub,sub,vec2f(off));
     let weight=w.x*w.y/(1.0+60.0*abs(a.g-viewZ)/max(viewZ,.3))+1e-4;
-    sum+=vec4f(b,a.r)*weight;
-    weights+=weight;
+    bounced+=b*weight;
+    bounceWeights+=weight;
+    let samplePixel=vec2f(min(p*i32(F.effectStep)+1,vec2i(F.renderSize)-1))+.5;
+    let planeDepth=viewZ+dot(depthGradient,samplePixel-frag);
+    let delta=abs(a.g-planeDepth)/(.023+max(planeDepth,0.0)*.008);
+    let aoWeight=w.x*w.y/(1.0+delta*delta*4.0);
+    ao+=a.r*aoWeight;
+    aoWeights+=aoWeight;
   }
-  return sum/weights;
+  return vec4f(bounced/bounceWeights,(ao+.008)/(aoWeights+.008));
 }
 
 fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f, rough: f32, surface: Surf, rad: vec3f) -> vec3f {
@@ -135,6 +143,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   var si=makeSIn(in,fp,inst,em);
   if(!front) { si.n=-si.n; si.ns=-si.ns; }
   let uvFootprint=max(length(dpdx(in.assetUV)),length(dpdy(in.assetUV)));
+  if(!lodVisible(in)){discard;}
   let id=materialId(inst,in);
   if(F.transmission>.5 && paneMaterial(id)){discard;}
   if(F.probeMode==1u) {
@@ -194,7 +203,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
       let sp = smoothstep(l.cosOuter, mix(l.cosOuter, 1.0, 0.35), cd);
       att *= sp * sp;
     }
-    let rad = l.color * (l.intensity * lightFlicker(li, l.flicker) * att * pow(1.0-F.daylight,2.0));
+    let rad = l.color * (l.intensity * lightFlicker(li, l.flicker) * att * select(pow(1.0-F.daylight,2.0),1.0,F.portrait>.5));
     let shadow = select(1.0,mix(.15,1.0,contact.a),li+1u==localId);
     col += lightContrib(N,V,Lv,NoV,diffC,f0,max(rough,.08),S,rad*shadow);
   }
@@ -202,7 +211,10 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   // ambient + screen-space AO
   let direct = col;
   var screenDiffuse=vec4f(0,0,0,1);
-  if(F.screenEnabled>.5) { screenDiffuse=diffuseScreen(frag,viewZ); }
+  if(F.screenEnabled>.5) {
+    let depthGradient=vec2f(dot(dpx,F.camFwd),dot(dpy,F.camFwd));
+    screenDiffuse=diffuseScreen(frag,viewZ,depthGradient);
+  }
   let ao=screenDiffuse.a;
   let ambTop = lookv(5u, em).rgb;
   let ambBot = lookv(4u, em).rgb * 0.35 + ambTop * 0.15;
@@ -210,24 +222,27 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let amb=select(hemisphere,vec3f(.18),F.portrait>.5);
   let aoT=ao*S.ao;
   let personFill=mix(aoT,max(aoT,.78),S.fill);
-  let stableAmbient=amb*mix(1.0,1.36,S.fill);
+  let ambientTint=mix(amb,vec3f(luma(amb)),select(0.0,.78,S.fiber>.8));
+  let stableAmbient=ambientTint*mix(1.0,1.36,S.fill);
   col+=diffC*stableAmbient*personFill;
   if(S.fiber>.8) {
-    let grazing=pow(1.0-NoV,2.0)*.30+.11;
-    col+=stableAmbient*sqrt(max(diffC,vec3f(.0002)))*grazing*personFill*.29;
+    let grazing=pow(1.0-NoV,2.0)*.18+.12;
+    let strandFill=mix(stableAmbient,vec3f(luma(stableAmbient)),.65);
+    col+=strandFill*sqrt(max(diffC,vec3f(.0002)))*grazing*personFill*.28;
   }
 
   // reflections: screen-space where it hit, procedural sky elsewhere
   let R = reflect(-V, N);
   var rr = R;
-  let envS = skyColor(vec3f(rr.x, max(rr.y, -0.05), rr.z), em, false);
+  let skySpec=skyColor(vec3f(rr.x,max(rr.y,-.05),rr.z),em,false);
+  let envS=mix(skySpec,vec3f(luma(skySpec)),S.fiber*.62);
   var ssr = vec4f(0.0);
   if (F.screenEnabled>.5 && F.ssrSteps > 0u && F.frame > 1u && rough < 0.75) {
     // ripples on puddles distort the lookup a little
     ssr = sampleHalf(frag + (N.xz - si.n.xz) * 600.0 * S.puddle, viewZ, ssrTex);
   }
   let specOcc = sat(pow(NoV + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
-  let environmentWeight=select(1.0,mix(.105,.24,aoT),S.fiber>.8);
+  let environmentWeight=select(1.0,mix(.038,.13,aoT*aoT),S.fiber>.8);
   let spec=(ssr.rgb+envS*(1.0-ssr.a)*mix(.35,1.0,sat(R.y*4.0)))*envBRDF(f0,rough,NoV)*specOcc*environmentWeight;
   col += spec;
   if (S.clear > 0.0) {

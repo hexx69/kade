@@ -46,3 +46,36 @@ lighting, with both models in the shared rest pose. Verify the comparisons in
 The dog uses its source standing pose. Animation needs a separate quadruped rig
 contract, locomotion clips and four-foot contact handling. The 15-bone human
 contract cannot represent it.
+
+## Round 2 review and placement
+
+Run stage commands on the build server with `bash tools/run.sh round2.py <action> <staging-directory>`.
+The `hero`, `priority`, `lod`, `compact`, `facades` and `diner` actions build onto an isolated
+copy of the previous manifest. Build `sedan` and `street` into empty directories, then run
+`marks` on the street staging directory. Run `round2_budgets.py` on a copy of the diner
+stage. Pass that result, the sedan directory and the street directory to `round2_unified.py`
+to assemble the final live catalogue. The
+`round2_review.py` script takes a review name, a baseline directory and a revised directory.
+For `recovery`, give it the KAN file followed by the revised character directory.
+Generate that KAN with `bash tools/run.sh motion.py work/round2-anim.kan extra recovery`.
+
+- For apartment walls, the original identifiers are red brick. Append `@cream-brick` or
+  `@stained-plaster` to `wall-standard-standard-01`, `wall-window-centered-large-01` or
+  `wall-window-centered-small-01`. The bay and frame locations are unchanged. Insert
+  `window-room-curtains` or `window-room-blinds` at the same bay datum as a large window.
+  The `base-end-01` / `base-end-02` pieces close the skirting; centre the
+  `stoop-three-tread` on the threshold, with negative Z toward the pavement.
+- The Second Shift exterior parts under `facade/second-shift/` are `window-bay`,
+  `corner-entry`, `awning` and `second-shift-sign`. Their placement origin is at the
+  bottom centre, except for the awning, where it is at the wall's upper attachment point.
+  Window and entry parts include the transparent panes. The four furnishings are
+  `prop/diner-counter/main`, `prop/diner-stool/main`, `prop/diner-booth/main` and
+  `prop/diner-pendant/main`.
+- Sedan colour recipes use instance RGB tint on the clearcoat paint material. The RGB
+  values are sage `118,138,118`, oxblood `115,54,48`, navy `53,66,86`, smoke
+  `106,105,102` and cream `181,164,133`. The body, doors, wheels, glazing and lights are
+  packed separately as well as in the complete parked mesh.
+
+Use `bash tools/assets/publish_round2.sh <server-stage> ...` on the Mac to gate each
+revision and replace the live manifest only after its hashed pack files are present.
+The script uses `scripts/gpu.sh assets` for the Chrome gate.

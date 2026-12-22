@@ -1,13 +1,14 @@
 import lines from "../../story/lines.json" with { type: "json" };
 import { TITLE } from "./title.ts";
-import { blockReviewPose } from "../stream/block/viewpoints.ts";
+import { setCamera } from "../stream/block/viewpoints.ts";
 
 export const OPENING_LINES = lines.filter((line) => line.scene === "opening");
-export const OPENING_STILL = { ...blockReviewPose(1), z: 13.95, fov: 42 * Math.PI / 180 };
+export const OPENING_STILL = setCamera([48.1, 1.32, 19.4], [24.3, 2.16, 26.1], 37);
+export const OPENING_MOVE = setCamera([47.38, 1.43, 19.58], [24.3, 2.13, 26], 38);
 export const MENU_POSES = [
-  OPENING_STILL,
-  { x: 25.65, y: 1.82, z: 17.13, yaw: -2.92, pitch: -.025, fov: .79 },
-  { x: 32.02, y: 1.86, z: 15.58, yaw: -3.12, pitch: .028, fov: .87 },
+  { ...setCamera([43.8, .92, 22.72], [19, 1.22, 20.23], 39), focus: 6.5 },
+  { ...setCamera([44.28, .96, 22.61], [17.33, 1.3, 20.26], 41), focus: 8 },
+  { ...setCamera([43.54, .9, 22.72], [23.8, 1.24, 20.72], 38), focus: 6.1 },
 ] as const;
 
 export function fillTitle(container: HTMLElement): void {

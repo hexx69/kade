@@ -24,7 +24,7 @@ export function actorBuffer(rows: readonly { at: Point; yaw: number; clip: keyof
   return buffer;
 }
 
-export const extent = (mesh: Exhibit): Point => [
+export const extent = (mesh: Pick<Exhibit, "min" | "max">): Point => [
   Math.max(.018, mesh.max[0] - mesh.min[0]),
   Math.max(.018, mesh.max[1] - mesh.min[1]),
   Math.max(.018, mesh.max[2] - mesh.min[2]),
@@ -33,10 +33,12 @@ export const extent = (mesh: Exhibit): Point => [
 export function place(b: ChunkBuilder, piece: Piece, asset: CatalogMesh | undefined, plan?: Exhibit, gallery = false): void {
   const floor = piece.name.startsWith("ground/");
   // The grey volume of a missing prop is useful in the gallery, but hides the set in a street view.
-  if (!asset && !gallery && !floor && !piece.name.startsWith("facade/") && piece.material !== "NEON") return;
+  const shell = piece.name.startsWith("facade/") && piece.name.includes("/wall-");
+  if (!asset && !gallery && !floor && !shell && piece.material !== "NEON") return;
   const [x, y, z] = piece.at;
   const [pitch, yaw, roll] = piece.rotation ?? [0, 0, 0];
-  const dims = piece.size ?? (plan ? extent(plan) : [1, 1, 1] as Point);
+  const measured = asset ?? plan;
+  const dims = piece.size ?? (measured ? extent(measured) : [1, 1, 1] as Point);
   const [width, height, depth] = dims;
   const material = piece.material ? MATERIAL[piece.material] : MATERIAL.CONCRETE;
   const tint = piece.tint ? rgb(...piece.tint) : asset ? WHITE : GRAY;
@@ -81,11 +83,13 @@ export abstract class AuthoredSource implements ChunkSource {
     this.ready = next;
     return true;
   }
-  protected piece(builder: ChunkBuilder, piece: Piece): void {
-    if (piece.requires && !this.ready.has(piece.requires)) return;
-    const asset = (piece.variant ? this.ready.get(piece.name + "@" + piece.variant) : undefined)
-      ?? this.ready.get(piece.name) ?? piece.aliases?.map((name) => this.ready.get(name)).find((entry) => !!entry);
+  protected piece(builder: ChunkBuilder, piece: Piece): boolean {
+    if ((piece.requires && !this.ready.has(piece.requires)) || (piece.unless && this.ready.has(piece.unless))) return false;
+    const names = [piece.name, ...piece.aliases ?? []];
+    const asset = (piece.variant ? names.map((name) => this.ready.get(name + "@" + piece.variant)).find(Boolean) : undefined)
+      ?? names.map((name) => this.ready.get(name)).find(Boolean);
     place(builder, piece, asset, this.planned.get(piece.name));
+    return asset !== undefined;
   }
   abstract load(cx: number, cz: number): WorldChunk;
   abstract spawn(): [number, number, number, number];

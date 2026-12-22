@@ -208,14 +208,15 @@ def read(data, contract):
     return index, blob
 
 
-def publish(packs, directory, stage, contract, replace=(), looks=None):
+def publish(packs, directory, stage, contract, replace=(), looks=None, replace_files=()):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / 'index.json'
     old = json.loads(path.read_text()) if path.exists() else {'packs': []}
     files = {entry['url'].split('/')[-1]: None for entry in old['packs']
-             if not entry['url'].split('/')[-1].startswith(tuple(key + '-' for key in (stage, *replace)))}
+             if entry['url'].split('/')[-1] not in replace_files and
+             not entry['url'].split('/')[-1].startswith(tuple(key + '-' for key in (stage, *replace)))}
     for pack in packs:
-        data = pack.bytes()
+        data = pack if isinstance(pack,bytes) else pack.bytes()
         read(data, contract)
         files[f'{stage}-{hashlib.sha256(data).hexdigest()[:16]}.kpk'] = data
     manifest = dict(packs=[], catalog=[])

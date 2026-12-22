@@ -1,6 +1,7 @@
 // WGSL constants generated from the contract at startup, so a number is never written down twice.
 import * as C from "../shared/contract.ts";
 import { makeStruct } from "./layout.ts";
+import { MAX_LODS } from "../shared/assets.ts";
 
 function block(prefix: string, obj: Record<string, number>, skip: string[] = []): string {
   let s = "";
@@ -19,11 +20,19 @@ export const DYN_BASE = STATIC_CAPACITY;
 export const RENDER_DYNAMIC = C.MAX_DYNAMIC + 3_000;
 export const TOTAL_INSTANCES = STATIC_CAPACITY + RENDER_DYNAMIC;
 export const MAX_LIGHTS = 1024;
-export const NUM_VIEWS = 4; // camera + 3 cascades
+export const NUM_VIEWS = 7; // camera, three moving-caster views, three static-caster views
 export const MATERIAL_SLOTS = 256;
-export const DRAW_BUCKETS = C.MESH.COUNT + 384;
+/** The high bits of a GPU cull assignment store one draw bucket. */
+export const CULL_INSTANCE_BITS = 17;
+export function drawBucketCapacity(catalogLength: number | undefined): number {
+  const meshCount=catalogLength ?? 80;
+  const estimated=C.MESH.COUNT + Math.ceil(meshCount * MAX_LODS * 1.25) + 32;
+  const limit=2 ** (32 - CULL_INSTANCE_BITS);
+  return Math.min(limit,Math.ceil(estimated/64)*64);
+}
 export const ASSET_MESH_SLOTS = 8192;
 export const VIEW_VISIBLE = TOTAL_INSTANCES;
+export const VISIBLE_CAPACITY = (NUM_VIEWS + 1) * VIEW_VISIBLE;
 export const GEOMETRY_STRIDE = 48;
 export const VERTEX_CAPACITY = 1_800_000;
 export const CLOTH_PEOPLE = 6;
@@ -103,7 +112,7 @@ export const FRAME = makeStruct("Frame", [
   { name: "debugView", type: "u32" },
 ]);
 
-export function wgslHeader(): string {
+export function wgslHeader(drawCapacity:number): string {
   let s = "// ---- generated from contract.ts ----\n";
   s += block("MESH", C.MESH);
   s += block("MATERIAL", C.MATERIAL);
@@ -111,7 +120,7 @@ export function wgslHeader(): string {
   s += block("ERA", C.ERA);
   s += block("BONE", C.BONE);
   s += `const CLOTH_JOB_SIZE = ${CLOTH_JOB_SIZE}u;\n`;
-  s += `const DRAW_BUCKETS = ${DRAW_BUCKETS}u; const VIEW_VISIBLE = ${VIEW_VISIBLE}u;
+  s += `const DRAW_BUCKETS = ${drawCapacity}u; const DRAW_INDEX_BITS = ${CULL_INSTANCE_BITS}u; const VIEW_VISIBLE = ${VIEW_VISIBLE}u;
 `;
   s += `const MESH_ASSET_BASE = ${C.MESH_ASSET_BASE}u; const ASSET_MESH_SLOTS = ${ASSET_MESH_SLOTS}u;
 `;

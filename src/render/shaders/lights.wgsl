@@ -9,7 +9,7 @@ fn prep(@builtin(global_invocation_id) id: vec3u) {
   if (i >= F.lightCount) { return; }
   let l = lights[i];
   var r = l.range;
-  if (F.daylight > .97 || !eraVisible(l.era, l.pos) || l.intensity <= 0.0 || r <= 0.0) { r = -1.0; }
+  if ((F.daylight > .97 && F.portrait<.5) || !eraVisible(l.era, l.pos) || l.intensity <= 0.0 || r <= 0.0) { r = -1.0; }
   // beyond the cluster volume nothing can use it
   let v = F.view * vec4f(l.pos, 1.0);
   if (-v.z - r > CL_FAR) { r = -1.0; }
@@ -20,7 +20,7 @@ fn prep(@builtin(global_invocation_id) id: vec3u) {
 fn assign(@builtin(global_invocation_id) id: vec3u) {
   let ci = id.x;
   if (ci >= CL_X * CL_Y * CL_Z) { return; }
-  if (F.daylight > .97) { clusterCount[ci] = 0u; return; }
+  if (F.daylight > .97 && F.portrait<.5) { clusterCount[ci] = 0u; return; }
   let cx = ci % CL_X;
   let cy = (ci / CL_X) % CL_Y;
   let cz = ci / (CL_X * CL_Y);

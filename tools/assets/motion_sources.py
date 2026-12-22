@@ -26,6 +26,7 @@ EXTRA = [
     ('ANGRY','xyz','m_gestic_talk_angry_01',False),
     ('WAVE','static','m_wave_01',False),('DRINK','static','f_drink_drinking',False),
 ]
+RECOVERY = [('GET_UP_FRONT','xy','m_crouch_out',False)]
 ROOT='Assets/Animations'
 
 
@@ -62,4 +63,4 @@ def stage(selection):
 
 if __name__=='__main__':
     import sys
-    stage(EXTRA if 'extra' in sys.argv[1:] else FIRST)
+    stage(RECOVERY if 'recovery' in sys.argv[1:] else EXTRA if 'extra' in sys.argv[1:] else FIRST)

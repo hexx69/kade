@@ -1,6 +1,6 @@
 import source from "./corner-source.json" with { type: "json" };
 import { ACTOR_WORDS, CLIP, ERA, INSTANCE_WORDS, LIGHT_WORDS, NODE_WORDS } from "../../shared/contract.ts";
-import { BlockSource, approval } from "./source.ts";
+import { BlockSource } from "./source.ts";
 import { blockReviewPose } from "./viewpoints.ts";
 import { touchesCollider } from "../spawn.ts";
 
@@ -37,7 +37,8 @@ for (let i = 0; i < nodes.length; i += NODE_WORDS) {
   const x = nodes[i], z = nodes[i + 2];
   require(!touchesCollider(chunk.colliders, x, z, .23, .17, 1.8), `Walk point inside solid at ${x.toFixed(2)}, ${z.toFixed(2)}`);
 }
-require(!touchesCollider(chunk.colliders, approval.spawn[0], approval.spawn[2], .42, .13, 1.8), "Spawn intersects solid");
+const [spawnX, , spawnZ] = generator.spawn();
+require(!touchesCollider(chunk.colliders, spawnX, spawnZ, .42, .13, 1.8), "Spawn intersects solid");
 for (let i = 1; i <= 6; i++) {
   const pose = blockReviewPose(i);
   require(!touchesCollider(chunk.colliders, pose.x, pose.z, .1, pose.y - .1, pose.y + .1), `Shot ${i} inside solid`);
