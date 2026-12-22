@@ -37,3 +37,5 @@ A builder's own tests never replace these. **A visible oddity is a bug with a ca
 4. **Speed:** p50/p95/p99, GPU ms and real internal resolution on the user's Mac, day and rain.
 5. **Review pictures:** looked at by the lead at full size, before reading the report.
 A task is finished when the gates pass, not when its report says so.
+6. **No twins:** no two equal looks within 25 m in view: right after an early start, half way through loading, and at the end. (Found 2026-12-22: three identical men
+   in the opening, because only two looks were loaded when choices were made for life. After each asset publication run `python3 -I scripts/order-packs.py`.)
