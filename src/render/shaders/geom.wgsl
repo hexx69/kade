@@ -141,7 +141,9 @@ fn vs_main(v: VIn) -> VOut {
     let rig=rigs[idx-DYN_BASE];
     o.kit=vec4f(rig.dirt,rig.wet,rig.blood,rig.tint);
     let hand=dot(v.weights,select(vec4f(0),vec4f(1),v.bones==vec4u(BONE_HAND_L))+select(vec4f(0),vec4f(1),v.bones==vec4u(BONE_HAND_R)));
-    let scalp=smoothstep(1.65,1.75,v.pos.y)*smoothstep(-.085,-.022,v.pos.z)*f32(rig.hair&1u);
+    let crown=smoothstep(1.65,1.745,v.pos.y)*smoothstep(-.085,-.022,v.pos.z);
+    let back=smoothstep(1.485,1.558,v.pos.y)*smoothstep(-.008,.055,v.pos.z);
+    let scalp=max(crown,back)*f32(rig.hair&1u);
     let thin=smoothstep(.056,.091,abs(v.pos.x))*smoothstep(1.56,1.67,v.pos.y);
     let eye=(1.0-smoothstep(-.088,-.053,v.pos.z))*smoothstep(1.584,1.609,v.pos.y)*(1.0-smoothstep(1.655,1.68,v.pos.y));
     o.skinZone=vec4f(select(scalp,2.0,(rig.hair&2u)!=0u),smoothstep(.62,.92,hand)*(1.0-smoothstep(.85,.92,v.pos.y)),thin,eye);

@@ -28,7 +28,7 @@ fn vs_steam(@builtin(vertex_index) vertex:u32,@builtin(instance_index) puff:u32)
     if(d2>=lamp.range*lamp.range){continue;}
     let beam=select(1.0,smoothstep(lamp.cosOuter,mix(lamp.cosOuter,1.0,.35),dot(unitOr(ray,vec3f(0,1,0)),lamp.dir)),lamp.cosOuter>-.99);
     let falloff=sat(1.0-d2/(lamp.range*lamp.range));
-    scatter+=lamp.color*(lamp.intensity*beam*falloff*falloff/(d2+.74))*.15;
+    scatter+=lamp.color*(lamp.intensity*beam*falloff*falloff/(d2+.74))*.09;
   }
   return Mist(F.viewProj*vec4f(pos,1),uv,scatter,vec2f(age,seed));
 }

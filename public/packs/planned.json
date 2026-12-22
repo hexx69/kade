@@ -19303,21 +19303,22 @@
     "name": "street/water-manhole-cover/main",
     "category": "street",
     "min": [
-      -0.34538,
-      0.0,
-      -0.34538
+      -0.33,
+      -0.065,
+      -0.33
     ],
     "max": [
-      0.34538,
-      0.06762,
-      0.34538
+      0.33,
+      0,
+      0.33
     ],
     "pivot": [
-      0.0,
-      -0.02876,
-      0.0
+      0,
+      0,
+      0
     ],
-    "status": "planned"
+    "status": "planned",
+    "note": "Placement origin at top of cover, flush to the road."
   },
   {
     "name": "street/modular-chainlink-fence/modular-chainlink-fence-door-latch",
@@ -20824,5 +20825,446 @@
     ],
     "status": "ready",
     "note": "0.42 m wide \u00d7 0.59 m high. Original A2 paper artwork with invented text"
+  },
+  {
+    "name": "street/cellar-hatch/main",
+    "category": "prop",
+    "min": [
+      -0.525,
+      0,
+      -0.8
+    ],
+    "max": [
+      0.525,
+      0.06,
+      0.8
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "street/kerb-inlet/main",
+    "category": "prop",
+    "min": [
+      -0.225,
+      0,
+      -0.14
+    ],
+    "max": [
+      0.225,
+      0.08,
+      0.14
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "street/tree-pit/main",
+    "category": "prop",
+    "min": [
+      -0.6,
+      0,
+      -0.6
+    ],
+    "max": [
+      0.6,
+      0.1,
+      0.6
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "street/bike-lock/main",
+    "category": "prop",
+    "min": [
+      -0.06,
+      0,
+      -0.0175
+    ],
+    "max": [
+      0.06,
+      0.2,
+      0.0175
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "street/mailbox/main",
+    "category": "prop",
+    "min": [
+      -0.265,
+      0,
+      -0.305
+    ],
+    "max": [
+      0.265,
+      1.23,
+      0.305
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/slatted-bench/main",
+    "category": "prop",
+    "min": [
+      -0.8,
+      0,
+      -0.3
+    ],
+    "max": [
+      0.8,
+      0.8,
+      0.3
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/kettle-grill/main",
+    "category": "prop",
+    "min": [
+      -0.29,
+      0,
+      -0.29
+    ],
+    "max": [
+      0.29,
+      0.95,
+      0.29
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/metal-toolbox/main",
+    "category": "prop",
+    "min": [
+      -0.245,
+      0,
+      -0.125
+    ],
+    "max": [
+      0.245,
+      0.25,
+      0.125
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/flower-bucket/main",
+    "category": "prop",
+    "min": [
+      -0.15,
+      0,
+      -0.15
+    ],
+    "max": [
+      0.15,
+      0.45,
+      0.15
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/fruit-crate/main",
+    "category": "prop",
+    "min": [
+      -0.225,
+      0,
+      -0.17
+    ],
+    "max": [
+      0.225,
+      0.28,
+      0.17
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/stacked-drinks/main",
+    "category": "prop",
+    "min": [
+      -0.2,
+      0,
+      -0.15
+    ],
+    "max": [
+      0.2,
+      0.42,
+      0.15
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/barber-chair/main",
+    "category": "prop",
+    "min": [
+      -0.325,
+      0,
+      -0.5
+    ],
+    "max": [
+      0.325,
+      1.15,
+      0.5
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/barber-pole/main",
+    "category": "prop",
+    "min": [
+      -0.105,
+      0,
+      -0.115
+    ],
+    "max": [
+      0.105,
+      0.73,
+      0.115
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/barber-mirror-shelf/main",
+    "category": "prop",
+    "min": [
+      -0.31,
+      0,
+      -0.095
+    ],
+    "max": [
+      0.31,
+      0.75,
+      0.095
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/repair-phone/main",
+    "category": "prop",
+    "min": [
+      -0.0375,
+      0,
+      -0.0775
+    ],
+    "max": [
+      0.0375,
+      0.012,
+      0.0775
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/repair-cables/main",
+    "category": "prop",
+    "min": [
+      -0.115,
+      0,
+      -0.095
+    ],
+    "max": [
+      0.115,
+      0.05,
+      0.095
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/diner-menu-board/main",
+    "category": "prop",
+    "min": [
+      -0.47,
+      0,
+      -0.0175
+    ],
+    "max": [
+      0.47,
+      0.53,
+      0.0175
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/diner-coffee-machine/main",
+    "category": "prop",
+    "min": [
+      -0.24,
+      0,
+      -0.21
+    ],
+    "max": [
+      0.24,
+      0.44,
+      0.21
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/diner-coffee-cup/main",
+    "category": "prop",
+    "min": [
+      -0.05,
+      0,
+      -0.04
+    ],
+    "max": [
+      0.05,
+      0.09,
+      0.04
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/diner-napkin-holder/main",
+    "category": "prop",
+    "min": [
+      -0.06,
+      0,
+      -0.045
+    ],
+    "max": [
+      0.06,
+      0.13,
+      0.045
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
+  },
+  {
+    "name": "prop/diner-pie-stand/main",
+    "category": "prop",
+    "min": [
+      -0.145,
+      0,
+      -0.145
+    ],
+    "max": [
+      0.145,
+      0.26,
+      0.145
+    ],
+    "pivot": [
+      0,
+      0,
+      0
+    ],
+    "status": "planned",
+    "note": "Round 5 placement envelope, in metres."
   }
 ]

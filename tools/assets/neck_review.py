@@ -164,7 +164,9 @@ def run(directory, sheet_path, body_type=None):
         kit = {body_type: kit[body_type]}
     sheet = Image.new('RGB', ((SIZE[0]+4)*len(VIEWS), (SIZE[1]+23)*len(POSES)+27), '#141c23')
     labels = ImageDraw.Draw(sheet)
-    labels.text((10, 7), 'Finn / Kade   |   packed LOD0   |   textured neckline', fill='white')
+    sample_head, sample_outfit, sample_level = ('character/bea/head', 'character/ada', 2) if body_type == 'f-average' else ('character/finn/head', 'character/kade', 0)
+    sample = f'{sample_head.split("/")[1]} / {sample_outfit.split("/")[1]}'.title()
+    labels.text((10, 7), f'{sample}   |   packed LOD{sample_level}   |   textured neckline', fill='white')
     tested = failures = holes = skin = 0
     failed_types = defaultdict(int)
     worst = (0, ())
@@ -190,7 +192,7 @@ def run(directory, sheet_path, body_type=None):
                             failed_types[body_type] += 1
                         if gap + exposed > worst[0]:
                             worst = gap+exposed, (hn, on, hi, oi, pose_name, view_name, gap, exposed)
-                        if hn == 'character/finn/head' and on == 'character/kade' and hi == oi == 0:
+                        if hn == sample_head and on == sample_outfit and hi == oi == sample_level:
                             x, y = vi*(SIZE[0]+4), 27+pi*(SIZE[1]+23)
                             depth = np.full(SIZE[::-1], -np.inf)
                             image = np.full((*SIZE[::-1], 3), (38, 57, 68), dtype=np.uint8)

@@ -9,6 +9,8 @@ import shelterSample from "./shaders/shelter-sample.wgsl?raw";
 import rigRest from "./shaders/rig-rest.wgsl?raw";
 import swayState from "./shaders/sway-state.wgsl?raw";
 import rainWgsl from "./shaders/rain.wgsl?raw";
+import steamWgsl from "./shaders/steam.wgsl?raw";
+import { STEAM_PUFFS } from "./steam.ts";
 import lightsWgsl from "./shaders/lights.wgsl?raw";
 import geomWgsl from "./shaders/geom.wgsl?raw";
 import surfaceWgsl from "./shaders/surface.wgsl?raw";
@@ -33,7 +35,7 @@ export class WorldPasses {
   private prep!: GPUComputePipeline; private assign!: GPUComputePipeline;
   private shadowPipe!: GPURenderPipeline; private prepassPipe!: GPURenderPipeline;
   private preCards?: GPURenderPipeline; private mainCards?: GPURenderPipeline;
-  private decalPipe!: GPURenderPipeline; private rainPipe?: GPURenderPipeline; private mainPipe!: GPURenderPipeline; private skyPipe!: GPURenderPipeline;
+  private decalPipe!: GPURenderPipeline; private rainPipe?: GPURenderPipeline; private steamPipe?: GPURenderPipeline; private steamBG?: GPUBindGroup; private mainPipe!: GPURenderPipeline; private skyPipe!: GPURenderPipeline;
   private cullBGL: GPUBindGroupLayout; private lightBGL: GPUBindGroupLayout; readonly shadeBGL: GPUBindGroupLayout;
   private cullBG!: GPUBindGroup; private lightBG!: GPUBindGroup; private shadeBG!: GPUBindGroup; private drawBG!: GPUBindGroup;
   private rainBG: GPUBindGroup;
@@ -157,6 +159,20 @@ export class WorldPasses {
         blend:{color:{srcFactor:"one",dstFactor:"one-minus-src-alpha"},alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha"}}}]},
       primitive:{topology:"triangle-list"},depthStencil:{format:"depth32float",depthCompare:"greater-equal",depthWriteEnabled:false},
     })).catch(e=>{c.report("Rain disabled: "+String(e),false);return undefined;}),v=>w.rainPipe=v);
+    const steamLayout=makeBgl(d,"steam lighting",[[0,STAGE.VF,"ub"],[5,STAGE.V,"sr"]]);
+    w.steamBG=d.createBindGroup({layout:steamLayout,entries:[
+      {binding:0,resource:{buffer:c.b.frame}},{binding:5,resource:{buffer:c.b.lights}},
+    ]});
+    run("Alley steam",module(c,"alley steam",steamWgsl).then(shader=>d.createRenderPipelineAsync({
+      label:"alley steam",layout:d.createPipelineLayout({bindGroupLayouts:[steamLayout]}),
+      vertex:{module:shader,entryPoint:"vs_steam"},
+      fragment:{module:shader,entryPoint:"fs_steam",targets:[{format:HDR_FORMAT,blend:{
+        color:{srcFactor:"one",dstFactor:"one-minus-src-alpha"},
+        alpha:{srcFactor:"one",dstFactor:"one-minus-src-alpha"},
+      }}]},
+      primitive:{topology:"triangle-list"},
+      depthStencil:{format:"depth32float",depthCompare:"greater",depthWriteEnabled:false},
+    })).catch(e=>{c.report("Alley steam disabled. "+String(e),false);return undefined;}),v=>w.steamPipe=v);
     await Promise.all(jobs);
     w.rebuild();
     return w;
@@ -309,7 +325,7 @@ export class WorldPasses {
     p.end();
   }
 
-  encodeMain(enc: GPUCommandEncoder, rain: number): void {
+  encodeMain(enc: GPUCommandEncoder, rain: number, steam: boolean): void {
     const c = this.c;
     const p = enc.beginRenderPass(this.dMain);
     p.setViewport(0, 0, c.rw, c.rh, 0, 1);
@@ -334,6 +350,11 @@ export class WorldPasses {
     if(this.glassPipe){
       p.setPipeline(this.glassPipe);
       this.drawView(p,0,0,-1,true);
+    }
+    if(steam&&this.steamPipe&&this.steamBG) {
+      p.setPipeline(this.steamPipe);
+      p.setBindGroup(0,this.steamBG);
+      p.draw(6,STEAM_PUFFS);
     }
     if (rain>0 && this.rainPipe) {
       p.setPipeline(this.rainPipe);

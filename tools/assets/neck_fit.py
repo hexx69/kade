@@ -77,27 +77,27 @@ def openings(vertices, faces):
     return loops, keys, positions
 
 
-def neck_loop(loops, vertices):
+def neck_loop(loops, vertices, min_area=.007):
     # Buttons and trim can have their own tiny openings within this region.
     def area(loop):
         points = [vertices[a] for a, _ in loop]
         return sum(a[0]*b[2] - b[0]*a[2] for a, b in zip(points, points[1:] + points[:1]))
     require(loops, 'Missing collar boundary')
     loop = max(loops, key=lambda item: abs(area(item)))
-    require(abs(area(loop)) > .007, 'Collar boundary is too small')
+    require(abs(area(loop)) > min_area, 'Collar boundary is too small')
     direction = 1 if area(loop) > 0 else -1
     start = min(range(len(loop)), key=lambda i: abs(math.remainder(angle(vertices[loop[i][0]]), TURN)))
     return loop[start:] + loop[:start], direction
 
 
-def patch(level, body_type, head, crew, cloth_uv=None):
+def patch(level, body_type, head, crew, cloth_uv=None, min_area=.007):
     screen, vertex_data, skin_data, index_data, parts = level
     require(len(parts) == 1, 'Expected a single material for the kit part')
     vertices = list(VERT.iter_unpack(vertex_data))
     weights = list(SKIN.iter_unpack(skin_data))
     faces = list(TRIANGLE.iter_unpack(index_data))
     loops, keys, positions = openings(vertices, faces)
-    loop, direction = neck_loop(loops, vertices)
+    loop, direction = neck_loop(loops, vertices, min_area)
     # Remove separated scraps below the main neckline (e.g. the hood's
     # source skin islands). They are neither part of the face nor the neck.
     if head:

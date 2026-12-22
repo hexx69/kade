@@ -115,7 +115,7 @@ fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f,
     sat((ndl+.20)/1.20),sat((ndl+.155)/1.155),sat((ndl+.119)/1.119)
   );
   var wrap=mix(vec3f(NoL),wrapped,clamp(sss,0.0,1.0));
-  if(surface.fiber>.8) {
+  if(surface.fiber>.61) {
     let along=dot(surface.fiberAxis,L);
     let across=sqrt(sat(1.0-along*along));
     wrap=vec3f(across*(.45+.16*ndl));
@@ -127,7 +127,7 @@ fn lightContrib(N: vec3f, V: vec3f, L: vec3f, NoV: f32, diffC: vec3f, f0: vec3f,
   let D = D_GGX(NoH, a);
   let Vis = V_Smith(NoV, max(NoL, 0.02), a);
   let Fr = F_Schlick(f0, VoH);
-  var spec=D*Vis*Fr*NoL*select(1.0,.045,surface.fiber>.8);
+  var spec=D*Vis*Fr*NoL*mix(1.0,.045,smoothstep(.18,.75,surface.fiber));
   if (clear > 0.0) {
     let ac = 0.045 * 0.045 * 4.0;
     let Fc = 0.04 + 0.96 * pow(1.0 - VoH, 5.0);
@@ -262,10 +262,10 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   let amb=select(hemisphere,vec3f(.18),F.portrait>.5);
   let aoT=ao*S.ao;
   let personFill=mix(aoT,max(aoT,.78),S.fill);
-  let ambientTint=mix(amb,vec3f(luma(amb)),select(0.0,.78,S.fiber>.8));
+  let ambientTint=mix(amb,vec3f(luma(amb)),smoothstep(.25,.79,S.fiber)*.78);
   let stableAmbient=ambientTint*mix(1.0,1.36,S.fill);
   col+=diffC*stableAmbient*personFill;
-  if(S.fiber>.8) {
+  if(S.fiber>.61) {
     let grazing=pow(1.0-NoV,2.0)*.19+.16;
     let strandFill=mix(stableAmbient,vec3f(luma(stableAmbient)),.65);
     col+=strandFill*sqrt(max(diffC,vec3f(.0002)))*grazing*personFill*.28;
@@ -282,7 +282,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
     ssr = sampleHalf(frag + (N.xz - si.n.xz) * 600.0 * S.puddle, viewZ, ssrTex);
   }
   let specOcc = sat(pow(NoV + aoT, exp2(-16.0 * rough - 1.0)) - 1.0 + aoT);
-  let environmentWeight=select(1.0,mix(.038,.13,aoT*aoT),S.fiber>.8);
+  let environmentWeight=mix(1.0,mix(.038,.13,aoT*aoT),smoothstep(.31,.79,S.fiber));
   let spec=(ssr.rgb+envS*(1.0-ssr.a)*mix(.35,1.0,sat(R.y*4.0)))*envBRDF(f0,rough,NoV)*specOcc*environmentWeight;
   col += spec;
   if (S.clear > 0.0) {

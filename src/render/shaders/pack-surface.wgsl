@@ -148,10 +148,19 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     s.albedo=mix(s.albedo,vec3f(luma(s.albedo)),.065)*vec3f(1.0,.995,1.027);
     s.f0=mix(.028,.039,1.0-heat*.73);
     s.rough=max(.46,s.rough);
-    let scalp=v.skinZone.x*.91;
-    s.albedo=mix(s.albedo,vec3f(.027,.016,.010),scalp);
-    s.sss*=mix(.51+heat*.28+v.skinZone.z*.19,.05,scalp);
-    s.rough=mix(s.rough,.84,scalp);
+    // The head texture already paints hair beneath the cards. Give those
+    // regions the same response as hair so exposed scalp isn't a shiny ribbon.
+    let pigment=1.0-smoothstep(.039,.114,luma(a.rgb));
+    let scalp=sat(v.skinZone.x)*pigment*(1.0-v.skinZone.w);
+    let centre=i.inst.pos+qrot(i.inst.rot,vec3f(0,.044,.009));
+    let outward=unitOr(i.wp-centre,s.n);
+    let up=qrot(i.inst.rot,vec3f(0,1,0));
+    s.fiberAxis=unitOr(up-outward*dot(up,outward),v.assetTangent.xyz);
+    s.fiber=scalp*.79;
+    s.f0=mix(s.f0,.017,scalp);
+    s.sss*=mix(.51+heat*.28+v.skinZone.z*.19,.025,scalp);
+    s.rough=mix(s.rough,.81,scalp);
+    s.fill=mix(s.fill,.65,scalp);
     let lightChannel=min(a.r,min(a.g,a.b));
     let spread=max(a.r,max(a.g,a.b))-lightChannel;
     let sclera=v.skinZone.w*smoothstep(.16,.50,lightChannel)*(1.0-smoothstep(.09,.24,spread));
@@ -169,6 +178,10 @@ fn applyPack(s0: Surf, i: SIn, v: VOut, uvFootprint: f32) -> Surf {
     // discontinuities across the flat cards, leaving lashes on their own normals.
     let scalpCentre=i.inst.pos+qrot(i.inst.rot,vec3f(0,.044,.009));
     let outward=unitOr(i.wp-scalpCentre,s.n);
+    let up=qrot(i.inst.rot,vec3f(0,1,0));
+    let comb=unitOr(up-outward*dot(up,outward),s.fiberAxis);
+    let aligned=select(-s.fiberAxis,s.fiberAxis,dot(s.fiberAxis,comb)>=0.0);
+    s.fiberAxis=unitOr(mix(aligned,comb,.55*(1.0-v.skinZone.w)),aligned);
     s.n=unitOr(mix(s.n,outward,.78*(1.0-v.skinZone.w)),s.n);
   }
   return s;

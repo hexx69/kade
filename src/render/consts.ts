@@ -94,7 +94,8 @@ export const FRAME = makeStruct("Frame", [
   { name: "rainCount", type: "u32" },
   { name: "aoSteps", type: "u32" },
   { name: "voxelOrigin", type: "vec4f", count: 2 },
-  { name: "weather", type: "vec4f" }, // wetness, puddle fill, gutter flow, cloud cover
+  { name: "weather", type: "vec4f" },
+  { name: "steamSource", type: "vec4f" }, // wetness, puddle fill, gutter flow, cloud cover
   { name: "wind", type: "vec4f" }, // world XZ, temperature, lightning
   { name: "splash", type: "vec4f", count: 4 }, // x, y, z, event time
   { name: "daylight", type: "f32" },

@@ -15,6 +15,7 @@ import { DrawAudit } from "./draw-audit.ts";
 import { HiZ } from "./hiz.ts";
 import { Packs } from "./packs.ts";
 import { Weather } from "./weather.ts";
+import { hasMeterLamp, steamOrigin } from "./steam.ts";
 import { Sway } from "./sway.ts";
 import { Voxels } from "./voxel.ts";
 import { WorldPasses } from "./world.ts";
@@ -92,6 +93,7 @@ function updatePerformanceBudget(quality:typeof QUALITY.high):void {
   history=false;
 }
 let ready = false;
+let meterCutLoaded=false;
 let drawAudit:DrawAudit|undefined;
 let running = false;
 let paused=false;
@@ -130,7 +132,7 @@ async function optional<T>(label: string, build: ()=>Promise<T>): Promise<T|unde
 
 async function init(m: Extract<ToRender, {type: "init"}>): Promise<void> {
   let done = 0;
-  function progress(label: string): void { send({ type: "progress", done: ++done, total: 27, label }); }
+  function progress(label: string): void { send({ type: "progress", done: ++done, total: 28, label }); }
   canvas = m.canvas;
   canvas.width = Math.max(1, m.width);
   canvas.height = Math.max(1, m.height);
@@ -226,8 +228,14 @@ function handle(m: ToRender): void {
         } catch(e) { report("Draw bucket inspection unavailable. "+String(e),false); }
       }
       break;
-    case "chunk": statics.add(m.cx, m.cz, m.instances); lights.add(m.cx, m.cz, m.lights); chunksChanged = true; break;
-    case "dropChunk": statics.drop(m.cx, m.cz); lights.drop(m.cx, m.cz); chunksChanged = true; break;
+    case "chunk":
+      if(m.cx===0&&m.cz===0)meterCutLoaded=hasMeterLamp(m.lights);
+      statics.add(m.cx,m.cz,m.instances);lights.add(m.cx,m.cz,m.lights);chunksChanged=true;
+      break;
+    case "dropChunk":
+      if(m.cx===0&&m.cz===0)meterCutLoaded=false;
+      statics.drop(m.cx,m.cz);lights.drop(m.cx,m.cz);chunksChanged=true;
+      break;
     case "assets":
       packJobs = packJobs.then(async () => {
         const ids = await packs.load(m.pack);
@@ -339,8 +347,10 @@ function draw(now: number): void {
   f[O.weather+2]=weather.gutter; f[O.weather+3]=weather.cloud;
   f[O.wind]=weather.windX; f[O.wind+1]=weather.windZ;
   f[O.wind+2]=weather.temperature; f[O.wind+3]=weather.lightning;
+  f.set(steamOrigin,O.steamSource);
   const elevation = Math.sin((hour-6.12)*Math.PI/12)*.91 + .065;
   const daylight = Math.max(0,Math.min(1,(elevation+.052)/.15));
+  f[O.steamSource+3]=.23+weather.wetness*.11+(1-daylight)*.09;
   const sunlit = Math.max(0,Math.min(1,(elevation-.015)/.19));
   const sunY = Math.max(.042,elevation);
   const azimuth = (hour-11)*.255+.85;
@@ -455,7 +465,9 @@ function draw(now: number): void {
   }
   voxels.encode(enc, statics.high, rebuild);
   post.encodeEffects(enc);
-  world.encodeMain(enc,reviewPost ? Math.round(c.q.rain*weather.rain) : 0);
+  const steamVisible=reviewPost && meterCutLoaded && era===ERA.PRESENT &&
+    Math.hypot(cam.x-steamOrigin[0],cam.y-steamOrigin[1],cam.z-steamOrigin[2])<44;
+  world.encodeMain(enc,reviewPost ? Math.round(c.q.rain*weather.rain) : 0,steamVisible);
   // Give the compositor a command-buffer boundary before publishing a canvas
   // image. The GPU workload can overlap with the previous displayed frame.
   submission[0]=enc.finish();
