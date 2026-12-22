@@ -4,7 +4,7 @@ struct Draw { base: u32, view: u32, closedGlass: u32, p1: u32 }
 @group(1) @binding(1) var<uniform> draw: Draw;
 @group(1) @binding(2) var<storage, read> bucketOffsets: array<u32>;
 @group(1) @binding(3) var<storage, read> springs: array<Spring>;
-struct DrawRig { bone: u32, cloth: u32, dirt: f32, wet: f32, blood: f32, tint: f32, hair: u32, pad1: u32 }
+struct DrawRig { bone: u32, cloth: u32, dirt: f32, wet: f32, blood: f32, tint: f32, hair: u32, coverage: f32 }
 @group(1) @binding(4) var<storage, read> rigs: array<DrawRig>;
 struct LooseOffset { current: vec4f, previous: vec4f }
 @group(1) @binding(5) var<storage, read> looseCloth: array<LooseOffset>;
@@ -46,12 +46,19 @@ struct VOut {
   @location(11) @interpolate(flat) kit: vec4f,
   @location(12) skinZone: vec4f,
   @location(13) @interpolate(flat) lodFade: u32,
+  @location(14) @interpolate(flat) coverage: f32,
+}
+
+fn visibleCoverage(coverage:f32,pattern:f32) -> bool {
+  return select(pattern<coverage,pattern>=coverage-2.0,coverage>=2.0);
 }
 
 fn lodVisible(in:VOut) -> bool {
+  if(in.lodFade==0u && in.coverage==1.0){return true;}
+  let pattern=fract(52.9829189*fract(dot(floor(in.pos.xy),vec2f(.06711056,.00583715))));
+  if(!visibleCoverage(in.coverage,fract(pattern+.382))){return false;}
   if(in.lodFade==0u){return true;}
   let t=f32(in.lodFade&255u)/255.0;
-  let pattern=fract(52.9829189*fract(dot(floor(in.pos.xy),vec2f(.06711056,.00583715))));
   return (pattern<t)==((in.lodFade&256u)!=0u);
 }
 
@@ -137,8 +144,10 @@ fn vs_main(v: VIn) -> VOut {
   o.assetUV = v.uv;
   o.kit=vec4f(0);
   o.skinZone=vec4f(0);
+  o.coverage=1.0;
   if(idx>=DYN_BASE) {
     let rig=rigs[idx-DYN_BASE];
+    if(rig.bone>0u){o.coverage=rig.coverage;}
     o.kit=vec4f(rig.dirt,rig.wet,rig.blood,rig.tint);
     let hand=dot(v.weights,select(vec4f(0),vec4f(1),v.bones==vec4u(BONE_HAND_L))+select(vec4f(0),vec4f(1),v.bones==vec4u(BONE_HAND_R)));
     let crown=smoothstep(1.65,1.745,v.pos.y)*smoothstep(-.085,-.022,v.pos.z);
@@ -165,6 +174,7 @@ struct ShadowOut {
   @builtin(position) pos: vec4f,
   @location(0) uv: vec2f,
   @location(1) @interpolate(flat) material: u32,
+  @location(2) @interpolate(flat) coverage: f32,
 }
 @vertex
 fn vs_shadow(v: VIn) -> ShadowOut {
@@ -177,5 +187,7 @@ fn vs_shadow(v: VIn) -> ShadowOut {
   out.pos = F.cascadeVP[(draw.view-1u)%3u]*vec4f(wp,1);
   out.uv = v.uv;
   out.material = select(inst.material,(v.material&511u)-1u,(v.material&511u)>0u);
+  out.coverage=1.0;
+  if(idx>=DYN_BASE && rigs[idx-DYN_BASE].bone>0u){out.coverage=rigs[idx-DYN_BASE].coverage;}
   return out;
 }

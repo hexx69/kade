@@ -489,11 +489,9 @@ export class Packs {
 
   private rebuildLookAvailability(): void {
     this.roster.ready.fill(0);
-    this.roster.declared.fill(0);
     for (const look of this.looks) {
       if (!look) continue;
       let era = look.eraMask;
-      this.roster.declared[look.look] = era;
       let bodyType: string | undefined;
       for (const part of look.parts) {
         const mesh = this.characterMeshes.get(part.mesh);
@@ -509,7 +507,7 @@ export class Packs {
     this.roster.rebuild();
   }
 
-  applyCharacters(s: Snapshots): number {
+  applyCharacters(s: Snapshots,planes:Float32Array,planeOffset:number,time:number,immediate:boolean,instant:boolean): number {
     const a = s.outU, b = s.prevOutU;
     this.rigWords.fill(0);
     this.cloth?.begin();
@@ -532,7 +530,7 @@ export class Packs {
       this.roster.add(base, entity, look, flags);
       i += BONE.COUNT - 1;
     }
-    this.roster.resolve(s.outF);
+    this.roster.resolve(s.outF,s.cam,planes,planeOffset,time,immediate,instant);
 
     let count = s.count;
     for (let n = 0; n < this.roster.count; n++) {
@@ -543,37 +541,11 @@ export class Packs {
       const chosen = this.roster.chosen[n];
       const recipe = this.looks[chosen];
       if (recipe && count + recipe.parts.length <= RENDER_DYNAMIC) {
-        let hasHair = 0;
-        for (let j = 0; j < recipe.parts.length; j++) {
-          if (this.characterMeshes.get(recipe.parts[j].mesh)?.slot === "hair") hasHair = 1;
-        }
-        for (let j = 0; j < recipe.parts.length; j++) {
-          const part = recipe.parts[j];
-          const mesh = this.characterMeshes.get(part.mesh)!;
-          const accessory = mesh.slot === "accessory";
-          // Head and hair bounds describe just those pieces. Anchor them to the
-          // head bone so the camera cannot reject a close-up using pelvis depth.
-          const anchor = accessory ? mesh.bone ?? BONE.PELVIS :
-            mesh.slot === "head" || mesh.slot === "hair" ? BONE.HEAD : BONE.PELVIS;
-          const source = base + anchor * INSTANCE_WORDS;
-          const dest = count * INSTANCE_WORDS;
-          for (let w = 0; w < INSTANCE_WORDS; w++) {
-            a[dest + w] = a[source + w];
-            b[dest + w] = b[source + w];
-          }
-          a[dest + I.FLAGS] = b[dest + I.FLAGS] = flags & (~FLAG.ERA_MASK | this.roster.ready[chosen]);
-          a[dest + I.MESH] = b[dest + I.MESH] = part.mesh;
-          a[dest + I.TINT] = b[dest + I.TINT] = part.tint;
-          if (accessory) {
-            for (let k = 0; k < 3; k++) s.outF[dest + I.SCALE + k] = s.prevOutF[dest + I.SCALE + k] = 1;
-          }
-          this.rigWords[count*8] = root + 1;
-          this.rigFloats[count*8 + 2] = Math.max(0, Math.min(1, recipe.dirt));
-          this.rigFloats[count*8 + 5] = 1;
-          this.rigWords[count*8 + 6] = hasHair | (mesh.slot === "hair" ? 2 : 0);
-          if (!accessory) this.cloth?.choose(root, count, part.mesh, distance);
-          count++;
-        }
+        const coverage=this.roster.coverage[n];
+        count=this.appendLook(s,recipe,base,root,count,flags,distance,coverage,false);
+        const outgoing=this.looks[this.roster.outgoing[n]];
+        if(outgoing && count+outgoing.parts.length<=RENDER_DYNAMIC)
+          count=this.appendLook(s,outgoing,base,root,count,flags,distance,coverage,true);
         this.hideRig(a, base, root, s.count, 0);
       } else if (this.hasLooks || this.characterMeshes.size > 0) {
         const candidates = (flags & FLAG.ERA_MASK) === ERA.FUTURE ? this.future : this.present;
@@ -589,6 +561,40 @@ export class Packs {
       }
     }
     this.cloth?.finish(a, this.rigWords);
+    return count;
+  }
+
+  private appendLook(s:Snapshots,recipe:PackLook,base:number,root:number,count:number,flags:number,
+    distance:number,coverage:number,outgoing:boolean):number {
+    const a=s.outU,b=s.prevOutU;
+    let hasHair=0;
+    for(let j=0;j<recipe.parts.length;j++) {
+      if(this.characterMeshes.get(recipe.parts[j].mesh)?.slot==="hair")hasHair=1;
+    }
+    for(let j=0;j<recipe.parts.length;j++) {
+      const part=recipe.parts[j],mesh=this.characterMeshes.get(part.mesh)!;
+      const accessory=mesh.slot==="accessory";
+      // Cull small head pieces using the head's position, while skinning
+      // them from the same underlying character transforms.
+      const anchor=accessory?mesh.bone??BONE.PELVIS:
+        mesh.slot==="head"||mesh.slot==="hair"?BONE.HEAD:BONE.PELVIS;
+      const source=base+anchor*INSTANCE_WORDS,dest=count*INSTANCE_WORDS;
+      for(let w=0;w<INSTANCE_WORDS;w++) {
+        a[dest+w]=a[source+w];
+        b[dest+w]=b[source+w];
+      }
+      a[dest+I.FLAGS]=b[dest+I.FLAGS]=flags&(~FLAG.ERA_MASK|this.roster.ready[recipe.look]);
+      a[dest+I.MESH]=b[dest+I.MESH]=part.mesh;
+      a[dest+I.TINT]=b[dest+I.TINT]=part.tint;
+      if(accessory)for(let k=0;k<3;k++)s.outF[dest+I.SCALE+k]=s.prevOutF[dest+I.SCALE+k]=1;
+      this.rigWords[count*8]=root+1;
+      this.rigFloats[count*8+2]=Math.max(0,Math.min(1,recipe.dirt));
+      this.rigFloats[count*8+5]=1;
+      this.rigWords[count*8+6]=hasHair|(mesh.slot==="hair"?2:0);
+      this.rigFloats[count*8+7]=outgoing?2+coverage:coverage;
+      if(!accessory && !outgoing)this.cloth?.choose(root,count,part.mesh,distance);
+      count++;
+    }
     return count;
   }
 

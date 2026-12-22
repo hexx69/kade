@@ -121,6 +121,7 @@ let meterCutLoaded=false;
 let drawAudit:DrawAudit|undefined;
 let running = false;
 let paused=false;
+let immediateLookChanges=true,instantLookChanges=false;
 let visualTime=0;
 let lensFocus=5,lensStrength=0;
 let lensFromFocus=5,lensFromStrength=0,lensGoalFocus=5,lensGoalStrength=0;
@@ -237,6 +238,10 @@ function handle(m: ToRender): void {
       }
       break;
     case "pause": paused=m.paused; break;
+    case "lookChanges":
+      immediateLookChanges=m.immediate;
+      instantLookChanges=m.instant===true;
+      break;
     case "lens":
       lensFromFocus=lensFocus;lensFromStrength=lensStrength;
       lensGoalFocus=Number.isFinite(m.focus)?Math.max(.24,Math.min(240,m.focus)):5;
@@ -465,7 +470,7 @@ function draw(now: number): void {
   f[O.eraBlend] = blend; u[O.eraTarget] = era; f[O.transition] = +transition;
   f[O.waveRadius] = 360 * (era === ERA.FUTURE ? blend : 1 - blend);
   f[O.historyValid] = +valid; u[O.frame] = c.frameNo + 1;
-  const dynamicCount=packs.applyCharacters(snapshots);
+  const dynamicCount=packs.applyCharacters(snapshots,f,O.planes,visualTime,immediateLookChanges,instantLookChanges||paused);
   u[O.drawCount] = c.drawCount; u[O.dynBase] = DYN_BASE; u[O.staticCount] = statics.high; u[O.dynCount] = dynamicCount;
   u[O.chunkFades]=statics.fading;
   u[O.lightCount] = lights.count; u[O.viewMask]=1|(movingShadows<<1)|(staticShadows<<4);

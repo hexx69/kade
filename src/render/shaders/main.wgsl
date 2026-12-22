@@ -342,7 +342,7 @@ fn fs_main(in: VOut,@builtin(front_facing) front: bool) -> @location(0) vec4f {
   }
   var reactive=select(0.0,.47,materialKind==1u || id==MATERIAL_FOLIAGE);
   if(S.fiber>.8){reactive=max(reactive,.43+.32*S.edge);}
-  reactive=max(reactive,max(S.puddle*.32,f32(in.lodFade!=0u)*.47));
+  reactive=max(reactive,max(S.puddle*.32,f32(in.lodFade!=0u||in.coverage!=1.0)*.68));
   // Negative alpha marks a close, sunlit face for exposure. Positive
   // values still mean reactive coverage to the temporal pass.
   let toneTag=select(reactive,-faceMeter,faceMeter>0.0);
