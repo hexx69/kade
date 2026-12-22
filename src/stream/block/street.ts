@@ -165,6 +165,27 @@ export function closeNorthAvenue(model: (piece: Piece) => boolean): void {
 }
 
 export function closeServiceCut(b: ChunkBuilder, model: (piece: Piece) => boolean): void {
+  const escape = "facade/modular-fire-escape/modular-fire-escape-";
+  for (const [part, x, y, z, width, height, depth] of [
+    ["platform-bottom", 38.45, 2.82, 51.02, 2.72, .54, .85],
+    ["railing-bottom", 38.33, 3.19, 51.02, 2.65, .84, .84],
+    ["ladder-bottom", 38.41, 2.14, 52.29, .46, 1.56, .22],
+  ] as const) model({ name: escape + part, at: [x, y, z], size: [width, height, depth],
+    rotation: [0, Math.PI / 2, 0], tint: [115, 102, 88] });
+  for (const [z, y0, y1] of [[54.21, .13, 3.92], [46.36, .86, 3.68]]) {
+    const x = 38.80;
+    b.cyl(MATERIAL.METAL, x, (y0 + y1) / 2, z, .089, y1 - y0, rgb(133, 115, 95));
+    for (const y of [y0 + .33, y1 - .29]) b.box(MATERIAL.METAL, x + .045, y, z, .19, .064, .16, rgb(101, 92, 81));
+  }
+  for (const [name, y, z, w, h] of [
+    ["yard-night-bus-poster", 1.02, 49.46, .53, .82], ["fly-poster", 1.08, 50.15, .31, .53],
+    ["masonry-leak-large", 1.03, 54.22, 1.22, 2.36], ["masonry-grime-large", .16, 56.34, 2.43, .72],
+    ["fly-poster", 1.22, 57.25, .42, .63], ["masonry-tag", .84, 46.81, .93, .38],
+  ] as const) model({ name: "decal/" + name, at: [38.90, y, z], size: [w, h, .018], rotation: [0, Math.PI / 2, 0] });
+  model({ name: "prop/metal-trash-can/main", variant: "dirty", at: [38.39, .004, 55.42],
+    size: [.46, .76, .48], rotation: [0, .31, 0], solid: true });
+  model({ name: "prop/trashbag/main", at: [38.35, .006, 55.82], size: [.34, .33, .31] });
+
   b.cable(38.58, 3.59, 35.94, 38.88, 3.73, 35.94, .022, 3, .014, rgb(47, 39, 30));
   b.put(MESH.PLANE, MATERIAL.ASPHALT, 38.13, .004, 35.2, .43, 1, 7, rgb(83, 75, 63), 0, -.022, 0, 0, 0);
   for (const x of [36.5, 39.5]) model({

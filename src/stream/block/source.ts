@@ -6,7 +6,7 @@ import { dressMasonry, finishMasonry } from "./masonry.ts";
 import { apartmentShell, apartmentWindow, dinerStorefront } from "./interiors.ts";
 import { BlockBuilder } from "./builder.ts";
 import { SET_YAW, setPoint } from "./orientation.ts";
-import { closeStreetHorizon } from "./horizon.ts";
+import { closeStreetHorizon, backWestSkyline, eastCrossing } from "./horizon.ts";
 import { kerbLife, northShops, shopOpening, yardLife } from "./life.ts";
 import { closeNorthAvenue, closeServiceCut, streetKerbs, westFence, westLoadingDock } from "./street.ts";
 import { readLayout, type Piece } from "./schema.ts";
@@ -53,6 +53,8 @@ export class BlockSource extends AuthoredSource {
         westFence(b, model);
         closeNorthAvenue(model);
         closeStreetHorizon(b, model);
+        if (group.pieces) backWestSkyline(b, group.pieces);
+        eastCrossing(b, model);
       }
       if (group.tags.includes("alley")) closeServiceCut(b, model);
       for (const decal of group.decals ?? []) this.piece(b, decal);

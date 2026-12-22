@@ -67,7 +67,7 @@
         {"at":[11.9, 6.0, 30.76], "to":[15.88, 5.98, 30.61], "sag":0.16}
       ],
       "actors": [
-        {"at": [22.25, 0.008, 13.92], "yaw": 2.2, "clip": "WORK", "look": 21, "seed": 855},
+        {"at": [62.25, 0.008, 26.92], "yaw": 1.87, "clip": "PHONE", "look": 21, "seed": 855},
         {"at": [39.30, -0.060, 15.88], "yaw": -2.95, "clip": "SLEEP", "look": 13, "seed": 2573, "requires":"prop/slatted-bench/main"}
       ]
     },

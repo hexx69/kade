@@ -126,7 +126,9 @@ export function kerbLife(b: ChunkBuilder, model: PlaceMesh): void {
 }
 
 export function yardLife(b: ChunkBuilder, model: PlaceMesh): void {
-  b.put(MESH.PLANE, M.CONCRETE, 25.54, .001, 52.56, 18.71, 1, 12.42, rgb(118, 105, 91));
+  // The concrete scan has long parallel form marks. The yard was resurfaced
+  // with asphalt between its remaining concrete repairs.
+  b.put(MESH.PLANE, M.ASPHALT, 25.54, .001, 52.56, 18.71, 1, 12.42, rgb(117, 108, 97), 0, 0, 0, 0, 0);
   for (const [x, z, width, depth, yaw] of [[27.78, 54.46, 3.61, 2.31, .11], [30.25, 54.14, 2.18, 2.94, -.16], [28.38, 52.81, 2.83, 1.29, -.065]]) {
     groundMark(model, "ground-stain", x, .008, z, width, depth, yaw);
     groundMark(model, "concrete-crack", x + .61, .009, z - .37, width * .71, depth * .43, yaw - .21);
@@ -161,6 +163,19 @@ export function yardLife(b: ChunkBuilder, model: PlaceMesh): void {
   groundMark(model, "concrete-crack", 30.51, .006, 52.9, 2.06, 1.53, -.21);
   groundMark(model, "ground-stain", 32.4, .006, 57.64, 3.22, .73, .10);
   groundMark(model, "leaf-litter", 34.27, .007, 55.61, .81, 3.8, -.02);
+  for (const [x, z, width, depth, yaw] of [
+    [20.66, 56.25, 3.74, 2.1, -.62], [23.41, 53.55, 3.9, 1.64, .12],
+    [30.03, 50.57, 4.45, 1.43, .53], [33.93, 55.32, 1.1, 4.73, -.08],
+  ]) groundMark(model, "ground-stain", x, .011, z, width, depth, yaw);
+  for (const [y, z, w, h, name] of [
+    [1.04, 50.1, .45, .68, "fly-poster"], [.15, 51.2, 1.73, .65, "masonry-grime-large"],
+    [.39, 53.42, 1.04, .48, "masonry-tag"], [.25, 56.38, 1.18, .53, "masonry-leak-large"],
+  ] as const) model({
+    name: "decal/" + name, at: [34.906, y, z], size: [w, h, .018], rotation: [0, Math.PI / 2, 0],
+  });
+  model({ name: "prop/metal-trash-can/main", at: [34.37, .003, 57.61], size: [.51, .77, .52],
+    rotation: [0, -.38, 0], solid: true });
+
   b.cable(25.85, 2.91, 57.6, 34.95, 2.70, 56.55, .39, 16, .014, rgb(51, 43, 33));
   for (let i = 0; i < 11; i++) {
     const t = (i + 1) / 12;

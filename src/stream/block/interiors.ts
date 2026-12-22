@@ -19,7 +19,7 @@ export function apartmentShell(b: ChunkBuilder, at: [number, number, number], si
   const [x, y, z] = at, [width, height, depth] = size;
   // Glancing rays can pass behind the reveal of more than one bay. The shell stops those rays inside the building.
   b.put(MESH.BOX, M.CONCRETE, x, y + height / 2, z, width - .72, height - .3, depth - .72,
-    rgb(34, 30, 26), 0, 0, 0, 0, 0);
+    rgb(34, 30, 26), 0, 0, 0, 0, 1);
 }
 
 export function apartmentWindow(b: ChunkBuilder, window: Piece, loaded: boolean, model: PlaceMesh): void {

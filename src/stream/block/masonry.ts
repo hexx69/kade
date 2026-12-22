@@ -30,6 +30,10 @@ export function dressMasonry(b: ChunkBuilder, model: (piece: Piece) => boolean):
   b.fbox(returnWall, MATERIAL.PAINTED_METAL, 0, 1.63, .069, 2.51, 1.14, .012, rgb(156, 51, 42));
   b.ftext(returnWall, "WHOLE DEBTS", 0, 1.79, .085, .276, rgb(245, 223, 170), 0, .021, MATERIAL.PAINTED_METAL);
   b.ftext(returnWall, "FRESH BREAD", 0, 1.38, .085, .135, rgb(237, 213, 156), 0, .010, MATERIAL.PAINTED_METAL);
+  b.fbox(returnWall, MATERIAL.METAL, .04, 2.53, .19, .05, .055, .32, rgb(87, 78, 63));
+  model({ name: "prop/diner-pendant/main", at: [35.31, 2.40, 10.84], size: [.19, .18, .19],
+    tint: [150, 133, 111] });
+  b.light(35.46, 2.40, 10.84, 3.05, 1, .78, .50, 8, 0, -.54, -.84, 0, .52);
   for (const [y, z, w, h, kind] of [
     [.075, 10.70, 2.54, .51, "masonry-grime-large"],
     [2.29, 11.66, .39, .46, "masonry-repair-large"],
