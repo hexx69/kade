@@ -275,9 +275,12 @@ export type ToStream =
   | { type: "focus"; x: number; z: number }
   // Models that may now be used, cumulative across messages. Loaded chunks are rebuilt nearest first and re-sent as ordinary
   // "chunk" messages; receiving a chunk that is already loaded replaces it (render and sim must both support that).
-  | { type: "assetCatalog"; meshes: CatalogMesh[] };
+  // deferNear: during play, rebuild at most one chunk per second and hold back changes within 5 m of the camera until it moves
+  // on (never longer than 20 s, then they fade in). Omitted or false: apply at once (startup, paused review).
+  // revision: echoed as assetRevision by the first chunk message that contains this catalogue.
+  | { type: "assetCatalog"; meshes: CatalogMesh[]; deferNear?: boolean; revision?: number };
 export type FromStream =
-  | { type: "chunk"; chunk: WorldChunk }
+  | { type: "chunk"; chunk: WorldChunk; assetRevision?: number }
   | { type: "dropChunk"; cx: number; cz: number }
   | { type: "ready"; spawn: [number, number, number, number] } // first ring delivered; x, y, z, yaw
   | { type: "error"; message: string; fatal: boolean };
