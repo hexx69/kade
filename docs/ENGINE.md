@@ -105,3 +105,8 @@ The switched-off part was the resolve/copy/map of timestamps **and** of indirect
 21 against 2 for the clean one, so its cause is open; readback stays off in play. All earlier Smooth results and the failed Cinematic runs at 85% and native were taken with
 readback and must be measured again; GPU ms per pass from then only show where work is, not what the game can hold.
 A sustained run counts only if the machine is quiet: load average below 4 at the start and noted at the end, together with swap.
+
+## Headroom (found 2026-12-22)
+With readback off, Smooth at 55% gave 0% missed in one fresh page and 4.92% in the next, same work. The bad page showed device utilization 87% median / 99% p95 against 83 / 87.
+The desktop alone (video wallpaper, browsers) uses 18% median with peaks of 56%. The game must share the GPU. **Gate for Smooth: three fresh pages, each under 0.5% missed, device
+utilization p95 at most 80%.** Read it without sudo: `ioreg -r -d 1 -w 0 -c IOAccelerator` ("Device Utilization %"). One clean minute proves nothing.
