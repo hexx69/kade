@@ -10,6 +10,8 @@ from round2 import load
 # player and large silhouettes visible from the initial corner camera.
 PLAYER = {'character/kade','character/finn/head','character/finn/hair'}
 TERRAIN = {'asphalt_02','pavement_04','red_brick_03','plastered_wall_04'}
+DINER = {f'prop/diner-{name}/main' for name in ('counter','stool','booth','pendant')}
+APARTMENTS = 'facade/modular-urban-apartments-facade/'
 
 
 def order(directory):
@@ -21,9 +23,10 @@ def order(directory):
         surfaces = {row['name'] for row in index['surfaces']}
         if PLAYER & names or TERRAIN & surfaces:
             rank = 0
-        elif any(name.startswith(('facade/second-shift/','prop/diner-')) for name in names):
+        elif DINER & names or any(name.startswith(('facade/second-shift/',APARTMENTS+'window-centered-'))
+                                  for name in names):
             rank = 1
-        elif any(name.startswith(('facade/modular-urban-apartments-facade/','vehicle/','plant/tree-small-02/'))
+        elif any(name.startswith((APARTMENTS,'vehicle/','plant/tree-small-02/'))
                  for name in names):
             rank = 2
         elif any(name.startswith(('street/street-lamp-01/','facade/modular-fire-escape/')) for name in names):

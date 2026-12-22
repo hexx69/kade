@@ -6,10 +6,10 @@ import sys
 import bpy
 from PIL import Image, ImageDraw
 
-from motion import BY_ID, load
+from motion import BY_ID, clip, load
 from review import captured_pose, load_stage, reconstruct, street
 from shapes import box, clear, tube
-from round6_motion import CONTACT, HALF_HAND, REST, DOWN, unpack
+from round6_motion import CONTACT, HALF_HAND, REST, DOWN, TAKES, unpack
 from convert import BONE
 
 FRAMES={
@@ -62,19 +62,21 @@ def review(bank,directory):
     sheet_path=Path('review/round6')
     sheet_path.mkdir(parents=True,exist_ok=True)
     width,height=265,235
-    sheet=Image.new('RGB',(3*width,6*(height+20)),'#242a33')
+    sheet=Image.new('RGB',(4*width,6*(height+20)),'#242a33')
     label=ImageDraw.Draw(sheet)
     captures={BY_ID[c[0]]:c for c in load(bank.read_bytes()) if BY_ID[c[0]] in FRAMES}
+    donors={take[0]:clip(*take)[4] for take in TAKES}
     for i,(clip_name,phases) in enumerate(FRAMES.items()):
-        frames=captures[clip_name][4]
-        for j,t in enumerate(phases):
+        for j,t in enumerate((phases[1],*phases)):
             clear()
+            frames=donors[clip_name] if j==0 else captures[clip_name][4]
             raw=frames[min(len(frames)-1,int(t*len(frames)))]
             transform=captured_pose(raw)
             for name in names-{'prop/slatted-bench/main'}:
                 reconstruct(*assets[name],pose=transform)
-            guides(clip_name,raw,transform,assets)
-            y=.54 if clip_name=='SLEEP' else .86
+            if j:
+                guides(clip_name,raw,transform,assets)
+            y=.54 if j and clip_name=='SLEEP' else .86
             distance=2
             angle=math.radians(43 if clip_name!='SLEEP' else 23)
             camera=(distance*math.sin(angle),y+.21,-distance*math.cos(angle))
@@ -84,7 +86,8 @@ def review(bank,directory):
             x,y=j*width,i*(height+20)
             with Image.open(sheet_path/filename) as picture:
                 sheet.paste(picture,(x,y))
-            label.text((x+5,y+height+2),f'{clip_name} / {t:.0%}',fill='white')
+            caption=f'{clip_name} / {"donor" if j==0 else f"{t:.0%}"}'
+            label.text((x+5,y+height+2),caption,fill='white')
     sheet.save(sheet_path/'activities.jpg',quality=94)
 
 

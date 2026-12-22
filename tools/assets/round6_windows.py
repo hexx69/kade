@@ -321,9 +321,33 @@ def contact(before,after):
     sheet.save(report/'windows.jpg',quality=95)
 
 
+def audit(directory):
+    for _,index,blob in load(directory):
+        for m in index['meshes']:
+            if m['name'].removeprefix(PREFIX) not in WINDOWS:
+                continue
+            levels=[Geometry(lod_stream(m['lods'][i],blob)) for i in (0,2)]
+            errors=[]
+            for source,target in (levels,levels[::-1]):
+                tree=BVHTree.FromPolygons(target.points,target.faces,all_triangles=True)
+                maximum=0.
+                for i,j,k in source.faces:
+                    p,q,r=(source.points[n] for n in (i,j,k))
+                    divisions=max(1,math.ceil(max((p-q).length,(p-r).length,(q-r).length)/.012))
+                    for u in range(divisions+1):
+                        for v in range(divisions+1-u):
+                            point=p+(q-p)*(u/divisions)+(r-p)*(v/divisions)
+                            maximum=max(maximum,tree.find_nearest(point)[3])
+                errors.append(maximum)
+            print(m['name'],f'{max(errors)*100:.4f} cm on a 12 mm sample grid',flush=True)
+            require(max(errors)<=.020001, 'Window exceeds 2 cm geometric error')
+
+
 if __name__=='__main__':
     directory,*args=sys.argv[sys.argv.index('--')+1:]
     if args and args[0]=='contact':
         contact(Path(directory),Path(args[1]))
+    elif args and args[0]=='audit':
+        audit(Path(directory))
     else:
         build(Path(directory),'candidate' not in args)
