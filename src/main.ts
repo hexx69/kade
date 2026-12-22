@@ -102,6 +102,8 @@ function syncControls(): void {
   touch.hidden = !active() || !touchPreferred();
 }
 
+/** Reading GPU times costs frames, so only the F3 display and tests ask for it. */
+function gpuTiming(enabled: boolean): void { sendRender({ type: "gpuTiming", enabled }); }
 let looksImmediate = true, looksInstant = false;
 function syncLooks(): void {
   const next = (arrival !== "live" && arrival !== "entering") || reviewing || paused;
@@ -156,6 +158,7 @@ function shortcut(code: string): boolean {
       return true;
     case "F3": case "stats":
       perf.hidden = !perf.hidden;
+      gpuTiming(!perf.hidden);
       return true;
     case "switch":
       if (mode === "city") return false;
@@ -208,7 +211,7 @@ function snapshot() {
 }
 Object.assign(globalThis, {
   kade: {
-    stats, snapshot, shot, endReview, look: controls.look, move: controls.move,
+    stats, snapshot, shot, endReview, gpuTiming, look: controls.look, move: controls.move,
     press(name: string) {
       const action = name.toLowerCase();
       controls.press(({ q: "switch", tab: "switch", v: "fly", space: "jump", f: "shove", r: "ragdoll", esc: "pause", m: "mark", f3: "stats", "`": "sandbox" } as Record<string, string>)[action] ?? action);
@@ -869,7 +872,7 @@ function frame(now: number): void {
   }
   if (!perf.hidden) {
     const s = stats();
-    perf.textContent = `${s.fps.toFixed(0)} fps   ${s.frameP99.toFixed(1)} ms p99\nCPU ${s.cpuMs.toFixed(2)}   GPU ${s.gpuMs.toFixed(2)} ms\nSim ${snapF[o + H.STEP_MS].toFixed(2)} ms   ${snapU[o + H.PEOPLE]} people\n${s.visible}/${s.instances} instances   ${s.lights} lights\n${Math.round(s.renderScale * 100)}% render scale`;
+    perf.textContent = `${s.fps.toFixed(0)} fps   ${s.frameP99.toFixed(1)} ms p99\nCPU ${s.cpuMs.toFixed(2)}   GPU ${s.gpuMs > 0 ? s.gpuMs.toFixed(2) + " ms" : "ms: measuring"}\nSim ${snapF[o + H.STEP_MS].toFixed(2)} ms   ${snapU[o + H.PEOPLE]} people\n${s.visible}/${s.instances} instances   ${s.lights} lights\n${Math.round(s.renderScale * 100)}% render scale`;
   }
 }
 

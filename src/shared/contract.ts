@@ -236,6 +236,9 @@ export type ToRender =
   // Lens blur for title, menu and scenes. focus: metres to the sharp plane; strength 0 = off (play), 1 = long-lens title look;
   // ease: seconds to get there. Stays until the next lens message.
   | { type: "lens"; focus: number; strength: number; ease: number }
+  // Read GPU timestamps back? Off by default: it costs frames (docs/ENGINE.md). While off, S.GPU_MS is 0; after switching on or
+  // resuming it stays 0 until a fresh sample exists.
+  | { type: "gpuTiming"; enabled: boolean }
   // May people change from a substitute to their own look in full view? true (the initial state): loading, title, menu, pause,
   // review pictures. false: play; then only while unseen or far away.
   // instant: no dissolve (review pictures). Otherwise changes in view dissolve over about 0.4 s.
