@@ -19,6 +19,9 @@ export const pieces = {};
 const add = (file, list) => { for (const [name, node, o] of list) pieces[name] = { file, node, stand: "middle", scale: 1, turn: 0, body: "box", ...o }; };
 export const define = add;
 
+// Linear pigment multipliers, chosen by location so the paint holds its tone through every LOD.
+const shopPaint = [[1.48, .70, .62], [.78, .91, 1.21], [1.28, 1.02, .81], [.94, 1.07, .88], [.76, .76, .75]];
+
 export class Kit {
   constructor(gl, base) { this.gl = gl; this.base = base; this.files = new Map(); this.ready = new Map(); this.placed = new Map(); this.skins = new Map(); this.meshes = []; this.dress = (m) => m; }
 
@@ -52,10 +55,15 @@ export class Kit {
 
   /** Turn all notes into instanced meshes. Still things are split into squares so that only what is in view is drawn. */
   bake(scene, cell = 60) {
-    const o = new THREE.Object3D();
+    const o = new THREE.Object3D(), pigment = new THREE.Color();
     for (const [name, list] of this.placed) { const piece = this.ready.get(name), loose = typeof piece.body === "number", groups = new Map();
       for (const h of list) { const k = loose ? "all" : piece.levels && !piece.small ? h.i : piece.small ? Math.floor(h.x / 30) + "," + Math.floor(h.z / 30) : Math.floor(h.x / cell) + "," + Math.floor(h.z / cell); (groups.get(k) ?? groups.set(k, []).get(k)).push(h); }
-      for (const l of groups.values()) for (const [which, [g, m]] of [...(piece.levels ? [...piece.near.map((q) => ["near", q]), ...piece.mid.map((q) => ["mid", q]), ...piece.least.map((q) => ["least", q]), ...piece.mid.filter(([, m]) => !m.transparent).map((q) => ["shade", q]), ...(piece.small ? [] : piece.least.filter(([, m]) => !m.transparent).map((q) => ["shadeFar", q]))] : []), ...piece.parts.map((q) => ["", q]), ...(piece.lod ?? []).flatMap((g, i) => [["far", [g, piece.parts[i][1]]], ["shade", [g, piece.parts[i][1]]]])]) { const im = new THREE.InstancedMesh(g, m, l.length); im.receiveShadow = true; im.castShadow = !m.transparent && (which.startsWith("shade") || (!piece.lod && !piece.levels)); im.userData.levels = !!piece.levels; if (which === "shadeFar") im.layers.set(3); im.userData.which = which; im.userData.lod = !!piece.lod; if (which === "shade") im.layers.set(2); l.forEach((h, i) => { o.position.set(h.x, h.y, h.z); o.rotation.set(0, h.ry, 0); o.scale.setScalar(h.scale); o.updateMatrix(); im.setMatrixAt(i, o.matrix); (h.meshes ??= []).push([im, i]); }); im.computeBoundingSphere(); if (loose) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } im.userData.reach = piece.reach ?? 0; im.name = name; scene.add(im); this.meshes.push(im); } }
+      for (const l of groups.values()) for (const [which, [g, m]] of [...(piece.levels ? [...piece.near.map((q) => ["near", q]), ...piece.mid.map((q) => ["mid", q]), ...piece.least.map((q) => ["least", q]), ...piece.mid.filter(([, m]) => !m.transparent).map((q) => ["shade", q]), ...(piece.small ? [] : piece.least.filter(([, m]) => !m.transparent).map((q) => ["shadeFar", q]))] : []), ...piece.parts.map((q) => ["", q]), ...(piece.lod ?? []).flatMap((g, i) => [["far", [g, piece.parts[i][1]]], ["shade", [g, piece.parts[i][1]]]])]) { const im = new THREE.InstancedMesh(g, m, l.length), painted = m.userData.shopPaint && piece.tags?.split(" ").includes("shop"); im.receiveShadow = true; im.castShadow = !m.transparent && (which.startsWith("shade") || (!piece.lod && !piece.levels)); im.userData.levels = !!piece.levels; if (which === "shadeFar") im.layers.set(3); im.userData.which = which; im.userData.lod = !!piece.lod; if (which === "shade") im.layers.set(2); l.forEach((h, i) => { o.position.set(h.x, h.y, h.z); o.rotation.set(0, h.ry, 0); o.scale.setScalar(h.scale); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
+        if (painted) {
+          const lot = Math.imul(Math.round(h.x * 100), 1597334677) ^ Math.imul(Math.round(h.z * 100), 3812015801);
+          im.setColorAt(i, pigment.setRGB(...shopPaint[(lot >>> 0) % shopPaint.length]));
+        }
+        (h.meshes ??= []).push([im, i]); }); im.computeBoundingSphere(); if (loose) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } im.userData.reach = piece.reach ?? 0; im.name = name; scene.add(im); this.meshes.push(im); } }
   }
   /** Choose what is worth drawing from here. */
   look(eye, reach = 1) { for (const im of this.meshes) { const u = im.userData; if (u.which?.startsWith("shade") || (!u.lod && !u.reach && !u.levels)) continue; const b = im.boundingSphere, d = Math.max(0, b.center.distanceTo(eye) - b.radius); if (u.levels) { if (u.reach && d > u.reach * reach) { im.visible = false; continue; } im.visible = u.which === "near" ? d < 26 * reach : u.which === "mid" ? d >= 26 * reach && d < 100 * reach : d >= 100 * reach; continue; } im.visible = u.lod ? (u.which === "far" ? d >= 26 : d < 26) && d < 420 : d < u.reach * reach; } }

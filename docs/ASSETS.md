@@ -31,6 +31,8 @@ Source files are licensed per item. Poly Haven asset pages link to the CC0 licen
 
 The 2K house and street-furniture texture editions use the existing CC0 Poly Haven sources: [asphalt_02](https://polyhaven.com/a/asphalt_02), [red_brick_03](https://polyhaven.com/a/red_brick_03), [plastered_wall_04](https://polyhaven.com/a/plastered_wall_04), and [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal). Cream brick and weathered steel are KADE color treatments of those source images.
 
+The street shaders reuse the shipped 2K asphalt colour scan, its normal map, and the existing concrete pavement and worn concrete scans. Lane paint, dampness, wear and slab variation are generated in the shaders.
+
 | File | Source URL or project source | Author | Licence | Verified |
 | --- | --- | --- | --- | --- |
 | public/audio/city.{webm,m4a} | https://freesound.org/people/Colonnades/sounds/805343/ | Colonnades | CC0 | 2026-12-22 |

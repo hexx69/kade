@@ -1,9 +1,10 @@
 // @ts-nocheck
 // Puts the parts together: sky and sun, city, cars, traffic, player, picture. Measures are metres and seconds.
 import * as THREE from "three/webgpu";
-import { Fn, float, vec3, vec4, mix, smoothstep, dot, pass, mrt, output, normalView, velocity, screenUV, renderOutput, positionView, positionWorld, exp, fog, color, time, positionLocal, normalLocal, transformNormalToView, normalize, texture, uv, mx_noise_float, sin, uniform, vec2, screenSize } from "three/tsl";
+import { Fn, If, float, vec3, vec4, mix, smoothstep, dot, pass, mrt, output, normalView, velocity, screenUV, renderOutput, positionView, positionWorld, exp, fog, color, time, positionLocal, normalLocal, transformNormalToView, normalize, texture, uv, mx_noise_float, sin, uniform, vec2, screenSize } from "three/tsl";
 import { makeLoaders } from "./packed.ts";
 import { ao } from "three/addons/tsl/display/GTAONode.js";
+import { ssr } from "three/addons/tsl/display/SSRNode.js";
 import { traa } from "three/addons/tsl/display/TRAANode.js";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics } from "./physics.ts"; import { build, signals, lay, plan } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, Lamps, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
@@ -19,14 +20,14 @@ immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .1, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
 const marks = [], stage = (text, upTo) => { marks.push([text, Math.round(performance.now() - clock)]); console.log("[load]", text, Math.round(performance.now() - clock)); from = to === .1 && part === 0 ? 0 : to; to = upTo; part = 0; doing = text; show_(); return new Promise((r) => setTimeout(r, 24)); };
-const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = Q.get("tone") === "agx" ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1; document.body.prepend(renderer.domElement); await renderer.init();
+const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = Q.get("tone") === "agx" ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; document.body.prepend(renderer.domElement); await renderer.init();
 const { gl, loadStack, preloadTextures } = await makeLoaders(renderer, manager, base);
 await stage("Loading street textures", .06);
 const packedTextures = await preloadTextures();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .12, 1500);
 
-const physics = await Physics.make(), S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = await (await fetch(base + "kit/relief/list.json")).json();
-const melt = new Melt(base, loadStack); await melt.start(); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false), melt.tree(true)]);
+const physics = await Physics.make(), S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night, morningDamp: S.morningDamp }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = await (await fetch(base + "kit/relief/list.json")).json();
+const melt = new Melt(base, loadStack); await melt.start(); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false, sky.air.uniforms), melt.tree(true, sky.air.uniforms)]);
 kit.dress = (m, p) => { if (melt.has(p.file)) return p.dress === "tree" ? (p.low ? bushM : treeM) : propM; if (p.dress === "nyc") return S.nyc(m, !!kit.houses?.[p.file.slice("buildings/".length, -4)]?.room); if (p.dress === "street") return S.street(m); if (p.dress === "facade") return S.facade(m, p.sheet + "-" + m.name); return S.plain(m, { glow: p.glow }); };
 
 kit.houses = Object.fromEntries((await (await fetch(base + "buildings/index.json")).json()).map((b) => [b.name, b])); S.furniture = await (await fetch(base + "furniture/materials.json")).json(); S.house = await (await fetch(base + "buildings/materials.json")).json(); await stage("Building the streets", .12);
@@ -47,9 +48,36 @@ const beams = [-1, 1].map((s) => { const l = new THREE.SpotLight(0xffe6c0, 0, 70
 function beam() { const c = player.car, on = c ? c.head : 0; for (const l of beams) { l.intensity += (on * 260 - l.intensity) * .2; if (!c) continue; const s = l.userData.s, f = c.fwd, h = c.length / 2 + .05; l.position.set(c.pos.x + f.x * h + f.z * s * c.width * .34, c.pos.y + .66, c.pos.z + f.z * h - f.x * s * c.width * .34); l.target.position.set(l.position.x + f.x * 14 + f.z * s * .5, c.pos.y - .1, l.position.z + f.z * 14 - f.x * s * .5); } }
 
 // ---- picture
-const pipe = new THREE.RenderPipeline(renderer), main = pass(scene, camera); main.setMRT(mrt({ output, normal: normalView, velocity })); const depth = main.getTextureNode("depth"), gtao = ao(depth, main.getTextureNode("normal"), camera); gtao.resolutionScale = .5; gtao.radius.value = .7; gtao.samples.value = 8;
-const shade = uniform(1), crisp = uniform(.35), lit = main.getTextureNode().mul(vec4(vec3(mix(float(1), gtao.getTextureNode().r.pow(1.15), shade)), 1)), aa = traa(lit, depth, main.getTextureNode("velocity"), camera), glow = bloom(aa, .16, .55, 1.4); pipe.outputColorTransform = false;
-pipe.outputNode = Fn(() => { const tx = aa.getTextureNode(), px = vec2(1).div(screenSize), mid = tx.sample(screenUV).rgb.toVar(), around = tx.sample(screenUV.add(vec2(px.x, 0))).rgb.add(tx.sample(screenUV.sub(vec2(px.x, 0))).rgb).add(tx.sample(screenUV.add(vec2(0, px.y))).rgb).add(tx.sample(screenUV.sub(vec2(0, px.y))).rgb).mul(.25), edge = mid.sub(around), sharp = mid.add(edge.mul(crisp).div(mid.dot(vec3(.33)).add(.6)).clamp(-.25, .25)).max(0), c = sharp.add(glow.rgb), v = screenUV.sub(.5); let o = renderOutput(vec4(c.mul(float(1).sub(dot(v, v).mul(.18))), 1)).rgb; const l = dot(o, vec3(.2126, .7152, .0722)); o = mix(vec3(l), o, .98); return vec4(o, 1); })();
+const pipe = new THREE.RenderPipeline(renderer), main = pass(scene, camera);
+main.setMRT(mrt({ output, normal: vec4(normalView, 0), velocity }).setClearColor("normal", 0x000000, 0));
+const depth = main.getTextureNode("depth"), normals = main.getTextureNode("normal"), beauty = main.getTextureNode();
+const gtao = ao(depth, normals, camera); gtao.resolutionScale = .5; gtao.radius.value = .7; gtao.samples.value = 8;
+// The spare alpha channel in the normal buffer carries puddle and car-coat Fresnel weight.
+const reflections = uniform(G.set?.reflections ?? 2);
+const trace = ssr(beauty, depth, normals, { camera, metalnessNode: normals.a.sub(.055) });
+trace.maxDistance.value = 7.5; trace.thickness.value = .19;
+const drawReflections = trace.updateBefore.bind(trace);
+trace.updateBefore = (frame) => { if (reflections.value > 0) drawReflections(frame); };
+const setReflections = (level) => {
+  reflections.value = level;
+  trace.resolutionScale = level === 1 ? .35 : .5;
+  trace.quality.value = [.12, .13, .20, .34][level];
+};
+setReflections(reflections.value);
+const shade = uniform(1), crisp = uniform(.28);
+const lit = Fn(() => {
+  const c = beauty.rgb.mul(mix(float(1), gtao.getTextureNode().r.pow(1.15), shade)).toVar();
+  If(reflections.greaterThan(0), () => {
+    const reflected = trace.getTextureNode().toVar();
+    const weight = smoothstep(.045, .90, normals.a);
+    c.assign(c.mul(float(1).sub(weight.mul(reflected.a).mul(.24)))
+      .add(reflected.rgb.min(vec3(2.4)).mul(weight).mul(.54)));
+  });
+  return vec4(c, 1);
+})();
+const aa = traa(lit, depth, main.getTextureNode("velocity"), camera), glow = bloom(aa, .12, .50, 1.47);
+pipe.outputColorTransform = false;
+pipe.outputNode = Fn(() => { const tx = aa.getTextureNode(), px = vec2(1).div(screenSize), mid = tx.sample(screenUV).rgb.toVar(), around = tx.sample(screenUV.add(vec2(px.x, 0))).rgb.add(tx.sample(screenUV.sub(vec2(px.x, 0))).rgb).add(tx.sample(screenUV.add(vec2(0, px.y))).rgb).add(tx.sample(screenUV.sub(vec2(0, px.y))).rgb).mul(.25), edge = mid.sub(around), sharp = mid.add(edge.mul(crisp).div(mid.dot(vec3(.33)).add(.6)).clamp(-.25, .25)).max(0), c = sharp.add(glow.rgb), v = screenUV.sub(.5); let o = renderOutput(vec4(c.mul(float(1).sub(dot(v, v).mul(.10))), 1)).rgb; const l = dot(o, vec3(.2126, .7152, .0722)); o = mix(vec3(l), o, .965); return vec4(o, 1); })();
 // Resolution follows the machine: never more than the window has, less when frames come late
 let ratio = Q.has("res") ? num("res")[0] : 1; const fit = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); }; fit(); addEventListener("resize", fit);
 
@@ -63,6 +91,7 @@ let auto = true, target = 60, ceiling = 1, distance = 1;
 function apply(s, changed) {
   auto = s.autoSharpness && !Q.has("res"); target = s.targetFps; ceiling = Math.min(devicePixelRatio, 2) * s.renderScale / 150; if (!Q.has("res") && (!changed || /renderScale|autoSharpness|quality/.test(changed))) { ratio = Math.max(.6, ceiling); fit(); }
   if (sky.shade !== s.shadows) sky.shadows(s.shadows); shade.value = [0, .7, 1, 1][s.ambientShade]; gtao.samples.value = [4, 6, 8, 16][s.ambientShade]; distance = s.viewDistance / 900; camera.far = Math.max(500, s.viewDistance * 1.6); camera.updateProjectionMatrix();
+  setReflections(s.reflections); S.streetDetail.value = s.textures;
   crowd.limit = Math.round(crowd.list.length * Math.min(1, s.people / 100)); traffic.limit = Math.round(traffic.drivers.length * Math.min(1, s.traffic / 100)); Object.assign(player.opt, { fov: s.fov - 4, far: s.cameraDistance / 100, sense: s.sensitivity / 100, invert: s.invert ? -1 : 1, sway: s.motion ? 1 : 0 });
   sky.bright = s.brightness / 100; if (!Q.has("speed")) sky.speed = s.timeSpeed; if (changed === "timeOfDay") sky.set(s.timeOfDay); else sky.apply(); voices.volume = s.master * s.voices / 1e4; if (player.snd) { player.snd.out.gain.value = .8 * s.master / 100; player.snd.vol.engine = s.engine / 100; player.snd.vol.city = s.city / 100; } }
 // ---- saving: the player's own browser keeps it

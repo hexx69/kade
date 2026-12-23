@@ -79,12 +79,22 @@ function bootError(message) {
   document.getElementById("kade-progress").hidden = false;
   document.getElementById("kade-retry").hidden = false;
 }
-document.getElementById("kade-retry").onclick = () => location.reload();
+document.getElementById("kade-retry").onclick = () => location.replace(location.pathname + "?again=" + Date.now());
+// A stray error, often from a browser extension, must not stop the game. Only a failed start does, or a minute and a half without progress.
+const stray = [];
+const remember = (what) => { stray.push(String(what).slice(0, 300)); if (stray.length > 5) stray.shift(); console.warn("[stray]", what); };
 window.addEventListener("error", (event) => {
-  if (event.target === window || event.target instanceof HTMLScriptElement)
-    bootError("Loading failed. " + (event.message || "A game file could not be loaded."));
+  if (event.target === window) remember((event.message || "error") + " " + (event.filename || "unknown file") + ":" + (event.lineno || 0));
+  else if (event.target instanceof HTMLScriptElement) remember("file missing: " + event.target.src);
 }, true);
-window.addEventListener("unhandledrejection", (event) => bootError("Loading failed. " + (event.reason?.message || event.reason || "Try again.")));
+window.addEventListener("unhandledrejection", (event) => remember(event.reason?.stack || event.reason || "rejected"));
+let seen = "", since = Date.now();
+const watch = setInterval(() => {
+  if (!cover.isConnected || /ready|playing|error/.test(cover.dataset.phase || "")) return clearInterval(watch);
+  const now = document.getElementById("kade-progress").textContent + document.getElementById("doing").textContent;
+  if (now !== seen || document.hidden) { seen = now; since = Date.now(); }
+  else if (Date.now() - since > 90000) bootError("Loading stopped at: " + document.getElementById("doing").textContent + (stray.length ? ". " + stray.at(-1) : ""));
+}, 1000);
 </script>
 <script type="module">
 let card = null;
@@ -92,7 +102,7 @@ for (let i = 0; i < 40 && navigator.gpu && !card; i++) {
   card = await navigator.gpu.requestAdapter({powerPreference:"high-performance"}).catch(() => null);
   if (!card) await new Promise(resolve => setTimeout(resolve, 250));
 }
-if (card) await import("/src/world/world.ts");
+if (card) await import("/src/world/world.ts").catch((error) => { console.error(error); bootError("Loading failed. " + (error?.message || error || "A game file could not be loaded.")); });
 else bootError("WebGPU is unavailable. Try a current version of Chrome or Edge with hardware acceleration enabled.");
 </script>
 </body>
