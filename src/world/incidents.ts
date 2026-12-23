@@ -6,7 +6,7 @@ export function swingFrame(time: number) {
 }
 
 type Point = { x: number; y: number; z: number };
-type Person = Point & { yaw: number; off?: boolean; hidden?: boolean };
+type Person = Point & { yaw: number; off?: boolean; hidden?: boolean; aboard?: boolean };
 type Group = { all: Civilian[]; t: number };
 type Nature = "weary" | "wary" | "hothead" | "wisecrack";
 type Outcome = "walked away" | "mediated" | "interrupted" | "struck";
@@ -35,7 +35,7 @@ export function civilianDrive(id: string): Civilian["drive"] {
 }
 
 export function available(w: Civilian) {
-  return !w.p.off && !w.p.hidden && w.down <= 0 && !(w.scared > 0 || (w.fight ?? 0) > 0 || (w.reaction ?? 0) > 0);
+  return !w.p.off && !w.p.hidden && !w.p.aboard && w.down <= 0 && !(w.scared > 0 || (w.fight ?? 0) > 0 || (w.reaction ?? 0) > 0);
 }
 
 interface Ports {

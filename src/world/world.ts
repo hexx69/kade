@@ -1,6 +1,8 @@
 // @ts-nocheck
 // Puts the parts together: sky and sun, city, cars, traffic, player, picture. Measures are metres and seconds.
 import { CLERK_MODELS, HERO_MODELS, PEER_MODELS } from "./looks.ts";
+import { HarborBus } from "./harbor-bus.ts";
+import { Residents } from "./residents.ts";
 import { ShopClerks } from "./shop-clerks.ts";
 import { shutterBlocked } from "./shutter.ts";
 import { streamPath } from "./streaming.ts";
@@ -16,7 +18,7 @@ import { ao } from "three/addons/tsl/display/GTAONode.js";
 import { ssr } from "three/addons/tsl/display/SSRNode.js";
 import { traa } from "three/addons/tsl/display/TRAANode.js";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
-import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics, STEP } from "./physics.ts"; import { build, signals, lay, plan, QUAY } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player, needsRighting } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
+import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics, STEP } from "./physics.ts"; import { build, signals, harborStops, lay, plan, QUAY } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player, needsRighting } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
 
 import { ShopRooms, yardMaterials } from "./shop-rooms.ts";
 import { lastBreath } from "./last-breath.ts";
@@ -77,11 +79,48 @@ const wildlife = G.mode === "story" ? new HarborWildlife(scene, lamps.fixtures,
   promenadeFlowers(scene, benches, QUAY),
   benches.filter((_, i) => i % 2 === 0).map(([x, y, z]) => ({ x, y, z: z - 1.5 })),
   benches.filter((_, i) => i % 4 === 1).map(([x]) => ({ x, y: 1, z: QUAY + 18 }))) : null;
+const fullStory = G.mode === "story" && !Q.has("few");
 const few = G.mode==="online" || Q.has("few"), fleet = ["taxi", "sedan", "suv", "taxi", "hatch", "minivan", "cop", "wagon", "coupe", "taxi", "bus", "pickup", "postvan", "offroad", "schoolbus", "compact"];
 { const { X, Z } = lay; for (const [k, x, z, yaw] of [["polestar", X[1] - 24, Z[2] - 4.45, Math.PI * 1.5], ["sedan71", X[1] - 31, Z[2] - 4.45, Math.PI * 1.5], ["roadjack", X[1] - 38, Z[2] - 4.45, Math.PI * 1.5], ["coupe75", X[1] - 17, Z[2] + 4.45, Math.PI / 2], ["fiat126", X[1] - 24, Z[2] + 4.45, Math.PI / 2], ["spitfire", X[1] - 31, Z[2] + 4.45, Math.PI / 2], ["supra", X[1] - 38, Z[2] + 4.45, Math.PI / 2]].slice(0, few ? 1 : 9)) await garage.add(k, x, z, yaw);
   if (!few || Q.has("roadster")) await garage.add("roadster", X[1] - 10, Z[2] + 4.45, Math.PI / 2);
 }
-if (!few) { await park(garage, ["sedan", "hatch", "coupe", "minivan", "offroad", "pickup", "wagon", "suv", "compact", "sedan71"], 5, .34); const seen = new Set(); garage.cars = garage.cars.filter((c) => { for (const o of seen) if (Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 5.4) { physics.world.removeRigidBody(c.body); physics.before.splice(physics.before.indexOf(c.tick), 1); physics.moving.delete(c.track); c.kind.list.splice(c.kind.list.indexOf(c), 1); return false; } seen.add(c); return true; }); const D = [[1, 0], [0, 1], [-1, 0], [0, -1]]; let n = 0; for (let j = 0; j < lay.Z.length; j++) for (let i = 0; i < lay.X.length; i++) for (const d of D) if (n < fleet.length && traffic.open(i + d[0], j + d[1]) && (i * 3 + j * 5 + D.indexOf(d)) % 2 === 0) await traffic.add(fleet[n++], i, j, d, .35 + (n % 3) * .15); }
+if (!few) {
+  await park(garage, ["sedan", "hatch", "coupe", "minivan", "offroad", "pickup", "wagon", "suv", "compact", "sedan71"], 5, .34, fullStory);
+  const retire = car => {
+    physics.world.removeRigidBody(car.body);
+    physics.before.splice(physics.before.indexOf(car.tick), 1);
+    physics.moving.delete(car.track);
+    car.kind.list.splice(car.kind.list.indexOf(car), 1);
+    return false;
+  };
+  const seen = new Set();
+  garage.cars = garage.cars.filter(car => {
+    for (const other of seen) if (Math.hypot(other.pos.x - car.pos.x, other.pos.z - car.pos.z) < 5.4) return retire(car);
+    seen.add(car);
+    return true;
+  });
+  if (fullStory) {
+    // Keep the old damage IDs for surviving parked and fleet cars when curb
+    // space is reassigned to the route.
+    for (const kind of garage.kinds.values()) {
+      kind.retiredParking = 0;
+      kind.list.forEach((car, slot) => { car.parkedSlot = slot; });
+    }
+    garage.cars = garage.cars.filter(car => {
+      if (!car.harborBay) return true;
+      car.kind.retiredParking++;
+      return retire(car);
+    });
+  }
+  const D = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+  let n = 0;
+  for (let j = 0; j < lay.Z.length; j++) for (let i = 0; i < lay.X.length; i++) for (const d of D) {
+    if (n >= fleet.length || !traffic.open(i + d[0], j + d[1]) || (i * 3 + j * 5 + D.indexOf(d)) % 2 !== 0) continue;
+    const kind = fleet[n++];
+    if (!fullStory || kind !== "bus") await traffic.add(kind, i, j, d, .35 + (n % 3) * .15);
+  }
+}
+const harborBus = fullStory ? await HarborBus.create(traffic, harborStops) : null;
 const home = [lay.X[1] - 30, plan.kerb + .1, lay.Z[1] - 8.4] /* open pavement: the camera needs three metres behind him */, at = Q.has("at") ? num("at") : home, player = new Player({ renderer, camera, physics, garage, say: (t, action) => ui.hint(t, action), keys: ui.keys, at, to: Q.has("to") ? num("to") : [lay.X[1] - 70, 1.6, lay.Z[1] - 9.5] }); player.home = home; player.homeTo = [lay.X[1] - 70, 1.6, lay.Z[1] - 9.5];
 await stage("Waking people up", .66);
 const people = new People(gl, base, scene, 24), crowd = new Crowd(people, physics, traffic, garage, voices);
@@ -174,6 +213,7 @@ function outcome(kind, resume) {
 }
 const play = G.play = await Play.load({ outcome, missionComplete, saveCheckpoint: save, story: G.mode === "story", scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
 const wildlifeCars = garage.cars.map(() => ({ x: 0, z: 0, speed: 0 }));
+if (harborBus) play.residents = crowd.residents = await Residents.create(crowd, play, harborBus, kit, () => sky.hour);
 const shopClerks = await ShopClerks.create(people, play.economy, player.at);
 await people.cabins(traffic, play.patrols, player);
 const beams = [-1, 1].map((s) => { const l = new THREE.SpotLight(0xffe6c0, 0, 70, .46, 1, 1.7); l.userData.s = s; scene.add(l, l.target); return l; });
@@ -232,7 +272,7 @@ async function warmOpeningStreet() {
   await stage("Catching the light", .97);
   if (!Q.has("free")) player.frame(.016, 0);
   camera.updateMatrixWorld();
-  garage.draw(camera, player.car);
+  garage.draw(camera, player.car); play.residents?.draw();
   people.draw(0, camera);
   kit.look(camera.position, 1, player.at);
   const was = [], materials = new Set();
@@ -318,7 +358,7 @@ if (G.mode==="online") {
 }
 await warmOpeningStreet();
 // ---- what can this machine do? Draw some frames, wait for the graphics card, choose the sharpness from the time it took
-if (!Q.has("res") && (G.set ?? ui.settings).autoSharpness) { await stage("Checking what your graphics card can do", 1); ratio = 1; fit(); player.frame(.016, 0); camera.updateMatrixWorld(); people.draw(.016, camera); garage.draw(camera, null); sky.update(0); kit.look(camera.position); const queue = renderer.backend.device.queue; let t = 0; for (let i = 0; i < 14; i++) { const a = performance.now(); pipe.render(); await queue.onSubmittedWorkDone(); if (i > 3) t += performance.now() - a; } G.frameMs = t / 10; const room = Math.sqrt(13 / Math.max(3, G.frameMs)); G.fits = Math.max(.85, Math.min(devicePixelRatio, 2, room)); console.log("[load] one frame takes", G.frameMs.toFixed(1), "ms; sharpness", G.fits.toFixed(2)); }
+if (!Q.has("res") && (G.set ?? ui.settings).autoSharpness) { await stage("Checking what your graphics card can do", 1); ratio = 1; fit(); player.frame(.016, 0); camera.updateMatrixWorld(); people.draw(.016, camera); garage.draw(camera, null); play.residents?.draw(); sky.update(0); kit.look(camera.position); const queue = renderer.backend.device.queue; let t = 0; for (let i = 0; i < 14; i++) { const a = performance.now(); pipe.render(); await queue.onSubmittedWorkDone(); if (i > 3) t += performance.now() - a; } G.frameMs = t / 10; const room = Math.sqrt(13 / Math.max(3, G.frameMs)); G.fits = Math.max(.85, Math.min(devicePixelRatio, 2, room)); console.log("[load] one frame takes", G.frameMs.toFixed(1), "ms; sharpness", G.fits.toFixed(2)); }
 /** Something broke that cannot be mended while running. Keep the place, load again by itself; give up after two tries in five minutes and say why. */
 function again(why) { if (G.over) return; G.over = true; console.error("[stopped]", why); save(); renderer.setAnimationLoop(null); let tries = []; try { tries = JSON.parse(sessionStorage.getItem("kade.again") ?? "[]").filter((t) => Date.now() - t < 3e5); sessionStorage.setItem("kade.again", JSON.stringify([...tries, Date.now()])); localStorage.setItem("kade.lasterror", new Date().toISOString() + " " + why); } catch { /* private window */ }
   const box = document.createElement("div"); box.className = "kade-stopped"; box.setAttribute("role", "alert"); const line = document.createElement("p"), go = document.createElement("button"); line.textContent = tries.length < 2 ? "The picture stopped. Your place is saved, loading again." : "The game stopped twice. Lower the quality in Settings, or send this line: " + why; go.textContent = "Load again"; go.onclick = () => location.reload(); box.append(line, go); document.body.append(box); document.exitPointerLock?.(); if (tries.length < 2) setTimeout(() => location.reload(), 1800); }
@@ -392,7 +432,7 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
   }
   beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
-  camera.updateMatrixWorld(); garage.draw(camera, player.car); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(ui.started ? sim : 0); lamps.update(camera.position, sim); wildlifeFrame(sim); grime.update(sim, camera.position, movers); if (shedded) {
+  camera.updateMatrixWorld(); garage.draw(camera, player.car); play.residents?.draw(); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(ui.started ? sim : 0); lamps.update(camera.position, sim); wildlifeFrame(sim); grime.update(sim, camera.position, movers); if (shedded) {
     shedded.blocked = !shedded.want && shedded.open > 0 && shutterBlocked(shedded.at, player.at, garage.cars);
     shedded.update(sim, camera.position);
   } play.step(sim); if (n % 8 === 0) {

@@ -4,6 +4,7 @@
 import { HERO_MODELS, WARDROBE_UV_OFFSET, personLook } from "./looks.ts";
 import { available, civilianDrive, strikeContact, strikeEnd, swingFrame } from "./incidents.ts";
 import { wardrobeGeometry } from "./wardrobe-geometry.ts";
+import { nightStreet } from "./residents.ts";
 import { gaitRate, travelSpeed } from "./gait.ts";
 import * as THREE from "three/webgpu";
 import { Fn, attribute, positionGeometry, normalGeometry, normalLocal, positionPrevious, textureLoad, ivec2, int, vec3, vec4, float, mix, dot, sin, cos, texture } from "three/tsl";
@@ -252,7 +253,7 @@ export class People {
     for (const {car} of traffic.drivers) {
       await seat(car, CAST[i % CAST.length], "seat/" + i++);
       if (car.name === "bus" || car.name === "schoolbus") {
-        for (let j = 1; j <= 5; j++) await seat(car, CAST[i % CAST.length], "seat/" + i++, j % 2 ? 1 : -1, j);
+        for (let j = car.ai?.transit ? 3 : 1; j <= 5; j++) await seat(car, CAST[i % CAST.length], "seat/" + i++, j % 2 ? 1 : -1, j);
       }
     }
     for (const {car} of patrols) await seat(car, "man_3", "patrol/" + i++);
@@ -358,7 +359,7 @@ export class Crowd {
   gait(p) { const mine = Object.entries(p.kind.clips).filter(([n, c]) => c.speed > .5 && c.speed < 2 && n.startsWith("walk")).map(([n]) => n); return mine[Math.floor(this.rnd() * mine.length)] ?? p.walk; }
   async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length], "civilian", "walker/" + k); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p, "walker/" + k), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
     } }
-  async still(x, y, z, yaw, clip, kind, group = null, id = x + "/" + z) { const p = await this.people.add(kind, "civilian", id); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p, id), { fixed: [x, y, z, yaw, clip], group }); this.body(w); this.list.push(w); return w; }
+  async still(x, y, z, yaw, clip, kind, group = null, id = x + "/" + z, role = "civilian") { const p = await this.people.add(kind, role, id); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p, id), { fixed: [x, y, z, yaw, clip], group }); w.streetHours = (group?.all[0]?.streetHours ?? w.drive.urgency); this.body(w); this.list.push(w); return w; }
   async groups(n) { for (let k = 0; k < n; k++) { const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], e = Math.floor(this.rnd() * 4), [x, z, dx, dz, L] = this.side(b, e, 3.35), u = 6 + this.rnd() * (L - 12), a = this.rnd() * 6.283, m = this.rnd() < .35 ? 3 : 2, group = { turn: 0, t: 0, all: [] }, cx = x + dx * u, cz = z + dz * u; for (let i = 0; i < m; i++) { const q = a + i / m * 6.283, r = .5 + (m - 2) * .12;
       let kind = Math.floor(this.rnd() * CAST.length);
       while (group.all.some(member => member.p.kind.name === CAST[kind])) kind = (kind + 1) % CAST.length;
@@ -367,7 +368,7 @@ export class Crowd {
   toward(a, b, k) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
   push(w) { const n = w.next; n.x = w.p.x; n.y = w.p.y + .85; n.z = w.p.z; w.body.setNextKinematicTranslation(n); }
   /** Something frightening happened here: everybody close runs. */
-  scare(x, z, r = 22) { this.alarm = { x, z }; for (const w of this.list) { const d = Math.hypot(w.p.x - x, w.p.z - z); if (d > r || w.down > 0 || w.p.hidden) continue; this.flee(w, w.p.x - x || .1, w.p.z - z, this.ran(3, 7) * (1 - d / r * .5)); } }
+  scare(x, z, r = 22) { this.alarm = { x, z }; for (const w of this.list) { const d = Math.hypot(w.p.x - x, w.p.z - z); if (d > r || w.down > 0 || w.p.hidden || w.p.off || w.p.aboard) continue; this.flee(w, w.p.x - x || .1, w.p.z - z, this.ran(3, 7) * (1 - d / r * .5)); } }
   flee(w, dx, dz, time) { const l = Math.hypot(dx, dz) || 1, p = w.p; if (w.scared <= 0) this.voices?.say("SCARED", p, p.x, p.z); w.scared = Math.max(w.scared, time); w.act = null; w.fight = 0; w.strikeTime = 0; w.vx = dx / l * 4.4; w.vz = dz / l * 4.4; p.gaze = null; p.play("sprint", this.ran(.95, 1.2)); }
 
   vary(p, choices) {
@@ -414,6 +415,26 @@ export class Crowd {
   }
 
   step(dt) { const T = this.traffic.t, me = this.player, foot = me && !me.car, my = me?.car ? me.car.pos : me?.at; this.tick++;
+    this.residents?.passengers();
+    const street = this.residents ? nightStreet(this.residents.hour()) : 1;
+    for (let n = 0; n < this.list.length; n++) {
+      const w = this.list[n], p = w.p, r = w.resident;
+      if (r) {
+        const on = this.residents.active(r);
+        p.off = !on && !p.aboard;
+        if (on !== w.residentBody) {
+          w.residentBody = on;
+          w.body.setEnabled(on);
+        }
+      } else {
+        const off = n >= this.limit || (w.streetHours ?? w.drive?.urgency ?? 0) > street;
+        if (off !== !!p.off) {
+          p.off = off;
+          w.body.setEnabled(!off);
+          if (w.mate) w.mate.off = off;
+        }
+      }
+    }
     if (my && !me.room && !me.frozen && me.health > 0) this.incidents?.step(dt, my);
     // Position, traffic hazards and reactive states advance every physics tick.
     // Stagger only ambient scans and choices whose answers can be reused.
@@ -429,7 +450,7 @@ export class Crowd {
       const ambient = (this.tick + n) % stride === 0;
       w.senseElapsed = (w.senseElapsed ?? 0) + dt;
       const senseElapsed = w.senseElapsed;
-      if (ambient) w.senseElapsed = 0; if (n >= this.limit) { if (!p.off) { p.off = true; if (w.mate) w.mate.off = true; } continue; } if (p.off) { p.off = false; if (w.mate) w.mate.off = false; } if (w.group && w.group.all[0] === w) this.converse(w.group, dt);
+      if (ambient) w.senseElapsed = 0; if (p.off || p.aboard) continue; if (w.group && w.group.all[0] === w) this.converse(w.group, dt);
       if (w.down > 0) { this.lie(w, dt); this.push(w); continue; } if (p.hidden) { w.act.t -= dt; if (w.act.t <= 0) { p.hidden = false; w.act = null; w.next_ = this.ran(12, 30); p.yaw = w.want; } continue; }
       if (w.pain > 0) {
         w.pain = Math.max(0, w.pain - dt * .055);
@@ -483,6 +504,11 @@ export class Crowd {
         else if (foot && w.seen > .35 && d < 2.4 && !w.bumped) { this.voices?.say("GREET", p, p.x, p.z); w.bumped = 9; } if (w.bumped) w.bumped = Math.max(0, w.bumped - senseElapsed); }
 
       const off = Math.hypot(w.ox, w.oz), back = off > .02 ? Math.min(1, 1.2 * dt / off) : 0; if (w.wait > 0) { w.wait -= dt; if (w.wait > 0) { this.push(w); continue; } }
+      if (w.resident) {
+        this.residents.onFoot(w.resident, dt, range < 48 ** 2);
+        this.push(w);
+        continue;
+      }
       if (w.fixed) { // people who stay: they talk in turns and look at each other
         if (back) { p.play(p.walk, 1); w.ox -= w.ox * back; w.oz -= w.oz * back; p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; p.yaw = this.toward(p.yaw, Math.atan2(-w.ox, -w.oz), dt * 8); this.push(w); if (off < .05) { w.ox = w.oz = 0; p.play(w.fixed[4]); } continue; }
         p.yaw = this.toward(p.yaw, w.fixed[3], dt * 4); if (!w.group && w.fixed[4].startsWith("idle") && (w.restAt -= dt) <= 0) {
@@ -541,7 +567,7 @@ export class Crowd {
       const w = locked ?? (i < count ? this.list[i] : this.officers[i - count]);
       if (w.officer && (!w.active || w.inCar)) continue;
       const p = w.p;
-      if (p.off || p.hidden || w.down > 0 || Math.abs(p.y - y) > .85) continue;
+      if (p.off || p.hidden || p.aboard || w.down > 0 || Math.abs(p.y - y) > .85) continue;
       const rx = p.x - x, rz = p.z - z, distance = Math.hypot(rx, rz);
       // At arm's length include people alongside the shoulder. Keep
       // the narrower forward arc at the outer edge of kick range.
@@ -599,7 +625,7 @@ export class Crowd {
   react(x, z, victim, caller) {
     for (const w of this.list) {
       const p = w.p, dx = p.x - x, dz = p.z - z, distance = Math.hypot(dx, dz);
-      if (p.off || p.hidden || w.down > 0 || w.fight > 0 || (w !== caller && (w === victim || distance > 15))) continue;
+      if (p.off || p.hidden || p.aboard || w.down > 0 || w.fight > 0 || (w !== caller && (w === victim || distance > 15))) continue;
       if (w === caller) {
         w.scared = 0; w.act = null; w.reaction = 2.3; w.reply = "phone"; w.reactionFrom = null; if (!(w.flinch > 0)) p.play("phone");
       } else this.flee(w, dx || .1, dz, this.ran(5, 11));

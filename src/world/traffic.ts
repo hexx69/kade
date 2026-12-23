@@ -4,7 +4,7 @@
 import { roadsFor } from "./roads.ts";
 import { crossingGap } from "./crossing.ts";
 import { followingSpeed } from "./spacing.ts";
-import { lay, plan, signal } from "./city.ts";
+import { harborStops, lay, plan, signal } from "./city.ts";
 const H = plan.road / 2, LANE = 1.72, NEAR = H + 4.9;
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
@@ -30,7 +30,13 @@ export class Traffic {
     if (this.connected(i, j, i + back[0], j + back[1])) return this.lane(l.b, back);
     return null;
   }
-  put(p, l) { for (let i = 0, L = Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]), n = Math.ceil(L / 2.5); i <= n; i++) p.push([l.from[0] + (l.to[0] - l.from[0]) * i / n, l.from[1] + (l.to[1] - l.from[1]) * i / n, 0, i === n ? l : null]); }
+  put(path, lane, transit) {
+    const { from, to } = lane, count = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 2.5);
+    for (let i = 0; i <= count; i++) {
+      const x = from[0] + (to[0] - from[0]) * i / count, z = from[1] + (to[1] - from[1]) * i / count;
+      path.push([x, transit ? transit.curb(lane, x, z) : z, 0, i === count ? lane : null]);
+    }
+  }
   bend(p, l, m) { const same = l.d[0] === m.d[0] && l.d[1] === m.d[1], A = l.to, C = m.from, B = same ? [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2] : l.d[0] ? [C[0], A[1]] : [A[0], C[1]]; for (let k = 1; k < 9; k++) { const t = k / 9, u = 1 - t; p.push([A[0] * u * u + B[0] * 2 * u * t + C[0] * t * t, A[1] * u * u + B[1] * 2 * u * t + C[1] * t * t, same ? 0 : 5.2, null]); } }
 
   async add(kind, i, j, d, along = .5) { if (!this.connected(i, j, i + d[0], j + d[1])) return; const l = this.lane([i, j], d), x = l.from[0] + (l.to[0] - l.from[0]) * along, z = l.from[1] + (l.to[1] - l.from[1]) * along, car = await this.garage.add(kind, x, z, Math.atan2(d[0], d[1])); if (!car) return; const path = []; this.put(path, l); const D = car.ai = { car, path, last: l, k: 0, cruise: 8.5 + this.rnd() * 3.5, stuck: 0 }; while (D.k < path.length - 1 && (path[D.k][0] - x) * d[0] + (path[D.k][1] - z) * d[1] < 2) D.k++; car.driven = true; car.body.wakeUp(); this.drivers.push(D); }
@@ -42,7 +48,7 @@ export class Traffic {
     for (const w of this.crowd.list) {
       const p = w.p;
       const vx = (p.x - w.roadX) / dt, vz = (p.z - w.roadZ) / dt;
-      const active = !p.hidden && !p.off && !(w.down > 0);
+      const active = !p.hidden && !p.off && !w.p.aboard && !(w.down > 0);
       const moving = active && w.roadActive && vx*vx + vz*vz <= 100;
       w.roadVX = moving ? vx : 0;
       w.roadVZ = moving ? vz : 0;
@@ -51,7 +57,7 @@ export class Traffic {
       w.roadActive = active;
     }
   }
-  step(dt) { this.sampleWalkers(dt); this.t += dt; let n = 0; for (const D of this.drivers) { const c = D.car; if (c.ai !== D) continue; const off = n++ >= (this.limit ?? 1e9); if (off !== !!c.off) { c.off = off; c.body.setEnabled(!off); if (!off) this.again(D); } if (off) continue; const r = c.body.rotation(), p = c.body.translation(), yaw = Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y)), fx = Math.sin(yaw), fz = Math.cos(yaw), v = Math.max(0, c.v), P = D.path;
+  step(dt) { this.sampleWalkers(dt); this.t += dt; let n = 0; for (const D of this.drivers) { const c = D.car; if (c.ai !== D) continue; const off = !D.transit && n++ >= (this.limit ?? 1e9); if (off !== !!c.off) { c.off = off; c.body.setEnabled(!off); if (!off) this.again(D); } if (off) continue; const r = c.body.rotation(), p = c.body.translation(), yaw = Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y)), fx = Math.sin(yaw), fz = Math.cos(yaw), v = Math.max(0, c.v), P = D.path;
       if (D.revision !== this.roads.revision) {
         D.revision = this.roads.revision;
         // The first lane end belongs to the current/committed lane. Replace
@@ -65,10 +71,10 @@ export class Traffic {
       }
       let deadEnd = false;
       while (P.length - D.k < 26) {
-        const next = this.next(D.last);
+        const next = D.transit ? D.transit.next(D.last) : this.next(D.last);
         if (!next) { deadEnd = true; break; }
         this.bend(P, D.last, next);
-        this.put(P, next);
+        this.put(P, next, D.transit);
         D.last = next;
       }
       if (D.k > 60) { P.splice(0, 50); D.k -= 50; }
@@ -90,18 +96,30 @@ export class Traffic {
           fx,fz,Math.max(v,1.5),c.width*.5+.65,c.length*.5));
       }
       if (free < look) goal = Math.min(goal, Math.sqrt(6.4 * Math.max(0, free - 2)));
-      goal = followingSpeed(c, this.garage.cars, p.x, p.z, fx, fz, v, goal);
+      goal = this.followSpeed(D, p, q, fx, fz, v, goal);
+      if (D.transit) goal = D.transit.limit(dt, p, fx, fz, goal);
       // A queued driver never creeps through another vehicle. Retire a
       // deadlock only after both the old and new positions are out of view.
       D.held = v < .4 && goal < 1 ? (D.held ?? 0) + dt : 0;
-      if (D.held > 45) { this.again(D); D.held = 0; continue; }
+      if (!D.transit && D.held > 45) { this.again(D); D.held = 0; continue; }
       const e = goal - v; c.gas = e > .15 ? Math.min(.75, .18 + e * .22) : 0; c.stop = e < -.4 ? Math.min(1, -e * .28) : goal < .3 && v < 1.4 ? .5 : 0; if (goal < .2) c.gas = 0;
       // turned over or stuck for long: start again somewhere the player cannot see
-      const up = 1 - 2 * (r.x * r.x + r.z * r.z); D.stuck = (v < .4 && goal > 1) || up < .4 || p.y < -2 ? D.stuck + dt : 0; if (D.stuck > 9) { this.again(D); } } }
+      const up = 1 - 2 * (r.x * r.x + r.z * r.z); D.stuck = (v < .4 && goal > 1) || up < .4 || p.y < -2 ? D.stuck + dt : 0; if (!D.transit && D.stuck > 9) { this.again(D); } } }
+  followSpeed(driver, position, lookAhead, fx, fz, speed, goal) {
+    // Through a scheduled turn, the body still points across the opposing
+    // parking strip. Measure headway along the lane we are actually joining.
+    // The swept path test above continues to check obstacles in the bend.
+    if (driver.transit && lookAhead > 0) {
+      const a = driver.path[lookAhead - 1], b = driver.path[lookAhead];
+      const x = b[0] - a[0], z = b[1] - a[1], d = Math.hypot(x, z);
+      if (d > .05) { fx = x / d; fz = z / d; }
+    }
+    return followingSpeed(driver.car, this.garage.cars, position.x, position.z, fx, fz, speed, goal);
+  }
   /** Free metres along the path this driver is about to take: cars, people on the road and heavy things, each only if it stands in the strip the car will cover. */
   free(D, p, look) { const c = D.car, P = D.path, half = c.width / 2, nose = c.length / 2, reach = look + nose + 4, L = this.near ??= []; L.length = 0; const add = (x, z, r, own) => { if (Math.abs(x - p.x) < reach && Math.abs(z - p.z) < reach) L.push(x, z, r, own); };
     for (const o of this.garage.cars) { if (o === c || o.off) continue; const q = o.body.translation(); if (Math.abs(q.x - p.x) > reach + 6 || Math.abs(q.z - p.z) > reach + 6) continue; const e = o.length / 2 - o.width * .42, r = o.width / 2, f = o.fwd; add(q.x, q.z, r, 0); add(q.x + f.x * e, q.z + f.z * e, r, 0); add(q.x - f.x * e, q.z - f.z * e, r, 0); if (o.length > 7) { add(q.x + f.x * e / 2, q.z + f.z * e / 2, r, 0); add(q.x - f.x * e / 2, q.z - f.z * e / 2, r, 0); } }
-    if (this.crowd) for (const w of this.crowd.list) if (!w.p.hidden && (w.p.y < .1 || w.down > 0)) add(w.p.x, w.p.z, .45, 1); if (this.walker && !this.walker.car && this.walker.me) add(this.walker.me.x, this.walker.me.z, .5, 1); if (this.things) for (const h of this.things) { if (h.piece.body < 15) continue; const t = h.body.translation(); if (Math.abs(t.x - p.x) < reach && Math.abs(t.z - p.z) < reach) add(t.x, t.z, Math.max(h.piece.size.x, h.piece.size.z) * h.scale * .45, 0); }
+    if (this.crowd) for (const w of this.crowd.list) if (!w.p.hidden && !w.p.off && !w.p.aboard && (w.p.y < .1 || w.down > 0)) add(w.p.x, w.p.z, .45, 1); if (this.walker && !this.walker.car && this.walker.me) add(this.walker.me.x, this.walker.me.z, .5, 1); if (this.things) for (const h of this.things) { if (h.piece.body < 15) continue; const t = h.body.translation(); if (Math.abs(t.x - p.x) < reach && Math.abs(t.z - p.z) < reach) add(t.x, t.z, Math.max(h.piece.size.x, h.piece.size.z) * h.scale * .45, 0); }
     let best = look, x = p.x, z = p.z, s = 0; const fx = c.fwd.x, fz = c.fwd.z; for (let k = D.k; k < P.length && s < look + nose; k++) { const dx = P[k][0] - x, dz = P[k][1] - z, l = Math.hypot(dx, dz); if (l < .05) continue; const ux = dx / l, uz = dz / l; for (let i = 0; i < L.length; i += 4) { const rx = L[i] - x, rz = L[i + 1] - z, t = rx * ux + rz * uz; if (t < 0 || t > l + .2) continue; if ((L[i] - p.x) * fx + (L[i + 1] - p.z) * fz < nose * .5) continue; const side = Math.abs(rx * uz - rz * ux); if (side > half + L[i + 2] + (L[i + 3] ? .5 : .12)) continue; const gap = s + t - nose - L[i + 2]; if (gap < best) best = Math.max(0, gap); } x = P[k][0]; z = P[k][1]; s += l; } return best; }
   /** is there a car standing just behind the crossing, in the lane we want? */
   full(P, k, me) {
@@ -121,5 +139,18 @@ export class Traffic {
 }
 
 /** Cars at the kerb, facing the way their lane goes, with gaps. */
-export async function park(garage, kinds, seed = 5, share = .42) { let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, off = H - 1.22, jobs = []; const line = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, rx = -uz * off, rz = ux * off; for (let d = NEAR + 5; d < L - NEAR - 5; d += 6.1) if (rnd() < share) { const k = kinds[Math.floor(rnd() * kinds.length)]; jobs.push(garage.add(k, x0 + ux * d + rx, z0 + uz * d + rz, Math.atan2(ux, uz) + (rnd() - .5) * .03)); } };
+export async function park(garage, kinds, seed = 5, share = .42, bus = false) { let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, off = H - 1.22, jobs = []; const line = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / L, uz = (z1 - z0) / L, rx = -uz * off, rz = ux * off; for (let d = NEAR + 5; d < L - NEAR - 5; d += 6.1) if (rnd() < share) { const k = kinds[Math.floor(rnd() * kinds.length)]; const x = x0 + ux * d + rx, z = z0 + uz * d + rz, yaw = Math.atan2(ux, uz) + (rnd() - .5) * .03;
+      let reserved = false;
+      if (bus) {
+        const [home, work] = harborStops;
+        // The long bus needs the inside curb clear between its stops, including
+        // the space it sweeps while straightening after each right turn.
+        const side = ((uz < 0 && x0 === lay.X[work.i]) || (uz > 0 && x0 === lay.X[home.i])) &&
+          z > lay.Z[work.j] && z < lay.Z[home.j];
+        const frontage = ((ux < 0 && z0 === lay.Z[home.j]) || (ux > 0 && z0 === lay.Z[work.j])) &&
+          x > lay.X[work.i] && x < lay.X[home.i];
+        reserved = frontage || side;
+      }
+      const job = garage.add(k, x, z, yaw);
+      jobs.push(reserved ? job.then(car => { if (car) car.harborBay = true; return car; }) : job); } };
   const { X, Z } = lay; for (const z of Z) for (let i = 0; i < X.length - 1; i++) { if (!(z === Z[1] && i === 1)) line(X[i], z, X[i + 1], z); line(X[i + 1], z, X[i], z); } for (const x of X) for (let j = 0; j < Z.length - 1; j++) { line(x, Z[j], x, Z[j + 1]); line(x, Z[j + 1], x, Z[j]); } await Promise.all(jobs); }

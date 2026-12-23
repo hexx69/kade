@@ -6,6 +6,7 @@ import { float, vec3, mix, smoothstep, positionLocal, uniform, instanceIndex, at
 import { RAPIER } from "./physics.ts";
 import { roadSurface, pavementSurface, kerbSurface } from "./street-ground.ts";
 import { shopFittings } from "./shop-fittings.ts";
+import { harborLine } from "./harbor-bus.ts";
 
 export const plan = {
   seed: 11, road: 11.4, walk: 4.4, kerb: .15, corner: 4.2,
@@ -16,6 +17,8 @@ export const plan = {
 export const lay = (() => { // turn sizes into places; the middle of the map is 0, 0
   const { columns, rows, road } = plan, W = columns.reduce((a, b) => a + b, 0) + road * (columns.length + 1), D = rows.reduce((a, b) => a + b, 0) + road * (rows.length + 1), X = [], Z = [], blocks = []; let x = -W / 2; for (let i = 0; i <= columns.length; i++) { X.push(x + road / 2); x += road + (columns[i] ?? 0); } let z = -D / 2; for (let j = 0; j <= rows.length; j++) { Z.push(z + road / 2); z += road + (rows[j] ?? 0); }
   rows.forEach((_, j) => columns.forEach((_, i) => blocks.push({ i, j, kind: plan.blocks[j][i], x0: X[i] + road / 2, x1: X[i + 1] - road / 2, z0: Z[j] + road / 2, z1: Z[j + 1] - road / 2 }))); return { X, Z, W, D, blocks }; })();
+
+export const harborStops = harborLine(lay, plan.road);
 
 // Downtown's south-facing civic building shares its frontage with the release point.
 const civic = lay.blocks.find(b => b.kind === "D");
@@ -114,7 +117,7 @@ export async function build({ scene, kit, S, physics }) {
   // roadworks: something to drive through
   { const x = X[1] + 24, z = Z[1] + H - 1.15; // in the parking strip, never in the lane
     for (let i = 0; i < 9; i++) P("cone", x + i * 2.3, z - 1.0, ran(0, 6), 0); for (let i = 0; i < 4; i++) P("barrier_red", x + 2 + i * 1.7, z + .35, 0, 0); P("sign_warning", x - 3, z, -Math.PI / 2, 0); for (let i = 0; i < 3; i++) P("barrel", x + 9 + i * 1.6, z + .2, 0, 0); P("barrier_metal", x + 15, z - .4, .5, 0); P("barrier_bent", x + 17.4, z, -.2, 0); }
-  P("busstop", X[2] + 30, Z[2] - H - 1.5, Math.PI / 2); X.forEach((x, i) => Z.forEach((z, j) => { if ((i + j) % 2) P("manhole", x + 2.2, z - 1.6, i, .004); }));
+  for (const stop of harborStops) P("busstop", stop.shelterX, stop.z, -stop.dx * Math.PI / 2); X.forEach((x, i) => Z.forEach((z, j) => { if ((i + j) % 2) P("manhole", x + 2.2, z - 1.6, i, .004); }));
 
   // ---- the promenade and the river
   { const q = 13, w = 420; flat(x0 - 200, x1 + 200, z1, z1 + .001, 0, mats.road); slab(x0 - OUT - 150, x1 + OUT + 150, z1, z1 + q, .05, mats.quay); const wall = new THREE.Mesh(new THREE.BoxGeometry(W + OUT * 2 + 300, 5, .6), mats.kerb); wall.position.set(0, -2.35, z1 + q); scene.add(wall); const river = new THREE.Mesh(new THREE.PlaneGeometry(2400, w).rotateX(-Math.PI / 2), S.water([.012, .032, .038], 1.6)); river.position.set(0, RIVER, z1 + q + w / 2); scene.add(river);

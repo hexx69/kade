@@ -16,6 +16,8 @@ Share one lamp state across bulb, ground pool, shadow budget, nearby insects and
 
 Use stable identity and seeded history tied to real homes, opening hours, work shifts, relationships and reachable destinations. Begin with a named grocery employee and a night worker. Follow a morning walk to a real stop, boarding, travel, disembarking, arrival and return. Test missed service, closures, witness memory, interrupted travel and reload. Use coarse time advancement offscreen and prevent duplicates. Route only over traversable connections. No fabricated transit completion. Compare street density at 08:00 and 02:00. Keep simulation offline and credentials out of the client. Reference https://news.ubisoft.com/en-us/article/4po3S9Pwp1YcgBmGPmQxAh/watch-dogs-legion-the-tools-that-built-london for schedule and consequence principles.
 
+See the [resident route and review record](HARBOR-RESIDENTS.md).
+
 ## Performance and regression
 
 Use paired warm runs of at least 60 seconds without capture readbacks, then separate visual captures. Record p50, p95, p99, worst stalls, frame counts over 16.67 and 20 ms, draw calls, memory after three loops and quality changes. Include busy junctions and midnight headlights. 60 fps allows 16.67 ms and 50 fps allows 20 ms. Report misses even when averages pass. Measure the target 16 GB M4 Air separately before making a device claim. Automated checks must exercise production functions. Keep the same routes and assertions on subsequent changes.

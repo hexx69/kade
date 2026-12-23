@@ -124,7 +124,7 @@ export class Play {
         o.p.yaw = Math.atan2(player.at.x-o.x,player.at.z-o.z);
       },
       shoot: (o,x,y,z,amount,gun) => this.fireOfficer(o,x,y,z,amount,gun),
-      canReport: w => w.officer || !w.walker || !(w.walker.down > 0 || w.walker.p.off || w.walker.p.hidden || w.walker.fight > 0),
+      canReport: w => w.officer || !w.walker || !(w.walker.down > 0 || w.walker.p.off || w.walker.p.aboard || w.walker.p.hidden || w.walker.fight > 0),
       report: (w) => { this.caller = w.walker; },
       charge: (amount) => this.economy.charge(amount),
       restraint: (o, seconds) => {
@@ -148,10 +148,7 @@ export class Play {
       },
       respawn: (place, result) => this.outcome(result === "busted" ? "arrested" : "down", () => this.restart(place)),
     });
-    for (const w of crowd.list) {
-      this.actors.set(w.body.handle, w);
-      this.witnesses.push({ walker: w, x: 0, y: 0, z: 0, fx: 0, fz: 0, active: false });
-    }
+    for (const w of crowd.list) this.addCivilian(w);
     for (const car of parts.garage.cars) if (car.name === "cop" && car.ai) {
       this.witnesses.push({ car, officer: true, x: 0, y: 0, z: 0, fx: 0, fz: 0, active: false });
     }
@@ -184,11 +181,18 @@ export class Play {
       if (counter) return this.shopBlock(counter) || "Shop at counter";
       if (this.canMediate()) return "Break up argument";
       if (this.canPetDog()) return "Pet dog";
+      const resident = this.residents?.talkable(player);
+      if (resident) return "Talk to " + resident.profile.name;
       return this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
     };
     this.prepareStreet();
     this.job = new NightPickup(this.economy.doors,{x:lay.X[2]+28,z:lay.Z[2]+3.8});
     this.prepareItems();
+  }
+
+  addCivilian(w) {
+    this.actors.set(w.body.handle, w);
+    this.witnesses.push({ walker: w, x: 0, y: 0, z: 0, fx: 0, fz: 0, active: false });
   }
 
   prepareStreet() {
@@ -321,7 +325,8 @@ export class Play {
         }
       }
       kind.list.forEach((car, index) => {
-        car.damage = this.damage.add(name + "/" + index, car);
+        const slot = car.parkedSlot ?? index + (kind.retiredParking ?? 0);
+        car.damage = this.damage.add(name + "/" + slot, car);
         const contact = { car, force: 0, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, otherCar: false };
         this.contacts.set(car, contact); this.contactRows.push(contact);
         for (let i = 0; i < car.body.numColliders(); i++) car.body.collider(i).setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
@@ -417,7 +422,7 @@ export class Play {
       }
       const actor = w.walker, p = actor.p;
       const distance = Math.hypot(p.x - x, p.z - z);
-      w.x = p.x; w.y = p.y; w.z = p.z; w.active = !p.off && !p.hidden && actor.down <= 0;
+      w.x = p.x; w.y = p.y; w.z = p.z; w.active = !p.off && !p.hidden && !p.aboard && actor.down <= 0;
       if (actor === victim) { if (w.active) victimWitness = w; w.active = false; }
       // A nearby sound or commotion turns heads before the witness check.
       w.fx = distance < 15 ? (x - p.x) / (distance || 1) : Math.sin(p.yaw);
@@ -736,7 +741,11 @@ export class Play {
       const p = this.player;
       this.incidents.mediate(p.at, -Math.sin(p.yaw), -Math.cos(p.yaw));
     } else if (this.canPetDog()) this.dog.pet();
-    else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
+    else {
+      const resident = this.residents?.talkable(this.player);
+      if (resident) this.residents.talk(resident);
+      else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
+    }
   }
 
   grant(item) {
@@ -858,7 +867,7 @@ export class Play {
   blastWalkers(car, x, y, z, walkers) {
     for (const w of walkers) {
       const p = w.p;
-      if (p.off || p.hidden || w.down === Infinity) continue;
+      if (p.off || p.hidden || p.aboard || w.down === Infinity) continue;
       const power = this.blastPower(car, x, y, z, p, w.body);
       if (!power) continue;
       const d = Math.hypot(p.x - x, p.z - z) || 1;
@@ -1119,7 +1128,7 @@ export class Play {
   }
 
   save() {
-    return { version: 1, incidents: this.incidents?.save(), armour:this.player.armour??0, pickup:this.job.stage, pickupReceipt:this.job.receipt, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
+    return { version: 1, incidents: this.incidents?.save(), residents: this.residents?.save(), armour:this.player.armour??0, pickup:this.job.stage, pickupReceipt:this.job.receipt, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
   }
 
   restore(value) {
@@ -1133,6 +1142,7 @@ export class Play {
       this.damage.restore(value.damage);
       this.police.restore(value.police);
       this.incidents?.restore(value.incidents);
+      this.residents?.restore(value.residents);
       this.job.restore(value.pickup, value.pickupReceipt);
       this.refreshWheel();
     } catch { /* Ignore incompatible gameplay data. */ }

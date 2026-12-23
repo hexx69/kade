@@ -14,7 +14,7 @@ The Story save retains one recent incident memory per participant or qualified w
 
 ## Life simulation gaps
 
-- **Schedules.** Pedestrians follow sidewalk routes, wait to cross, and choose window, phone and other stops locally. Shop clerks and counter access use shop opening hours. The crowd has no daily calendar, scheduled destinations, shift handoffs, or home and work continuity. A timed shop-entry state currently hides the civilian and brings them back.
+- **Schedules.** Nora and Eli Vale have home and work continuity on a repeating daily clock. The surrounding pedestrians still use local sidewalk routines and timed shop-entry states. Shift handoffs and a broader household calendar remain open. See [Harbor residents](HARBOR-RESIDENTS.md).
 - **Cycling.** The locked bicycle is a static street prop. There are no rideable bicycles, cyclist trips, or cyclist reactions at crossings.
 - **Skateboards.** There is no skateboard actor, rideable board or skating route.
 - **Family life.** Seeded group members have no household or kinship model, childcare simulation or recurring family routines. The crowd's behavior here is drawn from adult sidewalk groups.
