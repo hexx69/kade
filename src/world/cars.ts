@@ -9,10 +9,36 @@ import { join } from "./kit.ts";
 import { QUAY, RIVER } from "./city.ts";
 
 const GEARS = [0, .14, .25, .39, .56, .76, 1.05];
-const REVERSE_LIMIT = 9, DIRECTION_CHANGE_SPEED = .3;
+const DIRECTION_CHANGE_SPEED = .3;
 const KEYS = ["FL", "FR", "RL", "RR"], ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 /** What an engine can do. watts: power; grip: how much sideways and forward force a tyre holds, relative to its load; top: m/s. */
 const nature = { polestar: { watts: 330e3, grip: 1.55, top: 64 }, vette: { watts: 340e3, grip: 1.6, top: 78 }, supra: { watts: 240e3, grip: 1.5, top: 70 }, coupe75: { watts: 190e3, grip: 1.4, top: 68 }, sport: { watts: 260e3, grip: 1.55, top: 72 }, fiat126: { watts: 24e3, grip: 1.05, top: 32 }, sedan71: { watts: 185e3, grip: 1.12, top: 52 }, roadjack: { watts: 165e3, grip: 1.12, top: 50 }, bus: { watts: 200e3, grip: .95, top: 26 }, schoolbus: { watts: 170e3, grip: .95, top: 28 }, firetruck: { watts: 300e3, grip: 1, top: 32 } };
+
+// Launch and reverse acceleration in m/s², reverse gearing in m/s.
+const sportGearing = { launch: 8.1, backing: 4.6, reverse: 13 };
+const heavyGearing = { launch: 2.2, backing: 1.9, reverse: 7 };
+const gearing = {
+  polestar: { launch: 8.6, backing: 4.8, reverse: 12 },
+  vette: sportGearing, supra: sportGearing, sport: sportGearing,
+  spitfire: { launch: 5.8, backing: 3.7, reverse: 10 },
+  coupe75: { launch: 6.9, backing: 4.3, reverse: 12 },
+  sedan71: { launch: 5.7, backing: 4.2, reverse: 11 },
+  fiat126: { launch: 3, backing: 2.5, reverse: 8 },
+  bus: heavyGearing, schoolbus: heavyGearing, firetruck: heavyGearing, tow: heavyGearing,
+};
+
+function driverRoof(meshes, width, box) {
+  const ray = new THREE.Raycaster(undefined, new THREE.Vector3(0, -1, 0), 0, box[4] * .3);
+  let roof = Infinity;
+  for (const dx of [-.09, .09]) {
+    for (const z of [-.12, .18]) {
+      ray.ray.origin.set(width * .21 + dx, box[4] + .02, z);
+      const surface = ray.intersectObjects(meshes, false)[0];
+      if (surface) roof = Math.min(roof, surface.point.y);
+    }
+  }
+  return roof;
+}
 
 export class Garage {
   constructor(gl, base, scene, physics, max = 24) { this.gl = gl; this.base = base; this.scene = scene; this.physics = physics; this.max = max; this.kinds = new Map(); this.cars = []; this.frustum = new THREE.Frustum(); this.night = { value: 0 };
@@ -30,7 +56,9 @@ export class Garage {
       this.carMaterials = M;
       const meshes = (node) => { const o = []; g.scene.getObjectByName(node)?.traverse((q) => { if (q.isMesh) o.push([q.geometry, q.material]); }); return o; };
       const seen = (node, wheel) => join(meshes(node).map(([q, m]) => [q, skin(m, wheel)])), whole = (node) => join(meshes(node).filter(([, m]) => !/glass/.test(m.name)).map(([q]) => [new THREE.BufferGeometry().setAttribute("position", q.attributes.position).setIndex(q.index), M.dark]));
-      for (const [q, m] of seen("body")) k.near.push(make(cutDoors(q, name, spec.box), m, this.max, lamp)); const light = seen("far"); k.hasFar = light.length > 0; for (const [q, m] of light) k.far.push(make(q, m, this.max, lampFar));
+      const body = seen("body");
+      k.roof = driverRoof(body.filter(([, m]) => m !== M.glass).map(([q, m]) => new THREE.Mesh(q, m)), spec.box[3] - spec.box[0], spec.box);
+      for (const [q, m] of body) k.near.push(make(cutDoors(q, name, spec.box), m, this.max, lamp)); const light = seen("far"); k.hasFar = light.length > 0; for (const [q, m] of light) k.far.push(make(q, m, this.max, lampFar));
       const shade = (list, n) => list.map(([q, m]) => { const im = make(q, m, n); im.castShadow = true; im.receiveShadow = false; im.layers.set(2); return im; }); k.shade = shade(whole(k.hasFar ? "far" : "body"), this.max);
       // wheels: one shape for the left side, one for the right
       for (const [side, node] of [["L", "wheel_FL"], ["R", "wheel_FR"]]) { k.wheel[side] = seen(node, true).map(([q, m]) => make(q, m, this.max * 2)); k.wheel[side + "s"] = shade(whole(node), this.max * 2); }
@@ -71,7 +99,7 @@ export function axleSetup(name, wheels) {
 export class Car {
   constructor(physics, kind, name, x, y, z, yaw) {
     const S = kind.spec, B = S.box, w = physics.world; this.physics = physics; this.kind = kind; this.name = name; this.spec = S; this.kg = S.kg; this.length = B[5] - B[2]; this.width = B[3] - B[0]; this.height = B[4];
-    this.n = { watts: S.kg * 65, grip: 1.2, top: 45, ...nature[name] }; this.gas = 0; this.turn = 0; this.hand = false; this.stop = 0; this.head = 0; this.brakeLight = 0; this.driven = false; this.v = 0; this.rpm = 0; this.idle = 0;
+    this.n = { watts: S.kg * 65, grip: 1.2, top: 45, launch: 4.8, backing: 3.8, reverse: 10.5, ...nature[name], ...gearing[name] }; this.gas = 0; this.turn = 0; this.hand = false; this.stop = 0; this.head = 0; this.brakeLight = 0; this.driven = false; this.v = 0; this.rpm = 0; this.idle = 0;
     this.roadSpeed = 0; this.driveLoad = 0; this.gear = 1;
     this.body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + .02, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setAngularDamping(.35).setCcdEnabled(true));
     // the shape that hits things, and the weight, kept low as in a real car
@@ -90,9 +118,11 @@ export class Car {
     if (this.off || (!this.driven && this.body.isSleeping())) return; { const t = this.body.translation(); if (t.z > QUAY && t.y < RIVER + .5) { if (!this.wet) { this.wet = 0; this.body.setLinearDamping(2.6); this.body.setAngularDamping(2.4); } this.wet += dt; if (t.y < -7.5) { this.body.sleep(); return; } } } if (this.wet) this.gas = 0; const v = this.car, b = this.body, r = b.rotation(), u = b.linvel(), fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), fy = 2 * (r.y * r.z - r.w * r.x), s = u.x * fx + u.y * fy + u.z * fz, a = Math.abs(s); this.v = s; if (a > .02) { const l = Math.hypot(fx, fz) || 1; this.fwd.set(fx / l, 0, fz / l); }
     // engine: strong from standing, then limited by its power; holding the opposite way brakes first
     let push = 0, brake = this.stop, g = this.driven ? this.gas : 0;
+    // The suspension can write velocity while Rapier still has a parked body asleep.
+    if (g && b.isSleeping()) b.wakeUp();
     if (s * Math.sign(g) < -DIRECTION_CHANGE_SPEED) { brake = Math.max(brake, Math.abs(g)); g = 0; }
-    if (g > 0) push = Math.min(this.kg * 6.2 * Math.min(1, this.n.grip / 1.3), this.n.watts / Math.max(a, 4)) * g * Math.max(0, 1 - (a / this.n.top) ** 4);
-    else if (g < 0) push = this.kg * 3.2 * g * Math.max(0, 1 - a / REVERSE_LIMIT);
+    if (g > 0) push = Math.min(this.kg * this.n.launch, this.n.watts / Math.max(a, 4)) * g * Math.max(0, 1 - (a / this.n.top) ** 4);
+    else if (g < 0) push = this.kg * this.n.backing * g * Math.max(0, 1 - (a / this.n.reverse) ** 2);
     const drag = (.42 * s * a + this.kg * (g ? .12 : .75) * Math.sign(s)) * (a > .3 ? 1 : 0); const pull = push * (this.damage?.power ?? 1) - drag, park = !this.driven || (!g && a < .6 && !brake);
     // steering: wide when slow, narrow when fast; the front wheels never ask for more than the tyres can hold
     const wide = Math.min(.62, Math.atan(this.base * this.n.grip * 9.81 * .95 / Math.max(9, s * s)) + .035); this.steer += (Math.max(-1, Math.min(1, this.turn + (this.damage?.pull ?? 0))) * wide - this.steer) * Math.min(1, dt * (Math.abs(this.turn) > .05 ? 6 : 9));
@@ -111,7 +141,7 @@ export class Car {
     while (q < 6 && a > GEARS[q] * top) q++;
     this.gear = reverse ? "R" : q;
     const lo = GEARS[q - 1] * top * .7;
-    const t = reverse ? Math.max(0, -s) / REVERSE_LIMIT : (a - lo) / (GEARS[q] * top - lo);
+    const t = reverse ? Math.max(0, -s) / this.n.reverse : (a - lo) / (GEARS[q] * top - lo);
     this.rpm += ((.15 + .85 * Math.max(0, Math.min(1, t))) * (this.driveLoad ? 1 : .8) - this.rpm) * Math.min(1, dt * 8);
     let load = 0; for (let i = 0; i < 4; i++) { this.hang[i] = v.wheelSuspensionLength(i) ?? this.rest; this.spin[i] = v.wheelRotation(i) ?? 0; load += v.wheelIsInContact(i) ? 1 : 0; } this.onGround = load; const sx = fz, sz = -fx, side = u.x * sx + u.z * sz; this.slide = load > 1 ? Math.abs(side) : 0; }
 

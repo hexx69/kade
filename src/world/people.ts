@@ -153,7 +153,7 @@ export class People {
       const selected = tag.lessThan(4).select(gear.mod(4), gear.div(4).floor().mul(4)).equal(tag);
       const visible = tag.lessThan(1).or(selected);
       const ct = cos(at.w), st = sin(at.w), tip = (v) => vec3(v.x, v.y.mul(ct).add(v.z.mul(st)), v.z.mul(ct).sub(v.y.mul(st))), cy = cos(who.w), sy = sin(who.w), turn = (v) => vec3(v.x.mul(cy).add(v.z.mul(sy)), v.y, v.z.mul(cy).sub(v.x.mul(sy))), out = turn(visible.select(tip(p), vec3(0))).add(who.xyz).toVar(); normalLocal.assign(turn(tip(q)).normalize()); positionPrevious.assign(out); return out; })(); }
-  shape({ name, index, clips, neck, under, root, bones }) {
+  shape({ name, index, clips, neck, under, root, bones, data, B }) {
     const out = { name, index, neck, clips, list: [], near: [], far: [] };
     let wardrobe;
     for (const which of ["near", "far"]) {
@@ -188,6 +188,30 @@ export class People {
       for (let i = 0; i < joints.count; i++) {
         for (let k = 0; k < 4; k++) {
           if (under.has(joints.getComponent(i, k))) top[i] += weights.getComponent(i, k);
+        }
+      }
+      if (which === "near") {
+        // Bound the crown from the same baked head transform used on screen.
+        const head = bones.findIndex(bone => /(?:^|_)head$/i.test(bone.name));
+        if (head >= 0) {
+          const crown = new THREE.Box3(), point = new THREE.Vector3(), positions = body.attributes.position;
+          for (let i = 0; i < joints.count; i++) {
+            if (top[i] < .95) continue;
+            crown.expandByPoint(point.fromBufferAttribute(positions, i));
+          }
+          const half = THREE.DataUtils.fromHalfFloat;
+          if (!crown.isEmpty()) for (const clipName of ["sit", "sit_relaxed", "sit_look_around"]) {
+            const clip = clips[clipName];
+            if (!clip) continue;
+            clip.crown = -Infinity;
+            for (let i = 0; i < clip.n; i++) {
+              const offset = ((clip.row + i) * B + head) * 12 + 4;
+              const x = half(data[offset]), y = half(data[offset + 1]), z = half(data[offset + 2]);
+              const highest = x * (x < 0 ? crown.min.x : crown.max.x) + y * (y < 0 ? crown.min.y : crown.max.y)
+                + z * (z < 0 ? crown.min.z : crown.max.z) + half(data[offset + 3]);
+              clip.crown = Math.max(clip.crown, highest);
+            }
+          }
         }
       }
       geometry.setAttribute("top", new THREE.BufferAttribute(top, 1));
@@ -254,7 +278,9 @@ export class People {
       const bus = c.name === "bus", school = c.name === "schoolbus";
       const x = row ? side * .86 : bus || school ? .72 : c.width * .21;
       const z = row ? c.length * .32 - row * 1.26 : bus ? 4.52 : school ? 2.28 : c.name === "pickup" ? -.22 : .06;
-      const y = bus ? .96 : school ? 1.18 : c.name === "cop" ? .08 : Math.max(-.08, c.height - 1.36);
+      const seat = bus ? .96 : school ? 1.18 : c.name === "cop" ? .08 : Math.max(-.08, c.height - 1.36);
+      const roof = bus || school ? c.height - .12 : c.kind?.roof ?? c.height - .12;
+      const y = Math.min(seat, roof - (p.clip?.crown ?? 1.55) - .07);
       const m = c.matrix.elements;
       p.x = m[12] + m[0]*x + m[4]*y + m[8]*z;
       p.y = m[13] + m[1]*x + m[5]*y + m[9]*z;

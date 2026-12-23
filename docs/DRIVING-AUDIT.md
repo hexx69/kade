@@ -1,4 +1,40 @@
-# Driving and follow camera · 23 December 2026
+# Driving audit
+
+## Waterfront handling · 24 December 2026
+
+Production baseline `e828722`. Staged the classic sedan and a yellow taxi on Waterfront Drive. Remote Chrome sent trusted `F`, `W`, `S` and Space through the normal entry, throttle, brake and handbrake bindings. The fixture sets the initial parking positions and camera angle. At the intersection, the production sedan stopped at the signal pole with one wheel still on the road, 0.03 m/s road speed under full throttle, and 0.35 accumulated collision damage. Vera’s hair appeared above the roof. The nearby street furniture can produce a stop even on an otherwise traversable kerb.
+
+- Sidewalk collision now follows the rounded slab outline. The 15 cm profile has a 7 cm vertical toe and a 20 cm chamfer across the remaining rise to approximate the contact of a round tyre. Wheel suspension and the hard chassis both query the same mesh. In the repeatable Rapier rail fixture, the sedan reached 0.156 m chassis height with four contacts above the raised level, then stayed on the land side of the railing under throttle.
+- Cabin placement uses the loaded body's roof at the driver's seat and the crown bound of the occupant's baked sit cycle. Vera's measured crown bound is 1.500 m above the clip origin. The sedan roof sampled at 1.424 m in car coordinates. The seated pose targets 7 cm clearance, and an open cabin uses its existing seat height. Rider takeover and bus-wreck behavior still pass.
+- The drivetrain wakes a parked body before applying torque. Opposite input still brakes down to 0.3 m/s before selecting the other direction. Sport and electric launches, full-size sedans, city compacts and heavy vehicles use different gearing. HUD RPM follows each vehicle's reverse limit.
+- Contact damage uses the estimated speed change. Impacts below 2.6 m/s change leave the engine alone, and a short gap in contact keeps the same impact peak. Smoke and power loss can precede ignition. Fire starts at 97% integrity loss and gives 13 seconds before detonation. An existing fire survives load and the blast fires once.
+- During a lost vehicle lead, the first patrol checks the last sighting on foot if it can get to the spot and dismount. Backup sweeps the roads. Cutting across a low kerb, reversing away from an obstruction and leaving the car once out of sight give the player more choices within the existing road and visibility rules. A fresh sighting cancels the search timer. The last observed mode survives save and restore.
+
+### Measured launches
+
+Longitudinal speed in m/s after three seconds of full pedal from a settled start. The baseline and candidate ran the same Rapier fixture separately for forward and reverse. Near-zero baseline reverse samples were less than 0.03 m/s in either direction.
+
+| Car | Forward before | Forward after | Reverse before | Reverse after |
+| --- | ---: | ---: | ---: | ---: |
+| Polestar | 17.95 | 23.36 | ~0 | 9.78 |
+| Vette | 17.90 | 23.38 | ~0 | 9.94 |
+| Classic sedan | 15.34 | 16.37 | ~0 | 8.73 |
+| Fiat 126 | 12.77 | 8.53 | ~0 | 5.59 |
+| City bus | 9.13 | 6.22 | 5.68 | 4.45 |
+
+### Verification and remaining work
+
+- In the isolated shallow approach, use `?res=.6&hour=17.5&speed=0&walkers=0&groups=0`, park the sedan at `x=-108.7, z=80.9`, point it at yaw 1.27 radians and stage a taxi 7 m behind. Disable moving traffic for the paired crossing and leave the street furniture in place. Enter with `F`, hold `W` until four tyre centres are over the `z=83.1` slab edge, then hold Space to stop. Both builds crossed that clear approach. The candidate reached `z=86.168` after 2.63 simulation seconds, with the chassis at 0.155 m, all four wheels in contact, and zero damage through the crossing. Production reached `z=85.518` after 2.52 seconds at 0.156 m with four contacts and zero damage. The stopping positions differ. The dusk captures show the change in head clearance. The candidate also has noon and night captures. Telemetry and PNGs use `verified-kerb`, `paired-production` and `production-drive` in the remote capture folder.
+- To repeat the obstruction, start at `x=-63.7, z=80.9` with the same yaw, full traffic and the taxi staged behind. Hold `W` into the signal pole, release it, and hold `S`. The final build stopped at 0.015 m/s. It registered 0.65 damage and smoke with no fire, then backed off the pole at 2.10 m/s in reverse during a live one-star pursuit. The fixtures stage the cars but do not equalize collision speed. The matched slow-impact threshold and the one-blast limit are covered by the fixed-step tests. The remote evidence uses `verified-obstruction`.
+- At yaw 1.35 radians and 18% pedal, the square-kerb control still had two wheels on the road after eight simulation seconds. The final profile put all four sedan tyres beyond the lip in 6.20 seconds and all four compact tyres beyond it in 6.58 seconds. The sedan also crossed head-on at the same pedal input in 3.63 seconds. This isolates the kerb from the signal-pole stop seen in the browser and keeps the low-speed approach covered.
+- Entering the staged parked sedan triggered witness dispatch through normal Story gameplay. In the first live run the sedan drove back across the kerb and cleared a one-star search at 18.65 simulation seconds. On the final build a one-star search cleared while the sedan was stopped on the promenade. A repeat used the service brake after the first crossing, then `W+A` to turn back toward the street and `W+D` to straighten. It reached the road moving at 14.57 m/s as the search began, escalated to two stars and was sighted again. The browser showed the restarted search countdown. That run ended during the two-star search. The final live traces and screenshots use `verified-kerb` and `verified-escape`. The dismount and split sweep are verified through the police ports in the fixed-step suite.
+- `KADE_BUILD_HOST=imai-ssh.hiteshraj.com scripts/remote.sh check` passed TypeScript and all 130 tests on both the isolated candidate and the shared checkout after the Story settings and street commit. The regressions exercise fixed-step curb and rail contact, launch and reverse, collision damage and legacy ignition, the actual rider draw placement, and police dismount, sweep, reacquisition, reload and escape. The Vite build and asset sync ran through `scripts/remote.sh sync` from a snapshot containing only this pass and the production baseline.
+- The RTX 4070 SUPER had 11,788 MiB free of 12,282 MiB before the first capture, and the host had 21 GiB available system memory. GPU shots held the existing shared lock. One early candidate used a convex hull that Rapier flattened on thin slabs. The failed browser released the lock for the settings audit. The replacement mesh was checked for actual surface height and driven on the remote host. The harness sometimes logged a Chrome profile cleanup error after recording a shot.
+- The Washington Street photograph informed the eye-level comparison for parking, curb profile and street clearance. The Pier 1 photograph was the waterfront reference for the separation between street and promenade. Both were reviewed as references. No assets were imported. [Washington Street photograph](https://commons.wikimedia.org/wiki/File:Manhattan_Bridge_view_from_Washington_Street_DUMBO_Brooklyn_Morning_2022.jpg) · [Pier 1 photograph by Tdorante10](https://commons.wikimedia.org/wiki/File:Brooklyn_Bridge_Park_td_(2019-08-23)_043_-_Pier_1.jpg)
+- The lead implemented the driving pass directly. The parallel settings audit used a separate server directory and port. Vehicle geometry for the scheduled roadster and the broader destruction pass remain separate work. There is no deployment in this pass.
+- The scoped cinematics review is 8/10. Intent, execution and connections each scored two. Resilience and cost each scored one. Still open are physical-controller input, cabin fit across the full fleet, a live two-star escape with a visible dismount, a browser reload midway through a pursuit, audible vehicle feedback, and repeatable performance on the 16 GB M4 Air. The capture host was running other work and the snapshots are for visual and input review.
+
+## Driving and follow camera · 23 December 2026
 
 Compared KADE 0.7.4 at `e4c873b` with this pass. The existing Polestar steering curve, rear handbrake grip and forward shift points gave a readable slow turn and remained intact. The changes target the transition between braking and reverse, the chase camera at low speeds and obstructions, and the feedback from those same events.
 
@@ -9,7 +45,7 @@ Compared KADE 0.7.4 at `e4c873b` with this pass. The existing Polestar steering 
 | A light opposing pedal could deliver reverse torque while still moving forward at several metres per second. Engine sound read raw pedal direction and forward gears. | `Car.step` applies the requested brake until longitudinal speed is within 0.3 m/s of rest in either direction. The drivetrain publishes load, gear and RPM for the HUD and sound. Reverse has one RPM range. The speedometer and exit gate use planar road speed. |
 | The HUD hid at rest. The driving-distance control was filtered out of the settings page. Tyre and road noise bypassed the engine volume. | An occupied car shows speed and gear at rest. The exit hint uses the same 4 m/s limit as the action. The driving-distance slider controls the chase camera. Engine volume applies to engine, road noise and tyre sound. |
 
-## Reproduction and evidence
+### Reproduction and evidence
 
 - On `imai-ssh.hiteshraj.com`, `scripts/remote.sh check` passed TypeScript and all 94 assertions. The new cases call `Car.step`, `Player.frame` and `sound.set` directly. They cover a parked start, light opposite pedal, hard braking, reverse, a 4 m/s turn, handbrake slip, close-wall and interpolated obstruction, look-back, held orbit, exit and mute. The orbit and FOV test feeds the render path 30, 60 and 120 Hz intervals while vehicle simulation stays fixed at 60 Hz.
 - `scripts/remote.sh sync` built and synced the client. The initial attempt failed while copying public files due to local disk space. A retry succeeded without touching source assets or changing the build.
@@ -19,7 +55,7 @@ Compared KADE 0.7.4 at `e4c873b` with this pass. The existing Polestar steering 
 - Remote captures and telemetry use the `kade-drive-*` files under `kade-build/web/out` on the graphics host. Chrome’s compositor produced blank WebGPU frames with the HUD visible, so the visual checks use render-target readback under the same live HUD. Chrome also reported a temporary-profile cleanup error after writing some captures.
 - In a paired 300-frame stationary wall sample on the NVIDIA Lovelace adapter, median and p95 were 16.7 ms and about 33.3 ms on both builds. p99 was 33.4 ms before and 50.0 ms after. The game reported 1.1 ms CPU per frame in each run. An isolated replay of the driving camera and hint path with sound disabled measured 2.6 µs before and 2.9 µs after. Those samples do not establish a frame-time guarantee or explain the render spikes.
 
-## Open evidence
+### Open evidence
 
 The fixed-interval tests exercise camera math. Full interactive runs on a 16 GB M4 MacBook Air at 30, 60 and 120 Hz, a physical controller and pointer-lock mouse, audible engine/tyre balance, repeated asset and memory measurements, and blocked entry on both sides of a parked car remain open. Forward shifts still use speed thresholds, so gear hunting around a shift point is a separate test and tuning decision. This pass covers the driving changes above. The broader vehicle review still needs cockpit and driver fit, traffic encounters, damage, occupants and wreck persistence.
 

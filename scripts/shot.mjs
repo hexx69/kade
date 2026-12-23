@@ -1,6 +1,7 @@
 // Opens a page in a throwaway headless Chrome (real GPU), prints its console and errors, and saves screenshots.
 //   node scripts/shot.mjs <url> <out.png> [--wait ms] [--size 1920x1080] [--click x,y --after ms] [--do "js;;js"] [--eval js]
 // --do runs each snippet (separated by ;;) after the wait, 600 ms apart. --eval prints a value just before the screenshot.
+// --keys exposes shotKey("KeyW", true/false) to scenario snippets and sends Chrome keyboard input.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,6 +36,13 @@ try {
     const m = JSON.parse(data);
     if (m.id) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.reject(new Error(m.error.message)) : p.resolve(m.result); return; }
     if (m.method === "Runtime.consoleAPICalled") console.log(`[${m.params.type}]`, ...m.params.args.map((a) => a.value ?? a.description ?? a.type));
+    if (m.method === "Runtime.bindingCalled" && m.params.name === "__kadeShotKey") {
+      const [code, down] = JSON.parse(m.params.payload);
+      const letter = /^Key[A-Z]$/.test(code), special = {Space: [" ", 32], Escape: ["Escape", 27], ShiftLeft: ["Shift", 16]};
+      const [key, windowsVirtualKeyCode] = letter ? [code[3].toLowerCase(), code.charCodeAt(3)] : special[code] ?? [code, 0];
+      send("Input.dispatchKeyEvent", {type: down ? "rawKeyDown" : "keyUp", code, key, windowsVirtualKeyCode}, m.sessionId)
+        .catch(error => { failed = true; console.error(error.message); });
+    }
     if (m.method === "Runtime.exceptionThrown") { failed = true; const e = m.params.exceptionDetails; console.log("[EXCEPTION]", e.exception?.description ?? e.text); }
     if (m.method === "Log.entryAdded" && m.params.entry.level !== "verbose") console.log(`[${m.params.entry.level}]`, m.params.entry.text, m.params.entry.url ?? "");
     // workers attach as their own sessions, so their consoles are covered too
@@ -54,6 +62,11 @@ try {
     if (r.exceptionDetails) { failed = true; return "threw: " + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); }
     return r.result.value;
   };
+  if (rest.includes("--keys")) {
+    await send("Runtime.enable", {}, sessionId);
+    await send("Runtime.addBinding", { name: "__kadeShotKey" }, sessionId);
+    await run("window.shotKey = (code, down) => __kadeShotKey(JSON.stringify([code, down]))");
+  }
   // Real mouse input: element.click() does not grant pointer lock, audio or drag handlers.
   if (opt("click")) {
     const [x, y] = opt("click").split(",").map(Number);

@@ -5,8 +5,8 @@ import type { RigidBody } from "@dimforge/rapier3d-compat";
 
 export const DAMAGE = {
   dentSlots: 3, minImpact: 650, crashScale: 76000, maxDent: .26, dentRadius: .83,
-  lampAt: .13, windowAt: .28, bumperAt: .37, engineAt: .2, smokeAt: .54, fireAt: .84,
-  abandonAt: .58, fireSeconds: 9, effectSeconds: .16, maxPull: .34,
+  lampAt: .13, windowAt: .28, bumperAt: .37, engineAt: .2, smokeAt: .54, fireAt: .97,
+  abandonAt: .58, fireSeconds: 13, effectSeconds: .16, maxPull: .34, crashDelta: 2.6, crashGap: .12,
 } as const;
 
 export interface DamageCar {
@@ -44,6 +44,7 @@ interface Entry<C> {
   previousDriver: CarDamageState["driver"];
   crashing: boolean;
   eventImpact: number;
+  quietContact: number;
 }
 
 const clean = (): CarDamageState => ({
@@ -68,7 +69,7 @@ export class Damage<C extends DamageCar> {
   add(id: string, car: C) {
     if (this.byId.has(id) || this.byCar.has(car)) throw new Error("Duplicate damage car " + id);
     const state = clean();
-    const entry = { id, car, state, active: false, nextFx: 0, cursor: 0, previousDriver: "drive" as const, crashing: false, eventImpact: 0 };
+    const entry = { id, car, state, active: false, nextFx: 0, cursor: 0, previousDriver: "drive" as const, crashing: false, eventImpact: 0, quietContact: 0 };
     this.byId.set(id, entry);
     this.byCar.set(car, entry);
     this.byBody.set(car.body.handle, car);
@@ -128,14 +129,20 @@ export class Damage<C extends DamageCar> {
     // For a crash the impulse divided by mass estimates change in speed.
     const entry = this.byCar.get(car);
     if (!entry) return false;
-    const impulse = force * dt, joules = .5 * impulse ** 2 / Math.max(1, car.body.mass());
+    const mass = Math.max(1, car.body.mass()), delta = force * dt / mass;
+    // Parking bumps and loaded tyres scraping a kerb carry force without a crash-sized change in speed.
+    const joules = .5 * mass * Math.max(0, delta ** 2 - DAMAGE.crashDelta ** 2);
     if (joules < DAMAGE.minImpact * .5) {
-      entry.crashing = false;
-      entry.eventImpact = 0;
+      // One empty solver frame can occur during the same scrape or bounce.
+      if (entry.crashing && (entry.quietContact += dt) >= DAMAGE.crashGap) {
+        entry.crashing = false;
+        entry.eventImpact = 0;
+      }
       return false;
     }
     const extra = entry.crashing ? Math.max(0, joules - entry.eventImpact) : joules;
     entry.crashing = true;
+    entry.quietContact = 0;
     entry.eventImpact = Math.max(entry.eventImpact, joules);
     return this.hit(car, x, y, z, nx, ny, nz, extra);
   }
@@ -149,7 +156,7 @@ export class Damage<C extends DamageCar> {
     this.time += dt;
     for (let i = this.active.length - 1; i >= 0; i--) {
       const e = this.active[i], s = e.state;
-      const fire = s.integrityLost >= DAMAGE.fireAt;
+      const fire = s.fire > 0 || s.integrityLost >= DAMAGE.fireAt;
       if (s.driver === "stop") {
         const v = e.car.body.linvel();
         if (Math.hypot(v.x, v.z) < 1.1) s.driver = "flee";
@@ -191,7 +198,7 @@ export class Damage<C extends DamageCar> {
     for (const e of this.byId.values()) {
       Object.assign(e.state, clean());
       e.active = e.crashing = false;
-      e.eventImpact = e.cursor = e.nextFx = 0;
+      e.eventImpact = e.quietContact = e.cursor = e.nextFx = 0;
       e.previousDriver = "drive";
     }
     for (const { id, dents, cursor, ...data } of saved) {

@@ -11,6 +11,28 @@ export class Physics {
 
   /** A thing that never moves: middle, half sizes, turn about y. */
   box(x, y, z, hx, hy, hz, ry = 0, grip = 1) { return this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) }).setFriction(grip), this.fixed); }
+  /** Wheel-radius chamfer around a raised slab. The visible kerbstone stays square. */
+  pavement(x, z, width, depth, height, outline) {
+    // Rapier's hull simplification can flatten a city-block-sized shape this thin.
+    const points = outline.filter((p, i) => {
+      const previous = outline[(i + outline.length - 1) % outline.length];
+      return Math.hypot(p.x - previous.x, p.y - previous.y) > .0001;
+    });
+    // Keep a short vertical toe so both front tyres can gain a little height before loading the bevel.
+    const bevel = height * 4 / 3, toe = height * 7 / 15;
+    const vertices = new Float32Array(points.length * 9), faces = [];
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i], px = p.x - width / 2, pz = depth / 2 - p.y;
+      const fx = px * (1 + bevel / width), fz = pz * (1 + bevel / depth);
+      vertices.set([fx, 0, fz, fx, toe, fz,
+        px * (1 - bevel / width), height, pz * (1 - bevel / depth)], i * 9);
+      const a = i * 3, b = (i + 1) % points.length * 3;
+      faces.push(a, b, b + 1, a, b + 1, a + 1, a + 1, b + 1, b + 2, a + 1, b + 2, a + 2);
+      if (i > 0 && i < points.length - 1) faces.push(2, a + 2, b + 2);
+    }
+    return this.world.createCollider(RAPIER.ColliderDesc.trimesh(vertices, new Uint32Array(faces), RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES)
+      .setTranslation(x, 0, z).setFriction(1), this.fixed);
+  }
   /** A thing that can be knocked over. It sleeps until something touches it. */
   loose(x, y, z, ry, hx, hy, hz, kg, round = false) {
     const b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + hy, z).setRotation({ x: 0, y: Math.sin(ry / 2), z: 0, w: Math.cos(ry / 2) }).setSleeping(true).setAngularDamping(.6).setLinearDamping(.1).setCcdEnabled(kg < 20));

@@ -170,8 +170,13 @@ export class Police {
       const contact = sense && this.sees(o, player.x, player.y + .85, player.z, o.inCar ? 36 : 30, true, o);
       if (contact) this.visible = true;
       if (!o.inCar || leadDistance <= POLICE.arrivalRange) s.arrived = true;
-      if (o.inCar && (i < 2 || s.phase === "search") && !this.lastInCar && leadDistance < POLICE.dismountRange) {
-        this.port.move(o, s.phase === "search" ? "search" : "chase", s.lastX, s.lastZ, 0);
+      // One officer checks the last sighting on foot while the remaining cars sweep the streets.
+      const searchingOnFoot = s.phase === "search" && (!this.lastInCar || i === 0);
+      const pursuingOnFoot = s.phase !== "search" && i < 2 && !this.lastInCar;
+      const dismount = contact ? !player.inCar && (i < 2 || s.phase === "search") : searchingOnFoot || pursuingOnFoot;
+      if (o.inCar && dismount && (contact ? distance : leadDistance) < POLICE.dismountRange) {
+        this.port.move(o, contact ? "chase" : s.phase === "search" ? "search" : "chase",
+          contact ? player.x : s.lastX, contact ? player.z : s.lastZ, 0);
         this.port.exit(o);
         continue;
       }
@@ -268,7 +273,7 @@ export class Police {
   }
   save() {
     const {heat,lastX,lastY,lastZ,unseen} = this.state;
-    return {heat,lastX,lastY,lastZ,unseen};
+    return {heat,lastX,lastY,lastZ,unseen,lastInCar:this.lastInCar};
   }
   restore(saved?: ReturnType<Police["save"]>) {
     if (!saved || !Number.isInteger(saved.heat) || saved.heat < 1 || saved.heat > POLICE.threshold[5]) return;
@@ -279,6 +284,7 @@ export class Police {
     // to actors in the old scene and must never carry over through a reload.
     const s = this.state;
     Object.assign(s, fresh(), {heat,lastX,lastY,lastZ,unseen});
+    this.lastInCar = saved.lastInCar === true;
     while (s.level < 5 && heat >= POLICE.threshold[s.level+1]) s.level++;
     s.phase = unseen >= POLICE.lostAfter ? "search" : "chase";
     this.restoreRoster = true;

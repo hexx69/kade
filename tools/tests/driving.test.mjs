@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import { Matrix4, PerspectiveCamera, Vector3 } from "three/webgpu";
 import { Car } from "../../src/world/cars.ts";
+import { Damage, DAMAGE } from "../../src/world/damage.ts";
+import { People } from "../../src/world/people.ts";
+import { Police, POLICE } from "../../src/world/police.ts";
 import { Physics, RAPIER, STEP } from "../../src/world/physics.ts";
 import { Player } from "../../src/world/player.ts";
 import { sound } from "../../src/world/sound.ts";
@@ -17,6 +20,164 @@ function street() {
   car.driven = true;
   return { physics, car };
 }
+
+test("a sedan crosses a shallow-angle kerb and stops at the waterfront rail", t => {
+  const physics = new Physics();
+  physics.box(0, -.5, 4, 70, .5, 40);
+  const outline = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 9 }, { x: 0, y: 9 }];
+  physics.pavement(0, 4.5, 100, 9, .15, outline);
+  physics.box(0, .85, 8.6, 50, .7, .06);
+  const car = new Car(physics, { spec: specs.sedan71 }, "sedan71", -18, 0, -2, 1.22);
+  const advance = frames => { for (let i = 0; i < frames; i++) physics.step(STEP); };
+  car.driven = true;
+  advance(60);
+  car.gas = 1;
+  for (let i = 0; i < 240 && car.body.translation().z < 3; i++) advance(1);
+  const crossed = car.body.translation();
+  car.pose();
+  const ground = physics.ray(0, 1, 4, 0, -1, 0, 2);
+  assert.ok(Math.abs(ground - .85) < .001);
+  assert.ok(Object.values(car.wheel).every(wheel => wheel.elements[14] > 0), JSON.stringify(crossed));
+  assert.ok(crossed.y > .10 && crossed.y < .24, JSON.stringify(crossed));
+  assert.equal(car.onGround, 4);
+  let closestZ = crossed.z;
+  for (let i = 0; i < 240; i++) {
+    advance(1);
+    closestZ = Math.max(closestZ, car.body.translation().z);
+  }
+  t.diagnostic(JSON.stringify({ crossed, ground, closestZ }));
+  assert.ok(closestZ > 6.4 && closestZ < 8.4);
+  assert.ok(car.body.translation().y < .4);
+});
+
+test("light pedal crosses the kerb head-on and from nearly parallel", t => {
+  const approaches = [["sedan71", 0], ["sedan71", 1.35], ["compact", 1.35]];
+  for (const [name, yaw] of approaches) {
+    const physics = new Physics();
+    physics.box(0, -.5, 0, 80, .5, 30);
+    const outline = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 12 }, { x: 0, y: 12 }];
+    physics.pavement(0, 6, 100, 12, .15, outline);
+    const car = new Car(physics, { spec: specs[name] }, name, -25, 0, -2, yaw);
+    car.driven = true;
+    for (let i = 0; i < 60; i++) physics.step(STEP);
+    car.gas = .18;
+    let crossed = false, steps = 0;
+    for (; steps < 480 && !crossed; steps++) {
+      physics.step(STEP);
+      car.pose();
+      crossed = Object.values(car.wheel).every(wheel => wheel.elements[14] > .12);
+    }
+    assert.ok(crossed, `${name} at ${yaw} radians`);
+    t.diagnostic(`${name} at ${yaw} radians crossed after ${(steps * STEP).toFixed(2)} s`);
+  }
+});
+
+test("sports, classic, compact and heavy vehicles have distinct launches and reverse ratios", t => {
+  const result = {};
+  for (const name of ["polestar", "vette", "sedan71", "fiat126", "bus"]) {
+    const physics = new Physics();
+    physics.box(0, -.5, 0, 20, .5, 200);
+    const car = new Car(physics, { spec: specs[name] }, name, 0, 0, 0, 0);
+    const advance = frames => { for (let i = 0; i < frames; i++) physics.step(STEP); };
+    car.driven = true;
+    advance(60);
+    car.gas = 1;
+    advance(180);
+    const forward = car.v;
+    car.move(0, 0, 0, 0);
+    car.gas = 0;
+    advance(60);
+    car.gas = -1;
+    advance(180);
+    assert.equal(car.gear, "R");
+    assert.ok(-car.v <= car.n.reverse);
+    result[name] = [forward, -car.v].map(speed => Math.round(speed * 100) / 100);
+  }
+  t.diagnostic(JSON.stringify(result));
+  for (let i = 0; i < 2; i++) {
+    assert.ok(result.polestar[i] > result.sedan71[i] && result.vette[i] > result.sedan71[i]);
+    assert.ok(result.sedan71[i] > result.fiat126[i] && result.fiat126[i] > result.bus[i]);
+  }
+});
+
+test("repeated low-speed shunts spare the engine while severe damage and existing fires persist", () => {
+  const { physics, car } = street(), effects = [];
+  physics.step(STEP);
+  const damage = new Damage({ effect: kind => effects.push(kind) });
+  const state = damage.add("test", car);
+  const impact = delta => damage.contact(car, 0, .45, 2, 0, 0, -1, car.body.mass() * delta / STEP, STEP);
+  for (let i = 0; i < 30; i++) {
+    assert.equal(impact(2.5), false);
+    impact(0);
+  }
+  assert.equal(state.power, 1);
+  assert.equal(state.fire, 0);
+  assert.ok(impact(9));
+  damage.step(.2);
+  assert.ok(state.power < 1 && !state.fire && effects.includes("smoke"));
+  impact(0);
+  assert.equal(impact(9), false, "one empty solver frame is still the same impact");
+  for (let i = 0; i < 10; i++) impact(0);
+  assert.ok(impact(9));
+  const legacy = damage.save();
+  legacy[0].integrityLost = .85;
+  legacy[0].fire = 1;
+  damage.restore(legacy);
+  damage.step(DAMAGE.fireSeconds - 1);
+  assert.equal(state.exploded, true);
+  assert.equal(effects.filter(kind => kind === "explosion").length, 1);
+});
+
+test("the seated crown clears the measured roof and an open cabin keeps its seat height", () => {
+  const matrix = new Matrix4().makeTranslation(2, .15, 3);
+  const car = { name: "sedan71", width: 2, length: 5, height: 1.45, kind: { roof: 1.36 },
+    driven: true, pos: { x: 2, z: 3 }, matrix };
+  const p = { clip: { crown: 1.49 } };
+  const people = Object.assign(Object.create(People.prototype), {
+    riders: [{ p, car: null, row: 0 }], motorist: { car },
+  });
+  people.seatRiders(car.pos);
+  assert.equal(p.off, false);
+  assert.ok(Math.abs(p.y + p.clip.crown - (.15 + car.kind.roof - .07)) < 1e-6);
+  car.kind.roof = Infinity;
+  people.seatRiders(car.pos);
+  assert.ok(Math.abs(p.y - (.15 + car.height - 1.36)) < 1e-6);
+});
+
+test("a lost vehicle lead sends one officer on foot while backup sweeps and sight can restart pursuit", () => {
+  const witness = { x: 0, y: 0, z: -7, fx: 0, fz: 1, active: true, officer: true };
+  const actors = [], movements = [];
+  let visible = true;
+  const p = new Police({
+    witnesses: [witness], lineOfSight: () => visible,
+    spawn: i => (actors[i] = { ...witness, slot: i, inCar: true }),
+    move: (o, mode, x, z, speed) => movements.push([o.slot, mode, speed]),
+    exit: o => { o.inCar = false; }, release() {}, shoot() {},
+  });
+  const driver = { x: 0, y: 0, z: 0, speed: 7, inCar: true, health: 100 };
+  assert.ok(p.crime("injury", 0, 0, 0));
+  p.step(.2, driver);
+  assert.equal(p.state.phase, "chase");
+  visible = false;
+  for (let i = 0; i < Math.ceil(POLICE.lostAfter * 10) + 5; i++) p.step(.1, driver);
+  assert.equal(p.state.phase, "search");
+  assert.equal(actors[0].inCar, false);
+  assert.equal(actors[1].inCar, true);
+  assert.ok(movements.some(([slot, mode, speed]) => slot === 1 && mode === "search" && speed === 6));
+  p.restore(JSON.parse(JSON.stringify(p.save())));
+  p.step(.1, driver);
+  assert.equal(actors[0].inCar, false);
+  assert.equal(actors[1].inCar, true);
+  visible = true;
+  for (let i = 0; i < 3; i++) p.step(.1, driver);
+  assert.equal(p.state.phase, "chase");
+  assert.equal(p.state.unseen, 0);
+  visible = false;
+  for (let i = 0; i < 280; i++) p.step(.1, driver);
+  assert.equal(p.state.phase, "clear");
+  assert.equal(p.state.level, 0);
+  assert.ok(p.state.escapedUntil > 0);
+});
 
 function view(physics, car) {
   car.pose();
