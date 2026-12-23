@@ -5,13 +5,11 @@ import * as THREE from "three/webgpu";
 import { attribute, uv, texture, vec2, vec3, float, mix, step, smoothstep, fract, floor, max, normalMap, normalView, positionViewDirection, positionGeometry, positionLocal, positionWorld, normalLocal, transformNormalToView, normalize, mx_noise_float, sin, time, hash, instanceIndex, dot, normalWorldGeometry, vec4, mrt, positionView } from "three/tsl";
 
 export class Melt {
-  constructor(base, loadStack) { this.loadStack = loadStack; this.base = base + "melt/"; this.stacks = new Map(); }
-  async start() { this.index = await (await fetch(this.base + "index.json")).json(); }
+  constructor(loadStack) { this.loadStack = loadStack; }
   has(file) { return /^(garage|people)\//.test(file) || /^kit\/(trees|streetpack|dumpsters|woodfence|urbanfence|busstop|streetlight|graffiti)\.glb$/.test(file) || /^models\/(water_manhole_cover|utility_box_02|trashbag)\//.test(file); }
   path(file) { return "melt/" + file.replace(/\.gltf$/, ".glb"); }
-  /** All layers of a group as one array texture. */
-  stack(group, normals = false) { const k = group + (normals ? "-n" : ""); if (this.index[group]?.packed) return this.loadStack(k); if (!this.stacks.has(k)) this.stacks.set(k, (async () => { const g = this.index[group], S = g.size, data = new Uint8Array(S * S * 4 * g.layers); let at = 0; const parts = await Promise.all((normals ? g.normals : g.files).map(async (f) => createImageBitmap(await (await fetch(this.base + f)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }))); for (const b of parts) { const c = new OffscreenCanvas(b.width, b.height), x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(b, 0, 0); data.set(x.getImageData(0, 0, b.width, b.height).data, at); at += b.width * b.height * 4; b.close(); await new Promise((r) => setTimeout(r, 0)); }
-    const t = new THREE.DataArrayTexture(data, S, S, g.layers); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = normals ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; })()); return this.stacks.get(k); }
+  // A cached index from the atlas era can point at deleted WebP tiles.
+  stack(group, normals = false) { return this.loadStack(normals ? group + "-n" : group); }
   /** What a vertex says about its surface. */
   read(tex) { const m = attribute("uv1", "vec2"), c = attribute("color", "vec4"), layer = max(m.x.add(.5).floor(), 0).toInt(), has = step(-.5, m.x), t = texture(tex, uv()).depth(layer), kind = floor(m.y.add(.004)), is = (k) => step(k - .5, kind).mul(step(kind, k + .5)); return { layer, rgb: mix(vec3(1), t.rgb, has).mul(c.rgb.mul(c.rgb)), a: mix(float(1), t.a, has), rough: c.a, metal: fract(m.y).mul(2).clamp(0, 1), is }; }
 

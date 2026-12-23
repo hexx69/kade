@@ -21,7 +21,7 @@ immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
 const marks = [], stage = (text, upTo) => { marks.push([text, Math.round(performance.now() - clock)]); console.log("[load]", text, Math.round(performance.now() - clock)); from = to; to = upTo; part = 0; doing = text; show_(); return new Promise((r) => setTimeout(r, 24)); };
-const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = Q.get("tone") === "agx" ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; document.body.prepend(renderer.domElement); await renderer.init();
+const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = Q.get("tone") === "agx" ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; document.body.prepend(renderer.domElement); await renderer.init();
 const { gl, loadStack, preloadTextures } = await makeLoaders(renderer, manager, base);
 doing = "Preparing character"; show_();
 const hero = await Hero.load({ gl, base, scene: new THREE.Scene(), ground: (x, z, y) => { if (!G.player) return y; const d = physics.ray(x, y + .5, z, 0, -1, 0, 1.1, player.body); return d < 1.1 ? y + .5 - d : y; } });
@@ -31,7 +31,7 @@ const packedTextures = await preloadTextures();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .12, 1500);
 
 const physics = await Physics.make(), S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night, morningDamp: S.morningDamp }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = await (await fetch(base + "kit/relief/list.json")).json();
-const melt = new Melt(base, loadStack); await melt.start(); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false, sky.air.uniforms), melt.tree(true, sky.air.uniforms)]);
+const melt = new Melt(loadStack); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false, sky.air.uniforms), melt.tree(true, sky.air.uniforms)]);
 kit.dress = (m, p) => { if (melt.has(p.file)) return p.dress === "tree" ? (p.low ? bushM : treeM) : propM; if (p.dress === "nyc") return S.nyc(m, !!kit.houses?.[p.file.slice("buildings/".length, -4)]?.room); if (p.dress === "street") return S.street(m); if (p.dress === "facade") return S.facade(m, p.sheet + "-" + m.name); return S.plain(m, { glow: p.glow }); };
 
 kit.houses = Object.fromEntries((await (await fetch(base + "buildings/index.json")).json()).map((b) => [b.name, b])); S.furniture = await (await fetch(base + "furniture/materials.json")).json(); S.house = await (await fetch(base + "buildings/materials.json")).json(); await stage("Building the streets", .12);

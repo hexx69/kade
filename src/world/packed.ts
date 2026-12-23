@@ -55,7 +55,7 @@ export async function makeLoaders(renderer: WebGPURenderer, manager: LoadingMana
 
   async function preloadTextures() {
     const textures = new Map<string, Awaited<ReturnType<typeof loadTexture>>>();
-    const response = await fetch(base + "textures.json");
+    const response = await fetch(base + "textures.json", { cache: "no-cache" });
     // Older city builds have no packed texture manifest.
     if (!response.ok || !(response.headers.get("content-type") ?? "").includes("json")) return textures;
     const entries = Object.entries(await response.json() as Record<string, { path: string; srgb: boolean }>);
