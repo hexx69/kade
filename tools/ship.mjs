@@ -116,7 +116,7 @@ try {
   for (const file of list("buildings", /\.glb$/)) await glb(file);
   if (existsSync(R + "yard")) {
     copy("yard/atlas.png");
-    for (const pack of ["shops", "facade", "street", "roof", "carry"]) {
+    for (const pack of ["shops", "fixtures", "facade", "street", "roof", "carry"]) {
       if (!existsSync(R + "yard/" + pack)) continue;
       for (const file of list("yard/" + pack, /\.glb$/)) await glb(file);
       for (const name of ["index.json", "CREDITS.md"]) {

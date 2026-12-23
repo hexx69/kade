@@ -1,0 +1,198 @@
+[
+  {
+    "name": "deli-service-case",
+    "file": "yard/fixtures/deli-service-case.glb",
+    "bounds": [
+      [
+        -1.175,
+        0.0,
+        -0.415
+      ],
+      [
+        1.175,
+        1.24,
+        0.416
+      ]
+    ],
+    "size": [
+      2.35,
+      1.24,
+      0.831
+    ],
+    "collisionBox": {
+      "min": [
+        -1.175,
+        0.0,
+        -0.415
+      ],
+      "max": [
+        1.175,
+        1.24,
+        0.416
+      ]
+    },
+    "triangles": {
+      "near": 4992,
+      "mid": 2220,
+      "far": 388
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far",
+      "glow_lights",
+      "glow_lights.001",
+      "glow_lights.002"
+    ],
+    "weightKg": "fixed",
+    "score": 7.0,
+    "source": "deli-service-case",
+    "round": "3-trim"
+  },
+  {
+    "name": "deli-drinks-fridge",
+    "file": "yard/fixtures/deli-drinks-fridge.glb",
+    "bounds": [
+      [
+        -0.69,
+        0.0,
+        -0.34
+      ],
+      [
+        0.69,
+        2.08,
+        0.357
+      ]
+    ],
+    "size": [
+      1.38,
+      2.08,
+      0.697
+    ],
+    "collisionBox": {
+      "min": [
+        -0.69,
+        0.0,
+        -0.34
+      ],
+      "max": [
+        0.69,
+        2.08,
+        0.357
+      ]
+    },
+    "triangles": {
+      "near": 7488,
+      "mid": 2220,
+      "far": 384
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far",
+      "glow_lights",
+      "glow_lights.001"
+    ],
+    "weightKg": "fixed",
+    "score": 7.0,
+    "source": "deli-drinks-fridge",
+    "round": "3"
+  },
+  {
+    "name": "deli-grocery-shelf",
+    "file": "yard/fixtures/deli-grocery-shelf.glb",
+    "bounds": [
+      [
+        -0.8705,
+        0.0,
+        -0.2
+      ],
+      [
+        0.92,
+        2.23,
+        0.19
+      ]
+    ],
+    "size": [
+      1.7905,
+      2.23,
+      0.39
+    ],
+    "collisionBox": {
+      "min": [
+        -0.8705,
+        0.0,
+        -0.2
+      ],
+      "max": [
+        0.92,
+        2.23,
+        0.19
+      ]
+    },
+    "triangles": {
+      "near": 6898,
+      "mid": 2220,
+      "far": 384
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far"
+    ],
+    "weightKg": "fixed",
+    "score": 7.0,
+    "source": "deli-grocery-shelf",
+    "round": "2"
+  },
+  {
+    "name": "shop-ceiling-fluorescent",
+    "file": "yard/fixtures/shop-ceiling-fluorescent.glb",
+    "bounds": [
+      [
+        -0.095,
+        0.0,
+        -0.63
+      ],
+      [
+        0.095,
+        0.082,
+        0.63
+      ]
+    ],
+    "size": [
+      0.19,
+      0.082,
+      1.26
+    ],
+    "collisionBox": {
+      "min": [
+        -0.095,
+        0.0,
+        -0.63
+      ],
+      "max": [
+        0.095,
+        0.082,
+        0.63
+      ]
+    },
+    "triangles": {
+      "near": 620,
+      "mid": 468,
+      "far": 112
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far",
+      "glow_lights",
+      "glow_lights.001",
+      "glow_lights.002"
+    ],
+    "weightKg": "fixed",
+    "score": 7.5,
+    "source": "shop-ceiling-fluorescent",
+    "round": "2-mounted"
+  }
+]
