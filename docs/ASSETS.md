@@ -815,3 +815,7 @@ The models are CC BY; the real makes behind some of them are trademarks, so badg
 | Weathered steel used by the room fixtures | KADE’s existing color treatment of [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal) | Amal Kumar, CC0 |
 
 The atlas contains abstract colors and shapes drawn for the game. Reference photos served as visual studies. The runtime uses the same atlas across the room’s fixtures and lights them with emissive materials.
+
+## Story and Online menu, local map and firearms HUD
+
+The light bank and floor reflection in `index.html` are original procedural SVG artwork. The studio uses the existing licensed player mesh, clothing, and idle motion described above. The street and player paths in `src/ui/map.ts` and the four firearm silhouettes in `src/ui/ui.ts` are original vector drawings. No reference screenshots, logos, or third-party game assets ship with this interface.

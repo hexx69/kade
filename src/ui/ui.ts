@@ -51,6 +51,7 @@ export interface UIFrame extends MapFrame {
   readonly subtitle?: string;
   readonly health?: number; readonly armour?: number; readonly stamina?: number;
   readonly wanted?: number; readonly money?: number;
+  readonly weapon?: string; readonly reloading?: boolean;
   readonly ammunition?: number; readonly reserve?: number;
 }
 
@@ -91,8 +92,6 @@ export function createUI(game: GameUIOptions): GameUI {
   const bar = document.querySelector<HTMLElement>("#p")!;
   const line = document.querySelector<HTMLElement>("#line")!;
   const percent = document.querySelector<HTMLElement>("#kade-percent")!;
-  const sweep = document.querySelector<SVGRectElement>("#survey-sweep")!;
-  const tip = document.querySelector<HTMLElement>("#kade-tip")!;
   const enter = document.querySelector<HTMLButtonElement>("#kade-enter")!;
   const retry = document.querySelector<HTMLButtonElement>("#kade-retry")!;
   const loadingProgress = document.querySelector<HTMLElement>("#kade-progress")!;
@@ -103,25 +102,27 @@ export function createUI(game: GameUIOptions): GameUI {
   supported.add("routeColour");
   const availableSections=sectionNames.filter(section=>fields[section].some(field=>supported.has(field.key)));
   const keys=createKeys(signal,()=>started&&!paused,()=>game.inputContext?.()??"foot");
-  const tips = () => [
-    `${keys.label("forward")} ${keys.label("left")} ${keys.label("backward")} ${keys.label("right")} to move. ${keys.label("vehicle")} to borrow a car.`,
-    "On the waterfront, a parking ticket counts as a receipt.",
-    `${keys.label("jump")} jumps on foot. ${keys.label("handbrake")} pulls the handbrake in a car.`,
-    "Everybody knows a shortcut. Nobody knows who owns it.",
-    `${keys.label("map")} opens the district map. ${keys.label("camera")} changes your view.`,
-    `${keys.label("clean")} hides the display. ${keys.label("photo")} takes a photo.`,
-  ];
   document.body.classList.add("kade-ui");
   document.body.insertAdjacentHTML("beforeend", `
     <div class="kade-hud" hidden>
       <div class="kade-location" aria-live="polite"></div>
-      <div class="kade-nav"><span aria-hidden="true">N ↑</span><canvas aria-label="District map"></canvas></div>
+      <div class="kade-nav"><canvas aria-label="Nearby streets"></canvas></div>
       <div class="kade-speed" hidden><div><b>0</b><small>KM/H</small></div><span aria-label="Gear"></span></div>
       <div class="kade-context" role="status"></div>
       <div class="kade-subtitle" hidden></div>
       <div class="kade-fps" hidden></div>
       <div class="kade-vitals" hidden><label>Health <meter min="0" max="100"></meter></label><label>Armour <meter min="0" max="100"></meter></label><label>Stamina <meter min="0" max="100"></meter></label></div>
-      <div class="kade-ledger" hidden><span data-cash></span><span data-ammo></span><span data-pursuit></span></div>
+      <div class="kade-ledger" hidden><span data-cash></span><span data-pursuit></span></div>
+      <div data-ammo hidden>
+        <b></b><small></small>
+        <svg viewBox="0 0 60 84" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+          <path data-gun="pistol" d="M6 5H19V26L25 31V47Q25 51 30 51L52 46L56 64L53 66L28 73Q24 74 23 79H16L14 76H6V73H3V67H6V14H4V9H6ZM16 30V43Q19 45 21 41Q21 46 16 47V50L23 48V33Z"/>
+          <path data-gun="smg" d="M8 2H15V13H22V19H26V29H47V40H26V49H32V58L49 56L51 68L28 72L20 71V82H8V64H5V19H8ZM21 44V56H28V51H24V44Z"/>
+          <path data-gun="rifle" d="M9 1H14V7H13V18H17L19 24V35H23Q27 40 42 38L44 45Q32 49 22 44V49L37 53L35 59L18 55L15 72L24 77V82H6L8 55H5V49H1V34H5V28H8V8H9ZM15 44V49H20V44Z"/>
+          <path data-gun="shotgun" d="M8 1H12V9H17V21H20V38H17V52L22 57L20 62L32 79L21 83L10 60L6 54V46H8ZM15 55L18 60L20 57Z"/>
+        </svg>
+        <em></em>
+      </div>
     </div>
     <dialog class="kade-menu" aria-labelledby="kade-menu-title">
       <div class="kade-menu-sheet">
@@ -168,6 +169,8 @@ export function createUI(game: GameUIOptions): GameUI {
   const meters=vitals.querySelectorAll("meter");
   const ledger=hud.querySelector<HTMLElement>(".kade-ledger")!;
   const cash=hud.querySelector<HTMLElement>("[data-cash]")!,ammo=hud.querySelector<HTMLElement>("[data-ammo]")!,pursuit=hud.querySelector<HTMLElement>("[data-pursuit]")!;
+  const loaded=ammo.querySelector("b")!, reserve=ammo.querySelector("small")!, status=ammo.querySelector("em")!;
+  let lastWeapon="", cashUntil=0;
   let lastCash:number|undefined,lastAmmo:number|undefined,lastReserve:number|undefined,lastWanted:number|undefined;
   const district=createDistrict(dialog,game.lay,closeExtra);
   if(game.district)district.data(game.district);
@@ -198,17 +201,10 @@ export function createUI(game: GameUIOptions): GameUI {
   let page: Page = "pause", section: Section = "Picture";
   let paused = false, clean = false, started = false, waiting = false, hadPointerLock = false;
   let readyPromise: Promise<void> | undefined, finishReady: (() => void) | undefined;
-  let lastProgress = 0, tipIndex = 0;
+  let lastProgress = 0;
   let lastHint = "", lastStreet = "", streetUntil = 0, lastMap = -Infinity;
   let lastX = Infinity, lastZ = Infinity, lastHeading = Infinity, mapUntil = 0;
   let lastSpeed = -1, lastGear: UIFrame["gear"], lastFps = -1, lastSubtitle = "";
-  tip.textContent=tips()[0];
-  const tipTimer = window.setInterval(() => {
-    const lines=tips();
-    tipIndex = (tipIndex + 1) % lines.length;
-    tip.textContent = lines[tipIndex];
-  }, 8000);
-
   function setPage(next: Page, focus = true): void {
     captureBinding=undefined;
     page = next;
@@ -349,7 +345,6 @@ export function createUI(game: GameUIOptions): GameUI {
     drawBindings();
     panel.querySelectorAll(".kade-bind-list .kade-bind-row")[actionNames.indexOf(action)]?.querySelectorAll("button")[device==="key"?0:1]?.focus();
     message.textContent="Binding saved.";
-    tip.textContent=tips()[tipIndex];
     resumeKey.textContent=keys.label("pause");
     refreshHint();
   }
@@ -408,7 +403,7 @@ export function createUI(game: GameUIOptions): GameUI {
     cover.classList.add("is-leaving");
     cover.inert = true;
     hud.hidden = clean;
-    window.setTimeout(() => { cover.hidden = true; }, 1000);
+    window.setTimeout(() => { cover.hidden = true; document.querySelector("#portrait")?.replaceChildren(); }, 1000);
     startAudio();
     finishReady?.();
     game.onResume();
@@ -725,7 +720,6 @@ export function createUI(game: GameUIOptions): GameUI {
     percent.textContent = value + "%";
     line.setAttribute("aria-valuenow", value);
     bar.style.transform = `scaleX(${next})`;
-    sweep.style.transform = `scaleX(${.13 + next * .87})`;
   }
 
   applyLocal();
@@ -753,9 +747,10 @@ export function createUI(game: GameUIOptions): GameUI {
     }
     if(signal.aborted||cover.dataset.phase==="error")return;
     progress(1,"District ready");cover.dataset.phase="ready";waiting=true;
-    clearInterval(tipTimer);loadingProgress.hidden=true;
+    loadingProgress.hidden=true;
     titleSelection=!!save;
     if(titleSelection){titleChoices.hidden=false;continueButton.disabled=titleSlot===undefined;(continueButton.disabled?newButton:continueButton).focus({preventScroll:true});}
+    else if(cover.dataset.played) begin();
     else{enter.hidden=false;enter.focus({preventScroll:true});}
   }
   return {
@@ -763,14 +758,14 @@ export function createUI(game: GameUIOptions): GameUI {
     ready() {
       if (readyPromise) return readyPromise;
       readyPromise = new Promise<void>(resolve => { finishReady = resolve; });
-      if (cover.dataset.phase === "error") { clearInterval(tipTimer); return readyPromise; }
+      if (cover.dataset.phase === "error") return readyPromise;
       readySetup??=reveal();
       return readyPromise;
     },
     fail(message) {
       if (started) return;
       waiting = false;
-      clearInterval(tipTimer);
+
       cover.dataset.phase = "error";
       doing.textContent = message;
       loadingProgress.hidden = false;
@@ -809,14 +804,23 @@ export function createUI(game: GameUIOptions): GameUI {
           if(value!==undefined&&meters[i].value!==value)meters[i].value=value;
         }
       }
-      cash.hidden=!settings.hudMoney||state.money===undefined;
+      if(state.money!==lastCash)cashUntil=performance.now()+3100;
+      cash.hidden=!settings.hudMoney||state.money===undefined||performance.now()>cashUntil;
       ammo.hidden=!settings.hudAmmo||state.ammunition===undefined;
       pursuit.hidden=!settings.hudWanted||!state.wanted;
-      ledger.hidden=cash.hidden&&ammo.hidden&&pursuit.hidden;
+      ledger.hidden=cash.hidden&&pursuit.hidden;
       if(state.money!==lastCash){lastCash=state.money;if(lastCash!==undefined)cash.textContent=moneyLabel(lastCash);}
       if(state.ammunition!==lastAmmo||state.reserve!==lastReserve){
         lastAmmo=state.ammunition;lastReserve=state.reserve;
-        if(lastAmmo!==undefined)ammo.textContent=`${lastAmmo} / ${lastReserve??0} rounds`;
+        if(lastAmmo!==undefined){
+          loaded.textContent=String(lastAmmo);
+          reserve.textContent="/"+(lastReserve??0);
+        }
+      }
+      if(!ammo.hidden){
+        if(lastWeapon!==state.weapon)ammo.dataset.weapon=lastWeapon=state.weapon??"";
+        const label=state.reloading?"Reloading":state.ammunition===0?(state.reserve?"Reload":"Empty"):"";
+        if(status.textContent!==label)status.textContent=label;
       }
       if(state.wanted!==lastWanted){lastWanted=state.wanted;if(lastWanted)pursuit.textContent=`Pursuit level ${lastWanted}`;}
       const now = performance.now();
@@ -859,7 +863,7 @@ export function createUI(game: GameUIOptions): GameUI {
     get paused() { return paused || !started; },
     settings,
     dispose() {
-      clearInterval(tipTimer);
+
       clearInterval(gamepadTimer);clearTimeout(saveSignTimer);
       wheel?.element.remove();saveSign.remove();titleChoices.remove();
       if(wheelOpen)closeWheel(false,false);

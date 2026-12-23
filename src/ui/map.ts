@@ -23,79 +23,67 @@ export interface MapFrame extends MapPoint {
   readonly traffic?: readonly MapPoint[];
 }
 
-/** Cache the fixed plan at 2×. The caller throttles the moving layer. */
+const empty: readonly MapPoint[] = [];
+
+/** Keep the full district in the pause map. On foot, follow the nearest intersections. */
 export function createMap(canvas: HTMLCanvasElement, plan: CityPlan, lay: CityLayout) {
-  const base = document.createElement("canvas");
-  const width = canvas.width = base.width = 440;
-  const height = canvas.height = base.height = 280;
+  const width = canvas.width = 480, height = canvas.height = 304;
   const ctx = canvas.getContext("2d");
-  const chart = base.getContext("2d");
-  const scale = Math.min((width - 28) / lay.W, (height - 36) / (lay.D + 30));
-  const left = width / 2, top = (height - 30 * scale) / 2;
-  const shore = top + (lay.D / 2 + 13) * scale;
-
-  if (chart) {
-    chart.fillStyle = "#171c17";
-    chart.fillRect(0, 0, width, height);
-    chart.fillStyle = "#253a36";
-    chart.fillRect(0, shore, width, height - shore);
-    chart.fillStyle = "#777058";
-    chart.fillRect(left - lay.W * scale / 2, top - lay.D * scale / 2, lay.W * scale, (lay.D + 13) * scale);
-    for (const block of lay.blocks) {
-      const isPark = block.kind === "P";
-      chart.fillStyle = isPark ? "#465344" : block.kind === "G" ? "#6a5034" : "#353a2e";
-      chart.fillRect(left + block.x0 * scale, top + block.z0 * scale, (block.x1 - block.x0) * scale, (block.z1 - block.z0) * scale);
-      if (!isPark) continue;
-      const cx = (block.x0 + block.x1) / 2 + 4, cz = (block.z0 + block.z1) / 2 + 1;
-      chart.fillStyle = "#253a36";
-      chart.beginPath();
-      for (let i = 0; i < 72; i++) {
-        const t = i / 72 * Math.PI * 2;
-        const r = 1 + .16 * Math.sin(t * 2 + 1) + .09 * Math.sin(t * 3 + 4) + .05 * Math.sin(t * 5);
-        chart.lineTo(left + (cx + Math.cos(t) * 25 * r) * scale, top + (cz + Math.sin(t) * 13.5 * r) * scale);
-      }
-      chart.closePath();
-      chart.fill();
-    }
-    chart.strokeStyle = "#c5ad77";
-    chart.lineWidth = Math.min(2, plan.road * scale / 4);
-    chart.beginPath();
-    chart.moveTo(0, shore);
-    chart.lineTo(width, shore);
-    chart.stroke();
+  const streets = new Path2D(), details = new Path2D();
+  for (const x of lay.X) {
+    streets.moveTo(x, -lay.D / 2);
+    streets.lineTo(x, lay.D / 2);
   }
-
-  return (state: MapFrame, route: readonly MapPoint[] = [], routeColour = "#ffd37b"): void => {
+  for (const z of lay.Z) {
+    streets.moveTo(-lay.W / 2, z);
+    streets.lineTo(lay.W / 2, z);
+  }
+  const quay = lay.D / 2 + 13.2;
+  details.moveTo(-lay.W / 2, quay);
+  details.lineTo(lay.W / 2, quay);
+  for (const block of lay.blocks) {
+    const mid = (block.z0 + block.z1) / 2;
+    if (block.kind === "P") {
+      details.moveTo(block.x0, mid);
+      details.bezierCurveTo(block.x0 + 15, mid - 30, block.x1 - 15, mid - 30, block.x1, mid);
+    } else {
+      details.moveTo(block.x0 - plan.road / 2, mid);
+      details.lineTo(block.x1 + plan.road / 2, mid);
+    }
+  }
+  const arrow = new Path2D("M0 -18 L10 11 L0 7 L-10 11 Z");
+  return (state: MapFrame, route: readonly MapPoint[] = empty, routeColour = "#fff"): void => {
     if (!ctx) return;
-    ctx.drawImage(base, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = "#070b11bb";
+    ctx.fillRect(0, 0, width, height);
+    ctx.save();
+    ctx.translate(width / 2, height * .56);
+    ctx.rotate(-state.heading);
+    const scale = 3.05;
+    ctx.scale(scale, scale);
+    ctx.translate(-state.x, -state.z);
+    ctx.strokeStyle = "#66717d";
+    ctx.lineWidth = 2.3;
+    ctx.stroke(streets);
+    ctx.strokeStyle = "#475361";
+    ctx.lineWidth = .72;
+    ctx.stroke(details);
     if (route.length > 1) {
       ctx.strokeStyle = routeColour;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 1.55;
       ctx.beginPath();
-      for (let i=0;i<route.length;i++) ctx.lineTo(left+route[i].x*scale,top+route[i].z*scale);
+      for (let i=0;i<route.length;i++) ctx.lineTo(route[i].x,route[i].z);
       ctx.stroke();
     }
-    if (state.traffic) {
-      ctx.fillStyle = "#d9d4bd99";
-      for (let i = 0; i < state.traffic.length; i++) {
-        const car = state.traffic[i];
-        ctx.fillRect(left + car.x * scale - 2, top + car.z * scale - 2, 4, 4);
-      }
-    }
+    ctx.restore();
     ctx.save();
-    ctx.translate(Math.max(12, Math.min(width - 12, left + state.x * scale)), Math.max(12, Math.min(height - 12, top + state.z * scale)));
-    ctx.rotate(state.heading);
-    ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(8, 8);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(-8, 8);
-    ctx.closePath();
+    ctx.translate(width / 2, height * .56);
+    ctx.strokeStyle = "#0009";
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#141611";
-    ctx.fillStyle = "#ffd37b";
-    ctx.fill();
-    ctx.stroke();
+    ctx.stroke(arrow);
+    ctx.fillStyle = "white";
+    ctx.fill(arrow);
     ctx.restore();
   };
 }

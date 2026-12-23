@@ -48,8 +48,7 @@
 .kade-hud{position:fixed;inset:0;pointer-events:none;z-index:4;color:var(--paper);--hud-gap:clamp(16px,3.1vw,48px)}
 .kade-nav,.kade-speed,.kade-context,.kade-location,.kade-subtitle,.kade-fps{position:absolute}
 .kade-nav,.kade-speed{transition:opacity .8s ease}
-.kade-nav{left:var(--hud-gap);bottom:var(--hud-gap);width:clamp(130px,12.5vw,195px);border:1px solid #a0916d;background:#161b16;box-shadow:0 3px 14px #0007}
-.kade-nav span{position:absolute;left:7px;top:5px;font:800 10px var(--mono)}
+.kade-nav{left:var(--hud-gap);bottom:var(--hud-gap);width:clamp(170px,17vw,270px)}
 .kade-nav canvas{width:100%;height:auto}
 .kade-speed{right:var(--hud-gap);bottom:var(--hud-gap);padding:9px 13px;background:#161b16ee;border-right:2px solid var(--amber);display:flex;align-items:center;gap:12px}
 .kade-speed b{display:block;font:900 clamp(27px,4vw,52px)/.85 var(--display);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
@@ -167,3 +166,21 @@
 
 .kade-full{border:1px solid var(--rule);background:transparent;color:var(--paper);padding:.45em .8em;font:600 13px/1.2 system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}.kade-full:hover{border-color:var(--amber);color:var(--amber)}.kade-full:focus-visible{outline:2px solid var(--amber);outline-offset:3px}.kade-menu-mast .kade-full{margin-left:auto}
 .kade-stopped{position:fixed;inset:0;z-index:30;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;background:#14181180;color:var(--paper);text-align:center}.kade-stopped p{margin:0;max-width:52ch;padding:14px 18px;background:#161b16;font-size:18px}.kade-stopped button{padding:.6em 1em;border:1px solid var(--amber);background:var(--amber);color:#191d16;font:600 15px system-ui;cursor:pointer}
+
+/* The edges dissolve into the scene, leaving the heading marker in sharp focus. */
+.kade-nav{mask-image:linear-gradient(to right,transparent,#000 22% 78%,transparent),linear-gradient(transparent,#000 26% 74%,transparent);mask-composite:intersect}
+.kade-nav::after{content:"";position:absolute;inset:0;backdrop-filter:blur(2px);mask-image:radial-gradient(ellipse closest-side,transparent 52%,black 92%)}
+.kade-ledger,.kade-context,.kade-location,.kade-vitals{padding:0;border:0;background:none;color:white;box-shadow:none;text-shadow:0 1px 4px #000,0 0 12px #0009;font:700 clamp(12px,1.05vw,18px)/1.25 Arial,sans-serif}
+.kade-ledger{top:var(--hud-gap);bottom:auto}
+.kade-fps{top:calc(var(--hud-gap) + 50px)}
+.kade-ledger [data-pursuit]{background:#a10c21;color:white;padding:.2em .6em}
+.kade-vitals{bottom:var(--hud-gap);left:calc(var(--hud-gap) + 2vw)}
+.kade-vitals meter::-webkit-meter-optimum-value{background:#fff}
+[data-ammo]{position:absolute;right:var(--hud-gap);bottom:var(--hud-gap);color:white;display:flex;align-items:flex-end;filter:drop-shadow(0 1px 3px #000a);font:700 clamp(32px,3.6vw,68px)/.8 Arial,sans-serif;font-variant-numeric:tabular-nums}
+[data-ammo] b{letter-spacing:-.06em}
+[data-ammo] small{font-size:.36em;margin-left:.13em;line-height:1}
+[data-ammo] svg{width:1.36em;margin-left:.18em}
+[data-gun]{display:none}
+[data-weapon=pistol] [data-gun=pistol],[data-weapon=shotgun] [data-gun=shotgun],[data-weapon=rifle] [data-gun=rifle],[data-weapon=smg] [data-gun=smg]{display:block}
+[data-ammo] em{position:absolute;top:calc(100% + 5px);right:0;width:100%;background:#ae0b21;text-align:right;font:700 .28em/1.25 Arial;padding-right:.45em}
+[data-ammo] em:empty{display:none}

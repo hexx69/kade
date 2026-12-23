@@ -703,6 +703,8 @@ export class Play {
     frame.armour = p.armour || undefined;
     frame.wanted = this.police.state.level || undefined;
     frame.money = this.economy.state.cash;
+    frame.weapon = s.selected;
+    frame.reloading = s.reload > 0;
     frame.ammunition = !p.car && ARMS.weapons[s.selected][1] ? ammo.magazine : undefined;
     frame.reserve = !p.car && (ARMS.weapons[s.selected][1] || s.selected === "bottle") ? ammo.reserve : undefined;
   }

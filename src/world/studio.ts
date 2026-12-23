@@ -1,0 +1,78 @@
+import { startFull } from "../ui/immerse.ts";
+import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGPURenderer, NeutralToneMapping } from "three/webgpu";
+import type { Hero } from "./hero.ts";
+
+// Keep the transparent title canvas separate from the opaque city compositor.
+export async function studio(hero: Hero) {
+  const renderer = new WebGPURenderer({forceWebGL:true, alpha:true, antialias:true});
+  renderer.toneMapping = NeutralToneMapping;
+  await renderer.init();
+  const cover = document.querySelector<HTMLElement>("#load")!;
+  const stage = document.querySelector<HTMLElement>("#portrait")!;
+  const play = document.querySelector<HTMLButtonElement>("#play")!;
+  const progress = document.querySelector<HTMLElement>("#kade-progress")!;
+  const scene = new Scene(), camera = new PerspectiveCamera(26, 1, .1, 12);
+  camera.position.set(0, .83, 4.65);
+  camera.lookAt(0, .94, 0);
+  const key = new DirectionalLight(0xffeee1, 1.65), rim = new DirectionalLight(0xc9e2ff, 9);
+  key.position.set(-3, 4, 2);
+  rim.position.set(2, 3, -2);
+  scene.add(hero.root, key, rim, new HemisphereLight(0xc6d5ff, 0x736861, .55));
+  const canvas = renderer.domElement;
+  stage.append(canvas);
+  renderer.setClearColor(0, 0);
+  function resize() {
+    camera.aspect = stage.clientWidth / stage.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(2, Math.max(1.25, devicePixelRatio), 1900 / stage.clientHeight));
+    renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  const pose = { x:0, y:0, z:0, yaw:-.49, wantYaw:-.49, vx:0, vz:0, grounded:true, action:null, look:{x:0,y:1.55,z:4} };
+  let last = -100, tick = 0;
+  function draw(now: number) {
+    if (now - last >= 32) {
+      pose.look.x = -.7 + Math.sin(now * .00064) * .85;
+      hero.update(Math.min(.05, (now-last)/1000), pose);
+      renderer.render(scene, camera);
+      last = now;
+    }
+    tick = requestAnimationFrame(draw);
+  }
+  draw(performance.now());
+  if (cover.dataset.phase !== "error") {
+    cover.dataset.phase = "menu";
+    progress.hidden = true;
+    play.hidden = false;
+    const story = document.querySelector<HTMLButtonElement>("#story")!;
+    const online = document.querySelector<HTMLButtonElement>("#online")!;
+    const notice = document.querySelector<HTMLElement>("#offline")!;
+    function select(network: boolean) {
+      story.setAttribute("aria-pressed", String(!network));
+      online.setAttribute("aria-pressed", String(network));
+      notice.hidden = !network;
+      play.disabled = network;
+      play.textContent = network ? "Unavailable" : "Play";
+    }
+    story.onclick = () => select(false);
+    online.onclick = () => select(true);
+    play.focus({preventScroll:true});
+    await new Promise<void>(resolve => play.onclick = () => { startFull(); resolve(); });
+    cover.dataset.played = "true";
+    play.hidden = true;
+    progress.hidden = false;
+    cover.dataset.phase = "loading";
+  }
+  cancelAnimationFrame(tick);
+  window.removeEventListener("resize", resize);
+  // Keep the final pose over the progress bar while the city takes over the canvas.
+  const still = document.createElement("canvas");
+  still.width = canvas.width;
+  still.height = canvas.height;
+  renderer.render(scene, camera);
+  still.getContext("2d")?.drawImage(canvas, 0, 0);
+  stage.replaceChildren(still);
+  await renderer.dispose();
+  scene.remove(hero.root);
+}
