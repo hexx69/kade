@@ -215,6 +215,7 @@ export function createUI(game: GameUIOptions): GameUI {
   const loaded=ammo.querySelector("b")!, reserve=ammo.querySelector("small")!, status=ammo.querySelector("em")!;
   let lastWeapon="", cashUntil=0;
   let lastCash:number|undefined,lastAmmo:number|undefined,lastReserve:number|undefined,lastWanted:number|undefined;
+  let lastSearchSeconds: number | undefined;
   const district=createDistrict(dialog,game.lay,closeExtra);
   if(game.district)district.data(game.district);
   const shop=game.shop&&makeShop(dialog,closeExtra,game.shop);
@@ -959,8 +960,10 @@ export function createUI(game: GameUIOptions): GameUI {
         }
         else pursuit.setAttribute("aria-label", pursuitMode);
       }
-      const searchClock = state.searchSeconds === undefined ? "" : state.searchSeconds + " s";
-      if (pursuit.lastElementChild!.textContent !== searchClock) pursuit.lastElementChild!.textContent = searchClock;
+      if (lastSearchSeconds !== state.searchSeconds) {
+        lastSearchSeconds = state.searchSeconds;
+        pursuit.lastElementChild!.textContent = lastSearchSeconds === undefined ? "" : lastSearchSeconds + " s";
+      }
       const now = performance.now();
       if (state.street !== undefined && state.street !== lastStreet) {
         lastStreet = state.street;
