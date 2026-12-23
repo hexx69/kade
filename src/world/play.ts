@@ -35,6 +35,7 @@ export function playControls(game) {
       },
     },
     shop: (action, id) => game.play?.shop(action, id),
+    closeShop: () => { if (game.play) game.play.shopSession = undefined; },
   };
 }
 
@@ -166,7 +167,7 @@ export class Play {
     player.onInteract = () => this.interact();
     player.interactHint = () => {
       const counter = this.shopCounter();
-      if (counter) return this.economy.open(counter.shop, this.sky.hour) ? "Shop at counter" : "Counter closed";
+      if (counter) return this.shopBlock(counter) || "Shop at counter";
       return this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
     };
     this.prepareStreet();
@@ -616,8 +617,14 @@ export class Play {
 
   shopCounter() {
     const p = this.player;
-    if (p.car || p.script || p.pinned || p.swims || p.health <= 0) return;
+    if (p.car || p.script || p.pinned || p.swims || p.room || p.health <= 0) return;
     return this.economy.nearestCounter(p.at.x, p.at.y, p.at.z);
+  }
+
+  shopBlock(door) {
+    if (this.police?.state.level || this.police?.state.result) return "Counter service paused during pursuit";
+    if (!this.economy.open(door.shop, this.sky.hour)) return "Counter closed";
+    return "";
   }
 
   routeShop() {
@@ -634,7 +641,8 @@ export class Play {
     if (this.player.script || this.player.swims) return;
     const door = this.shopCounter();
     if (door) {
-      if (this.economy.open(door.shop, this.sky.hour)) {
+      if (!this.shopBlock(door)) {
+        this.shopSession = door;
         if(door.shop==="hardware")this.storeTarget=undefined;
         this.ui.shop(this.shop());
       }
@@ -668,21 +676,37 @@ export class Play {
   };
 
   shop(action, id) {
-    const door = this.shopCounter();
-    if (action === "buy" && this.economy.purchaseAt(door, id, this.sky.hour, this.grant)==="purchased") {
-      this.job.purchase(id,door);
+    const door = this.shopSession;
+    let notice;
+    if (action) {
+      const block = door && this.shopCounter() === door ? this.shopBlock(door) : "Return to the counter";
+      if (block) {
+        this.shopSession = undefined;
+        return this.shopView(door, block, false);
+      }
+      if (action === "buy" && this.economy.purchaseAt(door, id, this.sky.hour, this.grant)==="purchased") {
+        if (this.job.purchase(id,door)) notice = door.shop==="deli"
+          ? "Grocery receipt saved · Express waterfront pickup"
+          : "Diner receipt saved · Waterfront pickup";
+        this.saveCheckpoint?.();
+      }
+      if (action === "equip" && this.arms.state.inventory[id]?.owned && ECONOMY.shops[door.shop][2].includes(id)) this.equip(id);
     }
-    if (action === "equip" && this.arms.state.inventory[id]?.owned && door && ECONOMY.shops[door.shop][2].includes(id)) this.equip(id);
+    return this.shopView(door, notice);
+  }
+
+  shopView(door, notice, available = true) {
     return {
-      name: door?.shop==="hardware" ? "Harbor Arms" : door ? door.shop[0].toUpperCase() + door.shop.slice(1) : "Shop",
+      name: door?.shop==="hardware" ? "Harbor Arms" : door?.shop==="deli" ? "Grocery" : door ? door.shop[0].toUpperCase() + door.shop.slice(1) : "Shop",
       kind: door?.shop === "hardware" ? "Gun shop" : "Food",
       money: this.economy.state.cash,
-      items: door ? ECONOMY.shops[door.shop][2].filter((id) => id !== "repair" && id !== "wash").map(id=>{
+      notice,
+      items: available && door ? ECONOMY.shops[door.shop][2].filter((id) => id !== "repair" && id !== "wash").map(id=>{
         const pack=packs[id], gun=pack?.[0]??id, inv=this.arms.state.inventory[gun], spec=ARMS.weapons[gun];
         const armour=id==="armour", owned=!!inv?.owned&&!pack&&id!=="bottle";
         return {id,supply:armour||!!pack,price:ECONOMY.price[id],owned,slot:spec?weapons.indexOf(gun):undefined,
           name:armour?"Body armour":pack?pack[2]+" ammo × "+pack[1]:spec?.[0]??(id[0].toUpperCase()+id.slice(1)),
-          description:armour?"Protection "+(this.player.armour??0)+" / 100 · Refill to full":pack?
+          description:id==="coffee" && door.shop==="deli" && this.job.stage==="coffee"?"Receipt gives express pickup at Waterfront Drive":armour?"Protection "+(this.player.armour??0)+" / 100 · Refill to full":pack?
             (inv.owned?"Reserve "+inv.reserve+" / "+ARMS.maxReserve:"Requires "+spec[0]):spec?"Slot "+(weapons.indexOf(gun)+1):"",
           unavailable:armour?this.player.armour>=100:pack?(!inv.owned||inv.reserve+pack[1]>ARMS.maxReserve):false,
           equipped:owned&&id===this.arms.state.selected};
@@ -880,6 +904,7 @@ export class Play {
     this.police.step(dt, suspect);
     if (this.job.step(dt,player.car,this.police.state.level,!!this.police.state.result || !!player.script)) {
       this.economy.state.cash+=75;
+      this.saveCheckpoint?.();
       this.missionComplete();
     }
     for (const car of this.garage.cars) {
@@ -983,7 +1008,7 @@ export class Play {
   }
 
   save() {
-    return { version: 1, armour:this.player.armour??0, pickup:this.job.stage, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
+    return { version: 1, armour:this.player.armour??0, pickup:this.job.stage, pickupReceipt:this.job.receipt, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
   }
 
   restore(value) {
@@ -996,7 +1021,7 @@ export class Play {
       this.street.restore(value.street);
       this.damage.restore(value.damage);
       this.police.restore(value.police);
-      this.job.restore(value.pickup);
+      this.job.restore(value.pickup, value.pickupReceipt);
       this.refreshWheel();
     } catch { /* Ignore incompatible gameplay data. */ }
   }

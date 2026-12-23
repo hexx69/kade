@@ -2,11 +2,26 @@
 import { distanceToApproach } from "./streaming.ts";
 import { Group, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
 import { attribute, float, mix, normalView, positionViewDirection, texture, vec3 } from "three/tsl";
+import { groceryIsland } from "./shop-layout.ts";
 
 const near = 25;
 const reach = 58;
 const loadRange = 44;
 const retireRange = 86;
+
+function clearGroceryIsland(mesh) {
+  const { geometry } = mesh, { position } = geometry.attributes, index = geometry.index;
+  const {left,right,back,front,height} = groceryIsland, keep = [];
+  const inside = i => {
+    const x = position.getX(i), z = position.getZ(i);
+    return x>=left && x<=right && z>=back && z<=front && position.getY(i)<=height;
+  };
+  for (let i=0; i<(index?.count ?? position.count); i+=3) {
+    const a=index ? index.getX(i) : i, b=index ? index.getX(i+1) : i+1, c=index ? index.getX(i+2) : i+2;
+    if (!(inside(a) && inside(b) && inside(c))) keep.push(a,b,c);
+  }
+  geometry.setIndex(keep);
+}
 
 export function yardMaterials(S) {
   const shared = new Map();
@@ -62,7 +77,11 @@ export class ShopRooms {
       const close = model.getObjectByName("near"), far = model.getObjectByName("mid");
       if (!close || !far) throw new Error("Missing shop room levels");
       model.traverse((node) => {
-        if (node.isMesh) { type.geometry.add(node.geometry); node.material = this.skin(node.material, true); }
+        if (node.isMesh) {
+          if (type.entry.house === "orchard-deli") clearGroceryIsland(node);
+          type.geometry.add(node.geometry);
+          node.material = this.skin(node.material, true);
+        }
       });
       type.close = close;
       type.far = far;

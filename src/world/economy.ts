@@ -1,5 +1,5 @@
 export const ECONOMY = {
-  startingCash: 120, drops: 48, dropSeconds: 90, nearDoor: 2.15, nearCash: 1.35,
+  startingCash: 120, drops: 48, dropSeconds: 90, nearCash: 1.35,
   price: { food: 8, coffee: 3, bread: 5, meal: 15, haircut: 20, wash: 12, book: 11, repair: 75, bat: 26, bottle: 3, ammo: 18, shells: 15, rifleAmmo: 24, smgAmmo: 22, armour: 45, knife: 16, pistol: 30, smg: 65, shotgun: 75, rifle: 95, drink: 7 },
   shops: {
     deli: [7, 23, ["food", "coffee"]], bakery: [6, 17, ["bread", "coffee"]],
@@ -17,6 +17,7 @@ export interface BuildingShop {
 export interface Door {
   id: string; shop: Shop; x: number; y: number; z: number;
   counter?: { x: number; y: number; z: number; fx: number; fz: number };
+  clerk?: { x: number; y: number; z: number };
 }
 const activeDrops = () => Array.from({ length: ECONOMY.drops }, () => ({ amount: 0, time: 0, x: 0, y: 0, z: 0 }));
 
@@ -25,7 +26,7 @@ export class Economy {
   readonly doors: Door[] = [];
 
   building(id: string, metadata: BuildingShop, x: number, y: number, z: number, yaw: number, scale = 1,
-    layout?: { door: number; service: readonly [number, number, number] }) {
+    layout?: { door: number; service: readonly [number, number, number]; clerk?: readonly [number, number, number] }) {
     if (!Object.hasOwn(ECONOMY.shops, metadata.shop)) return;
     const shop = metadata.shop as Shop, c = Math.cos(yaw), s = Math.sin(yaw);
     for (let i = 0; i < metadata.doors.length; i++) {
@@ -37,6 +38,10 @@ export class Economy {
       if (layout) {
         const [a, b, d] = layout.service;
         row.counter = {x:x + scale*(a*c+d*s), y:y + scale*b, z:z + scale*(d*c-a*s), fx:s, fz:c};
+        if (layout.clerk) {
+          const [a,b,d] = layout.clerk;
+          row.clerk = {x:x + scale*(a*c+d*s), y:y + scale*b, z:z + scale*(d*c-a*s)};
+        }
       }
       this.doors.push(row);
     }
@@ -46,26 +51,20 @@ export class Economy {
     const [open, close] = ECONOMY.shops[shop], h = (time % 24 + 24) % 24;
     return open <= close ? h >= open && h < close : h >= open || h < close;
   }
-  nearest(x: number, y: number, z: number) {
-    let found: Door | undefined, closest = ECONOMY.nearDoor as number;
-    for (const d of this.doors) {
-      const distance = Math.hypot(d.x - x, d.y - y, d.z - z);
-      if (distance < closest) { closest = distance; found = d; }
-    }
-    return found;
-  }
   nearestCounter(x: number, y: number, z: number) {
     let found: Door | undefined, closest = .76;
     for (const door of this.doors) {
       const c = door.counter;
       if (!c || (door.x-x)*c.fx + (door.z-z)*c.fz < .48 || Math.abs(c.y-y) > .45) continue;
+      const approach = (x-c.x)*c.fx + (z-c.z)*c.fz;
+      if (approach < -.20 || approach > .28) continue;
       const distance = Math.hypot(c.x - x, c.z - z);
       if (distance < closest) { closest = distance; found = door; }
     }
     return found;
   }
   purchase(item: Item, hour: number, x: number, y: number, z: number, grant: (item: Item) => boolean) {
-    return this.purchaseAt(this.nearest(x, y, z), item, hour, grant);
+    return this.purchaseAt(this.nearestCounter(x, y, z), item, hour, grant);
   }
   purchaseAt(door: Door | undefined, item: Item, hour: number, grant: (item: Item) => boolean) {
     if (!door) return "out of reach";

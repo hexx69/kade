@@ -43,6 +43,7 @@ export interface GameUIOptions {
   explore?: DistrictExplore;
   weapons?: { items(): readonly WeaponItem[]; active(): number; equip(slot: number): void; routeShop?():void; timeScale(scale: number): void };
   shop?(action: "buy" | "equip", id: string): ShopState | Promise<ShopState>;
+  closeShop?(): void;
   phone?: { read(): PhoneState; contact?(id: string): void };
   saving?: { player: string; newGame(): void; autosave?: boolean };
 }
@@ -466,6 +467,7 @@ export function createUI(game: GameUIOptions): GameUI {
   }
 
   function clearExtra(){
+    if(extra==="shop")game.closeShop?.();
     district.close();shop?.close();phone?.close();saves?.close();resultView.hidden=true;
     extra=undefined;delete dialog.dataset.extra;
     dialog.querySelector("#kade-extra-title")?.removeAttribute("id");

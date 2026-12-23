@@ -10,6 +10,10 @@ This is a source review against the supplied screenshots and the first 0.7.4 wor
 
 Vercel reported build e4c873b. The remote report recorded a road approach, foot pursuit, a counter purchase and station return. In the movement runs the level-one straight sprint and first corner attempt ended in arrest. Taking cover in a shop succeeded at level one. A corner route succeeded at level two. These were separate runs with injected incidents. A full continuous route remains open. The remote texture readback showed the street and shop after a blank compositor capture. The interior still needs a clerk, deeper displays and a more distinctive finish.
 
+## Local shop follow-up on 0.7.5
+
+The grocery and Harbor Arms each passed a walk-in and walk-out on the remote graphics host. The grocery checkout closes at 23:00 and buying coffee adds a checkpointed receipt for express pickup. Harbor Arms blocked E at the counter during a level-one search and processed one ammo sale after the search cleared and the player returned. The harness staged the two initial sidewalks and injected the incident. The continuous route between the shops and the waterfront payout remain open. [Dated shop evidence](DELIVERY.md#23-december--grocery-and-harbor-arms--075-baseline-c60a17a)
+
 ## One continuous playthrough
 
 Start a fresh Story save as Vera. Keep the camera at player height and record the build, graphics settings and elapsed game time. Repeat the movement and fight sections with Kade.

@@ -3,7 +3,7 @@ import type { SaveEntry, SaveSlot, SaveSystem } from "./save.ts";
 export interface WeaponItem { name: string; ammunition?: number; reserve?: number; available: boolean }
 export type ShopKind = "Gun shop" | "Equipment" | "Clothing" | "Food" | "Garage";
 export interface ShopItem { supply?:boolean; slot?:number; unavailable?:boolean; id: string; name: string; description?: string; price: number; owned?: boolean; equipped?: boolean }
-export interface ShopState { name: string; kind: ShopKind; money: number; items: readonly ShopItem[] }
+export interface ShopState { name: string; kind: ShopKind; money: number; items: readonly ShopItem[]; notice?: string }
 export interface PhoneEntry { id: string; name: string; detail: string }
 export interface PhoneState { messages?: readonly PhoneEntry[]; contacts?: readonly PhoneEntry[] }
 
@@ -138,13 +138,13 @@ export function makeShop(host:HTMLElement, close:()=>void, transact:(action:"buy
       const note=document.createElement("span");
       note.textContent=item.owned?"Owned":moneyLabel(item.price);
       button.onclick=async()=>{
-        if(pending)return;
+        if(pending || !button.isConnected || panel.node.hidden)return;
         pending=true;button.disabled=true;
         const request=epoch;
         try{ const next=await transact(item.owned?"equip":"buy",item.id);if(request===epoch){
           draw(next);
           const receipt=panel.body.querySelector<HTMLElement>("[role=status]")!;
-          receipt.textContent=next.money<state.money?"Purchased · "+item.name:item.owned?"Equipped · "+item.name:"Purchase declined";
+          receipt.textContent=next.notice ?? (next.money<state.money?"Purchased · "+item.name:item.owned?"Equipped · "+item.name:"Purchase declined");
           const current=Array.from(panel.body.querySelectorAll<HTMLButtonElement>("[data-item]")).find(b=>b.dataset.item===item.id);
           (current&&!current.disabled?current:panel.button).focus({preventScroll:true});
         } }

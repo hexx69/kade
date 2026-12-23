@@ -1,5 +1,6 @@
 // @ts-nocheck
 // Puts the parts together: sky and sun, city, cars, traffic, player, picture. Measures are metres and seconds.
+import { ShopClerks } from "./shop-clerks.ts";
 import { shutterBlocked } from "./shutter.ts";
 import { streamPath } from "./streaming.ts";
 import { FrameProfile } from "./frame-profile.ts";
@@ -109,7 +110,8 @@ function outcome(kind, resume) {
     startShot("arrival");
   }, cause);
 }
-const play = G.play = await Play.load({ outcome, missionComplete, scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
+const play = G.play = await Play.load({ outcome, missionComplete, saveCheckpoint: save, scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
+const shopClerks = await ShopClerks.create(people, play.economy, player.at);
 await people.cabins(traffic, play.patrols, player);
 const beams = [-1, 1].map((s) => { const l = new THREE.SpotLight(0xffe6c0, 0, 70, .46, 1, 1.7); l.userData.s = s; scene.add(l, l.target); return l; });
 function beam() { const c = player.car, on = c ? c.head : 0; for (const l of beams) { l.intensity += (on * 260 - l.intensity) * .2; if (!c) continue; const s = l.userData.s, f = c.fwd, h = c.length / 2 + .05; l.position.set(c.pos.x + f.x * h + f.z * s * c.width * .34, c.pos.y + .66, c.pos.z + f.z * h - f.x * s * c.width * .34); l.target.position.set(l.position.x + f.x * 14 + f.z * s * .5, c.pos.y - .1, l.position.z + f.z * 14 - f.x * s * .5); } }
@@ -278,7 +280,7 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
     else cinema.frame(camera,player,sim);
   } beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
-  camera.updateMatrixWorld(); garage.draw(camera, player.car); people.draw(sim, camera); sky.update(sim); lamps.update(camera.position); grime.update(sim, camera.position, movers); if (shedded) {
+  camera.updateMatrixWorld(); garage.draw(camera, player.car); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(sim); lamps.update(camera.position); grime.update(sim, camera.position, movers); if (shedded) {
     shedded.blocked = !shedded.want && shedded.open > 0 && shutterBlocked(shedded.at, player.at, garage.cars);
     shedded.update(sim, camera.position);
   } play.step(sim); if (n % 8 === 0) {

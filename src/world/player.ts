@@ -206,7 +206,9 @@ export class Player {
     }
     const down = this.walk.computedGrounded(); this.sink += ((w.river ? 0 : Math.min(FLOAT, deep)) - this.sink) * Math.min(1, dt * 4);
     if (w.river && deep) { this.fall += ((w.level - FLOAT - feet) * 3 - this.fall) * Math.min(1, dt * 3); this.drop = undefined; } else if (this.jump) { this.fall = 4.7; this.jump = false; } else if (down) { if (this.air) { const drop = (this.drop ?? feet) - feet; if (drop > 3.2) this.hurt((drop - 3) * 22,0,0,"Fall from height"); if (drop > 1.8) { this.act("land_hard", .5); this.vel.multiplyScalar(.2); } } this.drop = undefined; this.fall = -1; } else { this.fall -= 9.81 * 1.5 * dt; this.drop = Math.max(this.drop ?? feet, feet); }
-    this.air = !down && !deep; next.x = this.vel.x * dt; next.y = this.fall * dt; next.z = this.vel.z * dt; this.walk.computeColliderMovement(this.shape, next); const m = this.walk.computedMovement(); if (this.fall > 0 && m.y < this.fall * dt * .5 && !deep) this.fall = 0; this.travelX = m.x / dt; this.travelZ = m.z / dt; this.vel.x += (this.travelX - this.vel.x) * .3; this.vel.z += (this.travelZ - this.vel.z) * .3; if (p.y < -12) { this.put(...this.home); return; }
+    this.air = !down && !deep; next.x = this.vel.x * dt; next.y = this.fall * dt; next.z = this.vel.z * dt;
+    // Crowd sensors report contact without becoming physical blocks in the doorway.
+    this.walk.computeColliderMovement(this.shape, next, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); const m = this.walk.computedMovement(); if (this.fall > 0 && m.y < this.fall * dt * .5 && !deep) this.fall = 0; this.travelX = m.x / dt; this.travelZ = m.z / dt; this.vel.x += (this.travelX - this.vel.x) * .3; this.vel.z += (this.travelZ - this.vel.z) * .3; if (p.y < -12) { this.put(...this.home); return; }
     next.x = p.x + m.x; next.y = p.y + m.y; next.z = p.z + m.z; this.at.set(next.x, next.y - TALL / 2, next.z); this.body.setNextKinematicTranslation(next); if (moving && !(this.blow > 0)) this.face = turnTo(this.face, Math.atan2(tx, tz), dt * (run ? 7 : 8.5)); }
 
   injury() {

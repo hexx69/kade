@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 import { float, vec3, mix, smoothstep, positionLocal, uniform, instanceIndex, attribute, uv, step } from "three/tsl";
 import { RAPIER } from "./physics.ts";
 import { roadSurface, pavementSurface, kerbSurface } from "./street-ground.ts";
+import { shopFittings } from "./shop-fittings.ts";
 
 export const plan = {
   seed: 11, road: 11.4, walk: 4.4, kerb: .15, corner: 4.2,
@@ -127,7 +128,7 @@ export async function build({ scene, kit, S, physics }) {
   { const u = used.find(([n, , , dir]) => dir === "s" && kit.houses?.[n]?.kind === "brick_loft" && !kit.houses[n].shop) ?? used.find(([n, , , dir]) => dir === "s" && kit.houses?.[n]); if (u) { const [n, at, line] = u, w = kit.houses[n].width, k = Math.max(2, Math.floor(w / 3)); for (let i = 0; i < k; i++) { const x = at + (i - (k - 1) / 2) * 3; P("shed_bay", x, line + 1.75, 0); for (const s of [-.95, .95]) physics.box(x - 1.45, 1.6, line + 1.75 + s, .05, 1.5, .05); } } }
   await Promise.all(jobs);
   // ---- bodies for everything placed
-  const moving = [], counters = [];
+  const moving = [], counters = [], fittings = [];
   for (const list of kit.placed.values()) for (const h of list) { const p = h.piece, s = h.scale, b = p.body, c = Math.cos(h.ry), q = Math.sin(h.ry); if (b === "none" || Math.abs(h.x) > W / 2 + 40 || h.z < z0 - 45 || h.z > z1 + 30) continue;
     if (b === "pole") h.collider = physics.box(h.x, h.y + 1.5, h.z, .13 * Math.max(1, s), 1.5, .13 * Math.max(1, s)); else if (typeof b === "number") { h.body = physics.loose(h.x, h.y + .01, h.z, h.ry, p.size.x * s / 2 * .96, p.size.y * s / 2, p.size.z * s / 2 * .96, b, p.round); h.track = physics.track(h.body); h.track.still = true; moving.push(h); }
     else { const front = p.stand === "wall" && !p.steps ? Math.min(p.box.max.z, p.face + .12) : p.box.max.z, m = p.box.getCenter(new THREE.Vector3()); m.z = (front + p.box.min.z) / 2; m.multiplyScalar(s); if (p.hollow) { for (const [dx, dz, hx, hz] of [[-p.size.x / 2 + .08, 0, .08, p.size.z / 2], [0, p.size.z / 2 - .08, p.size.x / 2, .08], [0, -p.size.z / 2 + .08, p.size.x / 2, .08]]) physics.box(h.x + dx * c + dz * q, h.y + 1.2, h.z + dz * c - dx * q, hx, 1.2, hz, h.ry); continue; }
@@ -149,6 +150,7 @@ export async function build({ scene, kit, S, physics }) {
       // The sidewalk slab already reaches under the shop. A second raised
       // collider at the lip makes the character controller catch on entry.
       for (const [x, z, w, d, y] of room.fixtures) box(x-w/2, x+w/2, z-d/2, z+d/2, .066, y);
+      if (room.display) fittings.push({ x:h.x, y:h.y, z:h.z, scale:s, ry:h.ry, shop:kit.houses[p.name].shop, store:room });
       if (room.buildCounter) {
         const [x,z,w,d,y] = room.counter;
         counters.push([h.x+s*(x*c+z*q), h.y, h.z+s*(z*c-x*q), h.ry,w*s,d*s,y*s]);
@@ -171,6 +173,7 @@ export async function build({ scene, kit, S, physics }) {
       scene.add(mesh);
     }
   }
+  shopFittings(scene, fittings);
   const fascia = [[station.x, 3.45, station.z+.28, 0, 7, .86, "station"]]; for (const [n, at, line, dir] of used) { const info = kit.houses?.[n]; if (!info) continue; for (const s of info.signs) { if (s.normal[2] < .5) continue; const r = face[dir], c = Math.cos(r), q = Math.sin(r), [x, y, z] = s.position, X_ = dir === "s" || dir === "n" ? at : line, Z_ = dir === "s" || dir === "n" ? line : at; fascia.push([X_ + x * c + (z + .02) * q, kerb + y, Z_ - x * q + (z + .02) * c, r, s.size[0], s.size[1], info.shop]); } }
   // ---- where dirt and paint go: side walls that look into a gap, doorsteps, open ground for pigeons
   const walls = []; for (const [n, at, line, dir] of used) { const h = kit.houses?.[n]; if (!h) continue; const r = face[dir], along = dir === "s" || dir === "n", put = (t, d) => { const x = along ? at : line, z = along ? line : at; return [x + Math.cos(r) * t - Math.sin(r) * d, z - Math.sin(r) * t - Math.cos(r) * d]; };

@@ -8,6 +8,7 @@ import { Damage, DamageInstances } from "../../src/world/damage.ts";
 import { Arms, weaponModels } from "../../src/world/arms.ts";
 import { Police, POLICE } from "../../src/world/police.ts";
 import { Economy } from "../../src/world/economy.ts";
+import { shopLayout } from "../../src/world/shop-layout.ts";
 import { InteractionFx } from "../../src/world/interaction-fx.ts";
 import { Scene } from "three/webgpu";
 
@@ -168,8 +169,9 @@ test("economy imports actual storefront metadata, handles late hours and rolls b
   const economy = new Economy();
   const metadata = JSON.parse(readFileSync(new URL("../../public/city/buildings/index.json", import.meta.url)));
   const bar = metadata.find(row => row.shop === "bar");
-  economy.building("block4", bar, 5, .2, 12, Math.PI / 2);
-  const at = economy.doors[0], point = [at.x, at.y, at.z];
+  economy.building("block4", bar, 5, .2, 12, Math.PI / 2, 1, shopLayout(bar));
+  const at = economy.doors[0], {x,y,z}=at.counter, point = [x,y,z];
+  assert.equal(economy.purchase("drink", 1, at.x, at.y, at.z, () => true), "out of reach");
   assert.equal(economy.purchase("drink", 12, ...point, () => true), "closed");
   assert.equal(economy.purchase("drink", 1, ...point, () => false), "declined");
   assert.equal(economy.state.cash, 120);

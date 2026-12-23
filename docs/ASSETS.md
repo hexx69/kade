@@ -796,6 +796,7 @@ The models are CC BY; the real makes behind some of them are trademarks, so badg
 
 - [Arms props](../src/world/arms.ts) are original procedural meshes authored for Kade. The grip, blade, bat, bottle, four fictional firearm props and fist stand-in use original primitives and shared finishes. The four firearm props include separate guards, sights and receiver details.
 - [Shop counters](../src/world/city.ts) are original instanced fixtures with two shared finishes. Their positions and collision come from [the shop layout](../src/world/shop-layout.ts).
+- [Grocery produce stand and Harbor Arms fittings](../src/world/shop-fittings.ts) are original KADE geometry and lettering, authored 23 December 2026. The shops share one box batch and one sign atlas. Clerks reuse the existing `woman_4` and `man_1` characters and pose library.
 - [Arms audio](../src/world/arms.ts) generates its samples from shaped noise and sine waves in WebAudio. The echo uses three delay taps. No sound recordings are used.
 - [Interaction effects](../src/world/interaction-fx.ts) use a shared box mesh and generated colors. The [software rendering fixture](../tools/tests/interactions.html) uses original primitives for its car, poles, sidewalk and prop stand.
 

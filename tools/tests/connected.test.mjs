@@ -1,6 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {Group,Mesh,BoxGeometry} from "three/webgpu";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 import {NightPickup} from "../../src/world/night-pickup.ts";
 import {ShopRooms} from "../../src/world/shop-rooms.ts";
 import {Room} from "../../src/network/room.ts";
@@ -27,6 +28,20 @@ test("the pickup needs a purchase, parking and an uninterrupted wait, paid once 
  assert.equal(job.step(5,car,0,false),false);
  assert.equal(job.target,undefined);
 });
+test("the first pickup receipt survives saves and changes the stop without repeating the reward",()=>{
+ const diner={shop:"diner",x:0,z:0}, grocery={shop:"deli",counter:{},x:1,z:1};
+ const stop={x:20,z:20}, car={pos:stop,v:0}, job=new NightPickup([diner,grocery],stop);
+ assert.equal(job.purchase("coffee",grocery),true);
+ assert.equal(job.purchase("coffee",diner),false);
+ const restored=new NightPickup([diner,grocery],stop);
+ restored.restore(job.stage,job.receipt);
+ assert.equal(restored.receipt,"deli");
+ assert.equal(restored.step(1.9,car,0,false),false);
+ assert.equal(restored.step(1,car,1,false),false);
+ assert.equal(restored.step(2,car,0,false),true);
+ job.restore(restored.stage,restored.receipt);
+ assert.equal(job.step(4,car,0,false),false);
+});
 test("district route goes around a closed road and returns after reopening",()=>{
  const grid={X:[0,10,20,30],Z:[0,10]},g=roadsFor(grid);
  const route=()=>streetRoute(grid,{x:1,z:0},{x:29,z:0});
@@ -51,6 +66,25 @@ test("room geometry survives a move between shared shops, then disposes once",as
  assert.equal(disposals,1);
  assert.equal(type.state,"idle");
  assert.equal(scene.children.length,0);
+});
+test("the streamed grocery removes the redundant case and keeps the rest of the room",async()=>{
+ const scene=new Group(), model=new Group();
+ const shelf=new BoxGeometry(1,2,.2).translate(-2,1,-2.9);
+ const redundantCase=new BoxGeometry(1,1,.4).translate(.6,.5,-1.5);
+ const ceilingLight=new BoxGeometry(.6,.04,.2).translate(.6,2.4,-1.5);
+ for(const name of ["near","mid"]){
+  const mesh=new Mesh(mergeGeometries([shelf,redundantCase,ceilingLight]));
+  mesh.name=name;
+  model.add(mesh);
+ }
+ const house="orchard-deli";
+ const rooms=new ShopRooms(scene,{loadAsync:async()=>({scene:model})},"",[{house,file:"shop.glb"}],[],x=>x);
+ await rooms.load(rooms.types.get(house));
+ for(const mesh of model.children){
+  const index=[...mesh.geometry.index.array];
+  assert.equal(index.length,shelf.index.count+ceilingLight.index.count);
+  assert.ok(index.every(i=>i<24 || i>=48));
+ }
 });
 test("room authority bounds movement, rejects replay and releases stale slots",()=>{
  const room=new Room();
