@@ -51,8 +51,9 @@ async function glb(path, source = R + path, bare = false) {
       const hair = hero && /opacity|hair/i.test(picture.getName());
       const head = hero && /head/i.test(picture.getName());
       const maximum = hero ? (hair ? 1024 : srgb ? 2048 : 1536) : (srgb ? 768 : 512);
+      const cutoff = hair ? root.listMaterials().find(material => material.getBaseColorTexture() === picture)?.getAlphaCutoff() ?? 0 : 0;
       const bytes = pack.image(input, path.split("/")[0], srgb, maximum,
-        false, hero && srgb && !head && !hair, undefined, hair ? 0.43 : 0);
+        false, hero && srgb && !head && !hair, undefined, cutoff);
       picture.setImage(bytes).setMimeType("image/ktx2").setURI("");
     }
   }

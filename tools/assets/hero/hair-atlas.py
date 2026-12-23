@@ -22,11 +22,11 @@ for card in range(4):
     # The wide bottom edge sits inside the cap. At the tip the locks
     # resolve into tapered filaments that keep the broad card invisible.
     for _ in range(354):
-        root = rng.uniform(14,112)
+        root = rng.triangular(9,117,65)
         end = rng.uniform(20,128)
-        length = rng.uniform(229,496)
-        value = rng.randint(-8,15)
-        path = [(root+end*(t/15)**1.45*.20-13*t/15, 510-length*t/15) for t in range(16)]
+        length = rng.triangular(220,507,465)
+        value = rng.randint(-10,16) + card * 2
+        path = [(root+end*(t/15)**1.45*.20-13*t/15 + 3*math.sin(t/4 + card), 510-length*t/15) for t in range(16)]
         c = (29+value,23+value,19+value,255)
         d.line(path[:13],fill=c,width=rng.choice([1,2,2,3]))
         d.line(path[12:],fill=c,width=1)

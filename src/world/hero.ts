@@ -1,9 +1,9 @@
 import {
-  DoubleSide, Group, MeshPhysicalNodeMaterial, Quaternion, Vector3,
+  Group, Quaternion, Vector3,
 } from "three/webgpu";
-import type { Object3D, Scene, SkinnedMesh, MeshStandardMaterial } from "three/webgpu";
+import type { Object3D, Scene, SkinnedMesh, MeshStandardMaterial, MeshPhysicalNodeMaterial } from "three/webgpu";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { float, normalView, positionViewDirection, vec2, vec3 } from "three/tsl";
+import { HeroSurface } from "./hero-surface.ts";
 
 export type HeroAction = "jump" | "landSoft" | "landHard" | "stepUp" | "stepDown" |
   "enterCar" | "exitCar" | "stumble" | null;
@@ -169,35 +169,6 @@ export class Stride {
   }
 }
 
-function material(source: MeshStandardMaterial, kind: string) {
-  const m = new MeshPhysicalNodeMaterial({
-    color: source.color, map: source.map, normalMap: source.normalMap,
-    normalScale: source.normalScale, metalness: 0,
-  });
-  if (kind === "skin") {
-    m.roughness = .61;
-    m.clearcoat = .22;
-    m.clearcoatRoughness = .29;
-    const transmission = float(1).sub(normalView.dot(positionViewDirection).clamp(0, 1)).pow(3);
-    m.emissiveNode = vec3(.042, .012, .007).mul(transmission).add(vec3(.005, .0015, .0008));
-  } else if (kind === "hair") {
-    m.roughness = .63;
-    m.anisotropyNode = vec2(.52, .08);
-    m.alphaTest = .43;
-    m.side = DoubleSide;
-  } else if (kind === "eye") {
-    m.roughness = .38;
-    m.clearcoat = .64;
-    m.clearcoatRoughness = .11;
-  } else {
-    m.roughness = .86;
-    m.sheen = .21;
-    m.sheenColor.setRGB(.23, .23, .24);
-    m.sheenRoughness = .82;
-  }
-  return m;
-}
-
 class Foot {
   anchor = new Vector3();
   anchorQ = new Quaternion();
@@ -240,6 +211,7 @@ export class Hero {
   readonly feet: Foot[];
   readonly near: Object3D;
   readonly mid: Object3D;
+  private surface: HeroSurface;
   private rig: Object3D;
   private spine: Object3D;
   private neck: Object3D;
@@ -276,7 +248,10 @@ export class Hero {
   private pole = new Vector3();
   private target = new Vector3();
   private elapsed = 0;
+  private breathPhase = 0;
+  private nextBlink = 2.1;
   private lastX = NaN;
+  private lastY = NaN;
   private lastZ = NaN;
   private facing = 0;
   private speed = 0;
@@ -303,6 +278,7 @@ export class Hero {
         return r.json() as Promise<Library>;
       }),
     ]);
+    const surface = new HeroSurface();
     const shared = new Map<string, MeshPhysicalNodeMaterial>();
     asset.scene.traverse(node => {
       const mesh = node as SkinnedMesh;
@@ -310,19 +286,21 @@ export class Hero {
       const src = mesh.material as MeshStandardMaterial;
       const kind = /eye/i.test(src.name) ? "eye" : /head/i.test(src.name) ? "skin" :
         /opacity|hair/i.test(src.name) ? "hair" : "cloth";
-      if (!shared.has(kind)) shared.set(kind, material(src, kind));
+      surface.prepare(mesh, kind);
+      if (!shared.has(kind)) shared.set(kind, surface.material(src, kind));
       mesh.material = shared.get(kind)!;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
     });
-    const hero = new Hero(asset.scene, library, ground);
+    const hero = new Hero(asset.scene, library, surface, ground);
     scene.add(hero.root);
     return hero;
   }
 
-  private constructor(model: Object3D, library: Library, ground: HeroOptions["ground"]) {
+  private constructor(model: Object3D, library: Library, surface: HeroSurface, ground: HeroOptions["ground"]) {
     this.library = library;
+    this.surface = surface;
     this.ground = ground;
     this.root.add(model);
     this.root.updateMatrixWorld(true);
@@ -350,6 +328,12 @@ export class Hero {
   }
 
   setMid(mid: boolean) {
+    if (this.mid.visible === mid) return;
+    this.surface.lod(mid);
+    if (mid) {
+      for (let i = 0; i < this.eyes.length; i++) this.eyes[i].quaternion.copy(this.eyeRest[i]);
+      for (let i = 0; i < this.lids.length; i++) this.lids[i].position.copy(this.lidRest[i]);
+    }
     this.near.visible = !mid;
     this.mid.visible = mid;
   }
@@ -396,8 +380,9 @@ export class Hero {
     const action = typeof frame.action === "string" ? frame.action : null;
     const clip = state ? HERO_ACTIONS[state.name] : undefined;
     const clipTime = state && clip ? Math.max(0, state.elapsed) : 0;
-    const reset = !(Math.hypot(x - this.lastX, z - this.lastZ) < 1.25);
+    const reset = !(Math.hypot(x - this.lastX, y - this.lastY, z - this.lastZ) < 1.25);
     this.lastX = x;
+    this.lastY = y;
     this.lastZ = z;
     dt = Math.min(.05, dt);
     this.elapsed += dt;
@@ -449,7 +434,8 @@ export class Hero {
 
     this.runWeight = mix(this.runWeight, smooth((this.speed - 1.6) / 3.5), 1 - Math.exp(-dt * 7));
     this.turnLean = mix(this.turnLean, clamp(turn / dt * speed * -.028, -.25, .25), 1 - Math.exp(-dt * 7));
-    const breathe = Math.sin(this.elapsed * TAU * (.24 + .08 * this.runWeight));
+    this.breathPhase = (this.breathPhase + dt * TAU * (.24 + .22 * this.runWeight)) % TAU;
+    const breathe = Math.sin(this.breathPhase);
     const bump = this.action ? Math.sin(Math.PI * this.actionTime / actionTimes[this.action]) : 0;
     const land = this.action === "landHard" ? .18 : this.action === "landSoft" ? .08 : 0;
     const car = this.action === "enterCar" || this.action === "exitCar" ? bump : 0;
@@ -482,16 +468,24 @@ export class Hero {
     this.rotate(this.neck, this.axisY, this.gazeYaw * .66 - this.turnLean * .24);
     this.rotate(this.head, this.axisY, this.gazeYaw * .28);
     this.rotate(this.head, this.axisX, this.gazePitch);
-    for (let i = 0; i < this.eyes.length; i++) {
-      this.eyes[i].quaternion.copy(this.eyeRest[i]);
-      this.rotate(this.eyes[i], this.axisY, this.gazeYaw * .11);
-    }
-    const blink = Math.max(0, 1 - Math.abs(unit(this.elapsed / 3.73) - .7) * 51);
-    this.b.set(0, 1, 0);
-    this.lids[0].parent!.getWorldQuaternion(this.q2);
-    this.b.applyQuaternion(this.q2.invert());
-    for (let i = 0; i < this.lids.length; i++) {
-      this.lids[i].position.copy(this.lidRest[i]).addScaledVector(this.b, blink * (i < 2 ? -.009 : .004));
+    const blinkAge = this.elapsed - this.nextBlink;
+    if (blinkAge > .19) this.nextBlink += 2.55 + Math.sin(this.nextBlink * 4.13) * .94;
+    if (this.near.visible) {
+      const glance = Math.floor(this.elapsed * 1.67);
+      const microYaw = Math.sin(glance * 12.989) * .030;
+      const microPitch = Math.sin(glance * 6.49) * .016;
+      for (let i = 0; i < this.eyes.length; i++) {
+        this.eyes[i].quaternion.copy(this.eyeRest[i]);
+        this.rotate(this.eyes[i], this.axisY, this.gazeYaw * .11 + microYaw);
+        this.rotate(this.eyes[i], this.axisX.set(c, 0, -s), this.gazePitch * .14 + microPitch);
+      }
+      const blink = smooth(blinkAge / .055) * (1 - smooth((blinkAge - .060) / .12));
+      for (let i = 0; i < this.lids.length; i++) {
+        const lid = this.lids[i];
+        lid.parent!.getWorldQuaternion(this.q2);
+        this.b.set(0, 1, 0).applyQuaternion(this.q2.invert());
+        lid.position.copy(this.lidRest[i]).addScaledVector(this.b, blink * (i < 2 ? -.015 : .004));
+      }
     }
 
     let drop = 0;
@@ -565,6 +559,9 @@ export class Hero {
       foot.ankle.getWorldPosition(foot.last);
     }
     if (state && clip?.hands) this.placeHands(state, clip, clipTime, s, c);
+    const seated = (state?.name.startsWith("car_") ?? false) || action === "enterCar" || action === "exitCar";
+    this.surface.update(dt, this.elapsed, this.root.position, this.head, vx, vz, s, c, reset, seated,
+      this.hips, this.spine, this.arms, this.feet);
   }
 
   private applyAction(clip: ActionClip, time: number, s: number, c: number) {

@@ -56,4 +56,23 @@ python3 tools/assets/hero/hair-atlas.py /tmp/hero-hair.png
 node tools/assets/hero/hair.mjs raw/hero/player.glb /tmp/hero-hair.png /tmp/hero-hair.glb
 ```
 
-The cap sits against the original scalp and the cards follow its contour. Both use the existing `m013_opacity` material slot and bind to `Bip01_Head`. Near is 13,600 triangles and far is 5,067. The exact node hierarchy and skin bind matrices match the source GLB. `motion.json` still resolves each joint by name. The haircut carries new original KADE artwork and uses the existing Rocketbox MIT-licensed base character.
+The cap sits against the original scalp and the cards follow its contour. Both use the existing `m013_opacity` material slot and bind to `Bip01_Head`. The exact node hierarchy and skin bind matrices match the source GLB. `motion.json` still resolves each joint by name. The haircut carries new original KADE artwork and uses the existing Rocketbox MIT-licensed base character.
+
+## Close-up build
+
+Use the uncompressed hero GLB made by the earlier material build as the input. The pass reshapes the existing facial mesh, replaces the short hair, and adds geometry and motion weights to the existing jacket. It preserves the Rocketbox rig and the separate motion library. The image script needs Python with Pillow and NumPy.
+
+```sh
+mkdir -p work/hero/maps
+node tools/assets/hero/closeup.mjs extract raw/hero/player.glb work/hero/maps
+python3 tools/assets/hero/closeup-maps.py work/hero/maps
+python3 tools/assets/hero/hair-atlas.py work/hero/maps/hair.png
+node tools/assets/hero/hair.mjs raw/hero/player.glb work/hero/maps/hair.png work/hero/hair.glb
+node tools/assets/hero/closeup.mjs build work/hero/hair.glb work/hero/maps work/hero/player.glb
+```
+
+Stage the generated `player.glb` as `raw/hero/player.glb` and run `pnpm ship hero/player.glb` with the normal KTX2 packer. Keep the existing `motion.json` and notices alongside it. The linear head and body normal maps store roughness in alpha. Preserve their `_normal_roughness` texture suffix so the runtime samples that channel. The five atlases fit within 2048 px. The packed GLB has 22,758 near triangles and 5,099 far triangles, with four material slots and four mesh primitives per tier.
+
+The game switches to the far rig mesh outside 12 m and suspends updates for the hair, clothing and facial gestures. The close mesh uses post-skinning displacement with rooted hair tips and separate jacket hem, front and cuff masks. Pose-derived capsules reduce flare near the arms, thighs and torso. Knee and elbow bend accent existing folds. Teleporting or restoring visibility clears the spring history.
+
+Open `tools/assets/hero/view.html` with a Vite server. Use `?base=/city/&still` to inspect the packed asset. `heroReview.set({time, angle, distance, step, light, action})` captures a pose. A `step` of `1 / 15` steps the clip at 15 Hz for low-frame-rate review. `heroReview.measure()`, `heroReview.verifyActions()`, and `heroReview.verifyTransitions()` cover movement update cost, action sampling and discontinuities.

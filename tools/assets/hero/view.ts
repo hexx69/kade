@@ -1,5 +1,5 @@
 import * as T from "three/webgpu";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { makeLoaders } from "../../../src/world/packed.ts";
 import { Hero, HERO_ACTIONS, HERO_SPEEDS } from "../../../src/world/hero.ts";
 import type { HeroFrame, HeroAction, HeroActionName, HeroActionState } from "../../../src/world/hero.ts";
 
@@ -49,11 +49,12 @@ const ground = (x: number) => x >= 2 && x <= 8 ? .15 : 0;
 const actions: HeroAction[] = [null, "jump", "stepUp", "stepDown", "landHard", "stumble", "enterCar", "exitCar"];
 const frame: HeroFrame = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: new T.Vector3(), action: null };
 const gaze = frame.look as T.Vector3;
-const hero = await Hero.load({ gl: new GLTFLoader(), scene, base: query.get("base") ?? "/raw/", ground });
-await renderer.init();
+const { gl } = await makeLoaders(renderer, T.DefaultLoadingManager);
+const hero = await Hero.load({ gl, scene, base: query.get("base") ?? "/raw/",
+  ground: (x, _z, y) => y >= 24 ? 24 : ground(x) });
 
 const offset = new T.Vector3(), target = new T.Vector3();
-let elapsed = 0, frozen = false;
+let elapsed = 0, frozen = query.has("still"), reviewDistance = 0;
 const cameraName = () => angle.value;
 function path(t: number) {
   if (actionPicker.value) {
@@ -62,8 +63,10 @@ function path(t: number) {
     actionState.elapsed = t;
     actionState.steering = .8 * Math.sin(t * 3);
     const height = name === "climb_high" ? 2.2 : name === "vault_low" ? 1.05 : .91;
-    actionTarget.set(name.startsWith("car_") && name !== "car_drive" ? .29 : 0, height, .51);
-    frame.x = frame.y = frame.z = frame.vx = frame.vz = frame.yaw = frame.wantYaw = 0;
+    // Lift seated and swimming poses above the review floor so feet stay visible.
+    frame.y = name.startsWith("swim_") ? .58 : name === "car_drive" ? .32 : 0;
+    actionTarget.set(name.startsWith("car_") && name !== "car_drive" ? .29 : 0, height + frame.y, .51);
+    frame.x = frame.z = frame.vx = frame.vz = frame.yaw = frame.wantYaw = 0;
     frame.grounded = !HERO_ACTIONS[name].offGround;
     frame.action = actionState;
     gaze.set(0, 1.65, 4);
@@ -114,11 +117,23 @@ function path(t: number) {
 
 function cameraPose() {
   const view = cameraName(), yaw = hero.root.rotation.y, angle = yaw + (view === "front" ? 0 : view === "side" ? Math.PI / 2 : Math.PI);
-  const distance = view === "front" ? 1 : view === "side" ? 3.1 : 2.9;
-  target.set(frame.x, frame.y + (view === "front" ? 1.52 : 1.14), frame.z);
+  const distance = reviewDistance || (view === "front" ? 1 : view === "side" ? 3.1 : 2.9);
+  const selected = actionPicker.value;
+  const aimHeight = selected.startsWith("swim_") ? .51 : selected === "car_drive" ? .94 :
+    reviewDistance === .8 ? 1.70 : reviewDistance === 2 ? 1.37 : view === "front" ? 1.52 : 1.14;
+  target.set(frame.x, frame.y + aimHeight, frame.z);
   offset.set(Math.sin(angle) * distance, view === "back" ? .49 : view === "front" ? .08 : .23, Math.cos(angle) * distance);
+  if (reviewDistance === .8) offset.y = .02;
   camera.position.copy(target).add(offset);
-  camera.lookAt(target);
+  if (view === "back" && reviewDistance === 4) {
+    // Match the player camera's shoulder, eye height and loaded pitch at 4 m.
+    const horizontal = 4 * Math.cos(.08);
+    camera.position.set(frame.x + Math.sin(angle) * horizontal + Math.cos(yaw) * .16,
+      frame.y + 1.74 + 4 * Math.sin(.08), frame.z + Math.cos(angle) * horizontal - Math.sin(yaw) * .16);
+    camera.rotation.set(-.08, angle, 0, "YXZ");
+  } else camera.lookAt(target);
+  const fov = view === "back" && reviewDistance === 4 ? 58 : 61;
+  if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
   sun.target.position.copy(target);
   const mode = light.value;
   sun.position.copy(target).add(offset.set(-4, mode === "evening" ? 2.2 : 7, 5));
@@ -135,11 +150,12 @@ function draw() {
   renderer.render(scene, camera);
 }
 
-function seek(time: number) {
+function seek(time: number, step = 1 / 120) {
   reset();
   elapsed = time;
-  for (let t = Math.max(0, time - 2); t < time; t += 1 / 120) sample(t, 1 / 120);
-  sample(time, 1 / 120);
+  const from = Math.max(0, time - 2);
+  for (let t = from; t < time; t += step) sample(t, Math.min(step, time - t));
+  sample(time, Math.min(step, 1 / 120));
   draw();
 }
 function measure() {
@@ -210,14 +226,15 @@ Object.assign(window, {
   heroReview: {
     ready: true,
     webgpu: renderer.backend.constructor.name === "WebGPUBackend",
-    async set(options: { time?: number; angle?: string; light?: string; rate?: number; mid?: boolean; freeze?: boolean; action?: HeroActionName | "" }) {
+    async set(options: { time?: number; distance?: number; step?: number; angle?: string; light?: string; rate?: number; mid?: boolean; freeze?: boolean; action?: HeroActionName | "" }) {
       if (options.action !== undefined) actionPicker.value = options.action;
+      reviewDistance = options.distance ?? 0;
       if (options.angle) angle.value = options.angle;
       if (options.light) light.value = options.light;
       if (options.rate) rate.value = options.rate < 1 ? ".25" : "1";
       if (options.mid !== undefined) hero.setMid(options.mid);
       frozen = options.freeze ?? options.time !== undefined;
-      seek(options.time ?? elapsed);
+      seek(options.time ?? elapsed, options.step);
       if (frozen) await capture();
       else captureCanvas?.remove();
     },
@@ -240,6 +257,38 @@ Object.assign(window, {
       }
       actionPicker.value = "";
       return { seen, maxUs: +maxUs.toFixed(1) };
+    },
+    verifyTransitions() {
+      const hand = new T.Vector3();
+      const dt = 1 / 15;
+      const start = performance.now();
+      const savedAction = actionPicker.value;
+      actionPicker.value = "";
+      reset();
+      let finite = true, teleportError = 0;
+      for (let i = 0; i < 90; i++) {
+        path(18 + i * dt);
+        if (i >= 27) frame.y += 24;
+        if (i >= 27) frame.x += 18;
+        if (i >= 45 && i < 60) {
+          actionState.name = "car_get_in";
+          actionState.elapsed = (i - 45) * dt;
+          frame.action = actionState;
+        }
+        if (i >= 60) { hero.hidden = i < 75; hero.setMid(i < 80); }
+        hero.update(dt, frame);
+        if (!hero.hidden) {
+          finite &&= Number.isFinite(hero.rightHand(hand).lengthSq()) &&
+            Number.isFinite(hero.feet[0].last.lengthSq()) && Number.isFinite(hero.feet[1].last.lengthSq());
+          teleportError = Math.max(teleportError, Math.abs(hero.root.position.y - frame.y));
+        }
+      }
+      const us = (performance.now() - start) * 1000 / 90;
+      actionPicker.value = savedAction;
+      hero.hidden = false;
+      hero.setMid(false);
+      seek(elapsed);
+      return { finite, teleportError, meanUs: +us.toFixed(1) };
     },
     diagnostics: () => ({ size: renderer.domElement.getBoundingClientRect().toJSON(),
       rig: hero.feet.map(f => ({ upper: f.upper, lower: f.lower, offset: f.offset, last: f.last.toArray() })),

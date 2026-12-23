@@ -11,7 +11,6 @@ const root = doc.getRoot();
 const texture = doc.createTexture('hero_taper_atlas').setMimeType('image/png')
   .setImage(await readFile(atlas));
 const tau = Math.PI * 2;
-const up = new Vector3(0, 1, 0);
 
 function scalpSampler(mesh) {
   const triangles = [];
@@ -30,8 +29,8 @@ function scalpSampler(mesh) {
   return (azimuth, t, lift = 0) => {
     const front = Math.cos(azimuth);
     const side = Math.abs(Math.sin(azimuth));
-    const limit = 1.57 - .58 * front - .15 * side +
-      .055 * Math.cos(3 * azimuth) + .014 * Math.cos(13 * azimuth + .4);
+    const limit = 1.58 - .55 * front - .14 * side +
+      .075 * Math.cos(3 * azimuth + .3) + .014 * Math.cos(13 * azimuth + .4);
     const angle = Math.max(.001, t) * limit;
     const normal = new Vector3(
       Math.sin(angle) * Math.sin(azimuth),
@@ -60,7 +59,7 @@ function hairMesh(node) {
   const material = old.getMaterial();
   material.setBaseColorTexture(texture).setBaseColorFactor([1, 1, 1, 1])
     .setName('m013_opacity').setMetallicFactor(0).setRoughnessFactor(.88)
-    .setAlphaMode('MASK').setAlphaCutoff(.43).setDoubleSided(true);
+    .setAlphaMode('MASK').setAlphaCutoff(.38).setDoubleSided(true);
 
   const sample = scalpSampler(mesh);
   const vertices = [], normals = [], uv = [], indices = [];
@@ -78,7 +77,7 @@ function hairMesh(node) {
     for (let i = 0; i <= segments; i++) {
       const azimuth = tau * i / segments;
       const upper = Math.max(0, 1 - t / .91);
-      const height = .00065 + upper ** 1.32 * (.0045 + .002 * Math.cos(azimuth - .33));
+      const height = .00045 + upper ** 1.5 * (.0024 + .001 * Math.cos(azimuth - .33));
       const a = vertex(sample(azimuth, t, height), .004 + i / segments * .490, .005 + t * .988);
       const stride = segments + 1;
       if (!ring || !i) continue;
@@ -89,25 +88,28 @@ function hairMesh(node) {
 
   let randState = 92;
   const random = () => ((randState = (Math.imul(1664525, randState) + 1013904223) >>> 0) / 4294967296);
-  const cardCount = close ? 330 : 108;
+  const cardCount = close ? 460 : 112;
   for (let i = 0; i < cardCount; i++) {
+    const crown = i < cardCount * .46;
     const azimuth = random() * tau;
-    const t = .075 + random() ** .68 * .775;
-    const span = Math.min(.98 - t, .055 + random() * .15);
-    const upper = Math.max(0, 1 - t / .91);
-    const width = (.027 + random() * .050) * (1 + (1 - t) * .7);
-    const sweep = (.09 + random() * .27) * (1 - .67 * t);
+    const t = crown ? .06 + random() * .57 : .36 + random() ** .54 * .56;
+    const upper = Math.max(0, 1 - t / .98);
+    const span = Math.min(.995 - t, .08 + random() * (crown ? .40 : .13));
+    const width = (.022 + random() * .040) * (1 + (1 - t) * .82);
+    const sweep = (.12 + random() * .53) * (1 - .62 * t);
+    const liftScale = crown ? .010 + .020 * random() : .0025 + .0048 * random();
     const card = i % 4;
     for (let rung = 0; rung < 5; rung++) {
       const f = rung / 4;
       const depth = t + f * span;
-      const az = azimuth + sweep * f;
-      const scalp = Math.max(0, 1 - depth / .91) ** 1.32 *
-        (.0045 + .002 * Math.cos(az - .33));
-      const rise = Math.sin(Math.PI * f * .88) * (.0008 + .0038 * upper);
-      const lift = .00032 + scalp + rise;
+      const az = azimuth + (Math.sin(azimuth + .8) * .8 + .48) * sweep * f -
+        Math.sin(f * Math.PI) * .12;
+      const scalp = Math.max(0, 1 - depth / .91) ** 1.5 *
+        (.0024 + .001 * Math.cos(az - .33));
+      const rise = Math.sin(Math.PI * f * .84) * liftScale * upper;
+      const lift = .00040 + scalp + rise;
       for (const side of [-1, 1]) {
-        const bend = side * width * (1 - f * .50);
+        const bend = side * width * (1 - f * .48);
         const point = sample(az + bend, depth, lift);
         const a = vertex(point, .5 + (card + (side < 0 ? .015 : .985)) / 8, .994 - f * .985);
         if (rung && side === 1) indices.push(a - 3, a - 1, a - 2, a - 2, a - 1, a);
@@ -137,7 +139,7 @@ function hairMesh(node) {
 for (const node of root.listNodes().filter(n => n.getMesh() && ['near', 'far'].includes(n.getName()))) {
   hairMesh(node);
   const faces = node.getMesh().listPrimitives().reduce((sum, p) => sum + p.getIndices().getCount() / 3, 0);
-  if (node.getName() === 'near' && faces > 30000) throw new Error('Near triangle budget exceeded');
+  if (node.getName() === 'near' && faces > 35000) throw new Error('Near triangle budget exceeded');
   console.log(node.getName(), faces);
 }
 for (const tex of root.listTextures()) {

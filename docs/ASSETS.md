@@ -794,12 +794,13 @@ The models are CC BY; the real makes behind some of them are trademarks, so badg
 - [Arms audio](../src/world/arms.ts) generates its samples from shaped noise and sine waves in WebAudio. The echo uses three delay taps. No sound recordings are used.
 - [Interaction effects](../src/world/interaction-fx.ts) use a shared box mesh and generated colors. The [software rendering fixture](../tools/tests/interactions.html) uses original primitives for its car, poles, sidewalk and prop stand.
 
-## Original planted trees and hero haircut
+## Original planted trees and hero details
 
 | Asset | Source | Licence |
 | --- | --- | --- |
 | Young London plane, mature London plane, honey locust, street pin oak, Callery pear, silver linden, park pin oak, inkberry | [Tree source and atlas credits](../tools/assets/trees/CREDITS.md) | Original KADE work |
 | Hero tapered scalp and layered strand cards | [Hero asset source](../tools/assets/hero/README.md) | Original KADE work on Microsoft Rocketbox MIT base |
+| Hero face shaping, skin and clothing atlases, and jacket facing | [Hero close-up build](../tools/assets/hero/README.md#close-up-build) | Original KADE edits of Microsoft Rocketbox Male Adult 07 (MIT). |
 
 ## Storefront rooms
 

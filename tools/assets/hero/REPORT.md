@@ -76,3 +76,13 @@ The asset build verified both triangle counts, four material slots and five 2048
 - The existing hair cards, beard and eye geometry remain stylized. The eye highlight uses clearcoat and existing eyeballs. Separate cornea shells, tear lines and a new hair, collar, hand and boot geometry pass remain outstanding.
 - The three-angle quarter-speed review and the night portrait were captured. Some headless readbacks showed only the street, so selected views were rerun. Continuous review across the full action library remains outstanding.
 - On-machine M4 timing, the integrated controller, production shipping and project-wide asset registration remain unverified in this isolated implementation. The temporary CPU-only walk test averaged 0.0207 ms on the M4. It preceded the final CMU action mix and is a viewer sample without integrated world or physics cost.
+
+## Close-up pass
+
+The baseline at 0.8 m had a hard hairline and solid crown, broad eye highlights, and a uniform face sheen. At 2 m the shirt and jacket moved together. From the third-person camera at 4 m the coat hem and sleeves followed the skinned torso rigidly.
+
+The packed revision has 22,758 near triangles and 5,099 far triangles with four primitives in each tier. It uses five atlases with a 2048 px maximum, and the shipping payload is 7,051,832 bytes. The joint order, names and inverse bind matrices matched the input on both tiers. The original motion library drives the same rig.
+
+A staged city build reached gameplay with the packed hero in SwiftShader WebGPU. The review captures cover walk, run, jump, punch, climb, driving and swimming. An additional 15 Hz sequence covers a teleport, car-entry pose, visibility reset and LOD switch. All 26 named actions returned finite samples in the viewer. The MacBook Air M4 measured 0.024 ms mean per gait update on the baseline and 0.041 ms on the packed revision. The slowest gait and action means were 0.064 ms and 0.052 ms. These figures cover the hero update and exclude drawing and game simulation.
+
+The author rates the result 6.5/10 against the supplied 4/10 baseline. Hair tips can still alias at the silhouette, the close-up expression range is narrow, and the gait retains its existing foot slip. The jacket uses pose-derived capsule bounds and small displacements, so the review checks representative poses and can miss intermittent intersections. SwiftShader captures leave hardware frame rate unmeasured.
