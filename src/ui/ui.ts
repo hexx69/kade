@@ -52,6 +52,7 @@ export interface UIFrame extends MapFrame {
   readonly subtitle?: string;
   readonly health?: number; readonly armour?: number; readonly stamina?: number;
   readonly wanted?: number; readonly money?: number;
+  readonly threat?:number;
   readonly sight?: ""|"dot"|"aim"|"scope";
   readonly weapon?: string; readonly reloading?: boolean;
   readonly ammunition?: number; readonly reserve?: number;
@@ -69,7 +70,7 @@ export interface GameUI {
   autosave(): Promise<void>;
   district(data: DistrictData): void;
   shop(state: ShopState): void;
-  outcome(kind: "arrested" | "down", resume: () => void): void;
+  outcome(kind: "arrested" | "down", resume: () => void, cause?:string): void;
   /** Pass a reusable state and traffic array from the world loop. */
   frame(state: UIFrame): void;
   readonly paused: boolean;
@@ -123,6 +124,7 @@ export function createUI(game: GameUIOptions): GameUI {
   document.body.insertAdjacentHTML("beforeend", `
     <div class="kade-hud" hidden>
       <div class="kade-location" aria-live="polite"></div>
+      <div class="kade-bearing" aria-hidden="true" hidden><svg viewBox="0 0 100 100"><path d="M34 7 Q50 -3 66 7 Q50 3 34 7"/></svg></div>
       <div class="kade-sight" aria-hidden="true"></div>
       <div class="kade-nav"><canvas aria-label="Nearby streets"></canvas></div>
       <div class="kade-speed" hidden><div><b>0</b><small>KM/H</small></div><span aria-label="Gear"></span></div>
@@ -163,6 +165,8 @@ export function createUI(game: GameUIOptions): GameUI {
     </dialog><p class="kade-save-sign" role="status" hidden></p>`);
   const hud = document.querySelector<HTMLElement>(".kade-hud")!;
   const map = createMap(hud.querySelector("canvas")!, game.plan, game.lay);
+  const bearing = hud.querySelector<HTMLElement>(".kade-bearing")!;
+  let direction:number|undefined;
   const sight = hud.querySelector<HTMLElement>(".kade-sight")!;
   const nav = hud.querySelector<HTMLElement>(".kade-nav")!;
   const locationLabel = hud.querySelector<HTMLElement>(".kade-location")!;
@@ -857,11 +861,11 @@ export function createUI(game: GameUIOptions): GameUI {
     async autosave(){if(save&&game.saving?.autosave!==false&&settings.autosave)await save.save(slots[0]);},
     district(data){district.data(data);supported.add("routeColour");},
     shop(state){if(shop)openExtra("shop",state);},
-    outcome(kind,resume){
+    outcome(kind,resume,cause){
       if(!started)return;
       outcomeResume=resume;
-      resultView.querySelector("h2")!.textContent = kind === "arrested" ? "Arrested" : "Down";
-      resultView.querySelector("p")!.textContent = kind === "arrested" ? "Release point · Harbor Police" : "";
+      resultView.querySelector("h2")!.textContent = kind === "arrested" ? "Arrested" : "Killed";
+      resultView.querySelector("p")!.textContent = kind === "arrested" ? "Release point · Harbor Police" : cause ?? "";
       proceed.firstChild!.textContent = kind === "arrested" ? "Leave station " : "Continue ";
       openExtra("defeat");
     },
@@ -876,6 +880,11 @@ export function createUI(game: GameUIOptions): GameUI {
       district.refresh(state);
       if (paused || clean) return;
       if(wheelOpen&&wheelInput==="pad"){const axis=keys.axis();wheel?.stick(axis.lookX,-axis.lookY);}
+      if (direction !== state.threat) {
+        direction=state.threat;
+        bearing.hidden=direction===undefined;
+        if(direction!==undefined) bearing.style.transform="rotate("+direction+"deg)";
+      }
       const mode=wheelOpen?"":state.sight??"";
       if(sight.dataset.mode!==mode)sight.dataset.mode=mode;
       const hp=state.health, ar=state.armour, stamina=state.stamina;

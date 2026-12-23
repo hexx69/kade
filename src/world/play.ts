@@ -8,6 +8,7 @@ import { Damage, DamageInstances, damageMaterial } from "./damage.ts";
 import { ECONOMY, Economy } from "./economy.ts";
 import { InteractionFx } from "./interaction-fx.ts";
 import { RAPIER } from "./physics.ts";
+import { launcherKit } from "./launcher.ts";
 import { Police, POLICE } from "./police.ts";
 
 const weapons = Object.keys(ARMS.weapons);
@@ -104,7 +105,12 @@ export class Play {
         officer.tz = z + (car?.fwd.z ?? 0) * lead; officer.speed = speed;
       },
       exit: this.exit,
-      shoot: (_officer, _x, _y, _z, amount) => player.hurt(amount),
+      aim: (o, gun) => {
+        o.gun = gun;
+        o.p.play(gun === "pistol" ? "sidearm" : "aim");
+        o.p.yaw = Math.atan2(player.at.x-o.x,player.at.z-o.z);
+      },
+      shoot: (o,x,y,z,amount,gun) => this.fireOfficer(o,x,y,z,amount,gun),
       canReport: w => w.officer || !w.walker || !(w.walker.down > 0 || w.walker.p.off || w.walker.p.hidden || w.walker.fight > 0),
       report: (w) => { this.caller = w.walker; },
       charge: (amount) => this.economy.charge(amount),
@@ -221,6 +227,10 @@ export class Play {
     const { scene, people, garage, physics, traffic } = this;
     const blue = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(.12, .5, 4) });
     const red = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(4, .15, .08) });
+    const {launcher,rocket} = launcherKit();
+    scene.add(rocket);
+    this.rocket = rocket;
+    this.flight = new THREE.Vector3();
     const beaconShape = new THREE.BoxGeometry(.31, .09, .17);
     for (let i = 0; i < 6; i++) {
       const p = await people.add(people.kinds.has("man_" + (i + 5)) ? "man_" + (i + 5) : "player");
@@ -228,6 +238,12 @@ export class Play {
       const walker = { p };
       this.crowd.body(walker); walker.body.setEnabled(false);
       const o = { p, walker, patrol: null, active: false, officer: true, inCar: false, x: 0, y: 0, z: 0, fx: 0, fz: 1, tx: 0, tz: 0, speed: 0 };
+      o.unit = i+1;
+      o.weapons = {pistol:this.models.pistol.clone(),shotgun:this.models.shotgun.clone()};
+      if (i === 4) o.weapons.launcher = launcher;
+      o.props = Object.values(o.weapons);
+      for (const prop of o.props) {prop.visible=false; scene.add(prop);}
+      o.recoil = 0;
       this.officers.push(o);
       this.policeBodies.set(walker.body.handle, o);
     }
@@ -392,6 +408,8 @@ export class Play {
   }
 
   release = (o) => {
+    for (const prop of o.props) prop.visible = false;
+    o.gun = null; o.mode = "patrol"; o.recoil = 0;
     o.hp = 100; o.stagger = o.p.tilt = 0;
     o.active = o.inCar = false;
     o.p.off = true; o.walker.body.setEnabled(false);
@@ -417,6 +435,64 @@ export class Play {
     }
   };
 
+  poseGun(o,dt) {
+    const prop = o.active && !o.inCar && !o.stagger && o.mode === "engage" && o.weapons[o.gun];
+    for (const item of o.props) item.visible = item === prop;
+    if (!prop) return;
+    const grip=o.p.kind.clips[o.gun==="pistol"?"sidearm":"aim"].grip, yaw=o.p.yaw;
+    const s=Math.sin(yaw), c=Math.cos(yaw);
+    o.recoil=Math.max(0,o.recoil-dt*6);
+    const forward=grip.z+.035-o.recoil*.045;
+    prop.position.set(o.x+c*grip.x+s*forward,o.y+grip.y,o.z-s*grip.x+c*forward);
+    const at=this.player.at;
+    prop.rotation.set(Math.atan2(prop.position.y-at.y-.85,Math.hypot(at.x-o.x,at.z-o.z))-o.recoil*.12,yaw,0,"YXZ");
+    return prop;
+  }
+
+  fireOfficer(o,x,y,z,amount,gun) {
+    if (this.player.health<=0) return;
+    const prop=this.poseGun(o,0);
+    if (!prop) return;
+    const p=prop.position, dx=x-p.x, dy=y-p.y, dz=z-p.z;
+    const d=Math.hypot(dx,dy,dz)||1;
+    if (!this.sight(p.x,p.y,p.z,x,y,z,o)) return;
+    const length=Math.min(d*.5,gun==="pistol" ? .19 : .63);
+    const mx=p.x+dx*length/d, my=p.y+dy*length/d+.05, mz=p.z+dz*length/d;
+    o.recoil=1;
+    this.threat=o;
+    this.threatUntil=this.police.state.time+(gun==="launcher"?1.35:.65);
+    const sound=gun==="launcher"?"shotgun":gun;
+    this.fx.arms("muzzle",sound,mx,my,mz,dx/d,dy/d,dz/d);
+    this.armsSound?.play(sound,Math.min(1,9/d));
+    if (gun==="launcher") {
+      this.rocket.visible=true;
+      this.rocket.position.set(mx,my,mz);
+      this.rocket.lookAt(x,y,z);
+      this.flight.set(dx/d,dy/d,dz/d);
+      this.remaining=d+4;
+      this.gunner=o;
+      return;
+    }
+    this.fx.arms("tracer",gun,mx,my,mz,dx/d,dy/d,dz/d,undefined,d-length);
+    this.player.hurt(amount,0,0,"Officer "+o.unit+" · "+(gun==="shotgun"?"Shotgun":"Pistol"),o);
+  }
+
+  advanceRocket(dt) {
+    const p=this.rocket.position, v=this.flight, step=Math.min(this.remaining,dt*21);
+    const hit=this.physics.ray(p.x,p.y,p.z,v.x,v.y,v.z,step+.001,this.gunner.walker.body);
+    p.addScaledVector(v,Math.min(hit,step));
+    this.remaining-=step;
+    if (hit>step && this.remaining>0) return;
+    this.rocket.visible=false;
+    if (hit>step) return;
+    this.fx.car("explosion",null,p.x,p.y,p.z);
+    this.fx.arms("muzzle","shotgun",p.x,p.y,p.z,0,1,0);
+    this.armsSound?.play("shotgun");
+    const a=this.player.at, distance=Math.hypot(a.x-p.x,a.y+.8-p.y,a.z-p.z);
+    if (distance<5 && this.sight(p.x-v.x*.1,p.y-v.y*.1,p.z-v.z*.1,a.x,a.y+.8,a.z))
+      this.player.hurt(Math.round(92*(1-distance/5)),0,0,"Officer "+this.gunner.unit+" · Rocket blast",this.gunner);
+  }
+
   foot(o, dt) {
     if (o.stagger > 0) {
       o.stagger = Math.max(0, o.stagger - dt);
@@ -424,7 +500,7 @@ export class Play {
       o.p.play("react_shrug");
       return;
     }
-    if (o.mode === "arrest") return;
+    if (o.mode === "arrest" || o.mode === "engage") return;
     o.p.tilt = 0;
     const dx = o.tx - o.x, dz = o.tz - o.z, distance = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
     const step = Math.min(Math.max(0, distance - 1.05), o.speed * dt), p = o.p;
@@ -680,6 +756,8 @@ export class Play {
     suspect.speed = player.car ? player.car.v : Math.hypot(player.vel.x, player.vel.z);
     const interrupted = player.pinned && player.action?.name !== "restrained";
     suspect.resisting = interrupted || player.blow > 0 || player.air || player.swims || !!player.script || this.input.fire;
+    if (this.rocket?.visible) this.advanceRocket(dt);
+    suspect.killer = player.fatalHit?.source?.officer ? player.fatalHit.source : null;
     suspect.health = player.health; suspect.inCar = !!player.car;
     const searching = this.police.state.phase === "search";
     this.police.step(dt, suspect);
@@ -713,6 +791,7 @@ export class Play {
     this.frustum.setFromProjectionMatrix(this.rotation.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     if (!this.armsSound && player.snd) this.armsSound = new ArmsSound(player.snd.context);
     this.fx.step(dt, e.x, e.y, e.z);
+    for (const o of this.officers) this.poseGun(o,dt);
     for (const key of weapons) {
       const model = this.models[key];
       model.visible = !player.car && !player.script && !(player.zoom > 1) && key !== "fists" && key === arms.state.selected;
@@ -751,6 +830,11 @@ export class Play {
 
   hud(frame) {
     const p = this.player, s = this.arms.state, ammo = s.inventory[s.selected];
+    frame.threat = undefined;
+    if (this.threat && this.threatUntil>this.police.state.time) {
+      const dx=this.threat.x-p.at.x, dz=this.threat.z-p.at.z, m=this.camera.matrixWorld.elements;
+      frame.threat=Math.round(Math.atan2(dx*m[0]+dz*m[2],-dx*m[8]-dz*m[10])*180/Math.PI);
+    }
     frame.health = p.health < 100 ? p.health : undefined;
     frame.armour = p.armour || undefined;
     frame.wanted = this.police.state.level || undefined;
@@ -789,6 +873,8 @@ export class Play {
   }
 
   restart(place) {
+    this.threat=null;
+    if (this.rocket) this.rocket.visible=false;
     this.player.pinned = false;
     this.police.clear(); this.police.resume();
     this.player.armour = 0; this.player.blow = 0; this.player.action = null;

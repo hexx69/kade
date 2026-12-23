@@ -89,3 +89,28 @@ test("the short hurt response fades while severe injuries persist until healing"
   p.health = 19;
   assert.equal(p.injury(),1);
 });
+
+test("death cuts to the recorded attacker before returning to the victim",()=>{
+  const {camera,player,cinema}=rig();
+  player.fatalHit={x:12,y:1,z:4};
+  cinema.start("down",player);
+  cinema.frame(camera,player,1.5);
+  const attacker=new Vector3(12,2.22,4).sub(camera.position).normalize();
+  assert.ok(camera.getWorldDirection(new Vector3()).dot(attacker)>.999);
+  cinema.frame(camera,player,3);
+  assert.ok(camera.position.distanceTo(player.at)<5);
+});
+
+test("only the lethal hit sets the cause and the camera target is a snapshot",async()=>{
+  const {Player}=await import("../../src/world/player.ts");
+  const p=Object.assign(Object.create(Player.prototype),{at:new Vector3(),vel:new Vector3(),health:30,armour:10});
+  const officer={p:{x:3,y:.1,z:4}};
+  p.hurt(20,0,0,"Melee attack",{p:{x:1,y:0,z:0}});
+  assert.equal(p.fatalHit,undefined);
+  p.hurt(26,0,0,"Officer 2 · Shotgun",officer);
+  officer.p.x=10;
+  p.hurt(50,0,0,"Fall from height");
+  assert.equal(p.fatalHit.cause,"Officer 2 · Shotgun");
+  assert.equal(p.fatalHit.x,3);
+  assert.equal(p.fatalHit.distance,5);
+});

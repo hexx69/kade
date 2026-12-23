@@ -23,13 +23,82 @@ export class People {
   bake(name, g, index) {
     const root = g.scene, clips = {}, skinned = []; let rows = 0; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); }); const skeleton = skinned[0].skeleton, B = skeleton.bones.length;
     const woman = /^woman/.test(name); for (const [c, info] of Object.entries(this.info)) { const kept = keep(c, info), tags = info.tags ?? []; if (!kept || (name !== "player" && (woman ? tags.includes("man") : tags.includes("woman")))) continue; const [secs, rate] = kept, a = this.motion.animations.find((x) => x.name === c), long = Math.min(secs, a.duration), n = Math.max(2, Math.round(long * rate)); clips[c] = { a, row: rows, n, rate: n / long, long, speed: this.info[c].speed ?? 0, whole: long >= a.duration - .01 }; rows += n; }
+    // Two identical rows allow the normal interpolator to hold a two-handed aim.
+    const aimRow = rows;
+    rows += 4;
     const data = new Uint16Array(B * 3 * rows * 4), m = new THREE.Matrix4(), H = THREE.DataUtils.toHalfFloat, nodes = [], seen = new Map(), visit = (o) => { if (seen.has(o)) return seen.get(o); const up = o.parent && o.parent !== root.parent ? visit(o.parent) : -1, i = nodes.length; seen.set(o, i); nodes.push({ name: o.name, up, p: o.position.toArray(), q: o.quaternion.toArray(), s: o.scale.x, bone: -1 }); return i; }; skeleton.bones.forEach((x, i) => { nodes[visit(x)].bone = i; });
     const W = new Float64Array(nodes.length * 12), inv = skeleton.boneInverses.map((x) => x.elements);
     for (const [c, k] of Object.entries(clips)) { const s = this.sample(c, k); for (let i = 0; i < k.n; i++) for (let n = 0; n < nodes.length; n++) { const N = nodes[n], q = s.q.get(N.name), Q = q ?? N.q, o = q ? i * 4 : 0, x = Q[o], y = Q[o + 1], z = Q[o + 2], w = Q[o + 3], pp = s.p.get(N.name), P = pp ?? N.p, po = pp ? i * 3 : 0, S = N.s, a = (1 - 2 * (y * y + z * z)) * S, b = 2 * (x * y - z * w) * S, d = 2 * (x * z + y * w) * S, e = 2 * (x * y + z * w) * S, f = (1 - 2 * (x * x + z * z)) * S, g = 2 * (y * z - x * w) * S, h = 2 * (x * z - y * w) * S, j = 2 * (y * z + x * w) * S, l = (1 - 2 * (x * x + y * y)) * S, tx = P[po], ty = P[po + 1], tz = P[po + 2], t = n * 12;
         if (N.up < 0) { W[t] = a; W[t + 1] = b; W[t + 2] = d; W[t + 3] = tx; W[t + 4] = e; W[t + 5] = f; W[t + 6] = g; W[t + 7] = ty; W[t + 8] = h; W[t + 9] = j; W[t + 10] = l; W[t + 11] = tz; } else { const u = N.up * 12; for (let r = 0; r < 12; r += 4) { const A = W[u + r], B_ = W[u + r + 1], C = W[u + r + 2]; W[t + r] = A * a + B_ * e + C * h; W[t + r + 1] = A * b + B_ * f + C * j; W[t + r + 2] = A * d + B_ * g + C * l; W[t + r + 3] = A * tx + B_ * ty + C * tz + W[u + r + 3]; } }
         if (N.bone >= 0) { const I = inv[N.bone]; let out = ((k.row + i) * B + N.bone) * 12; for (let r = 0; r < 12; r += 4) { const A = W[t + r], B_ = W[t + r + 1], C = W[t + r + 2]; for (let col = 0; col < 4; col++) data[out++] = H(A * I[col * 4] + B_ * I[col * 4 + 1] + C * I[col * 4 + 2] + (col === 3 ? W[t + r + 3] : 0)); } } } }
+    const grip = this.aimPose(root,skeleton,this.sample("idle_1",clips.idle_1),data,aimRow);
+    clips.aim = { row:aimRow,n:2,long:1,rate:2,speed:0,whole:true,grip };
+    const closeGrip = this.aimPose(root,skeleton,this.sample("idle_1",clips.idle_1),data,aimRow+2,true);
+    clips.sidearm = {...clips.aim, row:aimRow+2, grip:closeGrip};
     const neck = skeleton.bones.findIndex((b) => /neck/i.test(b.name)), under = new Set(); skeleton.bones[neck]?.traverse((b) => under.add(skeleton.bones.indexOf(b))); const pin = new THREE.Vector3().setFromMatrixPosition(m.copy(skeleton.boneInverses[Math.max(0, neck)]).invert());
     return { name, index, B, rows, data, clips, neck, pin, under, root }; }
+  aimPose(root, skeleton, idle, data, row, pistol=false) {
+    const rest = [];
+    root.traverse(b => {
+      const q = idle.q.get(b.name), p = idle.p.get(b.name);
+      if (!q && !p) return;
+      rest.push([b,b.position.clone(),b.quaternion.clone()]);
+      if (q) b.quaternion.fromArray(q);
+      if (p) b.position.fromArray(p);
+    });
+    root.updateMatrixWorld(true);
+    const dir = new THREE.Vector3(), pivot = new THREE.Vector3(), parent = new THREE.Quaternion();
+    const aim = (bone,end,x,y,z) => {
+      bone.getWorldPosition(pivot);
+      end.getWorldPosition(dir).sub(pivot).normalize();
+      const turn = new THREE.Quaternion().setFromUnitVectors(dir,new THREE.Vector3(x,y,z).normalize());
+      bone.parent.getWorldQuaternion(parent);
+      bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+      bone.updateWorldMatrix(true,true);
+    };
+    let grip = new THREE.Vector3(.12,1.37,.41);
+    for (const side of ["R","L"]) {
+      const arm = root.getObjectByName("Bip01_"+side+"_UpperArm"), fore = root.getObjectByName("Bip01_"+side+"_Forearm"), hand = root.getObjectByName("Bip01_"+side+"_Hand");
+      if (!arm || !fore || !hand) continue;
+      const right = side==="R";
+      // Solve the elbow against the grip of this weapon with the measured
+      // limb lengths. The support hand sits farther forward on a long gun.
+      const shoulder=arm.getWorldPosition(new THREE.Vector3());
+      const elbow=fore.getWorldPosition(new THREE.Vector3());
+      const wrist=hand.getWorldPosition(new THREE.Vector3());
+      const upper=shoulder.distanceTo(elbow), lower=elbow.distanceTo(wrist);
+      const target=right ? new THREE.Vector3(-.08,1.39,pistol ? .46 : .26)
+        : new THREE.Vector3(-.02,1.37,pistol ? .47 : .53);
+      const axis=target.sub(shoulder);
+      const reach=Math.min(axis.length(),upper+lower-.002);
+      axis.normalize();
+      const along=(upper*upper-lower*lower+reach*reach)/(2*reach);
+      const pole=new THREE.Vector3(right ? -.55 : .55,-1,0);
+      pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+      pole.multiplyScalar(Math.sqrt(Math.max(0,upper*upper-along*along))).addScaledVector(axis,along);
+      aim(arm,fore,pole.x,pole.y,pole.z);
+      axis.multiplyScalar(reach).sub(pole);
+      aim(fore,hand,axis.x,axis.y,axis.z);
+      hand.traverse(b=>{
+        const finger=/_Finger([0-4])([12]?)$/.exec(b.name);
+        if (!finger) return;
+        rest.push([b,b.position.clone(),b.quaternion.clone()]);
+        b.rotateZ(finger[1]==="0" ? .18 : finger[2] ? .78 : .52);
+      });
+      hand.updateWorldMatrix(true,true);
+      if (right) hand.getWorldPosition(grip);
+    }
+    const m = new THREE.Matrix4(), width=skeleton.bones.length*12;
+    let cursor=row*width;
+    skeleton.bones.forEach((bone,i)=>{
+      m.multiplyMatrices(bone.matrixWorld,skeleton.boneInverses[i]);
+      for (let r=0;r<3;r++) for(let c=0;c<4;c++) data[cursor++]=THREE.DataUtils.toHalfFloat(m.elements[c*4+r]);
+    });
+    data.copyWithin(cursor,cursor-width,cursor);
+    for(const [bone,p,q] of rest){bone.position.copy(p);bone.quaternion.copy(q)}
+    root.updateMatrixWorld(true);
+    return grip;
+  }
   pose(T) { return Fn(() => { const J = attribute("skinIndex", "uvec4"), W = attribute("skinWeight", "vec4"), who = attribute("who", "vec4"), at = attribute("pose", "vec4"), look = attribute("look", "vec4"), who_ = int(look.z), neck = int(look.w), top = attribute("top", "float"), rowsOf = (row) => { const y = int(row), sum = [vec4(0).toVar(), vec4(0).toVar(), vec4(0).toVar()]; for (const k of ["x", "y", "z", "w"]) { const x = int(J[k]).mul(3); for (let r = 0; r < 3; r++) sum[r].addAssign(textureLoad(T, ivec2(x.add(r), y)).depth(who_).mul(W[k])); } return sum; }, a = rowsOf(at.x), b = rowsOf(at.y), M = a.map((v, i) => mix(v, b[i], at.z)), p4 = vec4(positionGeometry, 1), n = normalGeometry, hub = vec4(0, 1.5, 0, 1), p = vec3(dot(M[0], p4), dot(M[1], p4), dot(M[2], p4)).toVar(), q = vec3(dot(M[0].xyz, n), dot(M[1].xyz, n), dot(M[2].xyz, n)).toVar();
       // the head and neck turn to what the person looks at; the row for the hub is the neck's own
       { const N3 = [0, 1, 2].map((r) => mix(textureLoad(T, ivec2(neck.mul(3).add(r), int(at.x))).depth(who_), textureLoad(T, ivec2(neck.mul(3).add(r), int(at.y))).depth(who_), at.z)), c = vec3(dot(N3[0], hub), dot(N3[1], hub), dot(N3[2], hub)), a = look.x.mul(top), b = look.y.mul(top), ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b), spin = (v) => { const w = vec3(v.x, v.y.mul(cb).sub(v.z.mul(sb)), v.z.mul(cb).add(v.y.mul(sb))); return vec3(w.x.mul(ca).add(w.z.mul(sa)), w.y, w.z.mul(ca).sub(w.x.mul(sa))); }; p.assign(spin(p.sub(c)).add(c)); q.assign(spin(q)); }
@@ -53,7 +122,7 @@ export class People {
       this.riders.push({ p, car, side, row });
     };
     this.motorist = player;
-    await seat(null, this.kinds.has("woman_4") ? "woman_4" : "player");
+    await seat(null, player.hero?.vera && this.kinds.has("woman_4") ? "woman_4" : "player");
     let i = 0;
     for (const {car} of traffic.drivers) {
       await seat(car, CAST[i++ % CAST.length]);
@@ -294,7 +363,7 @@ export class Crowd {
     }
   }
   /** Somebody who fights back: close in, keep the distance of an arm, hit. */
-  brawl(w, dt) { const p = w.p, me = this.player, x = me.at.x, z = me.at.z, dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1; w.fight -= dt; if (me.car || l > 22 || me.health <= 0) w.fight = 0; p.gaze = me.me; p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 9); w.swing -= dt; if (l > 1.05) { const v = l > 4 ? 4.4 : 1.9; if (this.physics.ray(p.x, p.y + .85, p.z, dx / l, 0, dz / l, .55, me.body) >= .55) { w.ox += dx / l * v * dt; w.oz += dz / l * v * dt; } p.play(v > 3 ? "run" : p.walk, v > 3 ? 1.3 : 1.2); } else { p.play(p.kind.clips.fight_idle ? "fight_idle" : "talk_arguing", 1.2); if (w.swing <= 0) { w.swing = this.ran(.9, 1.7); me.hurt(this.ran(7, 13), dx / l, dz / l); } } if (w.fixed) { p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; } else this.set(w); this.push(w); if (w.fight <= 0) { w.wait = 1.5; p.gaze = null; } }
+  brawl(w, dt) { const p = w.p, me = this.player, x = me.at.x, z = me.at.z, dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1; w.fight -= dt; if (me.car || l > 22 || me.health <= 0) w.fight = 0; p.gaze = me.me; p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 9); w.swing -= dt; if (l > 1.05) { const v = l > 4 ? 4.4 : 1.9; if (this.physics.ray(p.x, p.y + .85, p.z, dx / l, 0, dz / l, .55, me.body) >= .55) { w.ox += dx / l * v * dt; w.oz += dz / l * v * dt; } p.play(v > 3 ? "run" : p.walk, v > 3 ? 1.3 : 1.2); } else { p.play(p.kind.clips.fight_idle ? "fight_idle" : "talk_arguing", 1.2); if (w.swing <= 0) { w.swing = this.ran(.9, 1.7); me.hurt(this.ran(7, 13), dx / l, dz / l, "Melee attack", w); } } if (w.fixed) { p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; } else this.set(w); this.push(w); if (w.fight <= 0) { w.wait = 1.5; p.gaze = null; } }
   hit(w, c, v) { const p = w.p; w.down = this.ran(7, 11); w.t = 0; w.act = null; const k = Math.min(9, v * .7); w.vx = c.fwd.x * Math.sign(c.v) * k; w.vz = c.fwd.z * Math.sign(c.v) * k; w.vy = Math.min(4, v * .22); w.h = 0; p.gaze = null; p.yaw = Math.atan2(w.vx, w.vz); p.play("idle_1", .2); this.voices?.say("HURT", p, p.x, p.z); if (c === this.player.car) this.onInjury?.(w); else this.scare(p.x, p.z, 18); }
   lie(w, dt) { const p = w.p; w.down -= dt; w.t += dt; w.vy -= 9.81 * dt; w.h = Math.max(0, w.h + w.vy * dt); if (!w.h) { w.vx *= Math.exp(-dt * 5); w.vz *= Math.exp(-dt * 5); w.vy = 0; } const s = Math.hypot(w.vx, w.vz); if (s > .05 && this.physics.ray(p.x, .6, p.z, w.vx / s, 0, w.vz / s, .5, w.body) > .45) { w.ox += w.vx * dt; w.oz += w.vz * dt; p.x += w.vx * dt; p.z += w.vz * dt; } const fall = Math.min(1, w.t * 2.6), up = fall * fall * (3 - 2 * fall), rise = Math.max(0, 1 - Math.max(0, w.down - .1) / 1.3); p.rate = w.h > 0 ? .3 : w.down < 1.4 ? .8 : 0;
     p.tilt = -1.56 * up * (1 - rise * rise); p.y = plan.kerb + w.h + .13 * Math.sin(Math.min(1, up) * 1.57) * (1 - rise); if (w.down <= 0) { w.pain = .9; p.rate = 1; p.tilt = 0; p.y = plan.kerb; w.wait = 1.5; w.turned = null; if (!w.fixed) { w.cross = null; this.home(w); }  } }

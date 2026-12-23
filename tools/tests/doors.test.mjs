@@ -75,3 +75,24 @@ test("closing the arrest screen and continuing both release at Harbor Police",()
   assert.equal(play.player.pinned,false);
   assert.deepEqual(play.checkpoint().at,pending.at);
 });
+
+test("rockets travel over time and cover shields the player from blast damage",async()=>{
+  const {Vector3}=await import("three/webgpu");
+  const play=Object.create(Play.prototype);
+  const hits=[];
+  Object.assign(play,{player:{at:new Vector3(0,0,3),hurt:(...hit)=>hits.push(hit)},
+    fx:{car(){},arms(){}},gunner:{unit:5,walker:{}},flight:new Vector3(0,0,1),
+    rocket:{visible:true,position:new Vector3(0,.8,0)},remaining:10,
+    physics:{ray:()=>10},sight:()=>false});
+  play.advanceRocket(.05);
+  assert.equal(play.rocket.visible,true);
+  assert.ok(play.rocket.position.z>1);
+  play.physics.ray=()=>.5;
+  play.advanceRocket(.05);
+  assert.equal(play.rocket.visible,false);
+  assert.equal(hits.length,0);
+  play.rocket.visible=true;play.sight=()=>true;
+  play.advanceRocket(.05);
+  assert.equal(hits.length,1);
+  assert.equal(hits[0][3],"Officer 5 · Rocket blast");
+});

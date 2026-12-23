@@ -243,3 +243,5 @@
  .kade-menu[data-page=pause] h2{font-size:2em}
 }
 @media(prefers-reduced-motion:reduce){.kade-menu-body>nav button{transition:none}}
+.kade-bearing{position:absolute;inset:0;margin:auto;width:clamp(150px,33vmin,440px);aspect-ratio:1;pointer-events:none}
+.kade-bearing svg{display:block;width:100%;fill:#ff3149;filter:drop-shadow(0 1px 3px #350000)}

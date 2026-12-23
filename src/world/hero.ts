@@ -121,6 +121,7 @@ export interface HeroFrame {
 }
 
 interface HeroOptions {
+  vera?: boolean;
   gl: GLTFLoader;
   base: string;
   scene: Scene;
@@ -289,11 +290,11 @@ export class Hero {
   private startSide = .5;
   private wasMoving = false;
 
-  static async load({ gl, base, scene, ground }: HeroOptions): Promise<Hero> {
+  static async load({ gl, base, scene, ground, vera = true }: HeroOptions): Promise<Hero> {
     const path = base.replace(/\/?$/, "/") + "hero/";
     const [asset, library] = await Promise.all([
-      gl.loadAsync(path + "vera.glb"),
-      fetch(path + "vera.json").then(r => {
+      gl.loadAsync(path + (vera ? "vera.glb" : "player.glb")),
+      fetch(path + (vera ? "vera.json" : "motion.json")).then(r => {
         if (!r.ok) throw new Error("Hero motion load failed: " + r.status);
         return r.json() as Promise<Library>;
       }),
@@ -313,12 +314,14 @@ export class Hero {
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
     });
-    const hero = new Hero(asset.scene, library, surface, ground);
+    const hero = new Hero(asset.scene, library, surface, ground, vera);
     scene.add(hero.root);
     return hero;
   }
 
-  private constructor(model: Object3D, library: Library, surface: HeroSurface, ground: HeroOptions["ground"]) {
+  readonly vera: boolean;
+  private constructor(model: Object3D, library: Library, surface: HeroSurface, ground: HeroOptions["ground"], vera: boolean) {
+    this.vera = vera;
     this.library = library;
     this.surface = surface;
     this.ground = ground;
@@ -331,7 +334,7 @@ export class Hero {
     this.spine = joint(model, "Spine2");
     this.neck = joint(model, "Neck");
     this.head = joint(model, "Head");
-    surface.tail = new Ponytail(this.root, this.head);
+    if (vera) surface.tail = new Ponytail(this.root, this.head);
     this.feet = [new Foot(model, "L"), new Foot(model, "R")];
     this.hips = joint(model, "Pelvis");
     this.arms = [new Foot(model, "L", true), new Foot(model, "R", true)];

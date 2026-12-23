@@ -28,7 +28,7 @@ export class Player {
   put(x, y, z) { const t = { x, y: y + TALL / 2, z }; this.body.setTranslation(t, true); this.body.setNextKinematicTranslation(t); this.track.a.p = { ...t }; this.track.b.p = { ...t }; this.vel.set(0, 0, 0); this.fall = 0; this.at.set(x, y, z); this.up = undefined; }
   lens(f, k) { if (Math.abs(this.camera.fov - f) > .05) { this.camera.fov += (f - this.camera.fov) * k; this.camera.updateProjectionMatrix(); } }
   upright() { const p = this.car.pos; this.car.move(p.x, p.y + .6, p.z, this.car.yaw); }
-  restart() { if (this.target) this.target.door = 0; this.script = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
+  restart() { this.fatalHit = null; if (this.target) this.target.door = 0; this.script = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
 
   // ---- scripts: steps of [seconds, run(k from 0 to 1, dt)], or a function that returns true when done
   play(steps, done) { this.script = { steps, i: 0, t: 0, done }; this.shape.setEnabled(false); this.vel.set(0, 0, 0); this.fall = 0; }
@@ -133,7 +133,13 @@ export class Player {
     if (!this.blow && this.queuedStrike) this.punch(false, this.queuedStrike === 2);
   }
 
-  hurt(n, dx = 0, dz = 0) { if (this.health <= 0) return; const absorbed = Math.min(this.armour ?? 0, n); this.armour = (this.armour ?? 0) - absorbed; this.health = Math.max(0, this.health - n + absorbed); this.blow = this.queuedStrike = this.strikeIn = 0; this.hurtAt = this.clock; this.vel.x += dx * 2; this.vel.z += dz * 2; this.snd?.bump(.5); this.act("hit_front", .4);  }
+  hurt(n, dx = 0, dz = 0, cause = "Injury", source = null) { if (this.health <= 0) return; const absorbed = Math.min(this.armour ?? 0, n); this.armour = (this.armour ?? 0) - absorbed; this.health = Math.max(0, this.health - n + absorbed);
+    if (this.health === 0) {
+      const p = source?.p ?? source;
+      const distance = p ? Math.round(Math.hypot(p.x-this.at.x,p.z-this.at.z)) : 0;
+      this.fatalHit = { cause, source, x:p?.x, y:p?.y, z:p?.z, distance };
+    }
+    this.blow = this.queuedStrike = this.strikeIn = 0; this.hurtAt = this.clock; this.vel.x += dx * 2; this.vel.z += dz * 2; this.snd?.bump(.5); this.act("hit_front", .4);  }
 
   step(dt) { // fixed rate
     if (this.frozen) return;
@@ -177,7 +183,7 @@ export class Player {
       }
     }
     const down = this.walk.computedGrounded(); this.sink += ((w.river ? 0 : Math.min(FLOAT, deep)) - this.sink) * Math.min(1, dt * 4);
-    if (w.river && deep) { this.fall += ((w.level - FLOAT - feet) * 3 - this.fall) * Math.min(1, dt * 3); this.drop = undefined; } else if (this.jump) { this.fall = 4.7; this.jump = false; } else if (down) { if (this.air) { const drop = (this.drop ?? feet) - feet; if (drop > 3.2) this.hurt((drop - 3) * 22); if (drop > 1.8) { this.act("land_hard", .5); this.vel.multiplyScalar(.2); } } this.drop = undefined; this.fall = -1; } else { this.fall -= 9.81 * 1.5 * dt; this.drop = Math.max(this.drop ?? feet, feet); }
+    if (w.river && deep) { this.fall += ((w.level - FLOAT - feet) * 3 - this.fall) * Math.min(1, dt * 3); this.drop = undefined; } else if (this.jump) { this.fall = 4.7; this.jump = false; } else if (down) { if (this.air) { const drop = (this.drop ?? feet) - feet; if (drop > 3.2) this.hurt((drop - 3) * 22,0,0,"Fall from height"); if (drop > 1.8) { this.act("land_hard", .5); this.vel.multiplyScalar(.2); } } this.drop = undefined; this.fall = -1; } else { this.fall -= 9.81 * 1.5 * dt; this.drop = Math.max(this.drop ?? feet, feet); }
     this.air = !down && !deep; next.x = this.vel.x * dt; next.y = this.fall * dt; next.z = this.vel.z * dt; this.walk.computeColliderMovement(this.shape, next); const m = this.walk.computedMovement(); if (this.fall > 0 && m.y < this.fall * dt * .5 && !deep) this.fall = 0; this.vel.x += (m.x / dt - this.vel.x) * .3; this.vel.z += (m.z / dt - this.vel.z) * .3; if (p.y < -12) { this.put(...this.home); return; }
     next.x = p.x + m.x; next.y = p.y + m.y; next.z = p.z + m.z; this.at.set(next.x, next.y - TALL / 2, next.z); this.body.setNextKinematicTranslation(next); if (moving && !(this.blow > 0)) this.face = turnTo(this.face, Math.atan2(tx, tz), dt * (run ? 7 : 8.5)); }
 

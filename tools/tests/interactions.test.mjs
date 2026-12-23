@@ -254,3 +254,27 @@ test("an officer must win the grab, bring the player down and finish cuffing",()
   for(let i=0;i<40;i++)p.step(step,suspect);
   assert.deepEqual(ends,["station"]);
 });
+
+test("police telegraph a close shot and keep the lethal officer until Continue",()=>{
+  const w={active:true,x:1,y:0,z:0,fx:-1,fz:0,officer:true};
+  const actors=[],shots=[],released=[];
+  const p=new Police({witnesses:[w],lineOfSight:()=>true,spawn:i=>actors[i]={...w,x:6+i},release:o=>released.push(o),
+    move(){},charge(){},exit(){},respawn(){},shoot:(o,x,y,z,n,gun)=>shots.push(gun)});
+  p.crime("officerHit",0,0,0);p.step(1,player);p.crime("officerHit",0,0,0);
+  p.step(.3,player);
+  assert.equal(shots.length,0);
+  p.step(.4,player);
+  assert.equal(shots[0],"shotgun");
+  p.step(.01,{...player,health:0,killer:actors[0]});
+  assert.ok(!released.includes(actors[0]));
+  p.resume();
+  assert.ok(released.includes(actors[0]));
+});
+
+test("launcher is limited to the distant vehicle specialist at maximum heat",async()=>{
+  const {policeWeapon}=await import("../../src/world/police.ts");
+  assert.equal(policeWeapon(5,4,18,true),"launcher");
+  assert.equal(policeWeapon(4,4,18,true),"pistol");
+  assert.equal(policeWeapon(5,4,18,false),"pistol");
+  assert.equal(policeWeapon(5,4,7,true),"shotgun");
+});

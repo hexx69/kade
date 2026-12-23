@@ -10,6 +10,7 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics } from "./physics.ts"; import { build, signals, lay, plan } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, Lamps, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
 
 import { ShopRooms, yardMaterials } from "./shop-rooms.ts";
+import { lastBreath } from "./last-breath.ts";
 import { Cinema } from "./cinema.ts";
 import { studio } from "./studio.ts";
 import { Play, playControls } from "./play.ts";
@@ -17,7 +18,7 @@ import { Play, playControls } from "./play.ts";
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) ?? d).toString().split(",").map(Number), base = "/city/", clock = performance.now();
 // ---- title, menus, settings. They exist before the world does, so what they ask for is kept until there is something to apply it to.
 const G = { mode: "story", ready: false, set: null }; // what the menu may reach
-const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); startFull(); } }, capture: () => G.capture?.() });
+const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); startFull(); } }, capture: () => G.capture?.() });
 immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
@@ -25,8 +26,15 @@ const marks = [], stage = (text, upTo) => { marks.push([text, Math.round(perform
 const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = Q.get("tone") === "agx" ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; document.body.prepend(renderer.domElement); await renderer.init();
 const { gl, loadStack, preloadTextures } = await makeLoaders(renderer, manager, base);
 doing = "Preparing character"; show_();
-const hero = await Hero.load({ gl, base, scene: new THREE.Scene(), ground: (x, z, y) => { if (!G.player) return y; const d = physics.ray(x, y + .5, z, 0, -1, 0, 1.1, player.body); return d < 1.1 ? y + .5 - d : y; } });
-if (!Q.has("res")) G.mode = await studio(hero);
+let vera = true;
+try { vera = localStorage.getItem("kade.hero") !== "kade"; } catch {}
+const loadHero = vera => Hero.load({ vera, gl, base, scene: new THREE.Scene(), ground: (x, z, y) => { if (!G.player) return y; const d = physics.ray(x, y + .5, z, 0, -1, 0, 1.1, player.body); return d < 1.1 ? y + .5 - d : y; } });
+let hero = await loadHero(vera);
+if (!Q.has("res")) {
+  const selection = await studio(hero,loadHero);
+  G.mode = selection.mode;
+  hero = selection.hero;
+}
 await stage("Loading street textures", .06);
 const packedTextures = await preloadTextures();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .12, 1500);
@@ -60,6 +68,13 @@ function missionComplete() {
 function outcome(kind, resume) {
   startShot(kind);
   const eyes = player.eyes;
+  const hit = kind === "down" && player.fatalHit;
+  const cause = hit ? hit.cause + (hit.source ? " · " + hit.distance + " m" : "") : "";
+  if (kind === "down" && player.snd) {
+    lastBreath(player.snd.context,player.snd.out,hero.vera);
+    setTimeout(()=>{if (ui.paused && player.fatalHit === hit) player.snd?.pause()},950);
+  }
+  player.zoom = 1;
   if (cinema.shot && !player.car && !player.swims) {
     player.eyes = false;
     player.vel.set(0,0,0);
@@ -72,7 +87,7 @@ function outcome(kind, resume) {
     resume();
     save();
     startShot("arrival");
-  });
+  }, cause);
 }
 const play = G.play = await Play.load({ outcome, missionComplete, scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
 await people.cabins(traffic, play.patrols, player);
@@ -154,6 +169,9 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
         player.pose(dt, player.seen, 0);
       }
       cinema.frame(camera,player,dt);
+      // Re-cull the crowd from the cutaway, including shooters previously behind the camera.
+      people.draw(0,camera);
+      play.fx.step(dt,camera.position.x,camera.position.y,camera.position.z);
       pipe.render();
       return;
     }

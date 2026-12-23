@@ -848,3 +848,7 @@ The Long Acre optic uses original procedural geometry with the existing weapon m
 | public/ui/assets/{counter,deli}.webp | kade-yard/final/{shops-close,shops-night}.jpg, cropped to the deli | KADE | Original |
 | public/ui/atlas.js | Seeded city plan, catalog and bounds of the shipped KADE building assets | KADE | Derived from the game's licensed assets above |
 | SVG icons in public/ui/demo.js | Drawn for the prototype | KADE | Original |
+
+## Police encounters and character choice
+
+The selector reuses the original Rocketbox-based Kade and Vera assets and their existing motion libraries. The police aiming poses are computed for each rig at load time. Pistol and shotgun props reuse the KADE weapons. The launcher and projectile in src/world/launcher.ts are original KADE meshes. The short final exhale in src/world/last-breath.ts is synthesized with Web Audio using filtered noise, without voice samples.

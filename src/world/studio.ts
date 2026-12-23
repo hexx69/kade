@@ -3,7 +3,7 @@ import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGPURend
 import type { Hero } from "./hero.ts";
 
 // Keep the transparent title canvas separate from the opaque city compositor.
-export async function studio(hero: Hero) {
+export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>) {
   let mode: "story" | "online" = "story";
   const renderer = new WebGPURenderer({forceWebGL:true, alpha:true, antialias:true});
   renderer.toneMapping = NeutralToneMapping;
@@ -61,18 +61,56 @@ export async function studio(hero: Hero) {
     const story = document.querySelector<HTMLButtonElement>("#story")!;
     const online = document.querySelector<HTMLButtonElement>("#online")!;
     const notice = document.querySelector<HTMLElement>("#offline")!;
+    const cast = document.querySelector<HTMLElement>("#cast")!;
+    const buttons = cast.querySelectorAll<HTMLButtonElement>("button");
+    const label = cast.querySelector("span")!;
+    let switching = false;
+    const models = new Map([[hero.vera, hero]]);
+    function paint() {
+      for (const button of buttons) {
+        button.setAttribute("aria-pressed", String(hero.vera === (button.dataset.hero === "vera")));
+        button.disabled = switching;
+      }
+      play.disabled = switching || mode === "online";
+    }
+    for (const button of buttons) button.onclick = async () => {
+      const vera = button.dataset.hero === "vera";
+      if (switching || vera === hero.vera) return;
+      switching = true;
+      label.textContent = "Loading…";
+      paint();
+      try {
+        const next = models.get(vera) ?? await loadHero(vera);
+        models.set(vera,next);
+        scene.remove(hero.root);
+        hero = next;
+        scene.add(hero.root);
+        label.textContent = "";
+        try { localStorage.setItem("kade.hero",vera ? "vera" : "kade"); } catch {}
+      } catch {
+        label.textContent = "Couldn’t load. Try again.";
+      } finally {
+        switching = false;
+        paint();
+      }
+    };
+    cast.hidden = false;
+    paint();
     function select(network: boolean) {
       mode = network ? "online" : "story";
       story.setAttribute("aria-pressed", String(!network));
       online.setAttribute("aria-pressed", String(network));
       notice.hidden = !network;
-      play.disabled = network;
+      play.disabled = network || switching;
       play.textContent = network ? "Unavailable" : "Play";
     }
     story.onclick = () => select(false);
     online.onclick = () => select(true);
     play.focus({preventScroll:true});
     await new Promise<void>(resolve => play.onclick = () => { startFull(); resolve(); });
+    cast.hidden = true;
+    for (const button of buttons) button.onclick = null;
+    models.clear();
     cover.dataset.played = "true";
     play.hidden = true;
     progress.hidden = false;
@@ -90,5 +128,5 @@ export async function studio(hero: Hero) {
   stage.replaceChildren(still);
   await renderer.dispose();
   scene.remove(hero.root);
-  return mode;
+  return {mode, hero};
 }
