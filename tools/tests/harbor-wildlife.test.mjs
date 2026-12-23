@@ -47,3 +47,20 @@ test('insect swarms recycle onto fixtures beyond the first pool of lamps', () =>
   assert.equal(wildlife.items.length, 96);
   assert.equal(scene.children.length, 1);
 });
+
+test('the pigeon pool opens wings gradually to scatter and folds them on landing', () => {
+  const wildlife = new HarborWildlife(new THREE.Scene(), [], [], [{ x: 0, y: .15, z: 0 }], []);
+  const camera = { x: 0, z: 0 }, player = { x: 10, z: 10 };
+  const bird = wildlife.items[0];
+  const wing = bird.mesh.geometry.getAttribute('wingPose');
+  wildlife.update(.1, camera, player, [], 12, 0, 0);
+  assert.equal(wing.getY(0), 0);
+  player.x = player.z = 1;
+  wildlife.update(.1, camera, player, [], 12, 0, 0);
+  assert.ok(wing.getY(0) > 0 && wing.getY(0) < .4);
+  for (let i = 0; i < 15; i++) wildlife.update(.1, camera, player, [], 12, 0, 0);
+  assert.ok(wing.getY(0) > .95);
+  player.x = player.z = 10;
+  for (let i = 0; i < 60; i++) wildlife.update(.1, camera, player, [], 12, 0, 0);
+  assert.ok(wing.getY(0) < .01);
+});

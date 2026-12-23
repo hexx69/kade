@@ -70,33 +70,47 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 function animalGeometry(kind, size) {
   if (kind === 'insect') return new THREE.OctahedronGeometry(size);
   const butterfly = kind === 'butterfly';
-  const vertices = [], colors = [];
-  function triangle(a, b, c, value) {
+  const vertices = [], colors = [], feathers = [];
+  function triangle(a, b, c, value, wing = 0) {
     for (const v of [a, b, c]) {
       vertices.push(v[0] * size, v[1] * size, v[2] * size);
       colors.push(value, value, value);
+      feathers.push(wing);
     }
   }
   const tail = [0, 0, -.85], breast = [0, .18, .05], nose = [0, .33, .80];
+  const span = kind === 'pigeon' ? 1.58 : butterfly ? 1.18 : 2.65;
   for (const side of [-1, 1]) {
     const shoulder = [side * .35, -.22, -.12];
-    const leading = [side * (butterfly ? 1.04 : 1.60), .05, .21];
-    const tip = [side * (butterfly ? 1.18 : 2.65), 0, butterfly ? .88 : -.68];
-    const trailing = [side * (butterfly ? .86 : 1.48), -.02, -.86];
+    const leading = [side * span * .64, .05, .21];
+    const tip = [side * span, 0, butterfly ? .88 : -.68];
+    const trailing = [side * span * .57, -.02, -.86];
     triangle(nose, shoulder, breast, .83);
     triangle(tail, breast, shoulder, .69);
-    triangle(shoulder, leading, trailing, .86);
-    triangle(leading, tip, trailing, .54);
+    triangle(shoulder, leading, trailing, .86, 1);
+    triangle(leading, tip, trailing, .54, 1);
+    if (!butterfly) {
+      const back = [side * .32, .26, -.26], throat = [side * .21, .50, .53];
+      const crown = [0, .73, .54], bill = [0, .46, .93], neck = [0, .41, .29];
+      triangle(back, breast, shoulder, .65);
+      triangle(tail, shoulder, back, .52);
+      triangle(tail, back, neck, .82);
+      triangle(throat, neck, back, .77);
+      triangle(throat, crown, neck, .93);
+      triangle(crown, bill, throat, .62);
+      triangle(throat, bill, nose, .49);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('feather', new THREE.Float32BufferAttribute(feathers, 1));
   return g;
 }
 
 export class HarborWildlife {
   constructor(scene, lamps, butterflySites, pigeonSites, harborSites) {
-    this.scene = scene; this.time = 0; this.items = []; this.meshes = [];
+    this.scene = scene; this.time = 0; this.swarmSearch = 0; this.items = []; this.meshes = [];
     const kinds = [
       ['pigeon', pigeonSites, 3, 0x798696, .20],
       ['harbor', harborSites, 2, 0xf1ead9, .29],
@@ -111,14 +125,17 @@ export class HarborWildlife {
       const material = new THREE.MeshBasicNodeMaterial({
         color, vertexColors: kind !== 'insect', side: THREE.DoubleSide, forceSinglePass: true,
       });
-      const flap = new THREE.InstancedBufferAttribute(new Float32Array(count), 1);
+      const flap = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2);
       flap.setUsage(THREE.DynamicDrawUsage);
       if (kind !== 'insect') {
-        geometry.setAttribute('wingFlap', flap);
-        const width = positionLocal.x.abs().sub(size * .35).max(0);
-        material.positionNode = positionLocal.add(vec3(0, width.mul(attribute('wingFlap')), 0));
+        geometry.setAttribute('wingPose', flap);
+        const wing = attribute('wingPose', 'vec2'), feather = attribute('feather');
+        const width = positionLocal.x.abs().sub(size * .35).max(0).mul(feather);
+        const fold = width.mul(wing.y.oneMinus());
+        material.positionNode = positionLocal.add(vec3(fold.mul(positionLocal.x.sign()).mul(-.83),
+          width.mul(wing.x).add(fold.mul(.32)), fold.mul(-.45)));
       }
-      const swarms = kind === 'insect' ? Array.from({ length: count / perSite }, () => ({ site: null, rank: Infinity })) : [];
+      const swarms = kind === 'insect' ? Array.from({ length: count / perSite }, () => ({ site: null })) : [];
       if (swarms.length) this.swarms = swarms;
       if (swarms.length) this.lamps = sites;
       const mesh = new THREE.InstancedMesh(geometry, material, count);
@@ -139,11 +156,7 @@ export class HarborWildlife {
     // Keep an occupied swarm until its old lamp is dark or distant. Only an
     // invisible swarm can move to a new fixture.
     for (const swarm of this.swarms) {
-      const site = swarm.site;
-      swarm.rank = site && site.output > 0 ? (site.x - camera.x) ** 2 + (site.z - camera.z) ** 2 : Infinity;
-    }
-    for (const swarm of this.swarms) {
-      if (swarm.rank < 39 ** 2 || swarm.site) continue;
+      if (swarm.site) continue;
       let best = 31 ** 2;
       for (const lamp of this.lamps) {
         if (!lamp.output) continue;
@@ -157,7 +170,11 @@ export class HarborWildlife {
   }
   update(dt, camera, player, cars, hour, rain, night) {
     dt = clamp(dt, 0, .1); this.time += dt;
-    this.updateSwarms(camera);
+    this.swarmSearch -= dt;
+    if (night > 0 && rain < 1 && this.swarmSearch <= 0) {
+      this.swarmSearch = .25;
+      this.updateSwarms(camera);
+    }
     const o = this.dummy;
     for (const mesh of this.meshes) mesh.count = 0;
     for (let i = 0; i < this.items.length; i++) {
@@ -183,7 +200,7 @@ export class HarborWildlife {
       const radius = insect ? .62 : butterfly ? .68 : harbor ? 12 : .60 + a.lift * 3.7;
       const angle = t * (insect ? 3.5 : butterfly ? 1.2 : harbor ? .37 : .72) + a.phase;
       const height = insect ? Math.sin(t * 6) * .42 : butterfly ? .25 + Math.sin(t * 3) * .17
-        : harbor ? 4 + Math.sin(t) * 1.3 : .072 + a.lift * (2.6 + Math.sin(t * 2) * .24);
+        : harbor ? 4 + Math.sin(t) * 1.3 : .067 + Math.sin(t * 8) * .006 + a.lift * (2.6 + Math.sin(t * 2) * .24);
       o.position.set(s.x + Math.cos(angle) * radius, s.y + height, s.z + Math.sin(angle) * radius);
       o.rotation.set(0, -angle, harbor ? .17 : 0);
       o.scale.setScalar(a.alpha);
@@ -191,7 +208,7 @@ export class HarborWildlife {
       o.updateMatrix();
       const index = a.mesh.count++;
       a.mesh.setMatrixAt(index, o.matrix);
-      if (!insect) a.mesh.userData.flap.setX(index, wing);
+      if (!insect) a.mesh.userData.flap.setXY(index, wing, butterfly || harbor ? 1 : a.lift);
     }
     for (const mesh of this.meshes) {
       mesh.visible = mesh.count > 0;
