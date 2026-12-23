@@ -1,9 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Vector3} from 'three/webgpu';
+import {readFileSync} from 'node:fs';
+import {Object3D, PerspectiveCamera, Vector3} from 'three/webgpu';
 import {Physics,RAPIER,STEP} from '../../src/world/physics.ts';
 import {Player} from '../../src/world/player.ts';
-import {HERO_ACTIONS,Stride} from '../../src/world/hero.ts';
+import {Hero,HERO_ACTIONS,Stride} from '../../src/world/hero.ts';
+import {HeroSurface} from '../../src/world/hero-surface.ts';
+import {footSurface,lay,plan,QUAY} from '../../src/world/city.ts';
+import {shoreGain} from '../../src/world/harbor-audio.ts';
+import {createKeys} from '../../src/ui/keys.ts';
 import {Crowd} from '../../src/world/people.ts';
 import {shutterBlocked} from '../../src/world/shutter.ts';
 import {loadSettings,saveSettings,presets} from '../../src/ui/settings.ts';
@@ -96,6 +101,130 @@ test('cadence advances with distance, and a planted turn can advance without tra
     assert.ok(Math.abs(stride.phase-.75)<1e-8);
     stride.update(0,1/hz,2,.2);
     assert.ok(Math.abs(stride.phase-.846)<1e-8);
+  }
+});
+
+// Use the shipped bind transforms and pose libraries without loading GPU textures.
+function heroRig(vera, ground) {
+  const file = name => new URL('../../public/city/hero/' + name, import.meta.url);
+  const bytes = readFileSync(file(vera ? 'vera.glb' : 'player.glb'));
+  const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  const nodes = gltf.nodes.map(data => {
+    const node = new Object3D();
+    node.name = data.name;
+    if (data.translation) node.position.fromArray(data.translation);
+    if (data.rotation) node.quaternion.fromArray(data.rotation);
+    if (data.scale) node.scale.fromArray(data.scale);
+    if (data.matrix) node.matrix.fromArray(data.matrix).decompose(node.position,node.quaternion,node.scale);
+    return node;
+  });
+  gltf.nodes.forEach(({children}, index) => { for (const child of children ?? []) nodes[index].add(nodes[child]); });
+  const model = new Object3D();
+  model.add(...gltf.scenes[gltf.scene ?? 0].nodes.map(index => nodes[index]));
+  const library = JSON.parse(readFileSync(file(vera ? 'vera.json' : 'motion.json')));
+  return new Hero(model, library, new HeroSurface(), ground, vera);
+}
+
+for (const vera of [false, true]) test(`${vera ? 'Vera' : 'Kade'} plants the same walking cadence at 30, 60 and 120 Hz`, t => {
+  for (const hz of [30,60,120]) {
+    const dt = 1 / hz, seen = new Vector3(0,.9,0);
+    const hero = heroRig(vera, () => 0);
+    const player = Object.assign(Object.create(Player.prototype), {
+      hero, me:{}, camera:new PerspectiveCamera(), health:100, hurtAt:-99,
+      fall:0, sink:0, clock:0, pitch:0, face:Math.PI,
+    });
+    const steps = [];
+    let frame = 0, drift = 0, speed = 0;
+    player.snd = {step(surface,damp,foot,pace) { steps.push({frame,foot,surface,speed: pace}); }};
+    // Rapier input and blocked movement are exercised above. Feed the same
+    // interpolated path to each rig here to isolate differences in render cadence.
+    const draw = (seconds, target = 0) => {
+      for (const end = frame + Math.round(seconds * hz); frame < end; frame++) {
+        speed += (target - speed) * (1 - Math.exp(-7 * dt));
+        seen.z -= speed * dt;
+        player.clock += dt;
+        player.travelZ = -speed;
+        player.pose(dt,seen,Math.abs(speed));
+        for (const foot of hero.feet) {
+          if (foot.active && !foot.settling) drift = Math.max(drift, Math.hypot(foot.anchor.x-foot.last.x,foot.anchor.z-foot.last.z));
+        }
+      }
+    };
+    draw(.4);
+    draw(.1,1.5);
+    assert.ok(hero.stride.motion < .5, `start weight at ${hz} Hz`);
+    draw(.8,1.5);
+    const start = seen.z, first = steps.length;
+    draw(4,1.5);
+    assert.ok(Math.abs(start - seen.z - 6) < .01);
+    assert.equal(hero.stride.low,0);
+    assert.equal(hero.stride.high,0);
+    const walking = steps.slice(first);
+    assert.ok(walking.length >= 7 && walking.length <= 8, `walk steps at ${hz} Hz: ${walking.length}`);
+    for (let i = 1; i < walking.length; i++) {
+      assert.notEqual(walking[i].foot,walking[i-1].foot);
+      assert.ok(Math.abs((walking[i].frame-walking[i-1].frame)/hz - 1.57/3) <= 1/hz + .01);
+    }
+    t.diagnostic(`${hz} Hz: ${(start-seen.z).toFixed(3)} m / 4 s, ${walking.length} contacts, max anchor error ${drift.toFixed(3)} m`);
+    assert.ok(drift < .04, `foot anchor error at ${hz} Hz: ${drift.toFixed(3)} m`);
+    draw(1.6,4.9);
+    assert.ok(hero.stride.low >= 2);
+    draw(.8,1.5);
+    assert.ok(hero.stride.blend < .05);
+    player.weaponAim = true;
+    draw(.8,-1.5);
+    assert.ok(hero.aimWeight > .9);
+    draw(.6);
+    const stopped = steps.length;
+    draw(.8);
+    assert.equal(steps.length,stopped);
+    assert.ok(hero.stride.motion < .01);
+    player.fall = 2;
+    draw(.7,1.5);
+    assert.equal(steps.length,stopped,'no gait contacts on takeoff or in flight');
+    player.fall = 0;
+    player.frozen = true;
+    draw(1.2,1.5);
+    assert.equal(steps.length,stopped,'no footfall audio during pause');
+    player.frozen = false;
+    player.car = {};
+    draw(1.2,1.5);
+    assert.equal(steps.length,stopped,'no footfall audio while seated');
+  }
+});
+
+test('Harbor footsteps classify the park, lake, street and quay and the surf falls away with distance', () => {
+  const park = lay.blocks.find(block => block.kind === 'P');
+  const x = (park.x0+park.x1)/2+4, z = (park.z0+park.z1)/2+1;
+  assert.equal(footSurface(x,plan.kerb,z),'wet');
+  assert.equal(footSurface(park.x0+6,plan.kerb,park.z0+6),'grass');
+  assert.equal(footSurface(lay.X[0],0,lay.Z[0]),'asphalt');
+  assert.equal(footSurface(x,plan.kerb,QUAY-1),'pavement');
+  assert.ok(shoreGain(2,false)>shoreGain(50,false));
+  assert.ok(shoreGain(2,true)<shoreGain(20,false));
+  assert.equal(shoreGain(120,false),0);
+});
+
+test('the live gamepad dead zone cannot start locomotion', () => {
+  const physics = new Physics();
+  physics.box(0,-.5,0,5,.5,5);
+  const {player,step,close} = walker(physics);
+  const signal = new AbortController();
+  globalThis.window = new EventTarget();
+  try {
+    const keys = createKeys(signal.signal, () => true, () => 'foot');
+    player.keys = keys;
+    player.on = action => Number(keys.bind(action));
+    keys.pollPad({index:0,axes:[0,-.15],buttons:[]});
+    step(60);
+    assert.ok(Math.abs(player.at.z) < .001);
+    keys.pollPad({index:0,axes:[0,-.4],buttons:[]});
+    step(60);
+    assert.ok(player.travelZ < -.5 && player.travelZ > -.62);
+  } finally {
+    signal.abort();
+    delete globalThis.window;
+    close();
   }
 });
 

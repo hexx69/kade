@@ -25,7 +25,7 @@ import { Play, playControls } from "./play.ts";
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) ?? d).toString().split(",").map(Number), base = "/city/", clock = performance.now();
 // ---- title, menus, settings. They exist before the world does, so what they ask for is kept until there is something to apply it to.
 const G = { mode: "story", ready: false, set: null }; // what the menu may reach
-const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); }, onPause() { G.stopPlayerCameras?.(); if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.(), timeOfDay: () => sky.hour, toggleFraming: () => G.toggleFraming?.(), isFraming: () => G.framing?.active });
+const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); G.voices?.resume(); }, onPause() { G.stopPlayerCameras?.(); if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); G.voices?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.(), timeOfDay: () => sky.hour, toggleFraming: () => G.toggleFraming?.(), isFraming: () => G.framing?.active });
 immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
@@ -81,7 +81,7 @@ people.melt = melt;
 await people.start([heroModel, ...Object.values(CLERK_MODELS), ...(few ? PEER_MODELS : CAST)]);
 crowd.player = player; traffic.crowd = crowd; traffic.walker = player; player.crowd = crowd; traffic.things = city.moving;
 player.me = await people.add(heroModel, "hero", "player", hero.outfit);
-player.hero = hero; scene.add(hero.root);
+player.hero = hero; player.interiorAt = city.interiorAt; scene.add(hero.root);
 if (!few) { await crowd.walkers(num("walkers", 58)[0]); await crowd.groups(num("groups", 9)[0]); for (let i = 0; i < city.benches.length; i += 3) { const [x, y, z, ry] = city.benches[i]; await crowd.still(x + Math.cos(ry) * .3, y, z - Math.sin(ry) * .3, ry, ["sit", "sit_relaxed", "sit_look_around"][i % 3 === 0 ? (i / 3) % 3 : 0], ["woman_9", "man_8", "woman_5", "man_5", "woman_10", "man_9"][i / 3 % 6]); } }
 
 // ---- headlamps of the car being driven: two beams, soft at the edge, from where the lamps are
@@ -272,8 +272,14 @@ function apply(s, changed) {
     lamps.update(camera.position);
     G.still = 0;
   }
-  voices.volume = s.master * s.voices / 1e4; applyAudio(s); }
-function applyAudio(s) { const sound = G.player?.snd; if (sound && s) { sound.out.gain.value = .8 * s.master / 100; sound.vol.engine = s.engine / 100; sound.vol.city = s.city / 100; } }
+  player.damp = s.weather === "Damp";
+  applyAudio(s); }
+function applyAudio(s) {
+  if (!s) return;
+  const master = s.master / 100, city = s.city / 100, sound = G.player?.snd;
+  G.voices?.mix(master, s.voices / 100, city);
+  if (sound) { sound.out.gain.value = .8 * master; sound.vol.engine = s.engine / 100; sound.vol.city = city; }
+}
 // ---- saving: the player's own browser keeps it
 const KEEP = "kade.autosave.1"; function save() { if (G.mode==="online" || !G.ready || !ui.started || Q.has("res")) return; try { localStorage.setItem(KEEP, JSON.stringify({ v: 1, when: Date.now(), hour: sky.hour, player: play.checkpoint(), gameplay: play.save() })); } catch { /* private window */ } } addEventListener("pagehide", save); setInterval(() => { if (!ui.paused) save(); }, 10000);
 G.player = player; G.voices = voices; G.capture = () => { pipe.render(); return renderer.domElement; };

@@ -316,13 +316,15 @@ test("look-back switches immediately and a fast lateral slide blocks exit and it
 });
 
 test("engine and road audio follow drivetrain load, mute and exit", (t) => {
-  const gains = [];
+  const gains = [], panners = [];
   class AudioNode {
     gain = { value: 0, setTargetAtTime(value) { this.value = value; } };
     frequency = { setTargetAtTime() {} };
+    pan = { value: 0, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; } };
     Q = { value: 0 };
     connect(node) { return node; }
     start() {}
+    stop() {}
   }
   const original = Object.getOwnPropertyDescriptor(globalThis, "AudioContext");
   t.after(() => {
@@ -331,6 +333,7 @@ test("engine and road audio follow drivetrain load, mute and exit", (t) => {
   });
   globalThis.AudioContext = class {
     currentTime = 0;
+    state = "running";
     sampleRate = 32;
     createBuffer() { return { getChannelData: () => new Float32Array(128) }; }
     createGain() { const node = new AudioNode(); gains.push(node.gain); return node; }
@@ -338,9 +341,10 @@ test("engine and road audio follow drivetrain load, mute and exit", (t) => {
     createBiquadFilter() { return new AudioNode(); }
     createWaveShaper() { return new AudioNode(); }
     createOscillator() { return new AudioNode(); }
+    createStereoPanner() { const node = new AudioNode(); panners.push(node.pan); return node; }
   };
   const audio = sound();
-  const [, city, air, tyre, engine] = gains;
+  const [, surge, wash, city, air, tyre, engine] = gains;
   const car = { roadSpeed: 10, rpm: .5, slide: 3, gear: "R", driveLoad: .8 };
   audio.set(car, 0);
   assert.ok(engine.value > .15 && air.value > 0 && tyre.value > 0);
@@ -354,4 +358,14 @@ test("engine and road audio follow drivetrain load, mute and exit", (t) => {
   audio.vol.engine = 1;
   audio.set(null, 0);
   assert.deepEqual([engine.value, air.value, tyre.value], [0, 0, 0]);
+  assert.deepEqual([surge.value,wash.value], [0,0]);
+  audio.set(null,0,2,false,.8);
+  const outside = surge.value + wash.value;
+  assert.ok(outside > .25 && panners[0].value > 0);
+  audio.set(null,0,2,true,-.8);
+  assert.ok(surge.value + wash.value < outside * .2 && panners[0].value < 0);
+  audio.step("pavement",false,0,1.5);
+  assert.ok(panners[1].value < 0);
+  audio.step("grass",false,1,1.5);
+  assert.ok(panners[1].value > 0);
 });

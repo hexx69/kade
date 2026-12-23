@@ -26,6 +26,22 @@ const dry = { depth: 0, level: 0, river: false }, wet = { depth: 0, level: 0, ri
 /** Water at this place: depth in metres (0 on land), height of its surface. The result is reused. */
 export function waterAt(x, z) { if (z > QUAY + .1) { wet.river = true; wet.level = RIVER; wet.depth = 8; return wet; } for (const l of lakes) { const dx = (x - l.x) / l.rx, dz = (z - l.z) / l.rz, d = .985 - Math.hypot(dx, dz) / shore(Math.atan2(dz, dx)); if (d > 0) { wet.river = false; wet.level = plan.kerb; wet.depth = Math.min(2, d * 9); return wet; } } return dry; }
 
+export function footSurface(x, y, z) {
+  if (waterAt(x, z).depth > 0) return "wet";
+  if (z >= lay.D / 2) return "pavement";
+  if (y < plan.kerb * .5) return "asphalt";
+  for (const b of lay.blocks) {
+    const w = plan.walk;
+    if (b.kind !== "P" || x <= b.x0 + w || x >= b.x1 - w || z <= b.z0 + w || z >= b.z1 - w) continue;
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    const dx = (x - cx - 4) / 25, dz = (z - cz - 1) / 13.5;
+    const radius = Math.hypot(dx, dz) / shore(Math.atan2(dz, dx));
+    if ((radius >= 1.13 && radius <= 1.26) || (Math.abs(x - cx) < 1.6 && (z < cz - 14.85 || z > cz + 16.2))) return "gravel";
+    return radius > 1.03 ? "grass" : "pavement";
+  }
+  return "pavement";
+}
+
 export async function build({ scene, kit, S, physics }) {
   let seed = plan.seed; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (l) => l[Math.floor(rnd() * l.length)], ran = (a, b) => a + (b - a) * rnd(), { road, walk, kerb, corner } = plan, { X, Z, W, D, blocks } = lay, H = road / 2, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2, OUT = 26;
   const flat = (a, b, c, d, y, m, cast) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(b - a, d - c).rotateX(-Math.PI / 2), m); o.position.set((a + b) / 2, y, (c + d) / 2); o.receiveShadow = true; scene.add(o); return o; };
@@ -130,12 +146,13 @@ export async function build({ scene, kit, S, physics }) {
   { const u = used.find(([n, , , dir]) => dir === "s" && kit.houses?.[n]?.kind === "brick_loft" && !kit.houses[n].shop) ?? used.find(([n, , , dir]) => dir === "s" && kit.houses?.[n]); if (u) { const [n, at, line] = u, w = kit.houses[n].width, k = Math.max(2, Math.floor(w / 3)); for (let i = 0; i < k; i++) { const x = at + (i - (k - 1) / 2) * 3; P("shed_bay", x, line + 1.75, 0); for (const s of [-.95, .95]) physics.box(x - 1.45, 1.6, line + 1.75 + s, .05, 1.5, .05); } } }
   await Promise.all(jobs);
   // ---- bodies for everything placed
-  const moving = [], counters = [], fittings = [];
+  const moving = [], counters = [], fittings = [], interiors = [];
   for (const list of kit.placed.values()) for (const h of list) { const p = h.piece, s = h.scale, b = p.body, c = Math.cos(h.ry), q = Math.sin(h.ry); if (b === "none" || Math.abs(h.x) > W / 2 + 40 || h.z < z0 - 45 || h.z > z1 + 30) continue;
     if (b === "pole") h.collider = physics.box(h.x, h.y + 1.5, h.z, .13 * Math.max(1, s), 1.5, .13 * Math.max(1, s)); else if (typeof b === "number") { h.body = physics.loose(h.x, h.y + .01, h.z, h.ry, p.size.x * s / 2 * .96, p.size.y * s / 2, p.size.z * s / 2 * .96, b, p.round); h.track = physics.track(h.body); h.track.still = true; moving.push(h); }
     else { const front = p.stand === "wall" && !p.steps ? Math.min(p.box.max.z, p.face + .12) : p.box.max.z, m = p.box.getCenter(new THREE.Vector3()); m.z = (front + p.box.min.z) / 2; m.multiplyScalar(s); if (p.hollow) { for (const [dx, dz, hx, hz] of [[-p.size.x / 2 + .08, 0, .08, p.size.z / 2], [0, p.size.z / 2 - .08, p.size.x / 2, .08], [0, -p.size.z / 2 + .08, p.size.x / 2, .08]]) physics.box(h.x + dx * c + dz * q, h.y + 1.2, h.z + dz * c - dx * q, hx, 1.2, hz, h.ry); continue; }
     if (p.store) {
       const room = h.store = p.store;
+      interiors.push({ x: h.x, y: h.y, z: h.z, c, q, scale: s, room });
       const back = -room.depth, base = p.box.min.y, top = p.box.max.y;
       const box = (left, right, min, max, floor, ceiling) => {
         if (right <= left || max <= min || ceiling <= floor) return;
@@ -188,7 +205,16 @@ export async function build({ scene, kit, S, physics }) {
     const alongX = dir === "s" || dir === "n";
     shops.push({ house, x: alongX ? at : line, y: kerb, z: alongX ? line : at, angle: face[dir] });
   }
-  return { walls, fascia, shops, benches: bench.l, lamps, boards, moving, holes, kerbs, trees };
+  function interiorAt(x, y, z) {
+    for (const a of interiors) {
+      if (y < a.y - .1 || y > a.y + a.room.height * a.scale) continue;
+      const dx = x - a.x, dz = z - a.z;
+      const u = (dx * a.c - dz * a.q) / a.scale, v = (dx * a.q + dz * a.c) / a.scale;
+      if (u > a.room.left && u < a.room.right && v > -a.room.depth && v < a.room.entryZ - .08) return true;
+    }
+    return false;
+  }
+  return { walls, fascia, shops, benches: bench.l, lamps, boards, moving, holes, kerbs, trees, interiorAt };
 }
 
 /** Signals at every crossing: seconds since start decide who may go. 0 red, 1 amber, 2 green. */

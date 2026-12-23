@@ -4,7 +4,7 @@ import { gaitRate } from "./gait.ts";
 // Longer moves (getting in, climbing) are scripts: short lists of steps that move the body themselves while collisions rest.
 import * as THREE from "three/webgpu";
 import { RAPIER } from "./physics.ts";
-import { waterAt } from "./city.ts";
+import { footSurface, QUAY, waterAt } from "./city.ts";
 import { sound } from "./sound.ts";
 import { HERO_ACTIONS } from "./hero.ts";
 import { DOOR_ANGLE, ROADSTER, STEERING_RADIUS, STEERING_TILT } from "./roadster-model.ts";
@@ -48,7 +48,7 @@ export class Player {
   }
   aimAt(at, to) { this.yaw = Math.atan2(-(to[0] - at[0]), -(to[2] - at[2])); this.pitch = Math.atan2(to[1] - at[1] - EYE, Math.hypot(to[0] - at[0], to[2] - at[2])); this.face = this.yaw + Math.PI; }
   view(at, to) { this.put(...at); this.aimAt(at, to); if (this.me) this.me.yaw = this.face; }
-  put(x, y, z) { const t = { x, y: y + TALL / 2, z }; this.body.setTranslation(t, true); this.body.setNextKinematicTranslation(t); this.track.a.p = { ...t }; this.track.b.p = { ...t }; this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; this.at.set(x, y, z); this.up = undefined; }
+  put(x, y, z) { const t = { x, y: y + TALL / 2, z }; this.body.setTranslation(t, true); this.body.setNextKinematicTranslation(t); this.track.a.p = { ...t }; this.track.b.p = { ...t }; this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; this.hero?.resetTravel(); this.at.set(x, y, z); this.up = undefined; }
   lens(f, k) { if (Math.abs(this.camera.fov - f) > .05) { this.camera.fov += (f - this.camera.fov) * k; this.camera.updateProjectionMatrix(); } }
   upright() { const p = this.car.pos; this.car.move(p.x, p.y + .6, p.z, this.car.yaw); }
   restart() { this.fatalHit = this.damageFrom = null; this.guarding = this.guardInput = false; this.blow = this.queuedStrike = this.strikeIn = 0; this.strikeTarget = null; if (this.target) this.target.door = this.target.doorWindow = 0; this.script = this.action = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
@@ -388,7 +388,7 @@ export class Player {
       c.gas = panelsMoving ? 0 : axis.y; c.turn = -axis.x; c.hand = !!this.on("handbrake");
       if (c.roadster) c.stop = panelsMoving ? 1 : 0;
       this.at.set(q.x, q.y, q.z); next.x = q.x; next.y = q.y + 1; next.z = q.z; this.body.setNextKinematicTranslation(next); if (c.wet > 1.6) { this.leave(true); this.put(q.x, Math.max(-2.6, q.y + 1), q.z + 1.2); } return; }
-    const feet = p.y - TALL / 2, w = waterAt(p.x, p.z), moving = f || s, run = this.on("run") && moving, deep = w.river ? (feet < w.level + .1 ? 9 : 0) : feet < w.level + .4 ? w.depth : 0; this.running = run ? this.running + dt : 0; this.swims = deep > 1.15;
+    const feet = p.y - TALL / 2, w = waterAt(p.x, p.z), moving = f || s, run = !this.weaponAim && this.on("run") && moving, deep = w.river ? (feet < w.level + .1 ? 9 : 0) : feet < w.level + .4 ? w.depth : 0; this.running = run ? this.running + dt : 0; this.swims = deep > 1.15;
     let speed = this.on("sneak") ? .8 : run ? RUN + (SPRINT - RUN) * Math.max(0, Math.min(1, (this.running - 1.6) / 1.5)) : WALK; if (this.blow > 0) speed *= .25; if (deep) speed = this.swims ? (run ? 1.7 : 1) : speed * Math.max(.4, 1 - deep * .5);
     if (!deep && !this.air) speed *= 1 - .36 * this.injury();
     const l = Math.max(1, Math.hypot(f, s)), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), tx = (-sy * f + cy * s) / l * speed, tz = (-cy * f - sy * s) / l * speed, k = Math.min(1, dt * (this.air ? 1.2 : this.swims ? 2.2 : moving ? (run ? 4.5 : 7) : 9)); this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
@@ -473,9 +473,16 @@ export class Player {
     frame.look.z = target.z;
   }
 
-  /** What the body shows. Hero (hero.ts) knows actions by name; the simple figure makes do with the nearest clip. */
-  pose(dt, p, go) { const m = this.me; if (!m) return; if (this.hero) { const h = this.hero, F = this.shown ??= { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: { x: 0, y: 0, z: 0 }, action: null }, A = this.acts ??= { name: "swim_idle", elapsed: 0, target: undefined, steering: 0 }, a = this.action, cam = this.camera, e = cam.matrixWorld.elements; m.off = true; m.x = p.x; m.y = p.y; m.z = p.z; h.hidden = this.zoom > 1 || (!!this.eyes && !this.pinned) || !!this.car || !!this.inside; if (h.hidden) return; h.setMid(cam.position.distanceToSquared(p) > 144);
-      F.x = p.x; F.y = p.y - TALL / 2 - this.sink; F.z = p.z; F.yaw = F.wantYaw = this.face; F.vx = this.car || this.pinned || (this.script && a) ? 0 : this.travelX ?? 0; F.vz = this.car || this.pinned || (this.script && a) ? 0 : this.travelZ ?? 0; F.grounded = !this.air || !!this.script; F.look.x = cam.position.x - e[8] * 30; F.look.y = cam.position.y - e[9] * 30; F.look.z = cam.position.z - e[10] * 30; F.action = null; const clip = a && HERO_ACTIONS[a.name];
+  footfall(foot, x, y, z, speed) {
+    if (this.frozen || this.pinned || this.script || this.swims || this.air || this.fall > 0 || this.health <= 0) return;
+    const inside = this.interiorAt?.(x, y, z);
+    this.snd?.step(inside ? "pavement" : footSurface(x, y, z), !inside && this.damp, foot, speed);
+  }
+
+  /** The simple figure uses the nearest available clip when the hero rig is absent. */
+  pose(dt, p, go) { const m = this.me; if (!m) return; if (this.hero) { const h = this.hero, F = this.shown ??= { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: { x: 0, y: 0, z: 0 }, action: null }, A = this.acts ??= { name: "swim_idle", elapsed: 0, target: undefined, steering: 0 }, a = this.action, cam = this.camera, e = cam.matrixWorld.elements; m.off = true; m.x = p.x; m.y = p.y; m.z = p.z; h.hidden = this.zoom > 1 || (!!this.eyes && !this.pinned) || !!this.car || !!this.inside; if (this.car || this.inside) { h.resetTravel(); return; } if (!h.hidden) h.setMid(cam.position.distanceToSquared(p) > 144);
+      F.followPosition = !this.script && !this.pinned; F.footfall ??= this.footfall.bind(this);
+      F.x = p.x; F.y = p.y - TALL / 2 - this.sink; F.z = p.z; F.yaw = F.wantYaw = this.face; F.vx = this.car || this.pinned || (this.script && a) ? 0 : this.travelX ?? 0; F.vz = this.car || this.pinned || (this.script && a) ? 0 : this.travelZ ?? 0; F.grounded = (!this.air && this.fall <= 0) || !!this.script; F.look.x = cam.position.x - e[8] * 30; F.look.y = cam.position.y - e[9] * 30; F.look.z = cam.position.z - e[10] * 30; F.action = null; const clip = a && HERO_ACTIONS[a.name];
       if (clip) { A.name = a.name; A.elapsed = a.elapsed ?? Math.min(1, a.t / a.secs) * clip.duration; A.landing = a.landing; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = A.landing = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = A.landing = undefined; F.action = A; } else if (this.guarding) { A.name = "block"; A.elapsed = this.clock; A.target = A.landing = undefined; F.action = A; }
       A.crownLimit = undefined;
       const c = this.target;
@@ -484,7 +491,7 @@ export class Player {
         const mix = ease(Math.min(1, Math.max(0, (1.08 - side) / .27)));
         if (mix > 0) A.crownLimit = c.pos.y + ROADSTER.cockpit.roof - .045 + (1 - mix) * .57;
       }
-      F.weaponGrip = this.weaponGrip; F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.aimPitch = this.weaponAim ? this.pitch : undefined; F.aimSupport = this.aimSupport; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
+      F.weaponGrip = this.weaponGrip; F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.aimPitch = this.weaponAim ? this.pitch : undefined; F.aimSupport = this.aimSupport; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go <= WALK + .02 ? "walk_slow_m" : go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
 
   roadsterDriver(dt, c) {
     const h = this.hero;
@@ -570,7 +577,12 @@ export class Player {
 
   frame(dt, now) { // every drawn frame
     const cam = this.camera, back_ = this.on("lookBack") ? Math.PI : 0;
-    this.snd?.set(this.car, now / 1000);
+    if (this.snd) {
+      const p = this.car?.pos ?? this.at;
+      const sheltered = this.car ? this.car.roadster?.phase < .6 || !this.car.roadster : this.interiorAt?.(p.x, p.y, p.z);
+      const pan = cam.matrixWorld.elements[2] * Math.sign(QUAY - p.z);
+      this.snd.set(this.car, now / 1000, Math.abs(QUAY - p.z), sheltered, pan);
+    }
     if (this.car) { this.driveView(dt, back_); return; }
     const p = this.seen ??= new THREE.Vector3(); this.physics.pose(this.track, p, this.q); const go = Math.hypot(this.travelX ?? 0, this.travelZ ?? 0), yaw = this.yaw + back_; this.bob += dt * (3.4 + go * 1.25) * (this.air ? 0 : 1);
     if (this.inside?.roadster) { this.inside.pose(); this.roadsterDriver(dt, this.inside); }

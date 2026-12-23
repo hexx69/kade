@@ -2,6 +2,7 @@
 //   node scripts/shot.mjs <url> <out.png> [--wait ms] [--size 1920x1080] [--click x,y --after ms] [--do "js;;js"] [--eval js]
 // --do runs each snippet (separated by ;;) after the wait, 600 ms apart. --eval prints a value just before the screenshot.
 // --keys exposes shotKey("KeyW", true/false) to scenario snippets and sends Chrome keyboard input.
+// --hero kade selects Kade for a fresh profile. --audio-data saves the eval result's base64 audio as WebM.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -55,6 +56,11 @@ try {
   const { targetId } = await send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId);
+  if (opt("hero") === "kade") {
+    await send("Page.addScriptToEvaluateOnNewDocument", {
+      source: 'try { localStorage.setItem("kade.hero","kade") } catch {}',
+    }, sessionId);
+  }
   await send("Page.navigate", { url }, sessionId);
   await sleep(Number(opt("wait", "8000")));
   const run = async (expression) => {
@@ -82,7 +88,14 @@ try {
     writeFileSync(out.replace(/\.png$/, `-${++n}.png`), Buffer.from(data, "base64"));
     if (value !== undefined && value !== null) console.log(n, JSON.stringify(value).slice(0, 200));
   }
-  if (opt("eval")) console.log("eval:", JSON.stringify(await run(opt("eval"))));
+  if (opt("eval")) {
+    const result = await run(opt("eval"));
+    if (rest.includes("--audio-data") && result?.audio) {
+      writeFileSync(out.replace(/\.png$/, ".webm"), Buffer.from(result.audio, "base64"));
+      delete result.audio;
+    }
+    console.log("eval:", JSON.stringify(result));
+  }
   const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
   writeFileSync(out, Buffer.from(data, "base64"));
   console.log("saved", out);

@@ -53,3 +53,34 @@ test('an impact reaction can replace the same speaker’s greeting immediately',
   await v.say('HURT',who,1,0);
   assert.equal(v.until,until);
 });
+
+test('voice gain leaves horns independent and pause drops an in-flight decode',async()=>{
+  const v = new Voices(camera);
+  let finish;
+  v.ctx = {
+    state:'running',
+    decodeAudioData:() => new Promise(resolve => { finish = resolve; }),
+    createBufferSource:() => assert.fail('a take decoded before pause must not play after resume'),
+  };
+  v.index = index;
+  v.codec = 'webm';
+  v.bank = {slice:() => new ArrayBuffer(0)};
+  v.out = {gain:{value:1}};
+  v.speech = {gain:{value:1}};
+  v.horns = {gain:{value:1}};
+  v.mix(.8,.3,.65);
+  assert.deepEqual([v.out.gain.value,v.speech.gain.value,v.horns.gain.value],[.8,.3,.65]);
+  const line = v.say('GREET',{nature:'weary'},1,0);
+  v.pause();
+  v.mix(.8,.6,.65);
+  assert.equal(v.out.gain.value,0);
+  v.resume();
+  finish({duration:2});
+  await line;
+  assert.equal(v.busy,0);
+  assert.equal(v.subtitle,'');
+  assert.deepEqual([v.out.gain.value,v.speech.gain.value,v.horns.gain.value],[.8,.6,.65]);
+  v.mix(.8,0,.65);
+  await v.say('GREET',{nature:'weary'},1,0);
+  assert.ok(lines.GREET.weary.includes(v.subtitle));
+});

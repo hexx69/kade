@@ -126,6 +126,8 @@ export interface HeroFrame {
   aimSupport?: number;
   injury?: number;
   studio?: boolean;
+  followPosition?: boolean;
+  footfall?: (foot: number, x: number, y: number, z: number, speed: number) => void;
   look: { x: number; y: number; z: number } | null;
   action: HeroAction | HeroActionState;
 }
@@ -160,7 +162,7 @@ interface Capture {
 }
 
 const TAU = Math.PI * 2;
-export const HERO_SPEEDS = [1.45, 2, 3.2, 4.8, 6.8] as const;
+export const HERO_SPEEDS = [1.52, 2.15, 3.2, 4.8, 6.8] as const;
 const names = ["walk", "fastWalk", "jog", "run", "sprint"];
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -176,7 +178,7 @@ export class Stride {
   motion = 0;
 
   update(speed: number, dt: number, metresPerCycle: number, turn: number) {
-    this.motion = smooth(speed / .8);
+    this.motion = mix(this.motion, smooth(speed / 1.35), 1 - Math.exp(-dt * 11));
     this.phase = unit(this.phase + speed * dt / metresPerCycle + Math.abs(turn) * .48);
   }
 
@@ -195,7 +197,10 @@ class Foot {
   last = new Vector3();
   position = new Vector3();
   active = false;
+  hasAnchor = false;
   release = 0;
+  settling = 0;
+  settleY = 0;
   duty = .5;
   offset: number;
   hip: Object3D;
@@ -391,9 +396,10 @@ export class Hero {
 
   get hidden() { return !this.root.visible; }
   set hidden(value: boolean) {
-    if (value && this.root.visible) this.lastX = NaN;
     this.root.visible = !value;
   }
+
+  resetTravel() { this.lastX = NaN; }
 
   setMid(mid: boolean) {
     if (this.mid.visible === mid) return;
@@ -442,8 +448,9 @@ export class Hero {
   }
 
   update(dt: number, frame: HeroFrame): void {
-    if (this.hidden || dt <= 0) return;
-    const { x, y, z, yaw, vx, vz, grounded, wantYaw, look } = frame;
+    if (this.hidden && !frame.footfall) { this.resetTravel(); return; }
+    if (dt <= 0) return;
+    const { x, y, z, yaw, grounded, wantYaw, look } = frame;
     const state = typeof frame.action === "object" ? frame.action : null;
     const action = typeof frame.action === "string" ? frame.action : null;
     const clip = state ? HERO_ACTIONS[state.name] : undefined;
@@ -454,7 +461,11 @@ export class Hero {
       const weaponGrip = !clip && frame.weaponGrip ? (f.right ? .77 : this.aimWeight * .65) : 0;
       f.joint.quaternion.copy(f.rest).slerp(f.closed, Math.max(grip, weaponGrip));
     }
-    const reset = !(Math.hypot(x - this.lastX, y - this.lastY, z - this.lastZ) < 1.25);
+    const dx = x - this.lastX, dz = z - this.lastZ;
+    const reset = !(Math.hypot(dx, y - this.lastY, dz) < 1.25);
+    const vx = frame.followPosition ? reset ? 0 : dx / dt : frame.vx;
+    const vz = frame.followPosition ? reset ? 0 : dz / dt : frame.vz;
+    const travelTime = dt;
     this.lastX = x;
     this.lastY = y;
     this.lastZ = z;
@@ -470,7 +481,9 @@ export class Hero {
       this.actionTime = 0;
       this.pelvisDrop = 0;
       this.aimWeight = 0;
-      for (const foot of this.feet) { foot.active = false; foot.release = 0; }
+      this.stride.motion = 0;
+      this.wasMoving = false;
+      for (const foot of this.feet) { foot.hasAnchor = foot.active = false; foot.release = foot.settling = 0; }
     }
     this.speed = mix(this.speed, speed, 1 - Math.exp(-dt * 12));
     const turning = angle((speed > .24 ? yaw : wantYaw) - this.facing);
@@ -484,9 +497,10 @@ export class Hero {
     this.stride.select(this.speed);
     const takes = this.library.takes, lo = takes[names[this.stride.low]], hi = takes[names[this.stride.high]];
     const stepTurn = 1 - smooth(this.speed / .6);
-    const moving = speed > .17;
-    if (moving && !this.wasMoving && grounded) {
-      this.stride.phase = this.startSide;
+    const moving = speed > .14 && grounded && !clip;
+    if (moving && !this.wasMoving && this.stride.motion < .14) {
+      // At rest the supporting foot is under the body, already near mid-stance.
+      this.stride.phase = unit(this.startSide + .27);
       this.startSide = unit(this.startSide + .5);
     }
     this.wasMoving = moving;
@@ -495,13 +509,19 @@ export class Hero {
     const backward = forward < -Math.abs(across) * .65;
     const direction = backward ? takes.back : across < 0 ? takes.sideLeft : takes.sideRight;
     const side = speed < .08 ? 0 : smooth((backward ? -forward : Math.abs(across)) / speed) * (1 - smooth((speed - 2) / 2));
-    const metresPerCycle = mix(mix(lo.speed * lo.seconds, hi.speed * hi.seconds, this.stride.blend),
-      direction.speed * direction.seconds, side);
-    this.stride.update(speed, dt, metresPerCycle, turn * stepTurn);
+    // Lengthen the ordinary walk as speed builds so a 1.5 m/s walk keeps
+    // a roughly half-second step rather than rushing the slower source take.
+    const walkCycle = Math.max(lo.speed * lo.seconds, .9 + .67 * smooth(this.speed / 1.5));
+    const metresPerCycle = mix(mix(walkCycle, hi.speed * hi.seconds, this.stride.blend),
+      Math.max(direction.speed * direction.seconds, .85 + .56 * smooth(this.speed / 1.5)), side);
+    const priorPhase = this.stride.phase;
+    const strideSpeed = moving ? speed : 0;
+    this.stride.update(strideSpeed, travelTime, metresPerCycle, grounded && !clip ? turn * stepTurn : 0);
     const turnStep = stepTurn * smooth(Math.abs(turning) / .45);
     const phase = this.stride.phase;
     this.pose(takes.idle, lo, hi, direction, side, clip ? 0 : Math.max(this.stride.motion, turnStep * .88), phase);
 
+    const wasGrounded = this.prevGround;
     if (!grounded && !clip) this.timeInAir += dt;
     if (action && action !== this.prevAction) this.begin(action);
     else if (!clip && grounded && !this.prevGround) this.begin(this.timeInAir > .55 ? "landHard" : "landSoft");
@@ -620,9 +640,7 @@ export class Hero {
     for (let i = 0; i < this.feet.length; i++) {
       const foot = this.feet[i];
       const sourceDuty = mix(mix(lo.contacts[i], hi.contacts[i], this.stride.blend), direction.contacts[i], side);
-      // With longer strides the heel can roll earlier, before the ankle reaches full extension.
-      foot.duty = Math.min(sourceDuty, .55 - .04 * smooth((speed - 1.45) / .55),
-        mix(.54, .27, smooth((speed - 1.6) / 5.2)));
+      foot.duty = Math.min(sourceDuty, mix(.58, .31, smooth((this.speed - 1.7) / 5.1)));
       foot.duty += strain * (i ? .04 : -.07);
       const local = unit(phase + i * .5);
       const planting = plantEnabled && car < .1 && (kicking ? i === 1 :
@@ -634,15 +652,25 @@ export class Hero {
       const p = foot.ankle.getWorldPosition(foot.position);
       if (planting && !foot.active) {
         const lateral = clamp((p.x - x) * c - (p.z - z) * s, -.22, .22);
-        const lead = metresPerCycle * foot.duty * .5;
+        const lead = metresPerCycle * Math.max(0, foot.duty * .5 - local);
         // Place the ankle in body space so turning the same route does not change stance width.
-        const leadX = moving ? x + c * lateral + vx / speed * lead : p.x;
-        const leadZ = moving ? z - s * lateral + vz / speed * lead : p.z;
+        const stopping = !moving && !reset && wasGrounded && !clip && turnStep < .04;
+        const leadX = moving ? x + c * lateral + vx / speed * lead : stopping ? foot.last.x : p.x;
+        const leadZ = moving ? z - s * lateral + vz / speed * lead : stopping ? foot.last.z : p.z;
         const floor = this.ground?.(leadX, leadZ, y) ?? y;
         foot.anchor.set(leadX, floor + foot.offset, leadZ);
         foot.ankle.getWorldQuaternion(foot.anchorQ);
+        foot.hasAnchor = true;
+        foot.settling = stopping ? .14 : 0;
+        foot.settleY = foot.last.y;
+        if (moving && wasGrounded && !reset && local < unit(priorPhase + i * .5) && speed > .24) {
+          frame.footfall?.(i, leadX, floor, leadZ, speed);
+        }
       }
-      if (!planting && foot.active) foot.release = grounded ? .09 : 0;
+      if (!planting && foot.active) {
+        foot.release = grounded ? .09 : 0;
+        foot.settling = 0;
+      }
       foot.active = planting;
       if (planting) {
         const hip = foot.hip.getWorldPosition(this.a);
@@ -662,6 +690,10 @@ export class Hero {
         const local = unit(phase + i * .5);
         if (foot.active) {
           this.target.copy(foot.anchor);
+          if (foot.settling > 0) {
+            foot.settling = Math.max(0, foot.settling - dt);
+            this.target.y = mix(this.target.y, foot.settleY, smooth(foot.settling / .14));
+          }
         } else {
           const u = clamp((local - foot.duty) / (1 - foot.duty), 0, 1);
           const nominal = mix(lo.speed, hi.speed, this.stride.blend);
@@ -669,6 +701,17 @@ export class Hero {
           if (speed > .1) {
             this.target.x += vx / speed * reach * (u - .35);
             this.target.z += vz / speed * reach * (u - .35);
+          }
+          if (moving && foot.hasAnchor) {
+            // Match the end of the walk swing to the same placement used by the
+            // next plant. The source pose still supplies the ankle roll and lift.
+            const walk = 1 - smooth((this.speed - 1.65) / .9);
+            const lateral = clamp((p.x - x) * c - (p.z - z) * s, -.22, .22);
+            const lead = metresPerCycle * (1 - local + foot.duty * .5);
+            const stepX = mix(foot.anchor.x, x + c * lateral + vx / speed * lead, smooth(u));
+            const stepZ = mix(foot.anchor.z, z - s * lateral + vz / speed * lead, smooth(u));
+            this.target.x = mix(this.target.x, stepX, walk);
+            this.target.z = mix(this.target.z, stepZ, walk);
           }
           const floor = this.ground?.(this.target.x, this.target.z, y) ?? y;
           const kerbClearance = this.action === "stepUp" ? .052 * bump : this.action === "stepDown" ? .025 * bump : 0;

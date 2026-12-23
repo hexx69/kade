@@ -48,6 +48,7 @@ The street shaders reuse the shipped 2K asphalt colour scan, its normal map, and
 | public/audio/shot.{webm,m4a} | https://freesound.org/people/snapssound/sounds/536630/ | snapssound | CC0 | 2026-12-22 |
 | public/audio/score-*, title.*, ending.* | In-house score and instrument synthesis | KADE | Original | 2026-12-22 |
 | public/audio/voice-*.bin | In-house dialogue, offline [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) using [Kokoro ONNX](https://github.com/thewh1teagle/kokoro-onnx) | KADE dialogue, hexgrad model, thewh1teagle ONNX tooling | Original dialogue, Apache-2.0 model, MIT tooling | 2026-12-22 |
+| Harbor shoreline and player footsteps | [Filtered wash and synthesized footfalls](../src/world/harbor-audio.ts) | KADE | Original synthesis using Web Audio | 2026-12-24 |
 | sources/polyhaven/asphalt_02/asphalt_02_diff_1k.jpg | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | 2026-12-22 |
 | sources/polyhaven/asphalt_02/asphalt_02_nor_gl_1k.jpg | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | 2026-12-22 |
 | sources/polyhaven/asphalt_02/asphalt_02_arm_1k.jpg | https://polyhaven.com/a/asphalt_02 | Rob Tuytel | CC0 | 2026-12-22 |
