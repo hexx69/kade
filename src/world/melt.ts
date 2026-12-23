@@ -3,6 +3,7 @@
 // each vertex knows its layer, tint, roughness, metalness and kind (see tools/assets/melt.mjs).
 import { ACCESSORY, HEADWEAR, WARDROBE_UV_OFFSET } from "./looks.ts";
 import { tintCloth } from "./outfit-shading.ts";
+import { illustrated, illustratedSkin, stipple } from "./illustrated.ts";
 import * as THREE from "three/webgpu";
 import { attribute, uv, texture, vec2, vec3, float, mix, step, smoothstep, fract, floor, max, normalMap, normalView, positionViewDirection, positionGeometry, positionLocal, positionWorld, normalLocal, transformNormalToView, normalize, mx_noise_float, sin, time, hash, instanceIndex, dot, normalWorldGeometry, vec4, mrt, positionView } from "three/tsl";
 
@@ -16,8 +17,11 @@ export class Melt {
   read(tex) { const m = attribute("uv1", "vec2"), c = attribute("color", "vec4"), layer = max(m.x.add(.5).floor(), 0).toInt(), has = step(-.5, m.x), t = texture(tex, uv()).depth(layer), kind = floor(m.y.add(.004)), is = (k) => step(k - .5, kind).mul(step(kind, k + .5)); return { layer, rgb: mix(vec3(1), t.rgb, has).mul(c.rgb.mul(c.rgb)), a: mix(float(1), t.a, has), rough: c.a, metal: fract(m.y).mul(2).clamp(0, 1), is }; }
 
   /** lamps: the shape carries an attribute "lamp" (x: head and rear lamps on, y: braking). */
-  async car(lamps) { const s = this.read(await this.stack("cars")), m = new THREE.MeshPhysicalNodeMaterial({ alphaTest: .4 }); m.colorNode = s.rgb; m.opacityNode = s.a; m.roughnessNode = max(s.rough, .05); m.metalnessNode = s.metal; m.clearcoatNode = s.is(4); m.clearcoatRoughnessNode = float(.08); if (lamps) {
-    const grazing = float(1).sub(normalView.dot(positionViewDirection).abs().clamp(0, 1)).pow(3);
+  async car(lamps) { const s = this.read(await this.stack("cars")), m = new THREE.MeshPhysicalNodeMaterial({ alphaTest: .4 });
+    const grazing = float(1).sub(normalView.dot(positionViewDirection).abs().clamp(0, 1)).pow(3), paint = illustrated.mul(s.is(4));
+    m.colorNode = s.rgb.mul(vec3(1).add(vec3(-.12, .04, .14).mul(grazing).add(stipple(uv().mul(8)).mul(.22)).mul(paint)));
+    m.opacityNode = s.a; m.roughnessNode = max(s.rough, .05).add(paint.mul(.07)); m.metalnessNode = s.metal;
+    m.clearcoatNode = s.is(4); m.clearcoatRoughnessNode = mix(float(.08), float(.22), illustrated); if (lamps) {
     m.mrtNode = mrt({ normal: vec4(normalView, s.is(4).mul(grazing.mul(.56).add(.15))
       .mul(float(1).sub(smoothstep(28, 60, positionView.z.negate())))) });
     const l = attribute("lamp", "vec2"), tint = s.rgb.mul(1.6).add(.12), front = step(0, positionGeometry.z), red = vec3(1, .03, .012).mul(l.y.mul(3.4).add(l.x.mul(.6))); m.emissiveNode = tint.mul(mix(red, vec3(1, .90, .72).mul(l.x.mul(7)), front)).mul(s.is(1)).add(red.mul(s.is(2))); } return m; }
@@ -42,7 +46,8 @@ export class Melt {
     const pic = texture(tex, uv()).depth(layer), tag = surface.x.negate().sub(WARDROBE_UV_OFFSET), piece = tag.greaterThanEqual(1);
     const hair = step(5.5, kind).mul(float(1).sub(float(piece)));
     const skin = step(4.5, kind).mul(float(1).sub(hair));
-    const cloth = mix(tintCloth(pic.rgb, wardrobe.rgb), pic.rgb, max(hair, skin));
+    const cloth = mix(tintCloth(pic.rgb, wardrobe.rgb), illustratedSkin(pic.rgb, uv()), skin);
+    const body = mix(cloth, pic.rgb, hair);
     const seam = surface.y.greaterThan(.5), label = surface.y.greaterThan(1.5);
     const knit = seam.select(vec3(.055, .05, .065), vec3(.092, .079, .094));
     const canvas = seam.select(vec3(.028, .029, .034), vec3(.049, .055, .064));
@@ -54,7 +59,7 @@ export class Melt {
         tag.equal(ACCESSORY.apron).select(apron, satchel))));
     const pigment = label.select(vec3(.55, .47, .29), kit.mul(wardrobe.rgb));
     const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, alphaTest: .4, side: THREE.DoubleSide });
-    material.colorNode = piece.select(pigment, cloth);
+    material.colorNode = piece.select(pigment, body);
     material.opacityNode = mix(float(1), pic.a, hair);
     material.roughnessNode = mix(mix(float(.86), float(.56), skin), float(.7), hair);
     if (nor) material.normalNode = piece.select(transformNormalToView(normalLocal), normalMap(texture(nor, uv()).depth(layer), vec2(.8)));

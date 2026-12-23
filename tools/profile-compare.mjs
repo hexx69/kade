@@ -4,7 +4,8 @@ import { pathToFileURL } from 'node:url';
 
 const labels = ['scenario', 'device', 'preset', 'build'];
 const dimensions = ['width', 'height', 'pixelRatio'];
-const same = ['scenario', 'device', 'preset', ...dimensions, 'browser', 'seed', 'cacheState', 'autoSharpness'];
+const same = ['scenario', 'device', 'preset', ...dimensions, 'browser', 'seed', 'cacheState', 'autoSharpness',
+  'backend', 'weather', 'hour'];
 
 function summarize(trace) {
   for (const key of labels) {
@@ -23,7 +24,10 @@ function summarize(trace) {
   return {
     build: trace.build, frames: samples.length, seconds, p50: percentile(50),
     p95: percentile(95), p99: percentile(99), worst: ordered.at(-1),
-    over50ms: hitches, hitchesPerMinute: 60 * hitches / seconds
+    over16_67ms: samples.filter(ms => ms > 16.67).length,
+    over20ms: samples.filter(ms => ms > 20).length,
+    over50ms: hitches, hitchesPerMinute: 60 * hitches / seconds,
+    calls: trace.calls, triangles: trace.triangles, memory: trace.memory, samples: trace.samples
   };
 }
 
@@ -36,7 +40,7 @@ export function compare(before, after) {
   if (Math.abs(candidate.seconds / baseline.seconds - 1) > .1) warnings.push('Durations differ by more than 10%. Check route coverage.');
   if (before.autoSharpness !== false) warnings.push('Fixed resolution unconfirmed. Lock render scale before attributing gains.');
   const delta = {};
-  for (const key of ['p50','p95','p99','worst','hitchesPerMinute']) {
+  for (const key of ['p50','p95','p99','worst','over16_67ms','over20ms','hitchesPerMinute']) {
     delta[key] = candidate[key] - baseline[key];
     if (delta[key] > 0) warnings.push(key + ' increased');
   }

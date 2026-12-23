@@ -4,6 +4,7 @@ export type FrameTarget = 30 | 60 | 120;
 
 export interface Settings {
   quality: Quality;
+  artStyle: "Original" | "Illustrated";
   display: "Window" | "Fullscreen";
   aspect: "Native" | "16:9" | "21:9";
   textures: number;
@@ -70,7 +71,7 @@ export const presets = {
 } satisfies Record<Quality, Partial<Settings>>;
 
 const defaults: Readonly<Settings> = {
-  display:"Window", aspect:"Native", footFov:62, drivingFov:62,
+  display:"Window", aspect:"Native", artStyle:"Illustrated", footFov:62, drivingFov:62,
   drivingCameraDistance:100, vibration:true, hudMap:true, hudSpeed:true, hudVitals:true,
   hudWanted:true, hudMoney:true, hudAmmo:true, hudHints:true, hudStreet:true,
   routeColour:"Amber", colourVision:"Standard", subtitleSize:"Normal", autosave:true,
@@ -103,6 +104,7 @@ export const fields: Record<Section, readonly SettingField[]> = {
   ],
   Picture: [
     { key: "quality", label: "Quality preset", description: "Set picture and city detail together.", options: quality.map(value => [value, value]) },
+    { key: "artStyle", label: "Art style", description: "Choose the material and lighting style for the city.", options: [["Original", "Original"], ["Illustrated", "Illustrated"]] },
     { key: "renderScale", label: "Sharpness", description: "Image size relative to the window. Automatic uses this as its ceiling.", range: [60, 200, 5], unit: "%", costAt: [85, 120] },
     { key: "autoSharpness", label: "Automatic sharpness", description: "Lower image size when frames arrive late.", options: toggle },
     { key: "targetFps", label: "Frame target", description: "Frame rate to aim for with automatic sharpness.", options: [[30, "30 fps"], [60, "60 fps"], [120, "120 fps"]], costAt: [60, 120] },
@@ -220,7 +222,7 @@ export const localSettings: readonly (keyof Settings)[] = [
 
 /** The existing world adapter applies these before it opts into per-setting flags. */
 export const legacyWorldSettings: readonly (keyof Settings)[] = [
-  "quality","renderScale","autoSharpness","targetFps","shadows","ambientShade","viewDistance","reflections",
+  "quality","artStyle","renderScale","autoSharpness","targetFps","shadows","ambientShade","viewDistance","reflections",
   "people","traffic","fov","cameraDistance","drivingCameraDistance","sensitivity","invert","motion","brightness",
   "master","voices","engine","city","timeOfDay","timeSpeed","weather",
 ];

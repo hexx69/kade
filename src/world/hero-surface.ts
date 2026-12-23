@@ -1,10 +1,11 @@
 import { tintCloth } from "./outfit-shading.ts";
+import { illustrated, illustratedSkin } from "./illustrated.ts";
 import type { Tint } from "./looks.ts";
 import type { Ponytail } from "./ponytail.ts";
 import { DoubleSide, Float32BufferAttribute, MeshPhysicalNodeMaterial, Vector3 } from "three/webgpu";
 import type { MeshStandardMaterial, Node, Object3D, SkinnedMesh } from "three/webgpu";
-import { Fn, If, attribute, float, materialColor, normalLocal, normalView, positionLocal, positionViewDirection, texture,
-  uniform, uv, vec3 } from "three/tsl";
+import { Fn, If, attribute, float, materialColor, mix, normalLocal, normalView, positionLocal, positionViewDirection,
+  texture, uniform, uv, vec3 } from "three/tsl";
 
 class Spring {
   value = 0;
@@ -181,6 +182,7 @@ export class HeroSurface {
     const packed = source.normalMap?.name.endsWith("_normal_roughness");
     if (packed) m.roughnessNode = texture(source.normalMap!).a;
     if (kind === "skin") {
+      m.colorNode = illustratedSkin(materialColor.rgb, uv());
       m.roughness = .61;
       m.specularIntensity = .44;
       m.clearcoat = .11;
@@ -188,7 +190,11 @@ export class HeroSurface {
       const facing = normalView.dot(positionViewDirection).clamp(0, 1);
       const scatter = float(1).sub(facing).pow(2.8);
       m.emissiveNode = vec3(.024, .0068, .0034).mul(scatter).add(vec3(.0026, .00085, .00057));
+      m.specularIntensityNode = mix(float(.44), float(.28), illustrated);
+      m.clearcoatNode = mix(float(.11), float(.04), illustrated);
     } else if (kind === "hair") {
+      m.colorNode = materialColor.rgb.mul(mix(vec3(1), vec3(.88, .91, .98), illustrated));
+      if (source.map) m.opacityNode = texture(source.map).a;
       m.roughness = .81;
       m.specularIntensity = .29;
       m.alphaTest = source.alphaTest || .38;
@@ -198,6 +204,7 @@ export class HeroSurface {
       const shift = this.hair.sub(outward.mul(this.hair.dot(outward).min(0)));
       m.positionNode = positionLocal.add(shift.mul(tip).mul(this.active));
     } else if (kind === "eye") {
+      m.clearcoatNode = mix(float(.43), float(.30), illustrated);
       m.roughness = .46;
       m.specularIntensity = .38;
       m.clearcoat = .43;

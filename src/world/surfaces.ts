@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Surfaces: ground laid in world metres, and the treatment that gives flat photographed facades real depth.
 import * as THREE from "three/webgpu";
+import { illustrated, stipple } from "./illustrated.ts";
 import { Fn, float, vec2, vec3, vec4, texture, uv, positionWorld, positionView, normalView, normalWorldGeometry, normalMap, mix, smoothstep, dot, max, min, abs, clamp, sin, step, dFdx, dFdy, fract, floor, mx_noise_float, mx_fractal_noise_float, time, cameraPosition, normalize, transformNormalToView, select, hash, uniform, renderGroup, instanceIndex, attribute, positionViewDirection } from "three/tsl";
 
 export const P = positionWorld;
@@ -15,7 +16,15 @@ export class Surfaces {
 
   /** Water: slow waves in the normal only. deep: colour looking down. */
   water(deep = [.012, .034, .036], scale = 1) {
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: .07, metalness: 0 }), q = P.xz.div(scale), wave = (s, v, a) => { const e = vec3(q.mul(s).add(vec2(time.mul(v), time.mul(v * .6))), time.mul(.14)), c = mx_noise_float(e); return vec2(mx_noise_float(e.add(vec3(.25, 0, 0))).sub(c), mx_noise_float(e.add(vec3(0, .25, 0))).sub(c)).mul(a); }, far = smoothstep(260, 20, P.sub(cameraPosition).length()), g = wave(.12, .08, .20).add(wave(.45, .2, .20).mul(far.mul(.7).add(.3))).add(wave(1.7, .5, .14).mul(far)); m.normalNode = transformNormalToView(normalize(vec3(g.x.negate(), 1, g.y.negate()))); m.colorNode = vec3(...deep); return m; }
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: .07, metalness: 0 }), q = P.xz.div(scale), wave = (s, v, a) => { const e = vec3(q.mul(s).add(vec2(time.mul(v), time.mul(v * .6))), time.mul(.14)), c = mx_noise_float(e); return vec2(mx_noise_float(e.add(vec3(.25, 0, 0))).sub(c), mx_noise_float(e.add(vec3(0, .25, 0))).sub(c)).mul(a); }, far = smoothstep(260, 20, P.sub(cameraPosition).length()), g = wave(.12, .08, .20).add(wave(.45, .2, .20).mul(far.mul(.7).add(.3))).add(wave(1.7, .5, .14).mul(far));
+    const ripple = g.mul(mix(float(1), float(.57), illustrated));
+    m.normalNode = transformNormalToView(normalize(vec3(ripple.x.negate(), 1, ripple.y.negate())));
+    const grading = illustrated.mul(mix(float(1), float(.35), this.night));
+    const pigment = scale > 1 ? vec3(.009, .026, .105) : vec3(.017, .045, .044);
+    const bands = stipple(q.mul(vec2(.11, .85)).add(vec2(time.mul(.025), time.mul(.012))));
+    m.colorNode = mix(vec3(...deep), pigment.mul(bands.mul(.45).add(1)), grading);
+    m.roughnessNode = mix(float(.07), float(.16), illustrated);
+    return m; }
 
   /** A photographed facade: panes sink into the wall and reflect, brick grain appears near the eye, dirt gathers at the foot. */
   facade(m, sheet) {
@@ -48,7 +57,13 @@ export class Surfaces {
       const wear = smoothstep(.19, .43, mx_noise_float(P.mul(vec3(7, 9, 7)))).mul(.46).add(foot.mul(.16));
       pigment = mix(vc.rgb, vec3(.215, .176, .129), wear);
     }
-    q.colorNode = base.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(pigment).mul(shade).mul(/brick|stone|paint/.test(n) ? tone.mul(.30).add(.84) : 1).mul(float(1).sub(foot.mul(.28))); q.aoNode = vc.a;
+    q.colorNode = base.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(pigment).mul(shade).mul(/brick|stone|paint/.test(n) ? tone.mul(.30).add(.84) : 1).mul(float(1).sub(foot.mul(.28)));
+    if (/brick|stone|paint/.test(n)) {
+      const pores = stipple(vec2(P.x.add(P.z), P.y).mul(.31));
+      const patina = shade.mul(.28).add(.69).add(pores.mul(.29));
+      q.colorNode = q.colorNode.mul(mix(float(1), patina, illustrated));
+    }
+    q.aoNode = vc.a;
     if (/room/.test(n)) { const occupied = step(mix(float(.50), float(.12), u1.y), dice), on = fitted ? mix(occupied, float(1), step(.5, u1.y)) : occupied; q.emissiveNode = base.mul(vc.rgb).add(.10).mul(mix(vec3(1, .52, .20), vec3(1, .78, .50), dice2)).mul(on).mul(mix(float(1.5), float(1.2), u1.y)).mul(this.night); }
     else if (/interior/.test(n)) q.emissiveNode = base.mul(vc.rgb).mul(vec3(1, .74, .46)).mul(this.night.mul(1.1).add(.16));
     return q; }

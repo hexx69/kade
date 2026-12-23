@@ -5,6 +5,9 @@ import { ShopClerks } from "./shop-clerks.ts";
 import { shutterBlocked } from "./shutter.ts";
 import { streamPath } from "./streaming.ts";
 import { FrameProfile } from "./frame-profile.ts";
+import { illustrated } from "./illustrated.ts";
+import { Lamps } from "./street-lamps.ts";
+import { HarborWildlife, promenadeFlowers } from "./harbor-wildlife.ts";
 import { cityURL } from "./city-url.ts";
 import * as THREE from "three/webgpu";
 import { Fn, If, float, vec3, vec4, mix, smoothstep, dot, pass, mrt, output, normalView, velocity, screenUV, renderOutput, positionView, positionWorld, exp, fog, color, time, positionLocal, normalLocal, transformNormalToView, normalize, texture, uv, mx_noise_float, sin, uniform, vec2, screenSize } from "three/tsl";
@@ -13,7 +16,7 @@ import { ao } from "three/addons/tsl/display/GTAONode.js";
 import { ssr } from "three/addons/tsl/display/SSRNode.js";
 import { traa } from "three/addons/tsl/display/TRAANode.js";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
-import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics, STEP } from "./physics.ts"; import { build, signals, lay, plan } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player, needsRighting } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, Lamps, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
+import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics, STEP } from "./physics.ts"; import { build, signals, lay, plan, QUAY } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player, needsRighting } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
 
 import { ShopRooms, yardMaterials } from "./shop-rooms.ts";
 import { lastBreath } from "./last-breath.ts";
@@ -27,6 +30,7 @@ const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) ?? d).
 const G = { mode: "story", ready: false, set: null }; // what the menu may reach
 const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); G.voices?.resume(); }, onPause() { G.stopPlayerCameras?.(); if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); G.voices?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.(), timeOfDay: () => sky.hour, toggleFraming: () => G.toggleFraming?.(), isFraming: () => G.framing?.active });
 immerse();
+illustrated.value = Number(ui.settings.artStyle === "Illustrated");
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
 const marks = [], stage = (text, upTo) => { marks.push([text, Math.round(performance.now() - clock)]); console.log("[load]", text, Math.round(performance.now() - clock)); from = to; to = upTo; part = 0; doing = text; show_(); return new Promise((r) => setTimeout(r, 24)); };
@@ -59,7 +63,7 @@ const [{textures:packedTextures,loadGarage},physics,windows,houses,furniture,mat
   metadata("furniture/materials.json"), metadata("buildings/materials.json"),
 ]);
 
-const S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night, morningDamp: S.morningDamp }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = windows;
+const S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night, morningDamp: S.morningDamp }), sun = sky.sun; sky.illustrated = !!illustrated.value; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = windows;
 const constrained = navigator.connection?.saveData || (navigator.deviceMemory ?? Infinity) <= 4;
 const melt = new Melt(loadStack, !constrained); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false, sky.air.uniforms), melt.tree(true, sky.air.uniforms)]);
 kit.dress = (m, p) => { if (melt.has(p.file)) return p.dress === "tree" ? (p.low ? bushM : treeM) : propM; if (p.dress === "nyc") return S.nyc(m, !!kit.houses?.[p.file.slice("buildings/".length, -4)]?.room); if (p.dress === "street") return S.street(m); if (p.dress === "facade") return S.facade(m, p.sheet + "-" + m.name); return S.plain(m, { glow: p.glow }); };
@@ -68,6 +72,11 @@ kit.houses = Object.fromEntries(houses.map((b) => [b.name, b])); S.furniture = f
 const city = await build({ scene, kit, S, physics });
 marks.push(["Street collision ready", Math.round(performance.now() - clock)]);
 const shopRooms = new ShopRooms(scene, gl, base, Object.values(kit.houses).flatMap((house) => house.room ? [{ house: house.name, file: house.room.file }] : []), city.shops, yardMaterials(S)); kit.bake(scene); const show = signals(scene, physics); scene.traverse((q) => { if (q.isMesh && q.castShadow && q.instanceMatrix?.usage !== THREE.DynamicDrawUsage) still(q); }); const grime = await dirt({ scene, base, city, houses: city.walls, seed: 439, night: S.night }); await stage("Parking the cars", .58); const garage = new Garage(gl, base, scene, physics), traffic = new Traffic(garage, physics); garage.eye = camera.position; garage.melt = melt; garage.night = S.night; const lamps = new Lamps(scene, city.lamps, S.night); { let k = 9; fascias(scene, city.fascia, S.night); signs(scene, city.boards, S.night, (n) => (k = (k * 16807) % 2147483647) % n); }
+const benches = city.benches.filter(([, , z]) => z > QUAY - 5);
+const wildlife = G.mode === "story" ? new HarborWildlife(scene, lamps.fixtures,
+  promenadeFlowers(scene, benches, QUAY),
+  benches.filter((_, i) => i % 2 === 0).map(([x, y, z]) => ({ x, y, z: z - 1.5 })),
+  benches.filter((_, i) => i % 4 === 1).map(([x]) => ({ x, y: 1, z: QUAY + 18 }))) : null;
 const few = G.mode==="online" || Q.has("few"), fleet = ["taxi", "sedan", "suv", "taxi", "hatch", "minivan", "cop", "wagon", "coupe", "taxi", "bus", "pickup", "postvan", "offroad", "schoolbus", "compact"];
 { const { X, Z } = lay; for (const [k, x, z, yaw] of [["polestar", X[1] - 24, Z[2] - 4.45, Math.PI * 1.5], ["sedan71", X[1] - 31, Z[2] - 4.45, Math.PI * 1.5], ["roadjack", X[1] - 38, Z[2] - 4.45, Math.PI * 1.5], ["coupe75", X[1] - 17, Z[2] + 4.45, Math.PI / 2], ["fiat126", X[1] - 24, Z[2] + 4.45, Math.PI / 2], ["spitfire", X[1] - 31, Z[2] + 4.45, Math.PI / 2], ["supra", X[1] - 38, Z[2] + 4.45, Math.PI / 2]].slice(0, few ? 1 : 9)) await garage.add(k, x, z, yaw);
   if (!few || Q.has("roadster")) await garage.add("roadster", X[1] - 10, Z[2] + 4.45, Math.PI / 2);
@@ -78,6 +87,17 @@ await stage("Waking people up", .66);
 const people = new People(gl, base, scene, 24), crowd = new Crowd(people, physics, traffic, garage, voices);
 const heroModel = hero.vera ? HERO_MODELS.vera : HERO_MODELS.kade;
 people.melt = melt;
+function wildlifeFrame(dt) {
+  if (!wildlife) return;
+  for (let i = 0; i < wildlifeCars.length; i++) {
+    const sample = wildlifeCars[i], car = garage.cars[i];
+    sample.x = car.pos.x;
+    sample.z = car.pos.z;
+    sample.speed = car.off || car.damage?.exploded ? 0 : car.roadSpeed;
+  }
+  wildlife.update(dt, camera.position, player.car?.pos ?? player.at, wildlifeCars,
+    sky.hour, sky.weather === "Damp" ? 1 : 0, S.night.value);
+}
 await people.start([heroModel, ...Object.values(CLERK_MODELS), ...(few ? PEER_MODELS : CAST)]);
 crowd.player = player; traffic.crowd = crowd; traffic.walker = player; player.crowd = crowd; traffic.things = city.moving;
 player.me = await people.add(heroModel, "hero", "player", hero.outfit);
@@ -153,6 +173,7 @@ function outcome(kind, resume) {
   }, cause);
 }
 const play = G.play = await Play.load({ outcome, missionComplete, saveCheckpoint: save, story: G.mode === "story", scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
+const wildlifeCars = garage.cars.map(() => ({ x: 0, z: 0, speed: 0 }));
 const shopClerks = await ShopClerks.create(people, play.economy, player.at);
 await people.cabins(traffic, play.patrols, player);
 const beams = [-1, 1].map((s) => { const l = new THREE.SpotLight(0xffe6c0, 0, 70, .46, 1, 1.7); l.userData.s = s; scene.add(l, l.target); return l; });
@@ -188,7 +209,7 @@ const lit = Fn(() => {
 })();
 const aa = traa(lit, depth, main.getTextureNode("velocity"), camera), glow = bloom(aa, .12, .50, 1.47);
 pipe.outputColorTransform = false;
-pipe.outputNode = Fn(() => { const tx = aa.getTextureNode(), px = vec2(1).div(screenSize), mid = tx.sample(screenUV).rgb.toVar(), around = tx.sample(screenUV.add(vec2(px.x, 0))).rgb.add(tx.sample(screenUV.sub(vec2(px.x, 0))).rgb).add(tx.sample(screenUV.add(vec2(0, px.y))).rgb).add(tx.sample(screenUV.sub(vec2(0, px.y))).rgb).mul(.25), edge = mid.sub(around), sharp = mid.add(edge.mul(crisp).div(mid.dot(vec3(.33)).add(.6)).clamp(-.25, .25)).max(0), c = sharp.add(glow.rgb), v = screenUV.sub(.5); let o = renderOutput(vec4(c.mul(float(1).sub(dot(v, v).mul(.10))), 1)).rgb; const l = dot(o, vec3(.2126, .7152, .0722)); o = mix(vec3(l), o, .965); return vec4(o, 1); })();
+pipe.outputNode = Fn(() => { const tx = aa.getTextureNode(), px = vec2(1).div(screenSize), mid = tx.sample(screenUV).rgb.toVar(), around = tx.sample(screenUV.add(vec2(px.x, 0))).rgb.add(tx.sample(screenUV.sub(vec2(px.x, 0))).rgb).add(tx.sample(screenUV.add(vec2(0, px.y))).rgb).add(tx.sample(screenUV.sub(vec2(0, px.y))).rgb).mul(.25), edge = mid.sub(around), sharp = mid.add(edge.mul(crisp).div(mid.dot(vec3(.33)).add(.6)).clamp(-.25, .25)).max(0), c = sharp.add(glow.rgb), v = screenUV.sub(.5); let o = renderOutput(vec4(c.mul(float(1).sub(dot(v, v).mul(.10))), 1)).rgb; const l = dot(o, vec3(.2126, .7152, .0722)); o = mix(vec3(l), o, .965); const shade = smoothstep(.04, .44, l); const grade = mix(vec3(.91, .96, 1.08), vec3(1.02, 1, .975), shade); return vec4(o.mul(mix(vec3(1), grade, illustrated)), 1); })();
 const profiler = Q.has("profile") ? new FrameProfile() : null;
 const buildId = document.querySelector('meta[name="kade-build"]')?.content ?? "dev";
 if (profiler) {
@@ -257,18 +278,21 @@ let auto = true, target = 60, ceiling = 1, distance = 1;
 function apply(s, changed) {
   profiler?.reset();
   auto = s.autoSharpness && !Q.has("res"); target = s.targetFps; ceiling = Math.min(devicePixelRatio, 2) * s.renderScale / 150; if (!Q.has("res") && (!changed || /renderScale|autoSharpness|quality/.test(changed))) { ratio = Math.max(.6, ceiling); fit(); }
-  if (sky.shade !== s.shadows) sky.shadows(s.shadows); shade.value = [0, .7, 1, 1][s.ambientShade]; gtao.samples.value = [4, 6, 8, 16][s.ambientShade]; distance = s.viewDistance / 900; camera.far = Math.max(500, s.viewDistance * 1.6); camera.updateProjectionMatrix();
+  if (sky.shade !== s.shadows) { sky.shadows(s.shadows); lamps.shadows(s.shadows); } shade.value = [0, .7, 1, 1][s.ambientShade]; gtao.samples.value = [4, 6, 8, 16][s.ambientShade]; distance = s.viewDistance / 900; camera.far = Math.max(500, s.viewDistance * 1.6); camera.updateProjectionMatrix();
   setReflections(s.reflections); S.streetDetail.value = s.textures;
   crowd.limit = Math.round(crowd.list.length * Math.min(1, s.people / 100)); traffic.limit = Math.round(traffic.drivers.length * Math.min(1, s.traffic / 100)); Object.assign(player.opt, { fov: s.fov - 4, far: s.cameraDistance / 100, driveFar: s.drivingCameraDistance / 100, sense: s.sensitivity / 100, invert: s.invert ? -1 : 1, sway: s.motion ? 1 : 0 });
   sky.bright = s.brightness / 100;
+  const styleChanged = sky.illustrated !== (s.artStyle === "Illustrated");
+  sky.illustrated = s.artStyle === "Illustrated";
+  illustrated.value = Number(sky.illustrated);
   if (!Q.has("speed")) sky.speed = s.timeSpeed;
   const weatherChanged = sky.weather !== s.weather;
   sky.weather = s.weather;
   if (changed === "timeOfDay") {
     sky.set(s.timeOfDay);
     save();
-  } else sky.apply(weatherChanged);
-  if (changed === "timeOfDay" || weatherChanged) {
+  } else sky.apply(weatherChanged || styleChanged);
+  if (changed === "timeOfDay" || weatherChanged || styleChanged) {
     lamps.update(camera.position);
     G.still = 0;
   }
@@ -303,6 +327,7 @@ addEventListener("pagehide", event => {
   if (event.persisted) return;
   G.over = true;
   renderer.setAnimationLoop(null);
+  wildlife?.dispose();
   ktx2.dispose();
   pipe.dispose();
   void renderer.dispose().catch(() => {});
@@ -338,7 +363,8 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
     garage.draw(camera, player.car);
     people.draw(0,camera);
     sky.update(0);
-    lamps.update(camera.position);
+    lamps.update(camera.position, dt);
+    wildlifeFrame(dt);
     if (framingFrame++ % 8 === 0) {
       kit.look(camera.position, distance, origin);
       shopRooms.look(camera.position, origin);
@@ -366,7 +392,7 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
   }
   beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
-  camera.updateMatrixWorld(); garage.draw(camera, player.car); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(ui.started ? sim : 0); lamps.update(camera.position); grime.update(sim, camera.position, movers); if (shedded) {
+  camera.updateMatrixWorld(); garage.draw(camera, player.car); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(ui.started ? sim : 0); lamps.update(camera.position, sim); wildlifeFrame(sim); grime.update(sim, camera.position, movers); if (shedded) {
     shedded.blocked = !shedded.want && shedded.open > 0 && shutterBlocked(shedded.at, player.at, garage.cars);
     shedded.update(sim, camera.position);
   } play.step(sim); if (n % 8 === 0) {

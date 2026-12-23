@@ -27,6 +27,9 @@ export class FrameProfile {
     const sorted = framesMs.slice().sort((a, b) => a - b);
     const percentile = (p: number) => sorted[Math.ceil(p * sorted.length) - 1] ?? null;
     return { framesMs, p50: percentile(.5), p95: percentile(.95), p99: percentile(.99),
+      worst: sorted.at(-1) ?? null,
+      over16_67ms: sorted.length - sorted.findLastIndex(ms => ms <= 16.67) - 1,
+      over20ms: sorted.length - sorted.findLastIndex(ms => ms <= 20) - 1,
       over50: sorted.length - sorted.findLastIndex(ms => ms <= 50) - 1 };
   }
 }

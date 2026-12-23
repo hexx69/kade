@@ -9,7 +9,8 @@ test("frame traces keep long intervals and exclude pauses", () => {
   profile.frame(1000);
   profile.frame(1010);
   assert.deepEqual(profile.snapshot(), {
-    framesMs: [15, 50, 65, 10], p50: 15, p95: 65, p99: 65, over50: 1,
+    framesMs: [15, 50, 65, 10], p50: 15, p95: 65, p99: 65, worst: 65,
+    over16_67ms: 2, over20ms: 2, over50: 1,
   });
   profile.reset();
   assert.deepEqual(profile.snapshot().framesMs, []);

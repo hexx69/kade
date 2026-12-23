@@ -24,9 +24,11 @@ const track = [
   { h: 19.8, ...day, sunElevation: -1.4, sunIntensity: .62, hemiIntensity: 2.1, fogDensity: .0010, exposure: 1.16, lamps: .92, cloudAmount: .5, glow: .9, stars: .08, sunColor: 0xff6a46, skyZenith: 0x233763, skyMid: 0x51598a, skyHorizonSun: 0xe8784e, skyHorizonAway: 0x5d628c, skyGlow: 0xf2663a, fogSun: 0x8c6c7c, fogAway: 0x51587c, hemiSky: 0x6a7ab4, hemiGround: 0x3c3944, cloudLit: 0xe97a6a, cloudShade: 0x353a5c },
   { h: 20.6, ...dark, sunElevation: -4.4, sunIntensity: .4, hemiIntensity: 2.1, fogDensity: .0010, exposure: 1.24, lamps: 1, cloudAmount: .46, glow: .55, stars: .4, sunColor: 0x8a8fd0, skyZenith: 0x142348, skyMid: 0x2e3d6c, skyHorizonSun: 0x9c6270, skyHorizonAway: 0x34426c, skyGlow: 0xb05a58, fogSun: 0x584a66, fogAway: 0x2f3b61, hemiSky: 0x4d609c, hemiGround: 0x2a2a38, cloudLit: 0x84607a, cloudShade: 0x222b4a },
 ]; track.push({ ...track[0], h: 22.2 }, { ...track[0], h: 24 });
+track.push({ ...track[0], h: 24 });
 const isColor = (k) => /^(sunColor|sky|fogSun|fogAway|hemiSky|hemiGround|cloudLit|cloudShade)/.test(k), keys = track.map((k) => Object.fromEntries(Object.entries(k).map(([n, v]) => [n, isColor(n) ? new THREE.Color(v) : v])));
 export const HOURS = { morning: 7.6, day: 12.5, afternoon: 16, gold: 18.1, sunset: 19.1, dusk: 19.8, night: 22.5 };
 /** Far edge of each shadow square in metres. The last one holds only things that never move, so it is drawn rarely. */
+const cobalt = new THREE.Color(0x3c6cbb), ivory = new THREE.Color(0xffedce);
 const SPLITS = [20, 78, 330], MOVING = 2, STILL = 3;
 
 export class Sky {
@@ -41,6 +43,16 @@ export class Sky {
   shadows(level) { this.shade = level; const size = [512, 1024, 2048, 3072][level]; this.csm.lights.forEach((l) => { l.shadow.mapSize.set(size, size); l.shadow.intensity = level ? 1 : 0; l.shadow.needsUpdate = true; }); }
   next() { const l = Object.values(HOURS); this.set(l.find((h) => h > this.hour + .05) ?? l[0]); }
   apply(force = false) { const h = this.hour; let i = 0; while (i < keys.length - 2 && h > keys[i + 1].h) i++; const a = keys[i], b = keys[i + 1], t = (h - a.h) / (b.h - a.h), p = this.p; for (const n in a) if (a[n].isColor) p[n].copy(a[n]).lerp(b[n], t); else p[n] = a[n] + (b[n] - a[n]) * t;
+    if (this.illustrated) {
+      const day = 1 - p.lamps;
+      p.skyZenith.multiplyScalar(1 - day * .18);
+      p.skyZenith.b *= 1.20;
+      p.skyMid.lerp(cobalt, day * .40);
+      p.skyHorizonAway.lerp(cobalt, day * .13);
+      p.fogAway.lerp(cobalt, day * .16);
+      p.cloudLit.lerp(ivory, day * .29);
+      p.cloudShade.lerp(cobalt, day * .21);
+    }
     if (this.weather !== "Fair") {
       const damp = this.weather === "Damp";
       p.cloudAmount = damp ? .9 : .78;
@@ -64,15 +76,6 @@ export class Sky {
 }
 /** Things that never move cast into the far shadow too. */
 export const still = (o) => { o.layers.enable(STILL); return o; };
-
-/** Street lamps: a soft pool of light under every lamp, and real light from the few that are nearest. */
-export class Lamps {
-  constructor(scene, lamps, night, n = 6) { // lamps: [x, z, headX, headZ]
-    this.list = lamps; this.night = night; const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), d = uv().sub(.5).length().mul(2); m.colorNode = vec3(1, .58, .25).mul(smoothstep(1, 0, d).pow(1.8)).mul(night).mul(.055); const im = this.pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(17, 17).rotateX(-Math.PI / 2), m, lamps.length), o = new THREE.Object3D(); lamps.forEach(([, , x, z], i) => { o.position.set(x, .175, z); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.frustumCulled = false; im.renderOrder = 3; scene.add(im);
-    const g = this.halo = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 10, 8).scale(1.5, .45, 1), new THREE.MeshBasicNodeMaterial(), lamps.length); g.material.colorNode = mix(vec3(.5, .48, .44), vec3(14, 8.2, 3.8), night); lamps.forEach(([, , x, z], i) => { o.position.set(x, 9.0, z); o.updateMatrix(); g.setMatrixAt(i, o.matrix); }); g.frustumCulled = false; scene.add(g);
-    this.lights = Array.from({ length: n }, () => { const l = new THREE.SpotLight(0xffb878, 0, 30, 1.12, .9, 1.5); scene.add(l, l.target); l.userData.at = -1; return l; }); this.order = lamps.map((_, i) => i); this.tick = 0; }
-  update(eye) { const on = this.night.value > .3 ? this.night.value : 0; this.pools.visible = on > 0; if (this.tick++ % 10 === 0) { const L = this.list; for (let i = 0; i < L.length; i++) L[i].d = L[i].broken ? Infinity : Math.hypot(L[i][2] - eye.x, L[i][3] - eye.z); this.order.sort((a, b) => L[a].d - L[b].d); } for (let i = 0; i < this.lights.length; i++) { const l = this.lights[i], q = this.list[this.order[i]]; if (!q) continue; l.position.set(q[2], 8.8, q[3]); l.target.position.set(q[2], 0, q[3]); l.intensity = (q.broken ? 0 : on) * 275 * Math.max(0, Math.min(1, (62 - q.d) / 20)); } }
-}
 
 const names = [["DELI", "#ff5a36"], ["BAR", "#ff2f6d"], ["PAWN", "#ffc531"], ["HOTEL", "#4cc3ff"], ["SLICE", "#ff4b3e"], ["NAILS", "#ff6ad5"], ["LIQUOR", "#7dff7a"], ["DINER", "#ff3b30"], ["TATTOO", "#a77bff"], ["LAUNDRY", "#5ad1ff"], ["RECORDS", "#ffd23f"], ["BOOKS", "#9fe870"], ["KEYS", "#ffb03a"], ["BAKERY", "#ffd9a0"], ["REPAIR", "#6ee7ff"], ["OPEN", "#ff4242"]];
 /** Signs that stick out from the shops: tubes of light on a dark board. places: [x, y, z, ry] with ry the way the shop faces. */

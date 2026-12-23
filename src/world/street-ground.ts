@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { MeshStandardNodeMaterial } from "three/webgpu";
+import { illustrated, stipple } from "./illustrated.ts";
 import {
   Fn, If, float, vec2, vec3, vec4, mix, step, smoothstep, select, texture, normalMap, normalView,
   positionView, positionViewDirection, positionWorld, normalWorldGeometry,
@@ -108,7 +109,9 @@ export function roadSurface(S, X, Z, half) {
     .mul(tar.mul(-.58).add(1)).mul(kerb.mul(-.19).add(1));
   const gutter = mix(base, vec3(.092, .058, .024), leaf.mul(.82));
   const marked = mix(mix(gutter, vec3(.63, .39, .045), paint.yellow), vec3(.50, .49, .45), paint.white);
-  m.colorNode = marked.mul(mix(vec3(1), vec3(.42, .43, .44), damp));
+  const ink = stipple(metre.mul(.62)).mul(.34).mul(near);
+  m.colorNode = marked.mul(mix(vec3(1), vec3(.42, .43, .44), damp))
+    .mul(vec3(1).add(vec3(-.11, -.07, .01).add(ink).mul(illustrated).mul(float(1).sub(paint.white.max(paint.yellow)))));
   m.roughnessNode = mix(float(.92).sub(wheels.mul(.22)), float(.44), damp).mul(standing.mul(-.55).add(1));
   const n = Fn(() => {
     const basis = texture(normal, uv).xyz.mul(2).sub(1).toVar();
@@ -149,7 +152,9 @@ export function pavementSurface(S, X, Z, half) {
   const base = scan.mul(mix(vec3(.72, .77, .83), vec3(1.22, 1.15, 1.04), ageing))
     .mul(grain.mul(.17).add(1)).mul(stain.mul(-.32).add(1)).mul(curbDirt.mul(-.33).add(1))
     .mul(seam.mul(-.18).add(1));
-  m.colorNode = mix(mix(base, vec3(.065, .077, .025), moss), vec3(.20, .19, .17), gum.mul(.8));
+  const aggregate = stipple(metre.mul(.46)).mul(.35).mul(near);
+  m.colorNode = mix(mix(base, vec3(.065, .077, .025), moss), vec3(.20, .19, .17), gum.mul(.8))
+    .mul(vec3(1).add(vec3(.035, -.025, -.075).add(aggregate).mul(illustrated)));
   const normal = texture(S.tex("tex/concrete_pavement/nor-1k.jpg"), uv).xyz.mul(2).sub(1);
   const relief = normal.xy.mul(near.mul(.65).add(.47));
   const xz = select(eastWest, relief, relief.yx);

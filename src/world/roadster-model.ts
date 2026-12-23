@@ -1,4 +1,6 @@
 import * as THREE from 'three/webgpu';
+import { float, materialColor, mix, normalView, positionGeometry, positionViewDirection, vec3 } from "three/tsl";
+import { illustrated, stipple } from "./illustrated.ts";
 
 // Chassis-local metres; origin is on the road at the centre of the wheelbase.
 export const ROADSTER = {
@@ -31,8 +33,14 @@ export function createRoadsterModel() {
   const root = new THREE.Group();
   root.matrixAutoUpdate = false;
   const paint = new THREE.MeshStandardNodeMaterial({ color: 0x527476, metalness: .55, roughness: .3 });
+  const grazing = float(1).sub(normalView.dot(positionViewDirection).abs().clamp(0, 1)).pow(3);
+  const marks = stipple(positionGeometry.xz.mul(5).add(positionGeometry.y.mul(3)));
+  paint.colorNode = materialColor.rgb.mul(vec3(1).add(vec3(-.20, .02, .24).mul(grazing)
+    .add(marks.mul(.26)).mul(illustrated)));
+  paint.roughnessNode = mix(float(.30), float(.38).sub(grazing.mul(.08)), illustrated);
   const dark = new THREE.MeshStandardNodeMaterial({ color: 0x202627, roughness: .76 });
   const trim = new THREE.MeshStandardNodeMaterial({ color: 0x84908d, metalness: .8, roughness: .28 });
+  trim.roughnessNode = mix(float(.28), stipple(positionGeometry.zy.mul(9)).mul(.22).add(.37), illustrated);
   const seat = new THREE.MeshStandardNodeMaterial({ color: 0x754c39, roughness: .8 });
   const glass = new THREE.MeshStandardNodeMaterial({ color: 0x9bbfc3, transparent: true, opacity: .3, roughness: .15, metalness: .1, depthWrite: false, side: THREE.DoubleSide });
   const lamp = new THREE.MeshStandardNodeMaterial({ color: 0xe7e1c6, emissive: 0xffe7bb, emissiveIntensity: 0, roughness: .22 });

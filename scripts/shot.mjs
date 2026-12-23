@@ -2,6 +2,7 @@
 //   node scripts/shot.mjs <url> <out.png> [--wait ms] [--size 1920x1080] [--click x,y --after ms] [--do "js;;js"] [--eval js]
 // --do runs each snippet (separated by ;;) after the wait, 600 ms apart. --eval prints a value just before the screenshot.
 // --keys exposes shotKey("KeyW", true/false) to scenario snippets and sends Chrome keyboard input.
+// --game-shot captures the game's P output. --no-shot skips the final image.
 // --hero kade selects Kade for a fresh profile. --audio-data saves the eval result's base64 audio as WebM.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -77,6 +78,13 @@ try {
     if (r.exceptionDetails) { failed = true; return "threw: " + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); }
     return r.result.value;
   };
+  if (rest.includes("--ready")) {
+    const started = Date.now();
+    while (!(await run("!!globalThis.world?.ui.started && world.fps > 0"))) {
+      if (Date.now() - started > 90000) throw Error("Story did not reach its first playable frames");
+      await sleep(600);
+    }
+  }
   if (rest.includes("--keys")) {
     await send("Runtime.enable", {}, sessionId);
     await send("Runtime.addBinding", { name: "__kadeShotKey" }, sessionId);
@@ -89,12 +97,39 @@ try {
     await sleep(Number(opt("after", "1500")));
   }
   for (const step of (opt("do", "") || "").split(";;").filter(Boolean)) { await run(step); await sleep(600); }
+  const capture = async file => {
+    if (!rest.includes("--game-shot")) {
+      const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
+      writeFileSync(file, Buffer.from(data, "base64"));
+      return;
+    }
+    await run(`window.__kadePhoto = new Promise(resolve => {
+      const click = HTMLAnchorElement.prototype.click;
+      const timer = setTimeout(() => { HTMLAnchorElement.prototype.click = click; resolve(null); }, 12000);
+      HTMLAnchorElement.prototype.click = function () {
+        if (!this.download?.endsWith(".png") || !this.href.startsWith("blob:")) return click.call(this);
+        HTMLAnchorElement.prototype.click = click;
+        clearTimeout(timer);
+        fetch(this.href).then(response => response.blob()).then(blob => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(",")[1]);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(blob);
+        }).catch(() => resolve(null));
+      };
+    }); null`);
+    for (const type of ["rawKeyDown", "keyUp"]) {
+      await send("Input.dispatchKeyEvent", { type, code: "KeyP", key: "p", windowsVirtualKeyCode: 80 }, sessionId);
+    }
+    const data = await run("window.__kadePhoto");
+    if (!data || typeof data !== "string") throw Error("Game photo unavailable");
+    writeFileSync(file, Buffer.from(data, "base64"));
+  };
   // --strip "js;;js": runs each snippet, waits, and saves <out>-1.png, -2.png ... from the same session
   let n = 0;
   for (const step of (opt("strip", "") || "").split(";;").filter(Boolean)) {
     const value = await run(step); await sleep(Number(opt("gap", "900")));
-    const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
-    writeFileSync(out.replace(/\.png$/, `-${++n}.png`), Buffer.from(data, "base64"));
+    await capture(out.replace(/\.png$/, `-${++n}.png`));
     if (value !== undefined && value !== null) console.log(n, JSON.stringify(value).slice(0, 200));
   }
   if (opt("eval")) {
@@ -105,9 +140,10 @@ try {
     }
     console.log("eval:", JSON.stringify(result));
   }
-  const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);
-  writeFileSync(out, Buffer.from(data, "base64"));
-  console.log("saved", out);
+  if (!rest.includes("--no-shot")) {
+    await capture(out);
+    console.log("saved", out);
+  }
   await send("Browser.close").catch(() => {});
 } catch (e) { failed = true; console.error(String(e)); } finally {
   // Wait for Chrome to finish its service worker and cache writes before removing the profile.
@@ -117,6 +153,10 @@ try {
     await Promise.race([exited,sleep(6000)]);
     if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill("SIGKILL");
   }
-  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (error) {
+    console.warn("Chrome profile cleanup:", error.message);
+  }
 }
 process.exit(failed ? 1 : 0);

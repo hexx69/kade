@@ -19,3 +19,11 @@ Open the game with `?profile=tallow-drive&res=1`. Use the same viewport, rendere
 The snapshot includes unclamped animation callback intervals in chronological order, nearest-rank p50, p95 and p99, and the number of intervals over 50 ms. It also includes viewport and canvas dimensions, device and renderer pixel ratios, load milestones, draw calls, triangles and Three.js tracked resource counts and bytes. Frame intervals are presentation cadence estimates. The memory numbers cover allocations tracked by Three.js and the draw statistics describe the sampled frame. The first playable milestone is the first render submission after the gameplay UI releases control.
 
 Recording starts only with `profile` in the URL. Pauses and hidden-tab gaps are excluded. A resolution or settings change starts a new buffer so one trace does not combine two configurations. The buffer keeps its latest 32,768 intervals.
+
+## Harbor art review
+
+Use `scripts/remote.sh prepare <source-directory> <build-id>` with `KADE_BUILD_HOST` and a unique `KADE_REMOTE_RUN` for each build. If the builds have identical public assets, `refresh` with `KADE_REMOTE_BASE` copies those assets from the baseline run and uploads the candidate source. `verify` runs TypeScript and the production tests in the isolated checkout. `gpu` uses the shared graphics queue and samples VRAM during the run.
+
+    scripts/remote.sh gpu '?res=1&speed=0&hour=0&profile=harbor-staged-midnight-drive' /tmp/harbor-profile.png --size 1280x720 --wait 10000 --ready --keys --no-shot --eval "$(cat scripts/harbor-profile.js)"
+
+Use the JSON after `eval: ` in the resulting log. The fixture stages positions outside Reed Barber, the grocery and Waterfront Drive, then sends the game movement and car controls. It records whether each roadster entry succeeded, the route positions, draw calls, and renderer memory after each loop. A failed entry is a route failure. Record visuals in a separate session with `--game-shot` for the live screenshot path.

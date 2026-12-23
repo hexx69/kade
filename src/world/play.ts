@@ -192,7 +192,6 @@ export class Play {
   }
 
   prepareStreet() {
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0);
     const size = new THREE.Vector3();
     for (const [name, list] of this.kit.placed) {
       const metadata = this.kit.houses[name];
@@ -210,16 +209,8 @@ export class Play {
         if (diameter >= BREAK.trunkLimit) continue;
         let light;
         if (kind === "lamp") {
-          const index = this.lamps.list.findIndex((lamp) => lamp[0] === h.x && lamp[1] === h.z);
-          if (index >= 0) {
-            const { list, halo, pools } = this.lamps, a = new THREE.Matrix4(), b = new THREE.Matrix4();
-            halo.getMatrixAt(index, a); pools.getMatrixAt(index, b);
-            light = (on) => {
-              list[index].broken = !on;
-              halo.setMatrixAt(index, on ? a : zero); pools.setMatrixAt(index, on ? b : zero);
-              halo.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
-            };
-          }
+          const index = this.city.lamps.findIndex((lamp) => lamp[0] === h.x && lamp[1] === h.z);
+          if (index >= 0) light = (on) => this.lamps.setWorking(index, on);
         }
         this.street.register({
           id, kind, x: h.x, y: h.y, z: h.z, yaw: h.ry, hx: size.x, hy: size.y, hz: size.z,
