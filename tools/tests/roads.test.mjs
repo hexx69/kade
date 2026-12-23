@@ -135,7 +135,7 @@ describe('RoadGraph', () => {
     assert.equal(g.revision, 2);
   });
 
-  it('caches all-pairs: second distance call reuses cache', () => {
+  it('repeated distance queries leave the closure revision unchanged', () => {
     const g = new RoadGraph(layout);
     const d1 = g.distance(0, 5);
     const rev = g.revision;
@@ -143,4 +143,26 @@ describe('RoadGraph', () => {
     assert.equal(d1, d2);
     assert.equal(g.revision, rev); // no rebuild triggered
   });
+});
+
+it('routes an irregular directed network and only connects levels at a ramp', () => {
+  const nodes = [
+    { x: -5, z: 0 }, { x: 0, z: 0 }, { x: 8, z: 3 },
+    { x: 0, z: 0, y: 8, layer: 1 }, { x: 14, z: 8, y: 8, layer: 1 },
+  ];
+  const edges = [
+    { from: 0, to: 1 }, { from: 1, to: 2 }, { from: 2, to: 1 },
+    { from: 2, to: 4, ramp: true }, { from: 4, to: 3 },
+  ];
+  const graph = new RoadGraph({ nodes, edges });
+  assert.equal(graph.nearest(0, 0, 8), 3);
+  assert.equal(graph.nearest(0, 0, 8, 0), 1);
+  assert.deepEqual(graph.route(0, 3), [0, 1, 2, 4, 3]);
+  assert.deepEqual(graph.route(3, 0), []);
+  assert.throws(() => new RoadGraph({ nodes, edges: [{ from: 1, to: 3 }] }), /ramp/);
+  graph.closeDirection(1, 2, true);
+  assert.deepEqual(graph.route(0, 3), []);
+  assert.equal(graph.links(2, 1), true);
+  graph.closeDirection(1, 2, false);
+  assert.deepEqual(graph.route(0, 3), [0, 1, 2, 4, 3]);
 });

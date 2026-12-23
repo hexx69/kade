@@ -52,3 +52,24 @@ test('traffic measures walking and running velocity, ignoring teleports and hidd
   assert.equal(sample(51),0);
   assert.equal(sample(50.5),-5);
 });
+
+test("a directional closure changes the live turn choice and never enters a closed exit", () => {
+  const traffic = new Traffic({cars: []}, {before: []});
+  const lane = traffic.lane([0, 1], [1, 0]);
+  const roads = traffic.roads;
+  const from = roads.index(1, 1);
+  const straight = roads.index(2, 1), right = roads.index(1, 2);
+  const left = roads.index(1, 0), back = roads.index(0, 1);
+  try {
+    roads.closeDirection(from, straight, true);
+    assert.deepEqual(traffic.next(lane).d, [0, 1]);
+    assert.equal(roads.links(straight, from), true);
+    roads.closeDirection(from, right, true);
+    assert.deepEqual(traffic.next(lane).d, [0, -1]);
+    roads.closeDirection(from, left, true);
+    roads.closeDirection(from, back, true);
+    assert.equal(traffic.next(lane), null);
+  } finally {
+    for (const to of [straight, right, left, back]) roads.closeDirection(from, to, false);
+  }
+});

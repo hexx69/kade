@@ -1,190 +1,223 @@
+type Grid = { X: readonly number[]; Z: readonly number[] };
+type RoadPoint = { x: number; z: number; y?: number; layer?: number };
+type RoadLink = { from: number; to: number; ramp?: boolean; length?: number };
+type Network = { nodes: readonly RoadPoint[]; edges: readonly RoadLink[] };
+type Edge = { to: number; length: number; blocked: boolean };
+
 export class RoadGraph {
   readonly cols: number;
   readonly rows: number;
   readonly size: number;
   revision = 0;
+  private readonly nodes: readonly RoadPoint[];
+  private readonly outgoing: Edge[][];
+  private readonly costs: Float64Array;
+  private readonly scores: Float64Array;
+  private readonly previous: Int32Array;
+  private readonly heap: number[] = [];
+  private readonly slots: Int32Array;
 
-  private readonly xs: readonly number[];
-  private readonly zs: readonly number[];
-  // closed[a * size + b] is true when the edge between a and b is blocked
-  private readonly closed: Uint8Array;
-  // flattened all-pairs shortest distance cache, row-major by (from * size + to)
-  private dist: Float64Array;
-  // flattened all-pairs next-hop for path reconstruction
-  private nxt: Int32Array;
-  private dirty = true;
+  constructor(layout: Grid | Network) {
+    this.cols = "X" in layout ? layout.X.length : 0;
+    this.rows = "Z" in layout ? layout.Z.length : 0;
+    this.nodes = "nodes" in layout ? layout.nodes.map(point => ({ ...point }))
+      : layout.Z.flatMap(z => layout.X.map(x => ({ x, z })));
+    this.size = this.nodes.length;
+    this.outgoing = this.nodes.map(() => []);
+    this.costs = new Float64Array(this.size);
+    this.scores = new Float64Array(this.size);
+    this.previous = new Int32Array(this.size);
+    this.slots = new Int32Array(this.size);
+    if ("edges" in layout) {
+      for (const edge of layout.edges) this.add(edge);
+    } else {
+      for (let j = 0; j < this.rows; j++) for (let i = 0; i < this.cols; i++) {
+        const from = this.index(i, j);
+        if (i + 1 < this.cols) this.connect(from, from + 1);
+        if (j + 1 < this.rows) this.connect(from, from + this.cols);
+      }
+    }
+  }
 
-  constructor(layout: { X: readonly number[]; Z: readonly number[] }) {
-    this.xs = layout.X;
-    this.zs = layout.Z;
-    this.cols = layout.X.length;
-    this.rows = layout.Z.length;
-    this.size = this.cols * this.rows;
-    this.closed = new Uint8Array(this.size * this.size);
-    this.dist = new Float64Array(this.size * this.size);
-    this.nxt = new Int32Array(this.size * this.size);
+  private connect(from: number, to: number) {
+    this.add({ from, to });
+    this.add({ from: to, to: from });
+  }
+
+  private add({ from, to, ramp, length }: RoadLink) {
+    if (!this.valid(from) || !this.valid(to) || from === to || this.edge(from, to))
+      throw new Error("Invalid or duplicate road link");
+    if ((this.nodes[from].layer ?? 0) !== (this.nodes[to].layer ?? 0) && !ramp)
+      throw new Error("A road linking two layers needs an explicit ramp");
+    const direct = this.direct(from, to);
+    const metres = length ?? direct;
+    if (!Number.isFinite(metres) || metres < direct)
+      throw new Error("Road length must cover the distance between its endpoints");
+    this.outgoing[from].push({ to, length: metres, blocked: false });
+  }
+
+  private valid(id: number) { return Number.isInteger(id) && id >= 0 && id < this.size; }
+  private edge(from: number, to: number) {
+    const edges = this.outgoing[from];
+    if (!edges) return;
+    for (const edge of edges) if (edge.to === to) return edge;
   }
 
   index(i: number, j: number): number {
-    if (i < 0 || i >= this.cols || j < 0 || j >= this.rows) return -1;
-    return j * this.cols + i;
+    return this.open(i, j) ? j * this.cols + i : -1;
   }
 
   open(i: number, j: number): boolean {
-    return i >= 0 && i < this.cols && j >= 0 && j < this.rows;
+    return Number.isInteger(i) && Number.isInteger(j) && i >= 0 && i < this.cols && j >= 0 && j < this.rows;
   }
 
-  links(a: number, b: number): boolean {
-    if (a < 0 || a >= this.size || b < 0 || b >= this.size) return false;
-    if (!this.adjacent(a, b)) return false;
-    return !this.closed[a * this.size + b];
+  links(from: number, to: number): boolean {
+    return this.edge(from, to)?.blocked === false;
   }
 
-  close(a: number, b: number, blocked: boolean): void {
-    if (a < 0 || a >= this.size || b < 0 || b >= this.size) return;
-    if (!this.adjacent(a, b)) return;
-    const val = blocked ? 1 : 0;
-    if (this.closed[a * this.size + b] === val && this.closed[b * this.size + a] === val) return;
-    this.closed[a * this.size + b] = val;
-    this.closed[b * this.size + a] = val;
-    this.dirty = true;
-    this.revision++;
+  close(from: number, to: number, blocked: boolean): void {
+    const a = this.setBlocked(from, to, blocked);
+    const b = this.setBlocked(to, from, blocked);
+    if (a || b) this.revision++;
   }
 
-  distance(a: number, b: number): number {
-    if (a < 0 || a >= this.size || b < 0 || b >= this.size) return Infinity;
-    if (this.dirty) this.rebuild();
-    return this.dist[a * this.size + b];
+  closeDirection(from: number, to: number, blocked: boolean): void {
+    if (this.setBlocked(from, to, blocked)) this.revision++;
   }
 
-  route(a: number, b: number): number[] {
-    if (a < 0 || a >= this.size || b < 0 || b >= this.size) return [];
-    if (this.dirty) this.rebuild();
-    if (this.dist[a * this.size + b] === Infinity) return [];
-    const path: number[] = [];
-    let cur = a;
-    while (cur !== b) {
-      path.push(cur);
-      cur = this.nxt[cur * this.size + b];
+  private setBlocked(from: number, to: number, blocked: boolean) {
+    const edge = this.edge(from, to);
+    if (!edge || edge.blocked === blocked) return false;
+    edge.blocked = blocked;
+    return true;
+  }
+
+  distance(from: number, to: number): number { return this.search(from, to); }
+
+  route(from: number, to: number): number[] {
+    if (this.search(from, to) === Infinity) return [];
+    const path = [to];
+    for (let id = to; id !== from;) {
+      id = this.previous[id];
+      path.push(id);
     }
-    path.push(b);
-    return path;
+    return path.reverse();
   }
 
-  nearest(x: number, z: number): number {
-    let best = -1;
-    let bestD = Infinity;
-    for (let j = 0; j < this.rows; j++) {
-      for (let i = 0; i < this.cols; i++) {
-        const dx = x - this.xs[i];
-        const dz = z - this.zs[j];
-        const d = dx * dx + dz * dz;
-        if (d < bestD) {
-          bestD = d;
-          best = j * this.cols + i;
+  nearest(x: number, z: number, y = 0, layer?: number): number {
+    let best = -1, distance = Infinity;
+    for (let id = 0; id < this.size; id++) {
+      const point = this.nodes[id];
+      if (layer !== undefined && (point.layer ?? 0) !== layer) continue;
+      const d = (point.x - x) ** 2 + (point.z - z) ** 2 + ((point.y ?? 0) - y) ** 2;
+      if (d < distance) { best = id; distance = d; }
+    }
+    return best;
+  }
+
+  point(id: number): Readonly<RoadPoint> { return this.nodes[id]; }
+
+  snap(point: RoadPoint) {
+    let best, bestDistance = Infinity;
+    for (let from = 0; from < this.size; from++) {
+      const a = this.nodes[from];
+      for (const { to, blocked } of this.outgoing[from]) {
+        if (blocked) continue;
+        const b = this.nodes[to];
+        if (point.layer !== undefined && point.layer !== (a.layer ?? 0) && point.layer !== (b.layer ?? 0)) continue;
+        const dx = b.x - a.x, dz = b.z - a.z, y = a.y ?? 0, dy = (b.y ?? 0) - y;
+        const length2 = dx * dx + dz * dz + dy * dy;
+        const t = length2 ? Math.max(0, Math.min(1,
+          ((point.x - a.x) * dx + (point.z - a.z) * dz + ((point.y ?? 0) - y) * dy) / length2)) : 0;
+        const x = a.x + dx * t, z = a.z + dz * t, height = y + dy * t;
+        const distance = (point.x - x) ** 2 + (point.z - z) ** 2 + ((point.y ?? 0) - height) ** 2;
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          best = { from, to, t, point: { x, z, y: height } };
         }
       }
     }
     return best;
   }
 
-  point(id: number): { x: number; z: number } {
-    const i = id % this.cols;
-    const j = Math.floor(id / this.cols);
-    return { x: this.xs[i], z: this.zs[j] };
+  private direct(from: number, to: number) {
+    const a = this.nodes[from], b = this.nodes[to];
+    return Math.hypot(a.x - b.x, a.z - b.z, (a.y ?? 0) - (b.y ?? 0));
   }
 
-  private adjacent(a: number, b: number): boolean {
-    const ai = a % this.cols;
-    const aj = Math.floor(a / this.cols);
-    const bi = b % this.cols;
-    const bj = Math.floor(b / this.cols);
-    const di = Math.abs(ai - bi);
-    const dj = Math.abs(aj - bj);
-    // 4-connected grid: exactly one axis differs by 1
-    return (di === 1 && dj === 0) || (di === 0 && dj === 1);
-  }
-
-  private edgeWeight(a: number, b: number): number {
-    const ai = a % this.cols;
-    const aj = Math.floor(a / this.cols);
-    const bi = b % this.cols;
-    const bj = Math.floor(b / this.cols);
-    const dx = this.xs[ai] - this.xs[bi];
-    const dz = this.zs[aj] - this.zs[bj];
-    return Math.sqrt(dx * dx + dz * dz);
-  }
-
-  private rebuild(): void {
-    const n = this.size;
-    const d = this.dist;
-    const nx = this.nxt;
-
-    // Initialize distances
-    for (let i = 0; i < n * n; i++) {
-      d[i] = Infinity;
-      nx[i] = -1;
-    }
-    for (let i = 0; i < n; i++) {
-      d[i * n + i] = 0;
-      nx[i * n + i] = i;
-    }
-
-    // Seed edges
-    for (let j = 0; j < this.rows; j++) {
-      for (let i = 0; i < this.cols; i++) {
-        const a = j * this.cols + i;
-        // right neighbor
-        if (i + 1 < this.cols) {
-          const b = a + 1;
-          if (!this.closed[a * n + b]) {
-            const w = this.edgeWeight(a, b);
-            d[a * n + b] = w;
-            d[b * n + a] = w;
-            nx[a * n + b] = b;
-            nx[b * n + a] = a;
-          }
-        }
-        // down neighbor
-        if (j + 1 < this.rows) {
-          const b = a + this.cols;
-          if (!this.closed[a * n + b]) {
-            const w = this.edgeWeight(a, b);
-            d[a * n + b] = w;
-            d[b * n + a] = w;
-            nx[a * n + b] = b;
-            nx[b * n + a] = a;
-          }
-        }
+  private search(from: number, to: number): number {
+    if (!this.valid(from) || !this.valid(to)) return Infinity;
+    if (from === to) return 0;
+    this.costs.fill(Infinity);
+    this.slots.fill(-1);
+    this.heap.length = 0;
+    this.costs[from] = 0;
+    this.scores[from] = this.direct(from, to);
+    this.queue(from);
+    while (this.heap.length) {
+      const id = this.take();
+      if (id === to) return this.costs[id];
+      for (const edge of this.outgoing[id]) {
+        if (edge.blocked) continue;
+        const cost = this.costs[id] + edge.length;
+        if (cost >= this.costs[edge.to]) continue;
+        this.costs[edge.to] = cost;
+        this.previous[edge.to] = id;
+        this.scores[edge.to] = cost + this.direct(edge.to, to);
+        this.queue(edge.to);
       }
     }
+    return Infinity;
+  }
 
-    // Floyd-Warshall
-    for (let k = 0; k < n; k++) {
-      const kn = k * n;
-      for (let i = 0; i < n; i++) {
-        const in_ = i * n;
-        const dik = d[in_ + k];
-        if (dik === Infinity) continue;
-        for (let j = 0; j < n; j++) {
-          const dkj = d[kn + j];
-          if (dkj === Infinity) continue;
-          const through = dik + dkj;
-          if (through < d[in_ + j]) {
-            d[in_ + j] = through;
-            nx[in_ + j] = nx[in_ + k];
-          }
-        }
-      }
+  private before(a: number, b: number) {
+    return this.scores[a] < this.scores[b] || (this.scores[a] === this.scores[b] && a < b);
+  }
+
+  private queue(id: number) {
+    let i = this.slots[id];
+    if (i < 0) {
+      i = this.heap.length;
+      this.heap.push(id);
     }
+    while (i > 0) {
+      const p = (i - 1) >> 1, parent = this.heap[p];
+      if (!this.before(id, parent)) break;
+      this.heap[i] = parent;
+      this.slots[parent] = i;
+      i = p;
+    }
+    this.heap[i] = id;
+    this.slots[id] = i;
+  }
 
-    this.dirty = false;
+  private take() {
+    const top = this.heap[0], last = this.heap.pop()!;
+    this.slots[top] = -1;
+    const count = this.heap.length;
+    if (!count) return top;
+    let i = 0;
+    while (i * 2 + 1 < count) {
+      const left = i * 2 + 1, right = left + 1;
+      const child = right < count && this.before(this.heap[right], this.heap[left]) ? right : left;
+      const next = this.heap[child];
+      if (!this.before(next, last)) break;
+      this.heap[i] = next;
+      this.slots[next] = i;
+      i = child;
+    }
+    this.heap[i] = last;
+    this.slots[last] = i;
+    return top;
   }
 }
 
-const networks = new WeakMap<object,RoadGraph>();
-export function roadsFor(layout:{X:readonly number[],Z:readonly number[]}) {
+const networks = new WeakMap<object, RoadGraph>();
+export function roadsFor(layout: Grid | Network) {
   let graph = networks.get(layout);
-  if (!graph) { graph = new RoadGraph(layout); networks.set(layout,graph); }
+  if (!graph) {
+    graph = new RoadGraph(layout);
+    networks.set(layout, graph);
+  }
   return graph;
 }

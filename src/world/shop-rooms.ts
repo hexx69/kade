@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { distanceToApproach } from "./streaming.ts";
 import { Group, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial } from "three/webgpu";
 import { attribute, float, mix, normalView, positionViewDirection, texture, vec3 } from "three/tsl";
 
@@ -90,13 +91,17 @@ export class ShopRooms {
     type.users++;
   }
 
-  look(at) {
-    let closest = loadRange;
+  look(at, origin = at, travelX = 0, travelZ = 0) {
+    let closest = Infinity;
+    const now = performance.now();
+    for (const type of this.types.values()) type.approaching = false;
     let candidate;
     for (const room of this.places) {
       const dx = at.x - room.x, dz = at.z - room.z;
       const distance = Math.sqrt(dx * dx + dz * dz);
       room.distance = distance;
+      const approach = Math.min(distance, distanceToApproach(room.x - origin.x, room.z - origin.z, travelX, travelZ));
+      if (approach < reach) room.type.approaching = true;
       if (room.group && distance>retireRange) {
         this.scene.remove(room.group);
         room.group=room.close=room.far=null;
@@ -106,14 +111,18 @@ export class ShopRooms {
       if (room.close) {
         room.close.visible = distance < near;
         room.far.visible = distance >= near && distance < reach;
-      } else if (!this.loading && distance < closest && room.type.state === "idle" && room.type.retry <= performance.now()) {
-        closest = distance;
-        candidate = room.type;
+      } else if (!this.loading && approach < loadRange && room.type.state === "idle" && room.type.retry <= now) {
+        // A store within normal load range takes priority over speculation.
+        const priority = distance < loadRange ? distance : loadRange + approach;
+        if (priority < closest) {
+          closest = priority;
+          candidate = room.type;
+        }
       }
     }
     // Defer disposal until every room has processed this move. Two stores
     // on opposite sides of a block may share all their geometry.
-    for (const type of this.types.values()) if (type.state==="ready" && !type.users) {
+    for (const type of this.types.values()) if (type.state==="ready" && !type.users && !type.approaching) {
       for (const geometry of type.geometry) geometry.dispose();
       type.geometry.clear();
       type.close=type.far=null;

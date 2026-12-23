@@ -8,7 +8,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RAPIER } from "./physics.ts";
 import { lay, plan, CYCLE } from "./city.ts";
 
-import {keep,unpackPoses} from "./pose-library.ts";
+import { loadPoses } from "./load-poses.ts";
+import {keep} from "./pose-library.ts";
 const speaking = ["talk_1", "talk_2", "talk_excited", "talk_arguing", "talk_laugh"];
 const listening = ["talk_listen", "idle_shift_weight", "idle_hands_on_hips"];
 const resting = ["idle_1", "idle_2", "idle_watch", "idle_look_around", "idle_shift_weight"];
@@ -18,19 +19,29 @@ export class People {
   constructor(gl, base, scene, max = 12) { this.gl = gl; this.base = base + "people/"; this.scene = scene; this.max = max; this.kinds = new Map(); this.all = []; }
   /** Loads everybody, works out all poses into one stack of layers, one layer per person type. */
   async start(names) {
-    if (typeof __KADE_POSES__ !== "undefined") {
-      try {
-        const response=await fetch(__KADE_POSES__);
-        if (!response.ok) throw Error("Pose library unavailable");
-        const library=unpackPoses(await response.arrayBuffer());
-        this.samples=library.samples;
-        this.info=library.info;
-        this.motion={animations:library.animations};
-      } catch (error) { console.warn("Using source motion",error); }
-    }
-    if (!this.motion) [this.motion, this.info] = await Promise.all([this.gl.loadAsync(this.base + "motions.glb"), fetch(this.base + "motions.json").then((r) => r.json())]);
-    const files = await Promise.all(names.map((n) => this.gl.loadAsync(this.base.replace("people/", "melt/people/") + n + ".glb"))), ready = []; for (let i = 0; i < names.length; i++) { ready.push(this.bake(names[i], files[i], i)); if (i % 3 === 2) await new Promise((r) => setTimeout(r, 0)); }
-    const B = ready[0].B, rows = Math.max(...ready.map((r) => r.rows)), W = B * 3, all = new Uint16Array(W * rows * 4 * ready.length); ready.forEach((r, i) => all.set(r.data, i * W * rows * 4)); const T = new THREE.DataArrayTexture(all, W, rows, ready.length); T.format = THREE.RGBAFormat; T.type = THREE.HalfFloatType; T.minFilter = T.magFilter = THREE.NearestFilter; T.needsUpdate = true; this.mat = await this.melt.person(this.pose(T)); for (const r of ready) this.kinds.set(r.name, this.shape(r)); this.samples = null; this.motion = null; }
+    const motion = (async () => {
+      if (typeof __KADE_POSES__ !== "undefined") {
+        try {
+          const library = await loadPoses(__KADE_POSES__);
+          this.samples = library.samples;
+          this.info = library.info;
+          this.motion = { animations: library.animations };
+          return;
+        } catch (error) {
+          if (error.name === "AbortError") throw error;
+          console.warn("Using source motion", error);
+        }
+      }
+      [this.motion, this.info] = await Promise.all([
+        this.gl.loadAsync(this.base + "motions.glb"), fetch(this.base + "motions.json").then(r => r.json()),
+      ]);
+    })();
+    const [files, textures] = await Promise.all([
+      Promise.all(names.map(n => this.gl.loadAsync(this.base.replace("people/", "melt/people/") + n + ".glb"))),
+      this.melt.peopleTextures(), motion,
+    ]);
+    const ready = []; for (let i = 0; i < names.length; i++) { ready.push(this.bake(names[i], files[i], i)); if (i % 3 === 2) await new Promise((r) => setTimeout(r, 0)); }
+    const B = ready[0].B, rows = Math.max(...ready.map((r) => r.rows)), W = B * 3, all = new Uint16Array(W * rows * 4 * ready.length); ready.forEach((r, i) => all.set(r.data, i * W * rows * 4)); const T = new THREE.DataArrayTexture(all, W, rows, ready.length); T.format = THREE.RGBAFormat; T.type = THREE.HalfFloatType; T.minFilter = T.magFilter = THREE.NearestFilter; T.needsUpdate = true; this.mat = this.melt.person(this.pose(T), textures); for (const r of ready) this.kinds.set(r.name, this.shape(r)); this.samples = null; this.motion = null; }
   kind(name) { return this.kinds.get(name) ?? this.kinds.get("man_1"); }
   bake(name, g, index) {
     const root = g.scene, clips = {}, skinned = []; let rows = 0; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); }); const skeleton = skinned[0].skeleton, B = skeleton.bones.length;
@@ -180,7 +191,7 @@ class Person {
 /** Who is in the street and what they are up to. Everybody walks to somewhere: a shop, a window, a bench, the corner, across the road.
  *  They look at what is near, make room, speak, and run from danger. */
 export class Crowd {
-  constructor(people, physics, traffic, garage, voices, seed = 21) { Object.assign(this, { people, physics, traffic, garage, voices }); let s = seed; this.rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; this.list = []; this.tick = 0; this.limit = 1e9; this.alarm = null; physics.before.push((dt) => this.step(dt)); }
+  constructor(people, physics, traffic, garage, voices, seed = 21) { Object.assign(this, { people, physics, traffic, garage, voices }); let s = seed; this.rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; this.list = []; this.hazards = []; this.tick = 0; this.limit = 1e9; this.alarm = null; physics.before.push((dt) => this.step(dt)); }
   ran(a, b) { return a + (b - a) * this.rnd(); }
   has(p, tag, wish) { const c = p.kind.clips; return wish.find((n) => c[n]) ?? null; }
   block(i, j) { return lay.blocks.find((b) => b.i === i && b.j === j); }
@@ -241,7 +252,21 @@ export class Crowd {
   }
 
   step(dt) { const T = this.traffic.t, me = this.player, foot = me && !me.car, my = me?.car ? me.car.pos : me?.at; this.tick++;
-    for (let n = 0; n < this.list.length; n++) { const w = this.list[n], p = w.p, slow = (this.tick + n) % 6 === 0; if (n >= this.limit) { if (!p.off) { p.off = true; if (w.mate) w.mate.off = true; } continue; } if (p.off) { p.off = false; if (w.mate) w.mate.off = false; } if (w.group && w.group.all[0] === w) this.converse(w.group, dt);
+    // Position, traffic hazards and reactive states advance every physics tick.
+    // Stagger only ambient scans and choices whose answers can be reused.
+    const hazards = this.hazards;
+    hazards.length = 0;
+    for (const c of this.garage.cars) if (!c.off && c.driven && Math.abs(c.v) >= 3.2) hazards.push(c);
+    for (let n = 0; n < this.list.length; n++) { const w = this.list[n], p = w.p;
+      const rangeX = (my?.x ?? p.x) - p.x, rangeZ = (my?.z ?? p.z) - p.z;
+      const range = rangeX * rangeX + rangeZ * rangeZ;
+      const detailed = range < 28 ** 2 || w.cross || w.act || w.scared > 0 || w.reaction > 0 ||
+        w.down > 0 || w.fight > 0 || w.wait > 0 || w.group || w.mate;
+      const stride = detailed ? 1 : range < 65 ** 2 ? 6 : 18;
+      const ambient = (this.tick + n) % stride === 0;
+      w.senseElapsed = (w.senseElapsed ?? 0) + dt;
+      const senseElapsed = w.senseElapsed;
+      if (ambient) w.senseElapsed = 0; if (n >= this.limit) { if (!p.off) { p.off = true; if (w.mate) w.mate.off = true; } continue; } if (p.off) { p.off = false; if (w.mate) w.mate.off = false; } if (w.group && w.group.all[0] === w) this.converse(w.group, dt);
       if (w.down > 0) { this.lie(w, dt); this.push(w); continue; } if (p.hidden) { w.act.t -= dt; if (w.act.t <= 0) { p.hidden = false; w.act = null; w.next_ = this.ran(12, 30); p.yaw = w.want; } continue; }
       if (w.pain > 0) {
         w.pain = Math.max(0, w.pain - dt * .055);
@@ -265,7 +290,7 @@ export class Crowd {
       }
       if (w.fight > 0) { this.brawl(w, dt); continue; }
       // a car that comes this way: jump aside; too late: be hit
-      for (const c of this.garage.cars) { if (!c.driven || Math.abs(c.v) < 3.2) continue; const rx = p.x - c.pos.x, rz = p.z - c.pos.z; if (rx * rx + rz * rz > 900) continue; const s = Math.sign(c.v), f = (rx * c.fwd.x + rz * c.fwd.z) * s, side = rx * c.fwd.z - rz * c.fwd.x, v = Math.abs(c.v); if (f < -1 || f > c.length / 2 + 1.5 + v * .95) continue; const half = c.width / 2; if (Math.abs(side) < half + .15 && Math.abs(f) < c.length / 2 + .25) { this.hit(w, c, v); break; } if (w.scared <= 0 && Math.abs(side) < half + .75 && (!c.ai || p.y < .1)) { const k = side >= 0 ? 1 : -1; this.flee(w, c.fwd.z * k, -c.fwd.x * k, this.ran(.9, 1.5)); break; } }
+      for (const c of hazards) { const rx = p.x - c.pos.x, rz = p.z - c.pos.z; if (rx * rx + rz * rz > 900) continue; const s = Math.sign(c.v), f = (rx * c.fwd.x + rz * c.fwd.z) * s, side = rx * c.fwd.z - rz * c.fwd.x, v = Math.abs(c.v); if (f < -1 || f > c.length / 2 + 1.5 + v * .95) continue; const half = c.width / 2; if (Math.abs(side) < half + .15 && Math.abs(f) < c.length / 2 + .25) { this.hit(w, c, v); break; } if (w.scared <= 0 && Math.abs(side) < half + .75 && (!c.ai || p.y < .1)) { const k = side >= 0 ? 1 : -1; this.flee(w, c.fwd.z * k, -c.fwd.x * k, this.ran(.9, 1.5)); break; } }
       if (w.down > 0) continue;
       if (w.scared > 0) {
         w.scared -= dt;
@@ -284,9 +309,9 @@ export class Crowd {
       }
 
       // what the eyes do: the player when close, else whoever is near, else ahead
-      if (slow && my) { const d = Math.hypot(my.x - p.x, my.z - p.z); w.near = d; if (d < (me.car ? 9 : 4.5) && (!w.group || d < 1.8)) { p.gaze = my; w.seen += dt * 6; } else { if (p.gaze === my) p.gaze = null; w.seen = Math.max(0, w.seen - dt * 6); }
+      if (ambient && my) { const d = Math.sqrt(range); w.near = d; if (d < (me.car ? 9 : 4.5) && (!w.group || d < 1.8)) { p.gaze = my; w.seen += dt; } else { if (p.gaze === my) p.gaze = null; w.seen = Math.max(0, w.seen - senseElapsed); }
         if (foot && d < .62 && Math.hypot(me.vel.x, me.vel.z) > 1.2 && !w.bumped) { w.bumped = 3; const l = d || 1, k = Math.hypot(me.vel.x, me.vel.z); p.x += (p.x - my.x) / l * .35; p.z += (p.z - my.z) / l * .35; w.ox += (p.x - my.x) / l * .35; w.oz += (p.z - my.z) / l * .35; this.voices?.say(k > 5 ? "ANGRY" : "BUMPED", p, p.x, p.z); w.wait = this.ran(1, 2.4); p.play(this.has(p, "", this.rnd() < .5 ? ["react_angry", "idle_2"] : ["react_shrug", "idle_2"])); w.act = null; }
-        else if (foot && w.seen > .35 && d < 2.4 && !w.bumped) { this.voices?.say("GREET", p, p.x, p.z); w.bumped = 9; } if (w.bumped) w.bumped = Math.max(0, w.bumped - dt * 6); }
+        else if (foot && w.seen > .35 && d < 2.4 && !w.bumped) { this.voices?.say("GREET", p, p.x, p.z); w.bumped = 9; } if (w.bumped) w.bumped = Math.max(0, w.bumped - senseElapsed); }
 
       const off = Math.hypot(w.ox, w.oz), back = off > .02 ? Math.min(1, 1.2 * dt / off) : 0; if (w.wait > 0) { w.wait -= dt; if (w.wait > 0) { this.push(w); continue; } }
       if (w.fixed) { // people who stay: they talk in turns and look at each other
@@ -301,10 +326,10 @@ export class Crowd {
       if (w.cross) { this.crossing(w, dt, T); if (w.mate) this.beside(w, dt); continue; }
       const [x, z, dx, dz, L] = this.side(w.b, w.e, w.inset), hx = dx * w.dir, hz = dz * w.dir; let v = w.v * (1 - .32 * w.pain), lane = w.lane;
       // a reason to stop
-      if (!w.act) { w.next_ -= dt; if (w.next_ <= 0 && w.u > 7 && w.u < L - 7 && !w.turned) { const r = this.rnd(), front = w.b.kind !== "P" && !(w.b.yard && w.e === 2); w.act = r < .26 && front ? { do: "window", t: this.ran(4, 9), lane: 3.75 } : r < .46 && front && !w.mate ? { do: "enter", t: this.ran(10, 30), lane: 4.35 } : r < .66 ? { do: "phone", t: this.ran(5, 12), lane: 3.5 } : r < .84 ? { do: "look", t: this.ran(3, 7), lane: w.lane, clip: ["idle_look_around", "idle_watch", "idle_stretch", "idle_shift_weight"][Math.floor(this.rnd() * 4)] } : { do: "back", t: .1, lane: w.lane }; } }
+      if (!w.act) { w.next_ -= dt; if (w.next_ <= 0 && ambient && w.u > 7 && w.u < L - 7 && !w.turned) { const r = this.rnd(), front = w.b.kind !== "P" && !(w.b.yard && w.e === 2); w.act = r < .26 && front ? { do: "window", t: this.ran(4, 9), lane: 3.75 } : r < .46 && front && !w.mate ? { do: "enter", t: this.ran(10, 30), lane: 4.35 } : r < .66 ? { do: "phone", t: this.ran(5, 12), lane: 3.5 } : r < .84 ? { do: "look", t: this.ran(3, 7), lane: w.lane, clip: ["idle_look_around", "idle_watch", "idle_stretch", "idle_shift_weight"][Math.floor(this.rnd() * 4)] } : { do: "back", t: .1, lane: w.lane }; } }
       const a = w.act; if (a) { lane = a.lane; if (Math.abs(w.inset - lane) < .12) { if (a.do === "enter") { p.hidden = true; w.next_ = 99; this.push(w); continue; } if (a.do === "back") { w.dir *= -1; w.lane = 2.5 + w.dir * .6 + this.ran(-.25, .25); w.act = null; w.next_ = this.ran(10, 30); continue; } a.t -= dt; const wall = Math.atan2(-dz, dx) + Math.PI; p.play(this.has(p, "", a.do === "phone" ? ["phone"] : a.do === "window" ? ["idle_hands_on_hips", "idle_2"] : [a.clip, "idle_2"])); if (a.do === "window") p.yaw = this.toward(p.yaw, Math.atan2(-dz, dx), dt * 4); else if (a.do === "phone") p.yaw = this.toward(p.yaw, Math.atan2(dz, -dx), dt * 3); if (w.mate) this.beside(w, dt, true); if (a.t <= 0) { w.act = null; w.next_ = this.ran(9, 32); } this.push(w); continue; } }
       // make room for whoever comes the other way
-      if (slow) { let give = 0; for (const o of this.list) { if (o === w || o.p.hidden) continue; const rx = o.p.x - p.x, rz = o.p.z - p.z; if (rx * rx + rz * rz > 9) continue; const f = rx * hx + rz * hz, s = rx * dz - rz * dx; if (f > .2 && f < 2.8 && Math.abs(s) < .6) give += s > 0 ? -.55 : .55; } if (foot) { const rx = my.x - p.x, rz = my.z - p.z, f = rx * hx + rz * hz, s = rx * dz - rz * dx; if (f > 0 && f < 2.6 && Math.abs(s) < .75) { give += s > 0 ? -.8 : .8; w.brake = f < .8 ? .1 : .8; } else w.brake = 1; } w.give = give; }
+      if (ambient) { let give = 0; w.brake = 1; for (const o of this.list) { if (o === w || o.p.hidden || o.p.off) continue; const rx = o.p.x - p.x, rz = o.p.z - p.z; if (rx * rx + rz * rz > 9) continue; const f = rx * hx + rz * hz, s = rx * dz - rz * dx; if (f > .2 && f < 2.8 && Math.abs(s) < .6) give += s > 0 ? -.55 : .55; } if (foot) { const rx = my.x - p.x, rz = my.z - p.z, f = rx * hx + rz * hz, s = rx * dz - rz * dx; if (f > 0 && f < 2.6 && Math.abs(s) < .75) { give += s > 0 ? -.8 : .8; w.brake = f < .8 ? .1 : .8; } else w.brake = 1; } w.give = give; }
       const goal = Math.max(1.5, Math.min(a ? 4.4 : 3.9, lane + (w.give ?? 0) * (dx + dz > 0 ? 1 : 1))), side = Math.max(-1, Math.min(1, (goal - w.inset) * 1.6)) * .75; w.inset += side * dt; v *= w.brake ?? 1; if (back) { w.ox -= w.ox * back; w.oz -= w.oz * back; }
       w.u += w.dir * v * dt; const end = w.dir > 0 ? w.u >= L : w.u <= 0; if (end && !w.turned) { const di = w.e === 0 ? w.dir : w.e === 2 ? -w.dir : 0, dj = w.e === 1 ? w.dir : w.e === 3 ? -w.dir : 0, to = this.block(w.b.i + di, w.b.j + dj); const graph = this.traffic.roads;
         const i = w.b.i + (w.e === 1 || di<0 ? 1 : 0), j = w.b.j + (w.e === 2 || dj<0 ? 1 : 0);

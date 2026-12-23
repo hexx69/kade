@@ -4,6 +4,7 @@
 import * as THREE from "three/webgpu";
 import { MeshoptSimplifier as Thin } from "meshoptimizer";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { distanceToApproach } from "./streaming.ts";
 import { shopLayout } from "./shop-layout.ts";
 
 function clearShopDoor(geometry, room, material) {
@@ -38,10 +39,19 @@ export const define = add;
 const shopPaint = [[1.48, .70, .62], [.78, .91, 1.21], [1.28, 1.02, .81], [.94, 1.07, .88], [.76, .76, .75]];
 
 export class Kit {
-  constructor(gl, base) { this.gl = gl; this.base = base; this.files = new Map(); this.ready = new Map(); this.placed = new Map(); this.skins = new Map(); this.meshes = []; this.dress = (m) => m; }
+  constructor(gl, base) { this.gl = gl; this.base = base; this.files = new Map(); this.ready = new Map(); this.pending = new Map(); this.resident = new Map(); this.placed = new Map(); this.skins = new Map(); this.meshes = []; this.dress = (m) => m; }
 
-  async load(name) {
-    if (this.ready.has(name)) return this.ready.get(name);
+  load(name) {
+    if (this.ready.has(name)) return Promise.resolve(this.ready.get(name));
+    let job = this.pending.get(name);
+    if (!job) {
+      job = this.prepare(name).finally(() => this.pending.delete(name));
+      this.pending.set(name, job);
+    }
+    return job;
+  }
+
+  async prepare(name) {
     const p = pieces[name]; if (!p) throw new Error("no such piece: " + name);
     const file = await (this.files.get(p.file) ?? this.files.set(p.file, this.gl.loadAsync(this.base + (this.melt?.has(p.file) ? this.melt.path(p.file) : p.file))).get(p.file));
     file.scene.updateMatrixWorld(true);
@@ -88,35 +98,49 @@ export class Kit {
     this.scene=scene;
     const o = new THREE.Object3D(), pigment = new THREE.Color();
     for (const [name, list] of this.placed) { const piece = this.ready.get(name), loose = typeof piece.body === "number", groups = new Map();
-      for (const h of list) { const k = loose ? "all" : piece.levels && !piece.small ? h.i : piece.small ? Math.floor(h.x / 30) + "," + Math.floor(h.z / 30) : Math.floor(h.x / cell) + "," + Math.floor(h.z / cell); (groups.get(k) ?? groups.set(k, []).get(k)).push(h); }
+      for (const h of list) { const k = loose ? "all" : piece.levels && !piece.small ? h.i : piece.small ? Math.floor(h.x / 40) + "," + Math.floor(h.z / 40) : Math.floor(h.x / cell) + "," + Math.floor(h.z / cell); (groups.get(k) ?? groups.set(k, []).get(k)).push(h); }
       for (const l of groups.values()) for (const [which, [g, m]] of [...(piece.levels ? [...piece.near.map((q) => ["near", q]), ...piece.mid.map((q) => ["mid", q]), ...piece.least.map((q) => ["least", q]), ...piece.mid.filter(([, m]) => !m.transparent).map((q) => ["shade", q]), ...(piece.small ? [] : piece.least.filter(([, m]) => !m.transparent).map((q) => ["shadeFar", q]))] : []), ...piece.parts.map((q) => ["", q]), ...(piece.lod ?? []).flatMap((g, i) => [["far", [g, piece.parts[i][1]]], ["shade", [g, piece.parts[i][1]]]])]) { const im = new THREE.InstancedMesh(g, m, l.length), painted = m.userData.shopPaint && piece.tags?.split(" ").includes("shop"); im.receiveShadow = true; im.castShadow = !m.transparent && (which.startsWith("shade") || (!piece.lod && !piece.levels)); im.userData.levels = !!piece.levels; if (which === "shadeFar") im.layers.set(3); im.userData.which = which; im.userData.lod = !!piece.lod; if (which === "shade") im.layers.set(2); l.forEach((h, i) => { o.position.set(h.x, h.y, h.z); o.rotation.set(0, h.ry, 0); o.scale.setScalar(h.scale); o.updateMatrix(); im.setMatrixAt(i, o.matrix);
         if (painted) {
           const lot = Math.imul(Math.round(h.x * 100), 1597334677) ^ Math.imul(Math.round(h.z * 100), 3812015801);
           im.setColorAt(i, pigment.setRGB(...shopPaint[(lot >>> 0) % shopPaint.length]));
         }
         (h.meshes ??= []).push([im, i]); }); im.computeBoundingSphere(); if (loose) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } im.userData.reach = piece.reach ?? 0; im.name = name; scene.add(im); this.meshes.push(im); } }
+    // Some procedural batches, including park grass, are registered while
+    // the city is being built and share a single geometry across tiles.
+    for (const { geometry } of this.meshes) this.resident.set(geometry, (this.resident.get(geometry) ?? 0) + 1);
   }
   /** Keep CPU transforms and collision alive for damage while retiring distant
    * instance buffers. Shared geometry and materials belong to the kit. */
-  look(eye, reach = 1) {
+  look(eye, reach = 1, origin = eye, dx = 0, dz = 0) {
+    // Keep the entire approach resident, including the current street while
+    // the player turns away. Actual LOD visibility still follows the camera.
     for (const im of this.meshes) {
       const u = im.userData;
       if (u.which?.startsWith("shade") || (!u.lod && !u.reach && !u.levels)) continue;
       const b = im.boundingSphere, d = Math.max(0,b.center.distanceTo(eye)-b.radius);
+      const x = b.center.x - origin.x, z = b.center.z - origin.z;
+      const predicted = Math.min(d, Math.max(0, distanceToApproach(x, z, dx, dz) - b.radius));
       const range = u.levels ? (u.which==="near" ? 26 : u.which==="mid" ? 100 : Infinity)*reach
         : u.lod ? (u.which==="far" ? 420 : 26) : u.reach*reach;
       const limit = u.levels && u.reach ? Math.min(range,u.reach*reach) : range;
       if (im.instanceMatrix.usage !== THREE.DynamicDrawUsage) {
         if (u.retired) {
-          if (d>limit+16) continue;
+          if (predicted > limit + 16) continue;
           this.scene.add(im);
+          this.resident.set(im.geometry, (this.resident.get(im.geometry) ?? 0) + 1);
           im.instanceMatrix.needsUpdate=true;
           if (im.instanceColor) im.instanceColor.needsUpdate=true;
           u.retired=false;
-        } else if (d>limit+52) {
+        } else if (predicted > limit + 52) {
           im.visible=false;
           this.scene.remove(im);
           im.dispose();
+          const users = this.resident.get(im.geometry) - 1;
+          if (users) this.resident.set(im.geometry, users);
+          else {
+            this.resident.delete(im.geometry);
+            im.geometry.dispose();
+          }
           u.retired=true;
           continue;
         }

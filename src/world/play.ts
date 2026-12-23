@@ -381,7 +381,7 @@ export class Play {
         for (const point of this.departures) {
           const dx = x - point.x, dz = z - point.z, distance = Math.hypot(dx, dz);
           const lane = point.lane, forward = dx * lane.d[0] + dz * lane.d[1];
-          if (distance < 42 || distance > 135) continue;
+          if (distance < 42 || distance > 135 || !this.traffic.passable(lane)) continue;
           const lateral = Math.abs(dx * lane.d[1] - dz * lane.d[0]);
           this.bounds.center.set(point.x, 1, point.z);
           const inView = this.frustum.intersectsSphere(this.bounds);

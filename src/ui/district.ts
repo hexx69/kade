@@ -12,50 +12,32 @@ export interface DistrictData {
   points?: readonly DistrictPoint[];
   ownCar?: DistrictPoint;
 }
-type Segment = { point: MapPoint; endpoints: readonly MapPoint[]; alongX: boolean };
-const delta = (a:MapPoint,b:MapPoint) => Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
 const clamp = (v:number,a:number,b:number) => Math.max(a,Math.min(b,v));
 
-// Snap to the closest traversable segment on each axis.
-function roads(lay:CityLayout, p:MapPoint): Segment[] {
-  const result: Segment[] = [];
-  for (const alongX of [true,false]) {
-    const tracks = alongX ? lay.Z : lay.X, bends = alongX ? lay.X : lay.Z;
-    if (bends.length < 2 || !tracks.length) continue;
-    const cross = alongX ? p.z : p.x;
-    const track = tracks.reduce((best,t) => Math.abs(t-cross)<Math.abs(best-cross) ? t : best);
-    const along = clamp(alongX?p.x:p.z,bends[0],bends[bends.length-1]);
-    const i = Math.max(1,bends.findIndex(v=>v>=along));
-    const pointAt = (v:number) => alongX ? {x:v,z:track} : {x:track,z:v};
-    const graph=roadsFor(lay), first=pointAt(bends[i-1]), last=pointAt(bends[i]);
-    if (!graph.links(graph.nearest(first.x,first.z),graph.nearest(last.x,last.z))) continue;
-    result.push({alongX,point:pointAt(along),endpoints:[pointAt(bends[i-1]),pointAt(bends[i])]});
-  }
-  return result;
+function closest(lay: CityLayout, point: MapPoint) {
+  return roadsFor(lay).snap(point);
 }
-function closest(lay:CityLayout, point:MapPoint): Segment|undefined {
-  const options=roads(lay,point);
-  return options.sort((a,b)=>delta(a.point,point)-delta(b.point,point))[0];
-}
-export function streetRoute(lay:CityLayout, start:MapPoint, end:MapPoint): readonly MapPoint[] {
-  let best: readonly MapPoint[] = [], cost = Infinity;
-  function tryPath(path: readonly MapPoint[]) {
-    let total = 0;
-    for (let i=1;i<path.length;i++) total += delta(path[i-1],path[i]);
-    if (total < cost) { best = path; cost = total; }
-  }
-  const a=closest(lay,start), b=closest(lay,end);
-  if(a && b) {
-    if (delta(a.endpoints[0],b.endpoints[0])===0 && delta(a.endpoints[1],b.endpoints[1])===0) {
-      tryPath([start,a.point,b.point,end]);
-    }
-    for (const p of a.endpoints) for (const q of b.endpoints) {
-      const graph=roadsFor(lay);
-      const ids=graph.route(graph.nearest(p.x,p.z),graph.nearest(q.x,q.z));
-      if (ids.length) tryPath([start,a.point,...ids.map(id=>graph.point(id)),b.point,end]);
+
+export function streetRoute(lay: CityLayout, start: MapPoint, end: MapPoint): readonly MapPoint[] {
+  const graph = roadsFor(lay);
+  const a = graph.snap(start), b = graph.snap(end);
+  if (!a || !b) return [];
+  if (a.from === b.from && a.to === b.to && (a.t <= b.t || graph.links(a.to, a.from))) return [a.point, b.point];
+
+  const exits = [a.to], entries = [b.from];
+  if (a.t === 0 || graph.links(a.to, a.from)) exits.push(a.from);
+  if (b.t === 1 || graph.links(b.to, b.from)) entries.push(b.to);
+  let best: number[] = [], cost = Infinity;
+  for (const p of exits) for (const q of entries) {
+    const first = graph.point(p), last = graph.point(q);
+    const length = Math.hypot(first.x - a.point.x, first.z - a.point.z)
+      + graph.distance(p, q) + Math.hypot(last.x - b.point.x, last.z - b.point.z);
+    if (length < cost) {
+      best = graph.route(p, q);
+      cost = length;
     }
   }
-  return best.slice(1,-1);
+  return best.length ? [a.point, ...best.map(id => graph.point(id)), b.point] : [];
 }
 
 const ns = "http://www.w3.org/2000/svg";
@@ -232,6 +214,8 @@ export function createDistrict(host:HTMLElement, lay:CityLayout, close:()=>void)
     close(){sheet.hidden=true;},
     data(value:DistrictData){data=value;drawBase();drawPoints();},
     refresh,
+    mark,
+    get point(){return point;},
     get route(){return path;},
   };
 }
