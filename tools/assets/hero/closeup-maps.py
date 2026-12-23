@@ -73,8 +73,8 @@ def face():
     stubble = np.asarray(spots, dtype=np.float32) / 255
     pores = grain(790) * .58 + grain(390) * .34 + grain(194) * .08
     freckles = np.maximum(grain(390) - .59, 0) * 26 * (cheek + bump(.497, .65, .04, .055))
-    color[:, :, 0] += skin * (mottling + 9*cheek - 6*sockets - 15*beard - 50*stubble - freckles)
-    color[:, :, 1] += skin * (mottling - 5*cheek - 9*sockets - 5*beard - 38*stubble - freckles - 9*lips)
+    color[:, :, 0] += skin * (mottling + 2*cheek - 5*sockets - 15*beard - 50*stubble - freckles)
+    color[:, :, 1] += skin * (mottling - 1.5*cheek - 5*sockets - 5*beard - 38*stubble - freckles - 9*lips)
     color[:, :, 2] += skin * (mottling + 8*temple + 3*sockets - 3*beard - 25*stubble - freckles)
     # Asymmetrical eyebrow hairs and a translucent lash edge in the face UV.
     brows = Image.new('L', (size, size))
