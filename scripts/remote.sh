@@ -19,7 +19,7 @@ case "$1" in
       exit 0
     fi
     $SSH "$HOST" "mkdir -p $R/check"
-    rsync -aR -e "$SSH" package.json pnpm-lock.yaml tsconfig.json src story/barks.json tools/tests public/city/audio/voice-index.json public/city/buildings/index.json public/city/garage/specs.json public/city/melt/garage "$HOST:$R/check/"
+    rsync -aR -e "$SSH" package.json pnpm-lock.yaml tsconfig.json src story/barks.json tools/profile-compare.mjs tools/tests public/city/audio/voice-index.json public/city/buildings/index.json public/city/garage/specs.json public/city/melt/garage "$HOST:$R/check/"
     $SSH "$HOST" "cd $R/check && npx --yes pnpm@10 install --frozen-lockfile && npx --yes pnpm@10 check && node --experimental-strip-types --test tools/tests/*.test.mjs" ;;
   sync) pnpm exec vite build --logLevel error; $SSH "$HOST" "mkdir -p $R/game $R/scripts $R/out"; rsync -a --delete -e "$SSH" dist/ "$HOST:$R/game/"; rsync -a -e "$SSH" scripts/shot.mjs scripts/play.mjs scripts/remote-run.sh "$HOST:$R/scripts/" ;;
   shot) q="$2"; out="$3"; shift 3; args=$(printf '%q ' "$@"); name=$(basename "$out" .png); try() { for _ in 1 2 3 4 5 6 7 8; do "$@" && return 0; sleep 12; done; return 1; }

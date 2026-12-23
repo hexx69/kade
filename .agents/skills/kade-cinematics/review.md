@@ -1,6 +1,16 @@
-# KADE review · minimum 8/10 in every affected area
+# KADE review · aim for 10/10 in every affected area
 
 Use for new districts, actors, props, interaction changes and performance passes. Review the [Water Street study](../../../docs/HARBOR-STUDY.md) for location and camera references. It is a proposal. Preserve current game geography until the new district is deliberately integrated.
+
+## Start with a reproducible failure
+
+Aim for 10 by resolving player-visible problems. Keep 8 as the minimum review threshold. Score after collecting evidence. Never tune the route or hide an expensive feature to raise the number. If all real cases pass, stop and report the evidence.
+
+1. Save a failing route with build, starting state, control sequence, expected result and the first wrong frame or transition.
+2. Find the existing owner and a working neighbouring example. Extend that path. Explain which live caller runs the change and who cleans it up.
+3. Write a regression that exercises the production code. When a helper is added, cover the call site as well. Keep the baseline save and camera route for the next worker.
+4. Run the identical route, its interruption and a second visit. Look for regressions in input, sound, camera, memory and earlier saves. Record open failures in [delivery](../../../docs/DELIVERY.md) with their owner.
+5. For performance use the [trace comparison procedure](../../../docs/FRAME-TRACES.md). A short isolated sample is diagnostic evidence only.
 
 ## Paste into a model task
 
