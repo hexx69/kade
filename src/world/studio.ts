@@ -30,10 +30,20 @@ export async function studio(hero: Hero) {
   resize();
   window.addEventListener("resize", resize);
   const pose = { x:0, y:0, z:0, studio:true, yaw:-.64, wantYaw:-.64, vx:0, vz:0, grounded:true, action:null, look:{x:0,y:1.55,z:4} };
-  let last = -100, tick = 0;
+  let last = -100, tick = 0, pointerAt = -Infinity, x = 0, y = 0;
+  function follow(event: PointerEvent) {
+    const bounds = stage.getBoundingClientRect();
+    x = Math.max(-1, Math.min(.56, (event.clientX - bounds.left - bounds.width / 2) / (bounds.height * .63)));
+    y = Math.max(-1, Math.min(.5, .2 - (event.clientY - bounds.top) / bounds.height));
+    pointerAt = performance.now();
+  }
+  window.addEventListener("pointermove", follow, {passive:true});
   function draw(now: number) {
     if (now - last >= 32) {
-      pose.look.x = -.25 - 2.4 * Math.pow(Math.max(0, Math.sin(now * .00072)), 4);
+      const watching = now - pointerAt < 3200;
+      const alpha = 1 - Math.exp(-Math.min(80,now-last)*.012);
+      pose.look.x += ((watching ? x * 4 : -.6 - 2.4 * Math.pow(Math.max(0, Math.sin(now * .00072)), 4)) - pose.look.x) * alpha;
+      pose.look.y += ((watching ? 1.6 + 2.6*y : 1.55) - pose.look.y) * alpha;
       hero.update(Math.min(.05, (now-last)/1000), pose);
       renderer.render(scene, camera);
       last = now;
@@ -64,6 +74,7 @@ export async function studio(hero: Hero) {
     progress.hidden = false;
     cover.dataset.phase = "loading";
   }
+  window.removeEventListener("pointermove", follow);
   cancelAnimationFrame(tick);
   window.removeEventListener("resize", resize);
   // Keep the final pose over the progress bar while the city takes over the canvas.

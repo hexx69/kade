@@ -184,3 +184,9 @@
 [data-weapon=pistol] [data-gun=pistol],[data-weapon=shotgun] [data-gun=shotgun],[data-weapon=rifle] [data-gun=rifle],[data-weapon=smg] [data-gun=smg]{display:block}
 [data-ammo] em{position:absolute;top:calc(100% + 5px);right:0;width:100%;background:#ae0b21;text-align:right;font:700 .28em/1.25 Arial;padding-right:.45em}
 [data-ammo] em:empty{display:none}
+
+.kade-menu[data-extra=defeat]::backdrop{background:linear-gradient(0deg,#060914c9,transparent 57%);backdrop-filter:none}
+.kade-menu .kade-defeat{position:absolute;left:6vw;bottom:9vh;width:auto;margin:0;background:none;box-shadow:none;border:0;color:white;text-shadow:0 2px 12px #0009}
+.kade-defeat>header,.kade-defeat>div{padding:0}
+.kade-defeat h2{font:950 clamp(36px,6vw,106px)/1 var(--display);letter-spacing:-.045em}
+.kade-defeat button{background:white;color:#080914;border:0;padding:.8em 3em;text-transform:uppercase;margin-top:18px}

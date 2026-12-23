@@ -100,7 +100,7 @@ export class Play {
       shoot: (_officer, _x, _y, _z, amount) => player.hurt(amount),
       report: (w) => { this.caller = w.walker; },
       charge: (amount) => this.economy.charge(amount),
-      respawn: (_place, result) => ui.outcome(result === "busted" ? "arrested" : "down", () => this.restart()),
+      respawn: (_place, result) => this.outcome(result === "busted" ? "arrested" : "down", () => this.restart()),
     });
     for (const w of crowd.list) {
       this.actors.set(w.body.handle, w);
@@ -626,7 +626,9 @@ export class Play {
     suspect.x = player.at.x; suspect.y = player.at.y; suspect.z = player.at.z;
     suspect.speed = player.car ? player.car.v : Math.hypot(player.vel.x, player.vel.z);
     suspect.health = player.health; suspect.inCar = !!player.car;
+    const searching = this.police.state.phase === "search";
     this.police.step(dt, suspect);
+    if (searching && !this.police.state.result && !this.police.state.level) this.missionComplete();
     for (const car of this.garage.cars) {
       if (car.off || car.body.isSleeping()) continue;
       if (this.street.vehicle(car.body, car.length / 2, car.width / 2, car.fwd.x, car.fwd.z, dt) && car === player.car) {

@@ -10,7 +10,7 @@ export type HeroAction = "jump" | "landSoft" | "landHard" | "stepUp" | "stepDown
 
 export type HeroActionName =
   "punch_left" | "punch_right" | "punch_heavy" | "kick" | "block" | "hit_front" |
-  "hit_back" | "knocked_down" | "get_up" | "fight_idle" | "vault_low" | "climb_high" |
+  "hit_back" | "surrender" | "knocked_down" | "get_up" | "fight_idle" | "vault_low" | "climb_high" |
   "fall" | "land_hard" | "roll" | "car_open_door" | "car_get_in" | "car_close_door" |
   "car_drive" | "car_get_out" | "pull_driver_out" | "being_pulled_out" | "swim_idle" |
   "swim_forward" | "swim_fast" | "climb_out_of_water";
@@ -72,6 +72,11 @@ const entries = {
   block: { duration: 1.28, contact: .16, loop: true, keys: [[0, { ...guard, left: -.88, right: -.91 }], [.16, { ...guard, left: -1.1, right: -1.08, leftElbow: -1.13 }], [.64, { ...guard, left: -.91, right: -.95, lift: -.06 }], [1.28, { ...guard, left: -.88, right: -.91 }]] },
   hit_front: { duration: .74, contact: .09, keys: [[0, guard], [.09, flinch], [.28, { ...flinch, pitch: -.42, left: .29, right: .21 }], [.74, guard]] },
   hit_back: { duration: .81, contact: .09, keys: [[0, guard], [.09, { ...flinch, pitch: .47 }], [.34, { ...crouch, pitch: .64, left: -.89, right: -.55 }], [.81, neutral]] },
+  surrender: { duration: 1.2, contact: .88, keys: [
+    [0, neutral], [.35, { left: -.62, right: -.48, leftElbow: -.84, rightElbow: -.78 }],
+    [.88, { left: -1.67, right: -1.51, leftElbow: -1.32, rightElbow: -1.43, pitch: .05 }],
+    [1.2, { left: -1.57, right: -1.48, leftElbow: -1.35, rightElbow: -1.42, pitch: .08 }],
+  ] },
   knocked_down: { duration: 1.18, contact: .72, offGround: true, keys: [[0, guard], [.19, flinch], [.42, { ...flinch, lift: -.33, pitch: -.84 }], [.72, lying], [1.18, lying]] },
   get_up: { duration: 1.64, contact: .43, offGround: true, keys: [[0, lying], [.43, { ...folded, pitch: -.61, left: .39, right: -.4 }], [.85, folded], [1.17, crouch], [1.64, neutral]] },
   fight_idle: { duration: 1.8, contact: 0, loop: true, keys: [[0, guard], [.74, { ...guard, lift: -.054, lean: .058, yaw: .08 }], [1.31, { ...guard, lean: -.044, yaw: -.06 }], [1.8, guard]] },
@@ -105,6 +110,7 @@ export interface HeroFrame {
   grounded: boolean;
   wantYaw: number;
   armed?: boolean;
+  injury?: number;
   studio?: boolean;
   look: { x: number; y: number; z: number } | null;
   action: HeroAction | HeroActionState;
@@ -250,6 +256,7 @@ export class Hero {
   private pole = new Vector3();
   private target = new Vector3();
   private elapsed = 0;
+  private limp = 0;
   private rest = 0;
   private stanceTime = 0;
   private support = 1;
@@ -456,7 +463,11 @@ export class Hero {
       }
     }
     // Shift the skeleton over the planted leg before solving the feet. The capsule stays put.
-    const relaxed = grounded && !moving && !frame.armed && !clip && !this.action && turnStep < .04;
+    const hurt = grounded && !clip && !this.action ? frame.injury ?? 0 : 0;
+    this.limp = reset ? hurt : mix(this.limp, hurt, 1 - Math.exp(-dt * 8));
+    const strain = clip ? 0 : this.limp;
+    const load = strain * this.stride.motion * Math.max(0, Math.sin(phase * TAU));
+    const relaxed = strain < .12 && grounded && !moving && !frame.armed && !clip && !this.action && turnStep < .04;
     if (reset) this.rest = frame.studio ? 1 : 0;
     this.rest = mix(this.rest, relaxed ? 1 : 0, 1 - Math.exp(-dt * (relaxed ? 3 : 15)));
     if (relaxed) this.stanceTime += dt;
@@ -468,8 +479,8 @@ export class Hero {
     const weight = this.rest * this.support * (1 - 2 * smooth((this.stanceTime - this.shiftAt) / 1.1));
     const beat = this.stanceTime - this.gestureAt;
     const gesture = this.rest * smooth(beat / .64) * (1 - smooth((beat - 1.32) / .95));
-    this.rig.position.x = weight * .042;
-    this.rig.position.y = this.bob - this.rest * .014 + .004 * breathe - bump * land - car * .31;
+    this.rig.position.x = weight * .042 - strain * .022;
+    this.rig.position.y = this.bob - this.rest * .014 - load * .047 + .004 * breathe - bump * land - car * .31;
     this.root.updateMatrixWorld(true);
     if (clip && state) {
       this.applyAction(clip, clipTime, s, c);
@@ -478,6 +489,14 @@ export class Hero {
     }
     this.rotate(this.spine, this.axisX.set(c, 0, -s), this.runWeight * .15 + breathe * .012 + bump * (land * 1.7) + car * .48);
     this.rotate(this.spine, this.axisZ.set(s, 0, c), this.turnLean + (this.action === "stumble" ? bump * .38 : 0));
+    if (strain > .001) {
+      this.rotate(this.spine, this.axisX, .14 * strain + .085 * load);
+      this.rotate(this.spine, this.axisZ, .07 * strain + .055 * load);
+      if (!frame.armed) {
+        this.rotate(this.arms[0].knee, this.axisX, -.88 * strain);
+        this.rotate(this.arms[0].hip, this.axisY, .32 * strain);
+      }
+    }
     if (this.rest > .001 && !clip) {
       this.rotate(this.hips, this.axisZ, -.052 * weight);
       this.rotate(this.spine, this.axisZ, .097 * weight);
@@ -529,6 +548,7 @@ export class Hero {
       // With longer strides the heel can roll earlier, before the ankle reaches full extension.
       foot.duty = Math.min(sourceDuty, .55 - .04 * smooth((speed - 1.45) / .55),
         mix(.54, .27, smooth((speed - 1.6) / 5.2)));
+      foot.duty += strain * (i ? .04 : -.07);
       const local = unit(phase + i * .5);
       const planting = plantEnabled && car < .1 && (local < foot.duty || (!moving && turnStep < .04));
       if (!clip && (air > 0 || car > 0)) {

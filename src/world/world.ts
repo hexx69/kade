@@ -10,6 +10,7 @@ import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics } from "./physics.ts"; import { build, signals, lay, plan } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, Lamps, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
 
 import { ShopRooms, yardMaterials } from "./shop-rooms.ts";
+import { Cinema } from "./cinema.ts";
 import { studio } from "./studio.ts";
 import { Play, playControls } from "./play.ts";
 
@@ -47,7 +48,31 @@ if (!few) { await crowd.walkers(num("walkers", 58)[0]); await crowd.groups(num("
 
 // ---- headlamps of the car being driven: two beams, soft at the edge, from where the lamps are
 await stage("Opening the garage", .84); const shedLot = lay.blocks.find((b) => b.yard).yard, shedded = few ? null : await shed({ melt, packedTextures, world: scene, gl, manager, base, physics, at: [shedLot.x0 + 13.5, plan.kerb + .01, shedLot.z1 - 11], night: S.night });
-const play = G.play = await Play.load({ scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
+const cinema = new Cinema();
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+function startShot(kind) {
+  if (reduced.matches || !ui.settings.motion || Q.has("free")) return;
+  cinema.start(kind, player);
+}
+function missionComplete() {
+  if (!ui.paused && !player.weaponAim && !player.eyes) startShot("complete");
+}
+function outcome(kind, resume) {
+  startShot(kind);
+  const eyes = player.eyes;
+  if (cinema.shot && !player.car && !player.swims) {
+    player.eyes = false;
+    player.vel.set(0,0,0);
+    player.act(kind === "down" ? "knocked_down" : "surrender", kind === "down" ? 1.18 : 1.2);
+  }
+  ui.outcome(kind, () => {
+    cinema.stop(camera);
+    player.eyes = eyes;
+    resume();
+    startShot("arrival");
+  });
+}
+const play = G.play = await Play.load({ outcome, missionComplete, scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
 const beams = [-1, 1].map((s) => { const l = new THREE.SpotLight(0xffe6c0, 0, 70, .46, 1, 1.7); l.userData.s = s; scene.add(l, l.target); return l; });
 function beam() { const c = player.car, on = c ? c.head : 0; for (const l of beams) { l.intensity += (on * 260 - l.intensity) * .2; if (!c) continue; const s = l.userData.s, f = c.fwd, h = c.length / 2 + .05; l.position.set(c.pos.x + f.x * h + f.z * s * c.width * .34, c.pos.y + .66, c.pos.z + f.z * h - f.x * s * c.width * .34); l.target.position.set(l.position.x + f.x * 14 + f.z * s * .5, c.pos.y - .1, l.position.z + f.z * 14 - f.x * s * .5); } }
 
@@ -85,7 +110,7 @@ pipe.outputNode = Fn(() => { const tx = aa.getTextureNode(), px = vec2(1).div(sc
 // Resolution follows the machine: never more than the window has, less when frames come late
 let ratio = Q.has("res") ? num("res")[0] : 1; const fit = () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); }; fit(); addEventListener("resize", fit);
 
-const api = globalThis.world = { shed: shedded, lay, sky, people, crowd, scene, camera, renderer, physics, garage, traffic, player, city, kit, sun, play, ui, keys: player.keys, fps: 0, slow: 0, get ratio() { return ratio; }, info: renderer.info, loaded: 0, cpu: 0 }; const o = new THREE.Object3D(), snap = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), qq = new THREE.Quaternion(); const api_ = globalThis.loading = { marks }; { // draw everything once behind the loading screen, a few materials at a time, so that the bar keeps moving and nothing has to be prepared while playing
+const api = globalThis.world = { missionComplete, cinema, shed: shedded, lay, sky, people, crowd, scene, camera, renderer, physics, garage, traffic, player, city, kit, sun, play, ui, keys: player.keys, fps: 0, slow: 0, get ratio() { return ratio; }, info: renderer.info, loaded: 0, cpu: 0 }; const o = new THREE.Object3D(), snap = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), qq = new THREE.Quaternion(); const api_ = globalThis.loading = { marks }; { // draw everything once behind the loading screen, a few materials at a time, so that the bar keeps moving and nothing has to be prepared while playing
   await stage("Catching the light", .97); const was = [], by = new Map(), closed = []; scene.traverse((q) => { if (!q.isMesh) { if (!q.visible) { closed.push(q); q.visible = true; } return; } was.push([q, q.frustumCulled, q.visible, q.count]); q.frustumCulled = false; q.visible = false; if (q.name === "people") q.geometry.instanceCount = 1; if (q.isInstancedMesh && !q.count) { q.setMatrixAt(0, new THREE.Matrix4().makeScale(0, 0, 0)); q.count = 1; } (by.get(q.material) ?? by.set(q.material, []).get(q.material)).push(q); }); sky.update(0); const mats = [...by.values()]; api_.materials = mats.length;
   for (let i = 0; i < mats.length; i += 6) { for (const l of mats.slice(i, i + 6)) for (const q of l) q.visible = true; for (const l of sky.csm.lights) l.shadow.needsUpdate = true; pipe.render(); part = i / mats.length; show_(); if (i % 30 === 0) console.log("[load] material", i, "of", mats.length, Math.round(performance.now() - clock)); await new Promise((r) => setTimeout(r, 0)); }
   for (const q of closed) q.visible = false;
@@ -115,9 +140,27 @@ function where(x, z) { const H = plan.road / 2 + 4; for (let j = 0; j < lay.Z.le
 function hud() { const c = player.car, p = c ? c.pos : player.at; state.x = p.x; state.z = p.z; state.heading = c ? Math.atan2(c.fwd.x, -c.fwd.z) : -player.yaw; state.speedKmh = c ? Math.abs(c.v) * 3.6 : undefined; state.gear = c ? (c.v < -.3 ? "R" : c.gear ?? 1) : undefined; state.street = where(p.x, p.z); state.fps = api.fps; play.hud(state); ui.frame(state); }
 let last = performance.now(), n = 0, stamp = last, worst = 0, cpu = 0, bad = 0, good = 0; camera.layers.enable(0);
 const movers = [player.at]; let faults = 0; renderer.setAnimationLoop((now) => { try { turn(now); faults = Math.max(0, faults - .02); } catch (e) { faults++; if (faults < 3) console.error("[frame]", e?.stack ?? e); if (faults > 20) again(String(e?.message ?? e)); } });
-function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (ui.paused && api.loaded) { G.still = (G.still ?? 0) + 1; if (G.still < 4) pipe.render(); return; } G.still = 0; worst = Math.max(worst, dt); physics.step(dt * play.scale); if (!Q.has("free")) player.frame(dt, now); beam(); show(traffic.t);
+function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (ui.paused && api.loaded) {
+    if (cinema.shot === "arrested" || cinema.shot === "down") {
+      if (cinema.elapsed >= 5) return;
+      cinema.restore(camera);
+      if (!player.car && !player.swims && player.action) {
+        player.action.t = Math.min(player.action.secs, player.action.t + dt);
+        player.pose(dt, player.at, 0);
+      }
+      cinema.frame(camera,player,dt);
+      pipe.render();
+      return;
+    }
+    G.still = (G.still ?? 0) + 1; if (G.still < 4) pipe.render(); return; } G.still = 0; worst = Math.max(worst, dt); cinema.restore(camera);
+  physics.step(dt * play.scale);
+  if (!Q.has("free")) player.frame(dt, now);
+  if (cinema.shot) {
+    if (!ui.paused && (player.weaponAim || player.eyes || player.script || !ui.settings.motion || reduced.matches)) cinema.stop(camera);
+    else cinema.frame(camera,player,dt);
+  } beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
   camera.updateMatrixWorld(); people.draw(dt, camera); garage.draw(camera, player.car); sky.update(dt); lamps.update(camera.position); grime.update(dt, camera.position, movers); shedded?.update(dt, camera.position); play.step(dt); if (n % 8 === 0) { kit.look(camera.position, distance); shopRooms.look(camera.position); } hud(now);
   cpu += performance.now() - t0; pipe.render(); n++;
   if (now - stamp > 1000) { api.fps = Math.round(n * 1000 / (now - stamp)); api.slow = Math.round(worst * 1000); api.cpu = +(cpu / n).toFixed(1); if (auto && api.loaded && document.hasFocus()) { const floor = Math.min(ceiling, .85); if (api.fps < target * .82) { bad++; good = 0; } else if (api.fps >= target - 2) { good++; bad = 0; } if (bad >= 3 && ratio > floor) { ratio = Math.max(floor, ratio - .1); bad = 0; fit(); } if (good > 15 && ratio < ceiling) { ratio = Math.min(ratio + .08, ceiling); good = 0; fit(); } } n = 0; cpu = 0; worst = 0; stamp = now; } }
-console.log("[load] ready", Math.round(performance.now() - clock)); marks.push(["ready", Math.round(performance.now() - clock)]); kit.files.clear(); api.loaded = Math.round(performance.now() - clock); globalThis.yardReady = true; if (Q.has("res")) { ui.ready(); setTimeout(() => { for (const b of document.querySelectorAll("#kade-enter,.kade-title-choices button:last-of-type")) if (!b.hidden && !b.closest("[hidden]")) { b.click(); break; } }, 400); } else await ui.ready();
+console.log("[load] ready", Math.round(performance.now() - clock)); marks.push(["ready", Math.round(performance.now() - clock)]); kit.files.clear(); api.loaded = Math.round(performance.now() - clock); globalThis.yardReady = true; if (Q.has("res")) { ui.ready(); setTimeout(() => { for (const b of document.querySelectorAll("#kade-enter,.kade-title-choices button:last-of-type")) if (!b.hidden && !b.closest("[hidden]")) { b.click(); break; } }, 400); } else { await ui.ready(); startShot("arrival"); }
