@@ -7,6 +7,10 @@ description: Use when adding or changing KADE engine integration, persistent wor
 
 Start with the shot a player will actually see. Pick a mood, a subject, and one story clue. Use original or licensed work. Use fashion editorial and street photographs as references for silhouette, posture, lens height, weathering and light. Record source and license for anything imported.
 
+## Before assigning or approving work
+
+Use the [model brief and 8/10 review](review.md) for every affected area. Include the real place, player action, visible result, interruptions, evidence and budget in the assignment. Treat missing evidence as unverified. For district and performance work read the [Water Street location study](../../../docs/HARBOR-STUDY.md).
+
 ## Connected gameplay and persistent state
 
 Apply this to engine changes, assets with behavior, settings, missions and delegated tasks. Review the [engine audit](../../../docs/ENGINE-AUDIT.md) before expanding a system.

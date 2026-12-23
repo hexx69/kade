@@ -861,3 +861,7 @@ The generated poses binary reuses the existing KADE crowd motion GLB and motion 
 - docs/harbor.svg — original KADE vector cover artwork for the repository. No third-party imagery. This is an illustration, not a gameplay capture.
 
 - src/world/air-unit.ts — original procedural patrol helicopter built from Three.js primitives. No external model or texture.
+
+## Water Street research study · 23 December 2026
+
+Original planning overlay and local extract generator in `tools/assets/harbor/`. The [location study](HARBOR-STUDY.md) lists the City of New York open datasets, metadata, terms and the coordinate conversion. Source IDs are 5zhs-2jue, i36f-5ih7, 59xk-wagz and inkn-q76z. The generated reference and municipal data stay outside the game bundle and Git. No third-party game content, reference photos or externally sourced 3D models were imported. Confirm current dataset-specific terms before redistributing a game asset made from the geometry.
