@@ -819,3 +819,5 @@ The atlas contains abstract colors and shapes drawn for the game. Reference phot
 ## Story and Online menu, local map and firearms HUD
 
 The light bank and floor reflection in `index.html` are original procedural SVG artwork. The studio uses the existing licensed player mesh, clothing, and idle motion described above. The street and player paths in `src/ui/map.ts` and the four firearm silhouettes in `src/ui/ui.ts` are original vector drawings. No reference screenshots, logos, or third-party game assets ship with this interface.
+
+The idle weight transfer, arm and gaze offsets, pedestrian response timing, indigo cloth treatment, street planting variation and asphalt repair variation are original procedural edits to the rigs, materials and vegetation already listed here. No additional textures or motion libraries are required.

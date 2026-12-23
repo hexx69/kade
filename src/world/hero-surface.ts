@@ -171,8 +171,10 @@ export class HeroSurface {
       m.clearcoat = .43;
       m.clearcoatRoughness = .16;
     } else {
-      m.roughness = .86;
-      m.sheen = .11;
+      // Deep indigo cloth with a cooler grazing sheen under the studio lights.
+      m.color.setRGB(source.color.r * .72, source.color.g * .69, source.color.b * .86);
+      m.roughness = .79;
+      m.sheen = .19;
       m.sheenColor.setRGB(.19, .20, .21);
       m.sheenRoughness = .84;
       m.positionNode = Fn(() => {

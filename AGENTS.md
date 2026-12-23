@@ -23,3 +23,5 @@ An original open-world city game that runs in a browser tab: three.js (WebGPU, T
 `pnpm dev`, `pnpm check`, `pnpm build`, `pnpm ship` (after changing raw assets)
 
 Units are metres, seconds, radians. Y is up, x runs east, z runs south. Comments explain why, not what.
+
+Use the [KADE cinematics skill](.agents/skills/kade-cinematics/SKILL.md) for character, motion, street asset and visual design work.

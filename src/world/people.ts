@@ -9,6 +9,9 @@ import { lay, plan, CYCLE } from "./city.ts";
 
 /** What is kept of a clip: [seconds, moments per second]. Walks and runs are kept whole. */
 const keep = (n, info) => info.speed ? [9, 30] : /^(react_wave|react_point|sit_down|sit_stand|turn)/.test(n) ? null : /^(idle_1|react)/.test(n) ? [5, 12] : [7, 10];
+const speaking = ["talk_1", "talk_2", "talk_excited", "talk_arguing", "talk_laugh"];
+const listening = ["talk_listen", "idle_shift_weight", "idle_hands_on_hips"];
+const resting = ["idle_1", "idle_2", "idle_watch", "idle_look_around", "idle_shift_weight"];
 export const CAST = ["woman_1", "man_1", "woman_2", "man_2", "woman_8", "man_7", "woman_3", "man_3", "woman_9", "man_8", "woman_4", "man_4", "woman_10", "man_9", "woman_5", "man_5", "woman_11", "man_10", "woman_6", "man_6", "woman_7"];
 
 export class People {
@@ -59,7 +62,7 @@ export class Crowd {
   /** the four sides of a block: north going east, east going south, south going west, west going north */
   side(b, e, inset) { const o = this.o ??= [0, 0, 0, 0, 0], w = b.x1 - b.x0 - 2 * inset, h = b.z1 - b.z0 - 2 * inset; if (e === 0) { o[0] = b.x0 + inset; o[1] = b.z0 + inset; o[2] = 1; o[3] = 0; o[4] = w; } else if (e === 1) { o[0] = b.x1 - inset; o[1] = b.z0 + inset; o[2] = 0; o[3] = 1; o[4] = h; } else if (e === 2) { o[0] = b.x1 - inset; o[1] = b.z1 - inset; o[2] = -1; o[3] = 0; o[4] = w; } else { o[0] = b.x0 + inset; o[1] = b.z1 - inset; o[2] = 0; o[3] = -1; o[4] = h; } return o; }
   body(w) { w.body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(w.p.x, .95, w.p.z)); this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(.55, .28).setSensor(true), w.body); w.next = { x: 0, y: .95, z: 0 }; }
-  base(p) { return { p, ox: 0, oz: 0, vx: 0, vz: 0, scared: 0, down: 0, wait: 0, seen: 0 }; }
+  base(p) { return { p, flinch: 0, restAt: 3 + p.t, ox: 0, oz: 0, vx: 0, vz: 0, scared: 0, down: 0, wait: 0, seen: 0 }; }
   gait(p) { const mine = Object.entries(p.kind.clips).filter(([n, c]) => c.speed > .5 && c.speed < 2 && n.startsWith("walk")).map(([n]) => n); return mine[Math.floor(this.rnd() * mine.length)] ?? p.walk; }
   async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length]); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
     } }
@@ -72,10 +75,55 @@ export class Crowd {
   scare(x, z, r = 22) { this.alarm = { x, z }; for (const w of this.list) { const d = Math.hypot(w.p.x - x, w.p.z - z); if (d > r || w.down > 0 || w.p.hidden) continue; this.flee(w, w.p.x - x || .1, w.p.z - z, this.ran(3, 7) * (1 - d / r * .5)); } }
   flee(w, dx, dz, time) { const l = Math.hypot(dx, dz) || 1, p = w.p; if (w.scared <= 0) this.voices?.say("SCARED", p, p.x, p.z); w.scared = Math.max(w.scared, time); w.act = null; w.vx = dx / l * 4.4; w.vz = dz / l * 4.4; p.gaze = null; p.play("sprint", this.ran(.95, 1.2)); }
 
+  vary(p, choices) {
+    const i = Math.floor(this.rnd() * choices.length);
+    for (let n = 0; n < choices.length; n++) {
+      const name = choices[(i + n) % choices.length];
+      if (p.kind.clips[name] && p.kind.clips[name] !== p.clip) {
+        p.play(name, this.ran(.89, 1.09));
+        return;
+      }
+    }
+    p.play("idle_1");
+  }
+
+  converse(g, dt) {
+    g.t -= dt;
+    if (g.t > 0) return;
+    const count = g.all.length;
+    let speaker, listener;
+    for (let i = 1; i <= count; i++) {
+      const index = (g.turn + i) % count, q = g.all[index];
+      if (q.scared > 0 || q.down > 0 || q.fight > 0 || q.reaction > 0 || q.p.off) continue;
+      if (!speaker) speaker = q;
+      else listener = q;
+    }
+    g.t = this.ran(2.4, 6.5);
+    if (!speaker) return;
+    if (!listener) {
+      speaker.p.gaze = null;
+      this.vary(speaker.p, resting);
+      return;
+    }
+    g.turn = g.all.indexOf(speaker);
+    for (let i = 0; i < count; i++) {
+      const q = g.all[i];
+      if (q.scared > 0 || q.down > 0 || q.fight > 0 || q.reaction > 0 || q.p.off) continue;
+      this.vary(q.p, q === speaker ? speaking : listening);
+      q.p.gaze = q === speaker ? listener.p : speaker.p;
+    }
+    this.voices?.say("CHAT", speaker.p, speaker.p.x, speaker.p.z, .7);
+  }
+
   step(dt) { const T = this.traffic.t, me = this.player, foot = me && !me.car, my = me?.car ? me.car.pos : me?.at; this.tick++;
-    for (let n = 0; n < this.list.length; n++) { const w = this.list[n], p = w.p, slow = (this.tick + n) % 6 === 0; if (n >= this.limit) { if (!p.off) { p.off = true; if (w.mate) w.mate.off = true; } continue; } if (p.off) { p.off = false; if (w.mate) w.mate.off = false; } if (w.down > 0) { this.lie(w, dt); this.push(w); continue; } if (p.hidden) { w.act.t -= dt; if (w.act.t <= 0) { p.hidden = false; w.act = null; w.next_ = this.ran(12, 30); p.yaw = w.want; } continue; }
+    for (let n = 0; n < this.list.length; n++) { const w = this.list[n], p = w.p, slow = (this.tick + n) % 6 === 0; if (n >= this.limit) { if (!p.off) { p.off = true; if (w.mate) w.mate.off = true; } continue; } if (p.off) { p.off = false; if (w.mate) w.mate.off = false; } if (w.group && w.group.all[0] === w) this.converse(w.group, dt);
+      if (w.down > 0) { this.lie(w, dt); this.push(w); continue; } if (p.hidden) { w.act.t -= dt; if (w.act.t <= 0) { p.hidden = false; w.act = null; w.next_ = this.ran(12, 30); p.yaw = w.want; } continue; }
       if (w.reaction > 0) {
         w.reaction -= dt;
+        if (w.flinch > 0) {
+          w.flinch = Math.max(0, w.flinch - dt);
+          p.tilt = -.17 * Math.sin(Math.PI * w.flinch / .32);
+        }
         p.yaw = this.toward(p.yaw, Math.atan2(my.x - p.x, my.z - p.z), dt * 10);
         p.gaze = my;
         if (w.reaction <= 0) {
@@ -110,7 +158,12 @@ export class Crowd {
       const off = Math.hypot(w.ox, w.oz), back = off > .02 ? Math.min(1, 1.2 * dt / off) : 0; if (w.wait > 0) { w.wait -= dt; if (w.wait > 0) { this.push(w); continue; } }
       if (w.fixed) { // people who stay: they talk in turns and look at each other
         if (back) { p.play(p.walk, 1); w.ox -= w.ox * back; w.oz -= w.oz * back; p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; p.yaw = this.toward(p.yaw, Math.atan2(-w.ox, -w.oz), dt * 8); this.push(w); if (off < .05) { w.ox = w.oz = 0; p.play(w.fixed[4]); } continue; }
-        p.yaw = this.toward(p.yaw, w.fixed[3], dt * 4); const g = w.group; if (g && g.all[0] === w && slow) { g.t -= dt * 6; if (g.t <= 0) { g.turn = Math.floor(this.rnd() * g.all.length); g.t = this.ran(3.5, 9); const s = g.all[g.turn]; for (const q of g.all) { if (q.scared > 0 || q.down > 0) continue; const talk = ["talk_1", "talk_2", "talk_excited", "talk_arguing", "talk_laugh"].filter((c) => q.p.kind.clips[c]); q.p.play(q === s ? talk[Math.floor(this.rnd() * talk.length)] : ["talk_listen", "idle_shift_weight", "idle_hands_on_hips"].filter((c) => q.p.kind.clips[c])[Math.floor(this.rnd() * 5) % 3] ?? "idle_1"); q.p.gaze = q === s ? g.all[(g.turn + 1) % g.all.length].p : s.p; } this.voices?.say("CHAT", s.p, s.p.x, s.p.z, .7); } } continue; }
+        p.yaw = this.toward(p.yaw, w.fixed[3], dt * 4); if (!w.group && w.fixed[4].startsWith("idle") && (w.restAt -= dt) <= 0) {
+          this.vary(p, resting);
+          w.restAt = this.ran(5, 13);
+        }
+        continue;
+      }
 
       if (w.cross) { this.crossing(w, dt, T); if (w.mate) this.beside(w, dt); continue; }
       const [x, z, dx, dz, L] = this.side(w.b, w.e, w.inset), hx = dx * w.dir, hz = dz * w.dir; let v = w.v, lane = w.lane;
@@ -148,15 +201,22 @@ export class Crowd {
     this.injure(victim, power, dx, dz, chance < .12 ? "fight" : chance < .32 ? "surrender" : "flee");
     this.onAssault?.(victim);
   }
-  injure(w, power, dx, dz, reply = "flee") {
+  injure(w, power, dx, dz, reply = "flee", lethal = false) {
+    if (w.down > 0) return;
     const p = w.p;
     w.hp = (w.hp ?? 100) - power;
     w.act = null; w.fight = w.scared = 0; w.cross = null;
     if (w.hp <= 0) {
-      w.hp = 65; w.down = this.ran(12, 20); w.t = w.h = 0; w.vy = 1; w.vx = dx * 2.4; w.vz = dz * 2.4;
+      w.hp = lethal ? 0 : 65;
+      w.down = lethal ? Infinity : this.ran(12, 20);
+      w.reaction = w.flinch = 0;
+      p.gaze = null;
+      p.yaw = Math.atan2(dx, dz);
+      p.play("idle_1", .2); w.t = w.h = 0; w.vy = 1; w.vx = dx * 2.4; w.vz = dz * 2.4;
     } else {
       const shift = Math.max(0, this.physics.ray(p.x, p.y + .85, p.z, dx, 0, dz, .35, w.body) - .07);
       p.x += dx * shift; p.z += dz * shift; w.ox += dx * shift; w.oz += dz * shift;
+      w.flinch = .32;
       w.reaction = reply === "surrender" ? 2.5 : .48;
       w.reply = reply;
       p.play(reply === "surrender" ? "react_shrug" : "react_angry");
@@ -175,6 +235,7 @@ export class Crowd {
   }
   /** Somebody who fights back: close in, keep the distance of an arm, hit. */
   brawl(w, dt) { const p = w.p, me = this.player, x = me.at.x, z = me.at.z, dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1; w.fight -= dt; if (me.car || l > 22 || me.health <= 0) w.fight = 0; p.gaze = me.me; p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 9); w.swing -= dt; if (l > 1.05) { const v = l > 4 ? 4.4 : 1.9; if (this.physics.ray(p.x, p.y + .85, p.z, dx / l, 0, dz / l, .55, me.body) >= .55) { w.ox += dx / l * v * dt; w.oz += dz / l * v * dt; } p.play(v > 3 ? "run" : p.walk, v > 3 ? 1.3 : 1.2); } else { p.play(p.kind.clips.fight_idle ? "fight_idle" : "talk_arguing", 1.2); if (w.swing <= 0) { w.swing = this.ran(.9, 1.7); me.hurt(this.ran(7, 13), dx / l, dz / l); } } if (w.fixed) { p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; } else this.set(w); this.push(w); if (w.fight <= 0) { w.wait = 1.5; p.gaze = null; } }
-  hit(w, c, v) { const p = w.p; w.down = this.ran(7, 11); w.t = 0; w.act = null; const k = Math.min(9, v * .7); w.vx = c.fwd.x * Math.sign(c.v) * k; w.vz = c.fwd.z * Math.sign(c.v) * k; w.vy = Math.min(4, v * .22); w.h = 0; p.gaze = null; p.yaw = Math.atan2(-w.vx, -w.vz); p.play("idle_1", .2); this.voices?.say("HURT", p, p.x, p.z); if (c === this.player.car) this.onInjury?.(w); else this.scare(p.x, p.z, 18); }
-  lie(w, dt) { const p = w.p; w.down -= dt; w.t += dt; w.vy -= 9.81 * dt; w.h = Math.max(0, w.h + w.vy * dt); if (!w.h) { w.vx *= Math.exp(-dt * 5); w.vz *= Math.exp(-dt * 5); w.vy = 0; } const s = Math.hypot(w.vx, w.vz); if (s > .05 && this.physics.ray(p.x, .6, p.z, w.vx / s, 0, w.vz / s, .5, w.body) > .45) { w.ox += w.vx * dt; w.oz += w.vz * dt; p.x += w.vx * dt; p.z += w.vz * dt; } const up = Math.min(1, w.t * 3.2), rise = Math.max(0, 1 - Math.max(0, w.down - .1) / 1.3); p.tilt = -1.5 * up * (1 - rise * rise); p.y = plan.kerb + w.h + .13 * Math.sin(Math.min(1, up) * 1.57) * (1 - rise); if (w.down <= 0) { p.tilt = 0; p.y = plan.kerb; w.wait = 1.5; w.turned = null; if (!w.fixed) { w.cross = null; this.home(w); }  } }
+  hit(w, c, v) { const p = w.p; w.down = this.ran(7, 11); w.t = 0; w.act = null; const k = Math.min(9, v * .7); w.vx = c.fwd.x * Math.sign(c.v) * k; w.vz = c.fwd.z * Math.sign(c.v) * k; w.vy = Math.min(4, v * .22); w.h = 0; p.gaze = null; p.yaw = Math.atan2(w.vx, w.vz); p.play("idle_1", .2); this.voices?.say("HURT", p, p.x, p.z); if (c === this.player.car) this.onInjury?.(w); else this.scare(p.x, p.z, 18); }
+  lie(w, dt) { const p = w.p; w.down -= dt; w.t += dt; w.vy -= 9.81 * dt; w.h = Math.max(0, w.h + w.vy * dt); if (!w.h) { w.vx *= Math.exp(-dt * 5); w.vz *= Math.exp(-dt * 5); w.vy = 0; } const s = Math.hypot(w.vx, w.vz); if (s > .05 && this.physics.ray(p.x, .6, p.z, w.vx / s, 0, w.vz / s, .5, w.body) > .45) { w.ox += w.vx * dt; w.oz += w.vz * dt; p.x += w.vx * dt; p.z += w.vz * dt; } const fall = Math.min(1, w.t * 2.6), up = fall * fall * (3 - 2 * fall), rise = Math.max(0, 1 - Math.max(0, w.down - .1) / 1.3); p.rate = w.h > 0 ? .3 : w.down < 1.4 ? .8 : 0;
+    p.tilt = -1.56 * up * (1 - rise * rise); p.y = plan.kerb + w.h + .13 * Math.sin(Math.min(1, up) * 1.57) * (1 - rise); if (w.down <= 0) { p.rate = 1; p.tilt = 0; p.y = plan.kerb; w.wait = 1.5; w.turned = null; if (!w.fixed) { w.cross = null; this.home(w); }  } }
 }

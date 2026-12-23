@@ -37,10 +37,41 @@ async function compare() {
   const manager = new THREE.LoadingManager();
   const packed = await makeLoaders(renderer, manager);
   const originals = new GLTFLoader(manager).setMeshoptDecoder(MeshoptDecoder);
-  const originalMelt = new Melt("/baseline/city/", undefined);
-  await originalMelt.start();
-  const packedMelt = new Melt("/city/", packed.loadStack);
-  await packedMelt.start();
+  // Only this comparison fixture needs the unpacked WebP baseline.
+  const base = "/baseline/city/melt/";
+  const index = await (await fetch(base + "index.json")).json();
+  const layers = new Map<string, Promise<THREE.DataArrayTexture>>();
+  async function unpack(key: string) {
+    const normals = key.endsWith("-n");
+    const group = index[normals ? key.slice(0, -2) : key];
+    const bytes = new Uint8Array(group.size ** 2 * 4 * group.layers);
+    let offset = 0;
+    for (const file of normals ? group.normals : group.files) {
+      const response = await fetch(base + file);
+      if (!response.ok) throw new Error("Missing baseline " + file);
+      const bitmap = await createImageBitmap(await response.blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+      const ctx = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0);
+      const pixels = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      bytes.set(pixels, offset);
+      offset += pixels.length;
+      bitmap.close();
+    }
+    const texture = new THREE.DataArrayTexture(bytes, group.size, group.size, group.layers);
+    texture.colorSpace = normals ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+    texture.generateMipmaps = true;
+    texture.magFilter = THREE.LinearFilter;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.anisotropy = 4;
+    texture.needsUpdate = true;
+    return texture;
+  }
+  const originalMelt = new Melt((key: string) => {
+    if (!layers.has(key)) layers.set(key, unpack(key));
+    return layers.get(key)!;
+  });
+  const packedMelt = new Melt(packed.loadStack);
   const persistent = new Set<THREE.Texture>();
   const images = new THREE.TextureLoader(manager);
   const timings: { file: string; variant: string; loadMs: number; readyMs: number; basisMs: number[]; formats: number[] }[] = [];

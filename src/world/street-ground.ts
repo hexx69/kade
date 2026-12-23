@@ -84,8 +84,11 @@ export function roadSurface(S, X, Z, half) {
   const tar = fadeOut(.007, .024, seam).mul(smoothstep(.10, .22, broad)).mul(near);
   const repairUV = grid.axis.add(vec2(4.6, 1.19)).div(vec2(17, 4.2));
   const repairCell = floor(repairUV);
-  const repairQ = fract(repairUV).sub(.5).abs();
-  const rectangle = max(repairQ.x.mul(1.65), repairQ.y.mul(2.6)).add(broken.mul(.075));
+  // Crews cut different widths and lengths. Keep the cut inside its cell to hide tile boundaries.
+  const length = cellHash(repairCell.add(vec2(31, 79))).toVar();
+  const width = cellHash(repairCell.add(vec2(53, 17))).toVar();
+  const repairQ = fract(repairUV).sub(vec2(length.mul(.24).add(.38), width.mul(.32).add(.34))).abs();
+  const rectangle = max(repairQ.x.mul(width.mul(2.3).add(1.58)), repairQ.y.mul(length.mul(2.8).add(1.88))).add(broken.mul(.075));
   const repair = fadeOut(.46, .51, rectangle).mul(step(.71, cellHash(repairCell)));
   const repairEdge = repair.mul(smoothstep(.425, .484, rectangle));
   const drips = smoothstep(.25, .50, noise(grid.axis.mul(vec2(.43, 1.65)), 1.4))
@@ -101,7 +104,7 @@ export function roadSurface(S, X, Z, half) {
 
   const base = stone.mul(vec3(.84, .84, .82)).mul(broad.mul(.44).add(.93))
     .mul(wheels.mul(-.26).add(1)).mul(drips.mul(-.45).add(1))
-    .mul(repair.mul(.28).add(1)).mul(repairEdge.mul(-.40).add(1))
+    .mul(repair.mul(length.mul(.49).sub(.22)).add(1)).mul(repairEdge.mul(-.40).add(1))
     .mul(tar.mul(-.58).add(1)).mul(kerb.mul(-.19).add(1));
   const gutter = mix(base, vec3(.092, .058, .024), leaf.mul(.82));
   const marked = mix(mix(gutter, vec3(.63, .39, .045), paint.yellow), vec3(.50, .49, .45), paint.white);

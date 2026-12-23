@@ -531,7 +531,8 @@ export class Play {
     }
     const w = this.actors.get(handle);
     if (w) {
-      this.crowd.injure(w, power, dx, dz);
+      if (w.down > 0) return "person";
+      this.crowd.injure(w, power, dx, dz, "flee", ARMS.weapons[weapon][1] > 0);
       if (w.down > 0) this.economy.drop(12, w.p.x, w.p.y, w.p.z);
       this.report("injury", x, y, z, w);
       return "person";

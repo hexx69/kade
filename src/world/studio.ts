@@ -14,7 +14,7 @@ export async function studio(hero: Hero) {
   const scene = new Scene(), camera = new PerspectiveCamera(26, 1, .1, 12);
   camera.position.set(0, .83, 4.65);
   camera.lookAt(0, .94, 0);
-  const key = new DirectionalLight(0xffeee1, 1.65), rim = new DirectionalLight(0xc9e2ff, 9);
+  const key = new DirectionalLight(0xffead9, 2.05), rim = new DirectionalLight(0xb5d7ff, 10);
   key.position.set(-3, 4, 2);
   rim.position.set(2, 3, -2);
   scene.add(hero.root, key, rim, new HemisphereLight(0xc6d5ff, 0x736861, .55));
@@ -29,11 +29,11 @@ export async function studio(hero: Hero) {
   }
   resize();
   window.addEventListener("resize", resize);
-  const pose = { x:0, y:0, z:0, yaw:-.49, wantYaw:-.49, vx:0, vz:0, grounded:true, action:null, look:{x:0,y:1.55,z:4} };
+  const pose = { x:0, y:0, z:0, studio:true, yaw:-.64, wantYaw:-.64, vx:0, vz:0, grounded:true, action:null, look:{x:0,y:1.55,z:4} };
   let last = -100, tick = 0;
   function draw(now: number) {
     if (now - last >= 32) {
-      pose.look.x = -.7 + Math.sin(now * .00064) * .85;
+      pose.look.x = -.25 - 2.4 * Math.pow(Math.max(0, Math.sin(now * .00072)), 4);
       hero.update(Math.min(.05, (now-last)/1000), pose);
       renderer.render(scene, camera);
       last = now;

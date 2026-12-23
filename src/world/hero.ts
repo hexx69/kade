@@ -104,6 +104,8 @@ export interface HeroFrame {
   vz: number;
   grounded: boolean;
   wantYaw: number;
+  armed?: boolean;
+  studio?: boolean;
   look: { x: number; y: number; z: number } | null;
   action: HeroAction | HeroActionState;
 }
@@ -248,6 +250,11 @@ export class Hero {
   private pole = new Vector3();
   private target = new Vector3();
   private elapsed = 0;
+  private rest = 0;
+  private stanceTime = 0;
+  private support = 1;
+  private shiftAt = 3.8;
+  private gestureAt = 2.2;
   private breathPhase = 0;
   private nextBlink = 2.1;
   private lastX = NaN;
@@ -448,7 +455,21 @@ export class Hero {
         this.bones[i].quaternion.slerp(this.sample(carTake, row, i, at - row, this.qa), car);
       }
     }
-    this.rig.position.y = this.bob + .004 * breathe - bump * land - car * .31;
+    // Shift the skeleton over the planted leg before solving the feet. The capsule stays put.
+    const relaxed = grounded && !moving && !frame.armed && !clip && !this.action && turnStep < .04;
+    if (reset) this.rest = frame.studio ? 1 : 0;
+    this.rest = mix(this.rest, relaxed ? 1 : 0, 1 - Math.exp(-dt * (relaxed ? 3 : 15)));
+    if (relaxed) this.stanceTime += dt;
+    if (this.stanceTime > this.shiftAt + 1.1) {
+      this.support *= -1;
+      this.shiftAt += 6.2 + 1.7 * Math.sin(this.shiftAt * 2.4);
+    }
+    if (this.stanceTime > this.gestureAt + 2.6) this.gestureAt += 9 + 2 * Math.sin(this.gestureAt);
+    const weight = this.rest * this.support * (1 - 2 * smooth((this.stanceTime - this.shiftAt) / 1.1));
+    const beat = this.stanceTime - this.gestureAt;
+    const gesture = this.rest * smooth(beat / .64) * (1 - smooth((beat - 1.32) / .95));
+    this.rig.position.x = weight * .042;
+    this.rig.position.y = this.bob - this.rest * .014 + .004 * breathe - bump * land - car * .31;
     this.root.updateMatrixWorld(true);
     if (clip && state) {
       this.applyAction(clip, clipTime, s, c);
@@ -457,6 +478,16 @@ export class Hero {
     }
     this.rotate(this.spine, this.axisX.set(c, 0, -s), this.runWeight * .15 + breathe * .012 + bump * (land * 1.7) + car * .48);
     this.rotate(this.spine, this.axisZ.set(s, 0, c), this.turnLean + (this.action === "stumble" ? bump * .38 : 0));
+    if (this.rest > .001 && !clip) {
+      this.rotate(this.hips, this.axisZ, -.052 * weight);
+      this.rotate(this.spine, this.axisZ, .097 * weight);
+      this.rotate(this.spine, this.axisY, .14 * this.rest + .11 * gesture);
+      this.rotate(this.arms[0].hip, this.axisX, .12 * this.rest + .06 * weight);
+      this.rotate(this.arms[0].knee, this.axisX, -.24 * this.rest);
+      this.rotate(this.arms[1].hip, this.axisX, -.08 * this.rest + .14 * gesture);
+      this.rotate(this.arms[1].knee, this.axisX, -.095 * this.rest - .79 * gesture);
+      this.rotate(this.arms[1].knee, this.axisY, -.42 * gesture);
+    }
     if (look) {
       const ax = look.x - x, az = look.z - z;
       this.gazeYaw = mix(this.gazeYaw, clamp(angle(Math.atan2(ax, az) - this.facing), -.86, .86), 1 - Math.exp(-dt * 7));
@@ -467,7 +498,7 @@ export class Hero {
     }
     this.rotate(this.neck, this.axisY, this.gazeYaw * .66 - this.turnLean * .24);
     this.rotate(this.head, this.axisY, this.gazeYaw * .28);
-    this.rotate(this.head, this.axisX, this.gazePitch);
+    this.rotate(this.head, this.axisX, this.gazePitch + .16 * gesture);
     const blinkAge = this.elapsed - this.nextBlink;
     if (blinkAge > .19) this.nextBlink += 2.55 + Math.sin(this.nextBlink * 4.13) * .94;
     if (this.near.visible) {
