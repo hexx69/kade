@@ -75,7 +75,13 @@ try {
   console.log("saved", out);
   await send("Browser.close").catch(() => {});
 } catch (e) { failed = true; console.error(String(e)); } finally {
-  chrome.kill(); await sleep(500);
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  // Wait for Chrome to finish its service worker and cache writes before removing the profile.
+  if (chrome.exitCode === null && chrome.signalCode === null) {
+    const exited = new Promise(resolve => chrome.once("exit", resolve));
+    chrome.kill();
+    await Promise.race([exited,sleep(6000)]);
+    if (chrome.exitCode === null && chrome.signalCode === null) chrome.kill("SIGKILL");
+  }
+  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 process.exit(failed ? 1 : 0);

@@ -1,0 +1,35 @@
+# KADE engine audit · 23 December 2026
+
+## Why the world feels disconnected
+
+KADE already has fixed-step Rapier physics, a lane follower, animated crowds, damage, shops and witness checks. Each system keeps a different slice of the scene. Three concrete failures exposed the gaps.
+
+- A car checked the lane against current positions. A walker could step off the kerb after that decision. Traffic now samples actual walker velocity once per physics step, predicts overlap with the vehicle for 2.5 seconds, and feeds the gap to its braking controller. The path check still handles stationary obstructions. Prediction assumes a straight heading and does not solve junction gridlock.
+- A single delayed call blocked other reports, even from police. Dispatch now prioritizes direct sightings and holds up to four separate civilian calls. Reports of the same kind within four metres merge while pending. A caller going down cancels that call. Confirmations retain the existing 0.9 second limit.
+- Gameplay saves included damage, inventory, shop state and street objects but omitted police. Confirmed heat, the last sighting and time out of view now survive reload. Units respawn. Partial arrests, pending calls and end screens do not carry into a new scene.
+
+## Transfer, storage and startup
+
+The local city directory is roughly 168 MiB on disk. This includes optional files. Its size is neither the transfer size of one session nor GPU usage. Previously the browser could reuse city binaries for a day and serve stale ones during revalidation for a week. There was no per-release Cache Storage archive to purge.
+
+Production builds now generate content revisions for GLB and KTX2 files. The shared Three loader requests those revisions. A same-origin worker caches requested files only, verifies bytes before storing them, and prunes obsolete entries in kade-city-v1 when a changed worker activates. Navigation, version checks, saves, partial requests and other origins bypass it. Initial requests before control, unsupported browsers and storage failures use normal networking. Older HTTP cache entries and hashed app bundles remain subject to browser eviction. Never clear site data to perform an update.
+
+Physics initialization and four metadata requests now overlap street loading. Garage-only texture sets wait until the garage stage and three unused surface maps are skipped. A full game still constructs the district, bakes crowd animation and warms shaders on every cold page start. Shop rooms already load by proximity. The settings for traffic and people currently limit simulation after setup. They do not select smaller atlases.
+
+## Next engine work in dependency order
+
+1. Build one street graph from the layout for district directions, lane choices and police approaches. Today the map assumes a connected grid and traffic makes its own choices. Test with a blocked road and require all three consumers to detour.
+2. Partition static instances and collision into blocks with a shared asset reference count. Keep nearby physics active during handoffs. Verify repeated drives across the district plateau in GPU memory and preserve broken objects on return.
+3. Move crowd pose baking into the asset pipeline. Profile first frame, shader warmup, upload time and peak memory separately on the target Mac. A cache hit alone cannot skip shader compilation.
+4. Add a saved mission state machine. Currently losing police fires a completion camera. A real mission should require its own objectives, failure conditions and checkpoint recovery. Add a mission journal driven by that same state.
+5. Keep Online disabled until an authoritative session can replicate vehicles, player state and dispatch. Verify two clients reconnect without duplicate vehicles or charges.
+
+## Reference review
+
+Reviewed public descriptions and design documents. No third-party game content or executable tools were imported.
+
+- [Tool catalog](https://github.com/Ahmet-Dedeler/awesome-gta6-reverse-engineering) suggests separate asset inspection and validation tools for KADE's own source pipeline.
+- [Desktop field manual](https://github.com/xpbeats00-sudo/gta6-hq) suggests linking map locations and objective progress through stable IDs.
+- [Leonida design notes](https://github.com/bridge-mind/leonida/blob/main/GTA6-ANALYSIS.md) describe shared roads, event dispatch and staged acceptance checks. These are design proposals.
+- [Provenance report](https://github.com/FermataRest/cyberleek-leak-research) is a media investigation. Apply provenance tracking to owned assets and exclude leaked material.
+- [Sandbox project](https://github.com/Liyucheng1997/90_game-GTA6) documents scenario runs and recovery from stuck vehicles. Use reproducible traffic and pursuit scenarios on the remote host.

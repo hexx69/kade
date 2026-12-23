@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Traffic: drivers who keep right, follow the lane, stop at red, wait for whoever is in front, and turn at crossings.
 // They steer the same physical cars the player drives.
+import { crossingGap } from "./crossing.ts";
 import { followingSpeed } from "./spacing.ts";
 import { lay, plan, signal } from "./city.ts";
 const H = plan.road / 2, LANE = 1.72, NEAR = H + 4.9;
@@ -18,14 +19,37 @@ export class Traffic {
 
   async add(kind, i, j, d, along = .5) { const l = this.lane([i, j], d), x = l.from[0] + (l.to[0] - l.from[0]) * along, z = l.from[1] + (l.to[1] - l.from[1]) * along, car = await this.garage.add(kind, x, z, Math.atan2(d[0], d[1])); if (!car) return; const path = []; this.put(path, l); const D = car.ai = { car, path, last: l, k: 0, cruise: 8.5 + this.rnd() * 3.5, stuck: 0 }; while (D.k < path.length - 1 && (path[D.k][0] - x) * d[0] + (path[D.k][1] - z) * d[1] < 2) D.k++; car.driven = true; car.body.wakeUp(); this.drivers.push(D); }
 
-  step(dt) { this.t += dt; let n = 0; for (const D of this.drivers) { const c = D.car; if (c.ai !== D) continue; const off = n++ >= (this.limit ?? 1e9); if (off !== !!c.off) { c.off = off; c.body.setEnabled(!off); if (!off) this.again(D); } if (off) continue; const r = c.body.rotation(), p = c.body.translation(), yaw = Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y)), fx = Math.sin(yaw), fz = Math.cos(yaw), v = Math.max(0, c.v), P = D.path;
+  // Sample once per physics step, shared by all drivers. Discard teleports
+  // when a walker is recycled or first enters simulation range.
+  sampleWalkers(dt) {
+    if (!this.crowd) return;
+    for (const w of this.crowd.list) {
+      const p = w.p;
+      const vx = (p.x - w.roadX) / dt, vz = (p.z - w.roadZ) / dt;
+      const active = !p.hidden && !p.off && !(w.down > 0);
+      const moving = active && w.roadActive && vx*vx + vz*vz <= 100;
+      w.roadVX = moving ? vx : 0;
+      w.roadVZ = moving ? vz : 0;
+      w.roadX = p.x;
+      w.roadZ = p.z;
+      w.roadActive = active;
+    }
+  }
+  step(dt) { this.sampleWalkers(dt); this.t += dt; let n = 0; for (const D of this.drivers) { const c = D.car; if (c.ai !== D) continue; const off = n++ >= (this.limit ?? 1e9); if (off !== !!c.off) { c.off = off; c.body.setEnabled(!off); if (!off) this.again(D); } if (off) continue; const r = c.body.rotation(), p = c.body.translation(), yaw = Math.atan2(2 * (r.x * r.z + r.w * r.y), 1 - 2 * (r.x * r.x + r.y * r.y)), fx = Math.sin(yaw), fz = Math.cos(yaw), v = Math.max(0, c.v), P = D.path;
       while (P.length - D.k < 26) { const m = this.next(D.last); this.bend(P, D.last, m); this.put(P, m); D.last = m; } if (D.k > 60) { P.splice(0, 50); D.k -= 50; }
       while (D.k < P.length - 2 && (P[D.k][0] - p.x) * fx + (P[D.k][1] - p.z) * fz < .5 + v * .1 && Math.hypot(P[D.k][0] - p.x, P[D.k][1] - p.z) < 14) D.k++;
       // aim at a point ahead on the path
       let q = D.k, ahead = Math.hypot(P[q][0] - p.x, P[q][1] - p.z); const reach = 3.2 + c.length * .35 + v * .42; while (q < P.length - 1 && ahead < reach) { ahead += Math.hypot(P[q + 1][0] - P[q][0], P[q + 1][1] - P[q][1]); q++; } const tx = P[q][0] - p.x, tz = P[q][1] - p.z, far = Math.hypot(tx, tz) || 1, side = (tx * fz - tz * fx) / far, want = Math.atan(2 * c.base * side / far * 1.05), wide = Math.min(.62, Math.atan(c.base * c.n.grip * 9.81 * .95 / Math.max(9, v * v)) + .035); c.turn = Math.max(-1, Math.min(1, want / wide));
       // how fast: slower into bends, stop at red, keep a gap
       let goal = D.cruise, d = 0; for (let k = D.k; k < Math.min(P.length - 1, D.k + 16); k++) { d += k === D.k ? Math.hypot(P[k][0] - p.x, P[k][1] - p.z) : Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); if (P[k][2]) goal = Math.min(goal, Math.sqrt(P[k][2] ** 2 + 2 * 2.2 * Math.max(0, d - 2))); if (P[k][3]) { const s = signal(this.t, P[k][3].d[0] !== 0), room = d - c.length / 2 - .4; const full = room < 24 && room > -.5 && this.full(P, k, c); if (s === 0 || full || (s === 1 && room > v * v / 7)) goal = Math.min(goal, room < .5 ? 0 : Math.sqrt(2 * 2.4 * Math.max(0, room - .3))); } }
-      const look = 6 + v * 1.25 + v * v / 6.4, free = this.free(D, p, look);
+      const look = 6 + v * 1.25 + v * v / 6.4;
+      let free = this.free(D, p, look);
+      if (this.crowd) for (const w of this.crowd.list) {
+        if (!w.roadVX && !w.roadVZ) continue;
+        if (Math.abs(w.p.x-p.x) > look + 12 || Math.abs(w.p.z-p.z) > look + 12) continue;
+        free = Math.min(free, crossingGap(w.p.x-p.x,w.p.z-p.z,w.roadVX,w.roadVZ,
+          fx,fz,Math.max(v,1.5),c.width*.5+.65,c.length*.5));
+      }
       if (free < look) goal = Math.min(goal, Math.sqrt(6.4 * Math.max(0, free - 2)));
       goal = followingSpeed(c, this.garage.cars, p.x, p.z, fx, fz, v, goal);
       // A queued driver never creeps through another vehicle. Retire a

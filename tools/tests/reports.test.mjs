@@ -1,0 +1,48 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Police} from '../../src/world/police.ts';
+const person = () => ({active:true,x:0,y:0,z:0,fx:1,fz:0});
+const tick = (p,dt) => p.step(dt,{health:100,x:0,y:0,z:0,speed:4});
+test('patrol supersedes a pending call without double counting the incident',()=>{
+  const car={...person(),officer:true,active:false};
+  const p=new Police({witnesses:[person(),car],lineOfSight:()=>true,spawn:()=>null});
+  assert.ok(p.crime('theft',5,1,0,2));
+  assert.equal(p.crime('theft',5,1,0,2),false);
+  car.active=true;
+  assert.ok(p.crime('theft',5,1,0,2));
+  assert.equal(p.state.heat,2);
+  tick(p,3);
+  assert.equal(p.state.heat,2);
+});
+test('interrupting one caller leaves the other reporting, clearing cancels all',()=>{
+  const a=person(), b=person();
+  const p=new Police({witnesses:[a,b],lineOfSight:()=>true,canReport:w=>w.active,spawn:()=>null});
+  assert.ok(p.crime('theft',5,1,0,1));
+  assert.ok(p.crime('injury',11,1,0,1));
+  a.active=false;
+  tick(p,1.2);
+  assert.equal(p.state.heat,4);
+  tick(p,1);
+  assert.ok(p.crime('theft',5,1,0,1));
+  p.clear();
+  tick(p,2);
+  assert.equal(p.state.heat,0);
+});
+test('autosave preserves a search without restoring cuffs or trusting a saved level',()=>{
+  const p=new Police({witnesses:[person()],lineOfSight:()=>true,spawn:()=>null});
+  p.crime('injury',6,1,0);
+  tick(p,7);
+  const save=JSON.parse(JSON.stringify(p.save()));
+  const q=new Police({spawn:()=>null});
+  q.restore(undefined);
+  q.restore({...save,heat:99});
+  assert.equal(q.state.level,0);
+  q.restore({...save,level:99,arrest:2,result:'busted'});
+  assert.equal(q.state.level,2);
+  assert.equal(q.state.lastX,6);
+  assert.equal(q.state.phase,'search');
+  assert.equal(q.state.arrest,0);
+  assert.equal(q.state.result,null);
+  tick(q,60);
+  assert.equal(q.state.level,0);
+});

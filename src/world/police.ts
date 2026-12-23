@@ -50,7 +50,7 @@ const fresh = () => ({
 export class Police {
   readonly state = fresh();
   private readonly units = Array.from({ length: 6 }, () => ({ actor: null as Officer | null, shotAt: 0, spawnAt: 0, aiming: 0, gun: "" }));
-  private readonly call = { witness: undefined as PoliceWitness | undefined, at: 0, kind: "assault" as Crime, x: 0, y: 0, z: 0 };
+  private readonly calls = Array.from({length:4}, () => ({ witness: undefined as PoliceWitness | undefined, at: 0, kind: "assault" as Crime, x: 0, y: 0, z: 0 }));
   private detainedBy: Officer | null = null;
   private captor: Officer | null = null;
   private nextSense = 0;
@@ -67,21 +67,36 @@ export class Police {
 
   crime(kind: Crime, x: number, y: number, z: number, delay = 0) {
     const s = this.state;
-    if (s.result || this.call.at || s.time - s.lastReport < POLICE.reportGap) return false;
+    if (s.result || s.time - s.lastReport < POLICE.reportGap) return false;
     let witness: PoliceWitness | undefined;
     for (const unit of this.units) {
       const o = unit.actor;
       if (o && this.sees(o, x, y, z, POLICE.officerReach, true, o)) { witness = o; break; }
     }
     if (!witness) for (const w of this.port.witnesses) {
-      if (this.sees(w, x, y, z, w.officer ? POLICE.officerReach : POLICE.witnessReach, true)) { witness = w; break; }
+      if (w.officer && this.sees(w,x,y,z,POLICE.officerReach,true)) { witness = w; break; }
+    }
+    const immediate = !!witness || delay <= 0;
+    let slot;
+    for (const call of this.calls) {
+      if (call.at && call.kind === kind && Math.hypot(call.x-x, call.z-z) < 4) {
+        if (!immediate) return false;
+        call.at = 0;
+      }
+      if (!call.at) slot = call;
+    }
+    if (!immediate && !slot) return false;
+    if (!witness) for (const w of this.port.witnesses) {
+      if (w.officer || !this.sees(w,x,y,z,POLICE.witnessReach,true)) continue;
+      let busy = false;
+      for (const pending of this.calls) if (pending.at && pending.witness === w) busy = true;
+      if (!busy) { witness = w; break; }
     }
     if (!witness) return false;
     this.port.report?.(witness, kind);
-    if (delay > 0 && !witness.officer) {
-      const call = this.call;
-      call.witness = witness;
-      call.at = s.time + delay; call.kind = kind; call.x = x; call.y = y; call.z = z;
+    if (!immediate && slot) {
+      slot.witness = witness;
+      slot.at = s.time + delay; slot.kind = kind; slot.x = x; slot.y = y; slot.z = z;
     } else this.confirm(kind, x, y, z);
     return true;
   }
@@ -101,9 +116,16 @@ export class Police {
     s.time += dt;
     if (s.result) return;
     if (player.health <= 0) { this.detainedBy = player.killer ?? null; this.finish("wasted"); return; }
-    const call = this.call;
-    if (call.at && call.witness && this.port.canReport?.(call.witness) === false) call.at = 0;
-    if (call.at && s.time >= call.at) { call.at = 0; this.confirm(call.kind, call.x, call.y, call.z); }
+    let next;
+    for (const call of this.calls) {
+      if (!call.at) continue;
+      if (!call.witness || this.port.canReport?.(call.witness) === false) call.at = 0;
+      else if (s.time >= call.at && (!next || call.at < next.at)) next = call;
+    }
+    if (next && s.time - s.lastReport >= POLICE.reportGap) {
+      next.at = 0;
+      this.confirm(next.kind, next.x, next.y, next.z);
+    }
     if (!s.level) return;
     const sense = s.time >= this.nextSense;
     if (sense) {
@@ -188,7 +210,7 @@ export class Police {
     if (this.captor && !s.result) this.port.restraint?.(null,0);
     this.captor = null;
     this.visible = false;
-    this.call.at = 0;
+    for (const call of this.calls) { call.at = 0; call.witness = undefined; }
     this.nextSense = 0;
     for (const unit of this.units) {
       if (unit.actor && unit.actor !== this.detainedBy) this.port.release(unit.actor);
@@ -208,6 +230,20 @@ export class Police {
     this.detainedBy = null;
     this.state.result = null;
   }
-  save() { return { ...this.state }; }
-  restore(saved: typeof this.state) { this.clear(); Object.assign(this.state, saved); }
+  save() {
+    const {heat,lastX,lastY,lastZ,unseen} = this.state;
+    return {heat,lastX,lastY,lastZ,unseen};
+  }
+  restore(saved?: ReturnType<Police["save"]>) {
+    if (!saved || !Number.isInteger(saved.heat) || saved.heat < 1 || saved.heat > POLICE.threshold[5]) return;
+    const {heat,lastX,lastY,lastZ,unseen} = saved;
+    if (![lastX,lastY,lastZ,unseen].every(Number.isFinite) || unseen < 0) return;
+    this.clear();
+    // Respawn units from the last sighting. Hands, aim and pending calls belong
+    // to actors in the old scene and must never carry over through a reload.
+    const s = this.state;
+    Object.assign(s, fresh(), {heat,lastX,lastY,lastZ,unseen});
+    while (s.level < 5 && heat >= POLICE.threshold[s.level+1]) s.level++;
+    s.phase = unseen >= POLICE.lostAfter ? "search" : "chase";
+  }
 }

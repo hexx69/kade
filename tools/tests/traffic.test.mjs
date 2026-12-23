@@ -38,3 +38,17 @@ test('a takeover replaces the seated driver, exiting vacates the seat',()=>{
   car.driven=false; people.motorist.car=null;
   assert.deepEqual(visible(),[false,false]);
 });
+test('traffic measures walking and running velocity, ignoring teleports and hidden actors',()=>{
+  const traffic=new Traffic({cars:[]},{before:[]});
+  const w={p:{x:0,z:10}};
+  traffic.crowd={list:[w]};
+  const sample=x=>{w.p.x=x;traffic.step(.1);return w.roadVX;};
+  assert.equal(sample(1),0);
+  assert.equal(sample(1.5),5);
+  assert.equal(sample(50),0);
+  w.p.hidden=true;
+  assert.equal(sample(50.5),0);
+  w.p.hidden=false;
+  assert.equal(sample(51),0);
+  assert.equal(sample(50.5),-5);
+});

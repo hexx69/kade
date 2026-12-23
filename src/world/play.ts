@@ -848,7 +848,7 @@ export class Play {
   }
 
   save() {
-    return { version: 1, arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
+    return { version: 1, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
   }
 
   restore(value) {
@@ -859,6 +859,7 @@ export class Play {
       this.economy.restore(value.economy);
       this.street.restore(value.street);
       this.damage.restore(value.damage);
+      this.police.restore(value.police);
       this.refreshWheel();
     } catch { /* Ignore incompatible gameplay data. */ }
   }

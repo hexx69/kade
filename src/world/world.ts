@@ -24,6 +24,11 @@ const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, d
 /** Says what is happening and lets the browser draw it before the next heavy step. */
 const marks = [], stage = (text, upTo) => { marks.push([text, Math.round(performance.now() - clock)]); console.log("[load]", text, Math.round(performance.now() - clock)); from = to; to = upTo; part = 0; doing = text; show_(); return new Promise((r) => setTimeout(r, 24)); };
 const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = Q.get("tone") === "agx" ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; document.body.prepend(renderer.domElement); await renderer.init();
+if (typeof __KADE_CITY__ !== "undefined") {
+  const revisions = __KADE_CITY__;
+  manager.setURLModifier(url => revisions[url] ? url + "?rev=" + revisions[url] : url);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/city-worker.js", {updateViaCache:"none"}).catch(() => {});
+}
 const { gl, loadStack, preloadTextures } = await makeLoaders(renderer, manager, base);
 doing = "Preparing character"; show_();
 let vera = true;
@@ -36,14 +41,22 @@ if (!Q.has("res")) {
   hero = selection.hero;
 }
 await stage("Loading street textures", .06);
-const packedTextures = await preloadTextures();
+async function metadata(path) {
+  const response = await fetch(base + path, {cache:"no-cache"});
+  if (!response.ok) throw Error(path + " failed (" + response.status + ")");
+  return response.json();
+}
+const [{textures:packedTextures,loadGarage},physics,windows,houses,furniture,materials] = await Promise.all([
+  preloadTextures(), Physics.make(), metadata("kit/relief/list.json"), metadata("buildings/index.json"),
+  metadata("furniture/materials.json"), metadata("buildings/materials.json"),
+]);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .12, 1500);
 
-const physics = await Physics.make(), S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night, morningDamp: S.morningDamp }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = await (await fetch(base + "kit/relief/list.json")).json();
+const S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night, morningDamp: S.morningDamp }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = windows;
 const melt = new Melt(loadStack); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false, sky.air.uniforms), melt.tree(true, sky.air.uniforms)]);
 kit.dress = (m, p) => { if (melt.has(p.file)) return p.dress === "tree" ? (p.low ? bushM : treeM) : propM; if (p.dress === "nyc") return S.nyc(m, !!kit.houses?.[p.file.slice("buildings/".length, -4)]?.room); if (p.dress === "street") return S.street(m); if (p.dress === "facade") return S.facade(m, p.sheet + "-" + m.name); return S.plain(m, { glow: p.glow }); };
 
-kit.houses = Object.fromEntries((await (await fetch(base + "buildings/index.json")).json()).map((b) => [b.name, b])); S.furniture = await (await fetch(base + "furniture/materials.json")).json(); S.house = await (await fetch(base + "buildings/materials.json")).json(); await stage("Building the streets", .12);
+kit.houses = Object.fromEntries(houses.map((b) => [b.name, b])); S.furniture = furniture; S.house = materials; await stage("Building the streets", .12);
 const city = await build({ scene, kit, S, physics });
 const shopRooms = new ShopRooms(scene, gl, base, Object.values(kit.houses).flatMap((house) => house.room ? [{ house: house.name, file: house.room.file }] : []), city.shops, yardMaterials(S)); kit.bake(scene); const show = signals(scene, physics); scene.traverse((q) => { if (q.isMesh && q.castShadow && q.instanceMatrix?.usage !== THREE.DynamicDrawUsage) still(q); }); const grime = await dirt({ scene, base, city, houses: city.walls, seed: 439, night: S.night }); await stage("Parking the cars", .58); const garage = new Garage(gl, base, scene, physics), traffic = new Traffic(garage, physics); garage.eye = camera.position; garage.melt = melt; garage.night = S.night; const lamps = new Lamps(scene, city.lamps, S.night); { let k = 9; fascias(scene, city.fascia, S.night); signs(scene, city.boards, S.night, (n) => (k = (k * 16807) % 2147483647) % n); }
 const few = Q.has("few"), fleet = ["taxi", "sedan", "suv", "taxi", "hatch", "minivan", "cop", "wagon", "coupe", "taxi", "bus", "pickup", "postvan", "offroad", "schoolbus", "compact"];
@@ -51,11 +64,13 @@ const few = Q.has("few"), fleet = ["taxi", "sedan", "suv", "taxi", "hatch", "min
 if (!few) { await park(garage, ["sedan", "hatch", "coupe", "minivan", "offroad", "pickup", "wagon", "suv", "compact", "sedan71"], 5, .34); const seen = new Set(); garage.cars = garage.cars.filter((c) => { for (const o of seen) if (Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 5.4) { physics.world.removeRigidBody(c.body); physics.before.splice(physics.before.indexOf(c.tick), 1); physics.moving.delete(c.track); c.kind.list.splice(c.kind.list.indexOf(c), 1); return false; } seen.add(c); return true; }); const D = [[1, 0], [0, 1], [-1, 0], [0, -1]]; let n = 0; for (let j = 0; j < lay.Z.length; j++) for (let i = 0; i < lay.X.length; i++) for (const d of D) if (n < fleet.length && traffic.open(i + d[0], j + d[1]) && (i * 3 + j * 5 + D.indexOf(d)) % 2 === 0) await traffic.add(fleet[n++], i, j, d, .35 + (n % 3) * .15); }
 const home = [lay.X[1] - 30, plan.kerb + .1, lay.Z[1] - 8.4] /* open pavement: the camera needs three metres behind him */, at = Q.has("at") ? num("at") : home, player = new Player({ renderer, camera, physics, garage, say: (t, action) => ui.hint(t, action), keys: ui.keys, at, to: Q.has("to") ? num("to") : [lay.X[1] - 70, 1.6, lay.Z[1] - 9.5] }); player.home = home; player.homeTo = [lay.X[1] - 70, 1.6, lay.Z[1] - 9.5];
 const voices = new Voices(camera, base + "audio/");
-await stage("Waking people up", .66); const people = new People(gl, base, scene, 24), crowd = new Crowd(people, physics, traffic, garage, voices); people.melt = melt; await people.start(few ? ["player"] : ["player", ...CAST]); crowd.player = player; traffic.crowd = crowd; traffic.walker = player; player.crowd = crowd; traffic.things = city.moving; player.me = await people.add("player"); player.hero = hero; scene.add(hero.root);
+await stage("Waking people up", .66); const people = new People(gl, base, scene, 24), crowd = new Crowd(people, physics, traffic, garage, voices); people.melt = melt; await people.start(few ? ["player", "man_1", "woman_4"] : ["player", ...CAST]); crowd.player = player; traffic.crowd = crowd; traffic.walker = player; player.crowd = crowd; traffic.things = city.moving; player.me = await people.add("player"); player.hero = hero; scene.add(hero.root);
 if (!few) { await crowd.walkers(num("walkers", 58)[0]); await crowd.groups(num("groups", 9)[0]); for (let i = 0; i < city.benches.length; i += 3) { const [x, y, z, ry] = city.benches[i]; await crowd.still(x + Math.cos(ry) * .3, y, z - Math.sin(ry) * .3, ry, ["sit", "sit_relaxed", "sit_look_around"][i % 3 === 0 ? (i / 3) % 3 : 0], ["woman_9", "man_8", "woman_5", "man_5", "woman_10", "man_9"][i / 3 % 6]); } }
 
 // ---- headlamps of the car being driven: two beams, soft at the edge, from where the lamps are
-await stage("Opening the garage", .84); const shedLot = lay.blocks.find((b) => b.yard).yard, shedded = few ? null : await shed({ melt, packedTextures, world: scene, gl, manager, base, physics, at: [shedLot.x0 + 13.5, plan.kerb + .01, shedLot.z1 - 11], night: S.night });
+await stage("Opening the garage", .84);
+if (!few) await loadGarage();
+const shedLot = lay.blocks.find((b) => b.yard).yard, shedded = few ? null : await shed({ melt, packedTextures, world: scene, gl, manager, base, physics, at: [shedLot.x0 + 13.5, plan.kerb + .01, shedLot.z1 - 11], night: S.night });
 const cinema = new Cinema();
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 function startShot(kind) {
