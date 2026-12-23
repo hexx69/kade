@@ -202,3 +202,9 @@
 .kade-menu[data-page=pause] .kade-menu-mast{display:none}
 .kade-menu[data-page=pause] nav button{border:0;font:800 clamp(16px,2.1vw,26px) Arial;text-transform:uppercase;letter-spacing:-.03em;color:#ccd2dc}
 .kade-menu[data-page=pause] nav button:is(:hover,:focus-visible,[aria-current]){color:white;background:linear-gradient(90deg,#ff294c 4px,#ffffff17 4px,transparent);outline:0}
+.kade-sight{position:absolute;inset:0;display:none;place-items:center;pointer-events:none}
+.kade-sight:is([data-mode=dot],[data-mode=aim],[data-mode=scope]){display:grid}
+.kade-sight:after{content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 0 1.25px #000d,0 1px 6px #000}
+.kade-sight[data-mode=aim]:before{content:"";width:23px;height:23px;border:1px solid #fffc;border-radius:50%;filter:drop-shadow(0 1px 2px #000)}
+.kade-sight[data-mode=scope]:before{content:"";width:84vmin;height:84vmin;border:3px solid #08090b;border-radius:50%;box-shadow:0 0 0 100vmax #030509f7,inset 0 0 5vmin #000e;background:linear-gradient(#000b,#000b) center/1px 100% no-repeat,linear-gradient(#000b,#000b) center/100% 1px no-repeat,radial-gradient(transparent 65%,#0008)}
+.kade-sight[data-mode=scope]:after{background:#ff324b;box-shadow:0 0 0 1px #350004,0 0 5px #ff254380}

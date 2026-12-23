@@ -71,13 +71,29 @@ test("left and right punches alternate and a buffered follow-up waits for recove
     clock:1, yaw:0, health:100, blow:0, crowd:{strike:(_p,power)=>hits.push(power)}
   });
   p.punch();
-  assert.equal(p.action.name,"punch_right");
-  p.advanceStrike(.51);
+  const first=p.action.name;
+  assert.match(first,/^punch_(right|left)$/);
+  p.advanceStrike(p.blow-.11);
   p.punch();
-  assert.equal(p.action.name,"punch_right");
+  assert.equal(p.action.name,first);
   p.clock+=.62;
   p.advanceStrike(.12);
-  assert.equal(p.action.name,"punch_left");
+  assert.equal(p.action.name,first==="punch_left"?"punch_right":"punch_left");
   p.advanceStrike(.28);
   assert.deepEqual(hits,[24,24]);
+});
+
+test("an ordinary attack uses kick reach, but checks for a moving target again at contact", async () => {
+  const { Player } = await import("../../src/world/player.ts");
+  const {crowd} = scene();
+  const o = {officer:true,active:true,p:{x:0,y:0,z:1.66}};
+  crowd.officers=[o];
+  let hits=0;
+  crowd.onOfficerHit=()=>hits++;
+  const p=Object.assign(Object.create(Player.prototype),{at:{x:0,y:0,z:0},clock:0,yaw:Math.PI,health:100,blow:0,crowd});
+  p.punch();
+  assert.equal(p.action.name,"kick");
+  o.p.z=2;
+  p.advanceStrike(.45);
+  assert.equal(hits,0);
 });

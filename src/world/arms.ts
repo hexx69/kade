@@ -3,6 +3,7 @@ import type { Collider, RigidBody, World } from "@dimforge/rapier3d-compat";
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from "three/webgpu";
 
 export const ARMS = {
+  optics: { rifle: 3 },
   aimDistance: 1.36, aimShoulder: .43, aimFov: 46, pickupRadius: 1.5, pickups: 36,
   throws: 8, throwSpeed: 15, fall: 9.81, throwSeconds: 4, maxReserve: 360, spreadAim: .43,
   // name, magazine, interval, reload, reach, spread, damage, pellets, automatic, kick
@@ -31,6 +32,9 @@ export interface ArmsPorts {
   hit: (collider: Collider, weapon: Weapon, power: number, x: number, y: number, z: number, dx: number, dy: number, dz: number) => Surface;
   effect?: (effect: ArmsEffect, weapon: Weapon, x: number, y: number, z: number, dx: number, dy: number, dz: number, surface?: Surface, distance?: number) => void;
   fired?: (weapon: Weapon, x: number, y: number, z: number) => void;
+}
+export function magnification(key: Weapon) {
+  return key === "rifle" ? ARMS.optics.rifle : 1;
 }
 const WEAPONS = Object.keys(ARMS.weapons) as Weapon[];
 const inventory = () => Object.fromEntries(WEAPONS.map(key => [key, { owned: key === "fists", magazine: 0, reserve: 0 }])) as Record<Weapon, { owned: boolean; magazine: number; reserve: number }>;
@@ -151,7 +155,7 @@ export class Arms {
         this.port.effect?.("muzzle", key, x, y, z, dx / n, dy / n, dz / n);
         this.port.effect?.("case", key, x, y, z, dz / n, .6, -dx / n);
       } else this.port.effect?.("swing", key, x, y, z, dx / n, dy / n, dz / n);
-      const spread = spec[5] * (s.aim ? ARMS.spreadAim : 1);
+      const spread = spec[5] * (s.aim ? ARMS.spreadAim / magnification(key) : 1);
       const h = Math.hypot(dx, dz), rx = h > .001 ? dz / h : 1, rz = h > .001 ? -dx / h : 0;
       for (let i = 0; i < spec[7]; i++) {
         const side = this.random() * spread * 2, up = this.random() * spread * 2 + s.recoil;
@@ -236,6 +240,13 @@ export function weaponModels() {
       box(g, .033, .11, .061, -.028, -.018, grip).rotation.x = -.21;
       tube(g, .012, .013, barrel, .054, receiver * .72 + barrel * .5);
       box(g, .012, .012, .014, .081, receiver * .65);
+      if (magnification(key) > 1) {
+        box(g, .028, .026, .115, .085, .04);
+        tube(g, .023, .023, .18, .115, .04);
+        tube(g, .035, .024, .055, .115, .15);
+        tube(g, .03, .03, .045, .115, -.064);
+        tube(g, .027, .027, .004, .115, -.088, glass);
+      }
       if (key !== "pistol") {
         box(g, .046, .047, .2, .028, -receiver * .28 - .11, key === "shotgun" ? wood : grip);
         box(g, .039, .05, .114, .023, receiver * .65 + .06, key === "shotgun" ? wood : grip);

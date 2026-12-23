@@ -1,0 +1,33 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+
+test("an old mobile tab offers a reload, remembers Later and detects the next build",async()=>{
+  let build="one", reloads=0;
+  const events={}, buttons={};
+  const banner={hidden:true,querySelector:key=>({addEventListener:(_,f)=>buttons[key]=f})};
+  const listen=(event,callback)=>events[event]=callback;
+  globalThis.document={hidden:false,querySelector:key=>key==="#update"?banner:{content:"one"},addEventListener:listen};
+  globalThis.window={addEventListener:listen,setInterval:callback=>events.timer=callback};
+  Object.defineProperty(globalThis,"navigator",{configurable:true,value:{onLine:true}});
+  globalThis.location={reload:()=>reloads++};
+  globalThis.fetch=async()=>({ok:true,json:async()=>({build,version:"0.2.0"})});
+  await import("../../src/ui/updates.ts");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(banner.hidden,true);
+  build="two";
+  document.hidden=true;
+  await events.timer();
+  assert.equal(banner.hidden,true);
+  document.hidden=false;
+  await events.visibilitychange();
+  assert.equal(banner.hidden,false);
+  buttons["[data-later]"]();
+  await events.timer();
+  assert.equal(banner.hidden,true);
+  build="three";
+  await events.pageshow();
+  assert.equal(banner.hidden,false);
+  assert.equal(reloads,0);
+  buttons["[data-reload]"]();
+  assert.equal(reloads,1);
+});

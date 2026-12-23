@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { followingSpeed } from "./spacing.ts";
 import * as THREE from "three/webgpu";
-import { ARMS, Arms, ArmsSound, weaponModels } from "./arms.ts";
+import { ARMS, Arms, ArmsSound, magnification, weaponModels } from "./arms.ts";
 import { BREAK, StreetBreaks, streetKind } from "./break.ts";
 import { lay, plan } from "./city.ts";
 import { Damage, DamageInstances, damageMaterial } from "./damage.ts";
@@ -90,6 +90,7 @@ export class Play {
     });
     this.input.owner = player.body;
     this.arms.give("pistol", 36);
+    this.arms.give("rifle", 40);
     this.equip("fists");
     this.police = new Police({
       witnesses: this.witnesses,
@@ -194,10 +195,7 @@ export class Play {
       const mesh = new THREE.Mesh(cashShape, cashMaterial);
       scene.add(mesh); return mesh;
     });
-    const crosshair = this.crosshair = document.createElement("div");
-    crosshair.setAttribute("aria-hidden", "true");
-    crosshair.style.cssText = "display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 2px 1px #111;z-index:4;pointer-events:none";
-    document.body.append(crosshair);
+
   }
 
   async preparePolice() {
@@ -580,22 +578,25 @@ export class Play {
     if (player.action?.name === "kick") input.enabled = false;
     input.fire = enabled && !fists && keys.bind("attack");
     input.tap = press && !fists;
-    input.aim = enabled && !fists && keys.bind("aim");
+    const spec = ARMS.weapons[s.selected];
+    input.aim = input.enabled && spec[1] > 0 && keys.bind("aim");
     input.reload = reload && !fists;
     const a = player.at, yaw = player.yaw, pitch = player.pitch;
     const side = input.aim ? .32 : .29;
     input.x = a.x + Math.cos(yaw) * side; input.y = a.y + (input.aim ? 1.46 : 1.22); input.z = a.z - Math.sin(yaw) * side;
     input.dx = -Math.sin(yaw) * Math.cos(pitch); input.dy = Math.sin(pitch); input.dz = -Math.cos(yaw) * Math.cos(pitch);
-    if (input.aim) {
+    if (input.aim || (spec[1] && (input.fire || input.tap))) {
       const e = this.camera.matrixWorld.elements;
-      const range = this.physics.ray(e[12], e[13], e[14], -e[8], -e[9], -e[10], 110, player.body, true);
+      const range = this.physics.ray(e[12], e[13], e[14], -e[8], -e[9], -e[10], spec[4]+5, player.body, true);
       input.dx = e[12] - e[8] * range - input.x;
       input.dy = e[13] - e[9] * range - input.y;
       input.dz = e[14] - e[10] * range - input.z;
       player.face = yaw + Math.PI;
     }
     this.arms.step(dt, input);
-    player.weaponAim = s.aim; player.weaponRecoil = s.recoil;
+    player.weaponAim = s.aim;
+    player.zoom = s.aim && !s.reload ? magnification(s.selected) : 1;
+    player.weaponRecoil = s.recoil;
     if (enabled) this.arms.collect(a.x, a.y, a.z);
     this.refreshWheel();
   }
@@ -689,10 +690,9 @@ export class Play {
     this.frustum.setFromProjectionMatrix(this.rotation.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     if (!this.armsSound && player.snd) this.armsSound = new ArmsSound(player.snd.context);
     this.fx.step(dt, e.x, e.y, e.z);
-    this.crosshair.style.display = arms.state.aim ? "block" : "none";
     for (const key of weapons) {
       const model = this.models[key];
-      model.visible = !player.car && !player.script && key !== "fists" && key === arms.state.selected;
+      model.visible = !player.car && !player.script && !(player.zoom > 1) && key !== "fists" && key === arms.state.selected;
       if (!model.visible) continue;
       if (player.hero && !player.hero.hidden) player.hero.rightHand(this.hand);
       else this.hand.set(this.input.x, this.input.y, this.input.z);
@@ -733,6 +733,8 @@ export class Play {
     frame.wanted = this.police.state.level || undefined;
     frame.money = this.economy.state.cash;
     frame.weapon = s.selected;
+    frame.sight = !this.selecting && !p.car && !p.swims && !p.script && !p.blow && p.health > 0 && ARMS.weapons[s.selected][1]
+      ? p.zoom > 1 ? "scope" : s.aim ? "aim" : "dot" : "";
     frame.reloading = s.reload > 0;
     frame.ammunition = !p.car && ARMS.weapons[s.selected][1] ? ammo.magazine : undefined;
     frame.reserve = !p.car && (ARMS.weapons[s.selected][1] || s.selected === "bottle") ? ammo.reserve : undefined;
@@ -746,6 +748,7 @@ export class Play {
     if (value?.version !== 1) return;
     try {
       this.arms.restore(value.arms, this.player.body);
+      if (!this.arms.state.inventory.rifle.owned) this.arms.give("rifle", 40);
       this.economy.restore(value.economy);
       this.street.restore(value.street);
       this.damage.restore(value.damage);

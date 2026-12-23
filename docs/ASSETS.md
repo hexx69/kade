@@ -829,3 +829,5 @@ The white K with red cutout in `public/favicon.svg` is original KADE vector artw
 Vehicle occupants reuse the existing KADE player and street cast with the seated clips from the shipped people library. The smoke, flame and explosion sprites use an original procedural radial falloff in the interaction renderer. No additional image or model downloads are required.
 
 The title reuses KADE's existing load.jpg and live hero. The eight equipment profiles are original SVG paths in src/ui/panels.ts. Door seams are generated on the shipped vehicle bodies and glass, preserving their existing materials and licenses. The engine plume uses procedural opacity and the shared effects pool.
+
+The Long Acre optic uses original procedural geometry with the existing weapon materials. The center marks and scope mask use original CSS shapes.

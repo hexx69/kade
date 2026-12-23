@@ -51,6 +51,7 @@ export interface UIFrame extends MapFrame {
   readonly subtitle?: string;
   readonly health?: number; readonly armour?: number; readonly stamina?: number;
   readonly wanted?: number; readonly money?: number;
+  readonly sight?: ""|"dot"|"aim"|"scope";
   readonly weapon?: string; readonly reloading?: boolean;
   readonly ammunition?: number; readonly reserve?: number;
 }
@@ -106,6 +107,7 @@ export function createUI(game: GameUIOptions): GameUI {
   document.body.insertAdjacentHTML("beforeend", `
     <div class="kade-hud" hidden>
       <div class="kade-location" aria-live="polite"></div>
+      <div class="kade-sight" aria-hidden="true"></div>
       <div class="kade-nav"><canvas aria-label="Nearby streets"></canvas></div>
       <div class="kade-speed" hidden><div><b>0</b><small>KM/H</small></div><span aria-label="Gear"></span></div>
       <div class="kade-context" role="status"></div>
@@ -135,6 +137,7 @@ export function createUI(game: GameUIOptions): GameUI {
             ${game.saving?'<button type="button" data-action="saves">Saved games</button>':""}
             <button type="button" data-page="controls">Controls</button>
             <button type="button" data-page="credits">Credits</button>
+            <button type="button" data-action="changelog">Changelog</button>
             <button type="button" data-page="restart">Restart at the garage</button>
           </nav>
           <section class="kade-menu-panel"></section>
@@ -143,6 +146,7 @@ export function createUI(game: GameUIOptions): GameUI {
     </dialog><p class="kade-save-sign" role="status" hidden></p>`);
   const hud = document.querySelector<HTMLElement>(".kade-hud")!;
   const map = createMap(hud.querySelector("canvas")!, game.plan, game.lay);
+  const sight = hud.querySelector<HTMLElement>(".kade-sight")!;
   const nav = hud.querySelector<HTMLElement>(".kade-nav")!;
   const locationLabel = hud.querySelector<HTMLElement>(".kade-location")!;
   const speed = hud.querySelector<HTMLElement>(".kade-speed")!;
@@ -450,6 +454,7 @@ export function createUI(game: GameUIOptions): GameUI {
   function openWheel(device:"key"|"pad",code:string){
     if(!wheel||!game.weapons||wheelOpen||paused)return;
     wheelOpen=true;wheelInput=device;wheelCode=code;
+    sight.dataset.mode="";
     wheel.open(game.weapons.items(),game.weapons.active());
     game.weapons.timeScale(.12);
     if(document.pointerLockElement){skipUnlock=true;document.exitPointerLock();}
@@ -536,6 +541,7 @@ export function createUI(game: GameUIOptions): GameUI {
       }
       drawFields();
     }
+    if(button.dataset.action==="changelog")window.open("/changelog.html","_blank","noopener");
     if(button.dataset.action==="district")openExtra("district");
     if(button.dataset.action==="saves")openExtra("saves");
     if(button.dataset.action==="cancel-binding"){captureBinding=undefined;button.hidden=true;panel.querySelector(".kade-bind-message")!.textContent="Binding unchanged.";panel.querySelector<HTMLButtonElement>(".kade-bind-list button")?.focus();}
@@ -800,6 +806,8 @@ export function createUI(game: GameUIOptions): GameUI {
       district.refresh(state);
       if (paused || clean) return;
       if(wheelOpen&&wheelInput==="pad"){const axis=keys.axis();wheel?.stick(axis.lookX,-axis.lookY);}
+      const mode=wheelOpen?"":state.sight??"";
+      if(sight.dataset.mode!==mode)sight.dataset.mode=mode;
       const hp=state.health, ar=state.armour, stamina=state.stamina;
       vitals.hidden=!settings.hudVitals||(hp===undefined&&ar===undefined&&stamina===undefined);
       if(!vitals.hidden){

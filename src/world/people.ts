@@ -229,9 +229,8 @@ export class Crowd {
   crossing(w, dt, T) { const c = w.cross, p = w.p, hx = w.hx, hz = w.hz; if (!c.go) { const t = T % CYCLE, from = hz !== 0 ? CYCLE / 2 : 0; if (t > from && t < from + 2.6) c.go = true; else { p.play(w.idle ??= this.rnd() < .3 ? "phone" : "idle_1"); p.yaw = this.toward(p.yaw, Math.atan2(hx, hz), dt * 5); this.push(w); return; } } const v = Math.max(1.35, w.v * 1.15); c.d += v * dt; p.x = c.x + hx * c.d; p.z = c.z + hz * c.d; p.y = c.d > .1 && c.d < plan.road - .1 ? 0 : plan.kerb; p.yaw = this.toward(p.yaw, Math.atan2(hx, hz), dt * 8); p.play(p.walk, v / p.kind.clips[p.walk].speed); if (c.d >= plan.road + .15) { w.b = c.to; w.u = w.dir > 0 ? -w.inset + .15 : this.side(w.b, w.e, w.inset)[4] + w.inset - .15; w.cross = null; w.idle = null; w.next_ = this.ran(6, 25); } this.push(w); }
   /** After running off a crossing: take up the nearest pavement again. */
   home(w) { let best = 1e9; const p = w.p; for (const b of lay.blocks) for (let e = 0; e < 4; e++) { const [x, z, dx, dz, L] = this.side(b, e, w.lane), u = Math.max(0, Math.min(L, (p.x - x) * dx + (p.z - z) * dz)), d = Math.hypot(x + dx * u - p.x, z + dz * u - p.z); if (d < best) { best = d; w.b = b; w.e = e; w.u = u; } } w.inset = w.lane; const [x, z, dx, dz] = this.side(w.b, w.e, w.inset); w.ox = p.x - x - dx * w.u; w.oz = p.z - z - dz * w.u; this.set(w); }
-  /** The driver of a car lands on the street; some take it badly. */
-  /** A blow by the player: whoever stands right in front of them. */
-  strike(me, power, reach = 1.4) {
+  // Check the same cone and obstacles at windup and again at contact.
+  targetInReach(me, reach) {
     const { x, y, z } = me.at, dx = Math.sin(me.face), dz = Math.cos(me.face);
     let victim = null;
     const count = this.list.length;
@@ -245,7 +244,12 @@ export class Crowd {
       if (this.physics.ray(x, y + 1, z, rx / (distance || 1), 0, rz / (distance || 1), distance, me.body) < distance - .05) continue;
       victim = w; reach = distance;
     }
+    return victim;
+  }
+  strike(me, power, reach = 1.4) {
+    const victim = this.targetInReach(me, reach);
     if (!victim) return;
+    const dx = Math.sin(me.face), dz = Math.cos(me.face);
     me.snd?.bump(.8);
     if (victim.officer) return this.onOfficerHit(victim, power);
     const chance = this.rnd();

@@ -52,11 +52,18 @@
 #offline{font-weight:bold}
 #load #play:disabled{color:#b4bbcb;background:#222a39;cursor:default}
 @media(max-width:590px){.kade-mast{gap:8px}.kade-mast nav button{padding:.7em}.kade-mast .kade-full{display:none}}
+#update{position:fixed;inset:auto max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) auto;width:min(375px,calc(100vw - 28px));padding:18px 20px;z-index:100;color:white;background:#090e18f5;border-left:3px solid #ff294c;box-shadow:0 10px 40px #0008;font:14px/1.45 Arial,sans-serif}
+#update strong{display:block;font-size:17px}#update p{margin:5px 0 13px;color:#c4cddf}
+#update button,#update a{display:inline-flex;align-items:center;min-height:44px;background:none;color:white;font:700 14px Arial;padding:0 10px;cursor:pointer;border:0}
+#update button:first-of-type{background:white;color:#090e18;padding:0 18px}
+#load .kade-mast a+a{margin-left:0}
+@media(max-width:480px){.kade-mast img{width:28px;height:28px}.kade-mast{inset:4% 3% auto;letter-spacing:0}.kade-mast nav{gap:5px}.kade-mast nav button{padding:8px 2px}}
 </style></head><body>
+<aside id="update" hidden role="status"><strong></strong><p>Save your progress before reloading.</p><button type="button" data-reload>Reload</button><button type="button" data-later>Later</button><a href="/changelog.html" target="_blank" rel="noopener">Changes</a></aside>
 <main id="load" data-phase="loading" aria-labelledby="kade-title">
 <div class="studio" aria-hidden="true"></div>
 <div id="portrait" aria-hidden="true"></div>
-<header class="kade-mast"><img src="/favicon.svg?v=2" width="42" height="42" alt="KADE"><nav aria-label="Mode"><button aria-pressed="true" id="story">Story</button><button aria-pressed="false" id="online">Online</button></nav><a href="/credits.html">Credits</a></header>
+<header class="kade-mast"><img src="/favicon.svg?v=2" width="42" height="42" alt="KADE"><nav aria-label="Mode"><button aria-pressed="true" id="story">Story</button><button aria-pressed="false" id="online">Online</button></nav><a href="/changelog.html" target="_blank" rel="noopener">Changelog</a><a href="/credits.html">Credits</a></header>
 <section class="kade-copy"><h1 id="kade-title">Kade</h1><p class="kade-place">New York Harbor &nbsp; / &nbsp; 2026</p>
 <p id="offline" role="status" hidden>Online multiplayer is unavailable.</p>
 <button id="play" hidden>Play</button>
@@ -95,6 +102,7 @@ const watch = setInterval(() => {
   else if (++idle > 90) bootError("Loading stopped at: " + document.getElementById("doing").textContent + (stray.length ? ". " + stray.at(-1) : ""));
 }, 1000);
 </script>
+<script type="module" src="/src/ui/updates.ts"></script>
 <script type="module">
 let card = null;
 for (let i = 0; i < 40 && navigator.gpu && !card; i++) {
