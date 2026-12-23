@@ -1,0 +1,51 @@
+[
+  {
+    "name": "orchard-deli",
+    "file": "yard/shops/orchard-deli.glb",
+    "bounds": [
+      [
+        -4.085,
+        0.07,
+        -3.155
+      ],
+      [
+        2.465,
+        2.6,
+        -0.33
+      ]
+    ],
+    "size": [
+      6.55,
+      2.53,
+      2.825
+    ],
+    "collisionBox": {
+      "min": [
+        -4.085,
+        0.07,
+        -3.155
+      ],
+      "max": [
+        2.465,
+        2.6,
+        -0.33
+      ]
+    },
+    "triangles": {
+      "near": 41736,
+      "mid": 1800,
+      "far": 568
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far",
+      "glow_lights",
+      "glow_lights.001"
+    ],
+    "weightKg": "fixed",
+    "score": 7.0,
+    "source": "room-deli",
+    "round": "1-fit"
+  }
+]

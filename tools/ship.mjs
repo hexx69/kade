@@ -5,6 +5,7 @@ import { MeshoptEncoder, MeshoptDecoder } from "meshoptimizer";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { removeShopFittings } from "./assets/pack/shop-fittings.mjs";
 import { texturePacker } from "./assets/pack/ship-textures.mjs";
 
 await Promise.all([MeshoptEncoder.ready, MeshoptDecoder.ready]);
@@ -25,12 +26,19 @@ const copy = (path) => cpSync(R + path, place(path));
 const list = (directory, pattern, root = R) => readdirSync(root + directory)
   .filter((name) => pattern.test(name)).map((name) => directory + "/" + name);
 const code = (file) => readFileSync("src/world/" + file, "utf8");
+const buildingIndex = R + "buildings/index.json";
+const buildings = existsSync(buildingIndex) ? JSON.parse(readFileSync(buildingIndex, "utf8")) : [];
+const rooms = new Map(buildings.filter((house) => house.room).map((house) => [`buildings/${house.name}.glb`, house.room]));
 
 async function glb(path, source = R + path, bare = false) {
   const document = await io.read(source);
   const root = document.getRoot();
+  if (rooms.has(path)) {
+    const removed = removeShopFittings(document, rooms.get(path));
+    if (!removed) throw new Error("No old shop fittings found in " + path);
+  }
   const pictures = root.listTextures();
-  if (bare) {
+  if (bare || path.startsWith("yard/")) {
     for (const picture of pictures) picture.dispose();
   } else if (pictures.length) {
     document.createExtension(KHRTextureBasisu).setRequired(true);
@@ -64,8 +72,21 @@ async function glb(path, source = R + path, bare = false) {
 
 // `pnpm ship hero/player.glb` packs only what is named, into the city that is already there
 if (process.argv.length > 2) {
-  for (const path of process.argv.slice(2)) { await glb(path); mkdirSync(dirname("public/city/" + path), { recursive: true }); cpSync(O + path, "public/city/" + path); console.log(path, statSync("public/city/" + path).size); }
-  rmSync(staging, { recursive: true, force: true }); process.exit(0);
+  const paths = process.argv.slice(2);
+  try {
+    for (const path of paths) {
+      if (path === "buildings/index.json" || /^yard\/(atlas\.png|[^/]+\/(index\.json|CREDITS\.md))$/.test(path)) copy(path);
+      else await glb(path);
+    }
+    for (const path of paths) {
+      mkdirSync(dirname("public/city/" + path), { recursive: true });
+      cpSync(O + path, "public/city/" + path);
+      console.log(path, statSync("public/city/" + path).size);
+    }
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+  process.exit(0);
 }
 
 function libraryPictures(files) {
@@ -92,6 +113,17 @@ try {
     await glb("melt/" + path, join(meltRoot, path));
   }
   for (const file of list("buildings", /\.glb$/)) await glb(file);
+  if (existsSync(R + "yard")) {
+    copy("yard/atlas.png");
+    for (const pack of ["shops", "facade", "street", "roof", "carry"]) {
+      if (!existsSync(R + "yard/" + pack)) continue;
+      for (const file of list("yard/" + pack, /\.glb$/)) await glb(file);
+      for (const name of ["index.json", "CREDITS.md"]) {
+        const path = "yard/" + pack + "/" + name;
+        if (existsSync(R + path)) copy(path);
+      }
+    }
+  }
   copy("buildings/index.json");
   copy("buildings/materials.json");
   const materialMaps = Object.values(JSON.parse(readFileSync(R + "buildings/materials.json")))

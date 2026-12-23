@@ -50,7 +50,27 @@
       "mid": 7271,
       "far": 480
     },
-    "bytes": 3553632
+    "bytes": 3553632,
+    "room": {
+      "file": "yard/shops/orchard-deli.glb",
+      "bounds": [
+        -4.09,
+        2.47,
+        0.3,
+        3.16,
+        2.53
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        6.55,
+        2.53,
+        2.825
+      ]
+    }
   },
   {
     "name": "alder-brownstone",

@@ -800,3 +800,13 @@ The models are CC BY; the real makes behind some of them are trademarks, so badg
 | --- | --- | --- |
 | Young London plane, mature London plane, honey locust, street pin oak, Callery pear, silver linden, park pin oak, inkberry | [Tree source and atlas credits](../tools/assets/trees/CREDITS.md) | Original KADE work |
 | Hero tapered scalp and layered strand cards | [Hero asset source](../tools/assets/hero/README.md) | Original KADE work on Microsoft Rocketbox MIT base |
+
+## Storefront rooms
+
+| Asset | Source | Credits |
+|---|---|---|
+| `yard/shops/orchard-deli.glb` | Original KADE Blender geometry composed from a refrigerated prepared-food case, stocked grocery shelf, drinks cooler, and ceiling strip light | Geometry and room layout by Qwen3.8 Max |
+| `yard/atlas.png` | Original procedural package patterns, tile and wood for the storefront rooms | KADE |
+| Weathered steel used by the room fixtures | KADE’s existing color treatment of [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal) | Amal Kumar, CC0 |
+
+The atlas contains abstract colors and shapes drawn for the game. Reference photos served as visual studies. The runtime uses the same atlas across the room’s fixtures and lights them with emissive materials.

@@ -125,7 +125,13 @@ export async function build({ scene, kit, S, physics }) {
     for (const q of h.doors ?? []) { const [x, z] = put(q.position[0], -.9); walls.push({ kind: "door", at: [x, kerb + .004, z], yaw: r }); }
     for (const s of [-1, 1]) { const [x, z] = put(s * h.width / 2, 3.1), side = along ? x : z; if (holes.some(([a, b, l, d]) => d === dir && Math.abs(l - line) < .1 && b - a > 2.4 && side > a - .7 && side < b + .7)) walls.push({ kind: "party", at: [x, kerb + 1.9, z], yaw: r + s * Math.PI / 2, width: 4.6, height: 3.6 }); } }
   /* no steam ("grate") yet: it draws as a dark speckled patch */ for (const [x, z] of [[X[1] + 30, z1 + 8], [X[2] - 20, z1 + 9], [X[1] + 22, Z[0] + 14]]) walls.push({ kind: "flock", at: [x, kerb + .01, z] });
-  return { walls, fascia, benches: bench.l, lamps, boards, moving, holes, kerbs, trees };
+  const shops = [];
+  for (const [house, at, line, dir] of used) {
+    if (!kit.houses?.[house]?.shop) continue;
+    const alongX = dir === "s" || dir === "n";
+    shops.push({ house, x: alongX ? at : line, y: kerb, z: alongX ? line : at, angle: face[dir] });
+  }
+  return { walls, fascia, shops, benches: bench.l, lamps, boards, moving, holes, kerbs, trees };
 }
 
 /** Signals at every crossing: seconds since start decide who may go. 0 red, 1 amber, 2 green. */
