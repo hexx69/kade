@@ -23,6 +23,11 @@ export interface HeroActionState {
   target?: { x: number; y: number; z: number };
   landing?: number;
   steering?: number;
+  wheelTilt?: number;
+  wheelRadius?: number;
+  seatHeight?: number;
+  crownLimit?: number;
+  pedals?: readonly [Vector3, Vector3];
 }
 
 // Pose angles in radians relative to the sampled neutral stance.
@@ -443,7 +448,7 @@ export class Hero {
     const action = typeof frame.action === "string" ? frame.action : null;
     const clip = state ? HERO_ACTIONS[state.name] : undefined;
     const clipTime = state && clip ? Math.max(0, state.elapsed) : 0;
-    const grip = state?.name === "block" ? 1 : clip && (state?.name.startsWith("punch_") || state?.name === "kick")
+    const grip = state?.name === "car_drive" ? .68 : state?.name === "block" ? 1 : clip && (state?.name.startsWith("punch_") || state?.name === "kick")
       ? smooth(clipTime / .11) * smooth((clip.duration - clipTime) / .14) : 0;
     for (const f of this.fingers) {
       const weaponGrip = !clip && frame.weaponGrip ? (f.right ? .77 : this.aimWeight * .65) : 0;
@@ -473,9 +478,9 @@ export class Hero {
     const climbing = state?.name === "vault_low" || state?.name === "climb_high" || state?.name === "climb_out_of_water";
     const turnRate = striking || climbing ? 13 : 4.9;
     const turn = clamp(turning, -dt * turnRate, dt * turnRate);
-    this.facing += turn;
+    this.facing = state?.seatHeight === undefined ? this.facing + turn : yaw;
     this.root.position.set(x, y, z);
-    this.root.rotation.y = this.facing;
+    this.root.rotation.set(0, this.facing, 0);
     this.stride.select(this.speed);
     const takes = this.library.takes, lo = takes[names[this.stride.low]], hi = takes[names[this.stride.high]];
     const stepTurn = 1 - smooth(this.speed / .6);
@@ -600,6 +605,13 @@ export class Hero {
       }
     }
 
+    if (state?.seatHeight !== undefined) {
+      this.rig.position.y += state.seatHeight - this.hips.getWorldPosition(this.a).y;
+    }
+    if (state?.crownLimit !== undefined) {
+      const aboveRoof = this.head.getWorldPosition(this.a).y + (this.vera ? .22 : .255) - state.crownLimit;
+      this.rig.position.y -= Math.max(0, aboveRoof);
+    }
     let drop = 0;
     const touchdown = state?.landing !== undefined && y - state.landing < .065;
     const plantEnabled = grounded && (!clip?.offGround || touchdown);
@@ -674,6 +686,10 @@ export class Hero {
         }
       }
       foot.ankle.getWorldPosition(foot.last);
+    }
+    if (state?.pedals) {
+      this.solve(this.feet[0], state.pedals[0]);
+      this.solve(this.feet[1], state.pedals[1]);
     }
     if (state && clip?.hands) this.placeHands(state, clip, clipTime, s, c);
     const aim = frame.aimPitch;
@@ -795,11 +811,13 @@ export class Hero {
     const steering = clamp(state.steering ?? 0, -1.4, 1.4);
     for (let i = 0; i < (clip.hands === "left" ? 1 : 2); i++) {
       const sign = i === 0 ? 1 : -1;
-      const spread = drive ? Math.cos(steering) * sign * .17 : clip.hands === "both" ? sign * .17 : 0;
-      const height = drive ? Math.sin(steering) * sign * .17 : 0;
-      this.handTarget.set((point?.x ?? this.root.position.x + s * .42) + c * spread,
-        (point?.y ?? this.root.position.y + .69) + height,
-        (point?.z ?? this.root.position.z + c * .42) - s * spread);
+      const radius = state.wheelRadius ?? .17, tilt = state.wheelTilt ?? 0;
+      const spread = drive ? Math.cos(steering) * sign * radius : clip.hands === "both" ? sign * .17 : 0;
+      const rise = drive ? Math.sin(steering) * sign * radius : 0;
+      const advance = rise * Math.sin(tilt);
+      this.handTarget.set((point?.x ?? this.root.position.x + s * .42) + c * spread + s * advance,
+        (point?.y ?? this.root.position.y + .69) + rise * Math.cos(tilt),
+        (point?.z ?? this.root.position.z + c * .42) - s * spread + c * advance);
       const arm = this.arms[i];
       arm.ankle.getWorldPosition(this.target).lerp(this.handTarget, grip);
       this.solve(arm, this.target);

@@ -35,6 +35,7 @@ export const actions = {
   lookBack: ["Look behind", "KeyC", "Pad11"],
   camera: ["Change camera", "KeyV", "Pad8"],
   lamps: ["Headlamps", "KeyH", "Pad14", "drive"],
+  roof: ["Roadster roof", "KeyG", "Pad1", "drive"],
   map: ["District map", "KeyM", "Pad13"],
   phone: ["Phone", "ArrowUp", "Pad12"],
   photo: ["Take screenshot", "KeyP", ""],

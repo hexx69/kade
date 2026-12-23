@@ -7,6 +7,8 @@ import { RAPIER } from "./physics.ts";
 import { waterAt } from "./city.ts";
 import { sound } from "./sound.ts";
 import { HERO_ACTIONS } from "./hero.ts";
+import { DOOR_ANGLE, ROADSTER, STEERING_RADIUS, STEERING_TILT } from "./roadster-model.ts";
+import { ROADSTER_DOOR_STAND, ROADSTER_DOOR_NEEDED, ROOF_SPEED_LIMIT, steeringRotation } from "./roadster-motion.ts";
 
 const EYE = 1.66, TALL = 1.8, WIDE = .3, WALK = 1.5, RUN = 4.9, SPRINT = 6.3, FLOAT = 1.28, SHOULDER = .16;
 const CAR_EXIT_SPEED = 4, CAMERA_CLEARANCE = .4;
@@ -47,7 +49,7 @@ export class Player {
   put(x, y, z) { const t = { x, y: y + TALL / 2, z }; this.body.setTranslation(t, true); this.body.setNextKinematicTranslation(t); this.track.a.p = { ...t }; this.track.b.p = { ...t }; this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; this.at.set(x, y, z); this.up = undefined; }
   lens(f, k) { if (Math.abs(this.camera.fov - f) > .05) { this.camera.fov += (f - this.camera.fov) * k; this.camera.updateProjectionMatrix(); } }
   upright() { const p = this.car.pos; this.car.move(p.x, p.y + .6, p.z, this.car.yaw); }
-  restart() { this.fatalHit = this.damageFrom = null; this.guarding = this.guardInput = false; this.blow = this.queuedStrike = this.strikeIn = 0; this.strikeTarget = null; if (this.target) this.target.door = 0; this.script = this.action = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
+  restart() { this.fatalHit = this.damageFrom = null; this.guarding = this.guardInput = false; this.blow = this.queuedStrike = this.strikeIn = 0; this.strikeTarget = null; if (this.target) this.target.door = this.target.doorWindow = 0; this.script = this.action = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
 
   // ---- scripts: steps of [seconds, run(k from 0 to 1, dt)], or a function that returns true when done
   play(steps, done) { this.script = { steps, i: 0, t: 0, done }; this.shape.setEnabled(false); this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; }
@@ -62,20 +64,82 @@ export class Player {
 
   // ---- cars
   nearest() { const p = this.at; let best = null, d = 1e9; for (const c of this.garage.cars) { if (c.off) continue; const x = p.x - c.pos.x, z = p.z - c.pos.z, q = Math.hypot(x, z); if (q > d || q > 9) continue; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); if (Math.abs(x * k - z * s) < c.width / 2 + 1.7 && Math.abs(x * s + z * k) < c.length / 2 + 1.2) { d = q; best = c; } } return best; }
-  use() { if (this.script) return; if (this.car) { if (this.car.roadSpeed < CAR_EXIT_SPEED) this.leave(); return; } if (this.swims) return; const c = this.nearest(); if (c && Math.abs(c.v) < 5 && !c.wet) this.enter(c); }
+  use() { if (this.script) return; if (this.car) { if (this.car.roadSpeed < CAR_EXIT_SPEED) this.leave(); return; } if (this.swims) return; const c = this.nearest(); if (c && Math.abs(c.v) < 5 && !c.wet && !c.damage?.exploded) this.enter(c); }
   /** A point beside the car in its own measures: side to the left, along to the front. */
   beside(c, side, along, out = this.look) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return out.set(c.pos.x + k * side + s * along, 0, c.pos.z - s * side + k * along); }
   enter(c) {
+    if (c.roadster && !this.roadsterEntryClear(c)) return;
     c.doorSide = 1;
-    const taken = !!c.ai; this.onTake?.(c); c.ai = null; c.driven = false; c.gas = c.turn = 0; this.target = c; const w = c.width / 2, door = [w + .42, .12], x = this.at.x - c.pos.x, z = this.at.z - c.pos.z, s = Math.sin(c.yaw), k = Math.cos(c.yaw), side = x * k - z * s, along = x * s + z * k, way = []; let part = 0; const once = (n, f) => { if (part < n) { part = n; f(); } };
+    const taken = !!c.ai; this.onTake?.(c); c.ai = null; c.driven = false; c.gas = c.turn = 0; this.target = c; const w = c.width / 2, door = c.roadster ? ROADSTER_DOOR_STAND : [w + .42, .12], x = this.at.x - c.pos.x, z = this.at.z - c.pos.z, s = Math.sin(c.yaw), k = Math.cos(c.yaw), side = x * k - z * s, along = x * s + z * k, way = []; let part = 0; const once = (n, f) => { if (part < n) { part = n; f(); } };
     if (side < w) { const end = (along >= 0 ? 1 : -1) * (c.length / 2 + .55); if (side < -w * .6) way.push([-w - .55, end]); way.push([w + .55, end]); } way.push(door);
     const steps = way.map(([a, b]) => (dt, t) => { const q = this.beside(c, a, b), dx = q.x - this.at.x, dz = q.z - this.at.z, l = Math.hypot(dx, dz) || 1, v = Math.min(l, 2.1 * dt); this.at.x += dx / l * v; this.at.z += dz / l * v; if (l > .15) this.face = turnTo(this.face, Math.atan2(dx, dz), dt * 9); this.at.y += (this.under(this.at.x, this.at.z) - this.at.y) * Math.min(1, dt * 10); this.vel.set(dx / l * 2.1, 0, dz / l * 2.1); return l < .08 || t > 4; });
-    steps.push([.45, (e, dt) => { this.vel.set(0, 0, 0); this.face = turnTo(this.face, c.yaw - Math.PI / 2, dt * 10); once(1, () => { this.act("car_open_door", .45); this.snd?.bump(.35); }); c.door = ease(e); }]);
+    if (c.roadster) steps.push([.24, (e) => { c.doorWindow = ease(e); }]);
+    steps.push([.45, (e, dt) => {
+      this.vel.set(0, 0, 0); this.face = turnTo(this.face, c.yaw - Math.PI / 2, dt * 10);
+      once(1, () => { this.act("car_open_door", .45, c.roadster ? [0, 0, 0] : undefined); this.snd?.bump(.35); });
+      c.door = c.roadster ? c.roadster.doorLimit(1, c.door || 0, ease(e), this.body) : ease(e);
+      if (c.roadster && this.action?.target) {
+        const angle = -c.door * DOOR_ANGLE, [hx, hy, hz] = ROADSTER.pivots.rightDoor;
+        const q = this.beside(c, hx + .055 * Math.cos(angle) - .82 * Math.sin(angle),
+          hz - .055 * Math.sin(angle) - .82 * Math.cos(angle));
+        const hand = this.action.target;
+        hand[0] = q.x; hand[1] = c.pos.y + hy + .26; hand[2] = q.z;
+      }
+      if (c.roadster && e === 1 && c.door < ROADSTER_DOOR_NEEDED) this.cancelRoadsterEntry(c);
+    }]);
     if (taken) steps.push([.8, () => once(2, () => { this.act("pull_driver_out", .8); this.onEject?.(c); })]);
-    steps.push([.75, (t, dt) => { once(3, () => this.act("car_get_in", .75)); const e = ease(t), q = this.beside(c, door[0] * (1 - e) + .36 * e, door[1] * (1 - e) - .1 * e); this.at.set(q.x, c.pos.y + .02 - .34 * e, q.z); this.face = turnTo(this.face, c.yaw, dt * 9); }]);
-    steps.push([.3, (t) => { once(4, () => { this.act("car_close_door", .3); this.inside = c; this.snd?.bump(.6); }); c.door = 1 - ease(t); }]);
-    this.play(steps, () => { this.shape.setEnabled(false); this.car = c; c.driven = true; c.stop = 0; c.door = 0; c.body.wakeUp(); this.inside = null; this.swing = this.lift = this.rest = 0; this.was = undefined; if (this.garage.night.value > .3) c.head = 1; }); }
+    steps.push([.75, (t, dt) => {
+      once(3, () => this.act("car_get_in", .75));
+      const e = ease(c.roadster ? Math.max(0, (t - .25) / .75) : t);
+      const seat = c.roadster ? ROADSTER.cockpit.driver : null;
+      const q = this.beside(c, door[0] * (1 - e) + (seat?.[0] ?? .36) * e, door[1] * (1 - e) + (seat?.[2] ?? -.1) * e);
+      this.at.set(q.x, c.pos.y + .02 - (c.roadster ? .18 * ease(Math.min(1, t * 2.7)) : .34 * e), q.z);
+      this.face = turnTo(this.face, c.yaw, dt * 9);
+    }]);
+    steps.push([.3, (t) => {
+      once(4, () => { this.act("car_close_door", .3); this.inside = c; this.snd?.bump(.6); });
+      c.door = c.roadster ? c.roadster.doorLimit(1, c.door, Math.min(c.door, 1 - ease(t)), this.body) : 1 - ease(t);
+    }]);
+    if (c.roadster) steps.push([.24, (e) => { c.doorWindow = 1 - ease(e); }]);
+    this.play(steps, () => { this.shape.setEnabled(false); this.car = c; c.driven = true; c.stop = 0; if (c.roadster) c.roadster.door = c.door; c.door = c.doorWindow = 0; c.body.wakeUp(); this.inside = null; this.swing = this.lift = this.rest = 0; this.was = undefined; if (this.garage.night.value > .3) c.head = 1; }); }
+
+  roadsterEntryClear(c) {
+    const x = this.at.x - c.pos.x, z = this.at.z - c.pos.z;
+    const side = x * Math.cos(c.yaw) - z * Math.sin(c.yaw);
+    const along = x * Math.sin(c.yaw) + z * Math.cos(c.yaw);
+    const r = c.roadster;
+    if (side < c.width / 2 || Math.abs(along - ROADSTER_DOOR_STAND[1]) > .95) {
+      this.doorMessage = "Approach the driver’s door"; this.doorMessageUntil = this.clock + 1.7;
+      return false;
+    }
+    const limit = r.doorLimit(1, 0, 1, this.body);
+    if (c.roadSpeed > ROOF_SPEED_LIMIT || r.phase !== r.target || !r.standClear(this.body, side, along) || limit < ROADSTER_DOOR_NEEDED) {
+      this.blockRoadsterDoor(c, limit);
+      return false;
+    }
+    r.door = r.doorStop = r.doorHold = r.doorGlass = 0;
+    return true;
+  }
+
+  blockRoadsterDoor(c, limit) {
+    if (limit < ROADSTER_DOOR_NEEDED) {
+      c.roadster.door = Math.max(c.door || 0, c.roadster.door);
+      c.roadster.doorStop = limit;
+      c.roadster.doorHold = .55;
+    }
+    this.doorMessage = "Driver’s door blocked";
+    this.doorMessageUntil = this.clock + 1.7;
+  }
+
+  cancelRoadsterEntry(c) {
+    this.blockRoadsterDoor(c, c.door);
+    c.door = c.doorWindow = 0;
+    this.script = this.action = this.inside = null;
+    this.put(this.at.x, this.under(this.at.x, this.at.z) + .02, this.at.z);
+    this.shape.setEnabled(true);
+  }
   leave(quick = false) {
+    if (this.car.roadster && !quick) return this.leaveRoadster(this.car);
     const c = this.car, reach = c.width / 2 + .5;
     const dx = Math.cos(c.yaw), dz = -Math.sin(c.yaw);
     const clear = sign => this.physics.ray(c.pos.x, c.pos.y + .9, c.pos.z, dx * sign, 0, dz * sign, reach + .4, c.body) >= reach + .38 &&
@@ -88,11 +152,53 @@ export class Player {
     this.exitBlockedUntil = 0;
     c.driven = false; c.gas = c.turn = 0; c.hand = false; c.head = 0; this.car = null; this.target = c;
     c.doorSide = Math.sign(side);
-    const out = () => { c.door = 0; const q = this.beside(c, side, .1); this.at.y = c.pos.y; this.put(q.x, this.under(q.x, q.z) + .02, q.z); this.shape.setEnabled(true); }; if (quick) { out(); return; }
+    const out = () => { c.door = c.doorWindow = 0; const q = this.beside(c, side, .1); this.at.y = c.pos.y; this.put(q.x, this.under(q.x, q.z) + .02, q.z); this.shape.setEnabled(true); }; if (quick) { out(); return; }
     this.yaw = c.yaw + Math.PI + this.swing; this.pitch = -.1;
     this.dist = Math.min(this.dist ?? 3.3 * this.opt.far, 3.3 * this.opt.far);
     const q = this.beside(c, side * .3, -.05); this.at.set(q.x, c.pos.y - .3, q.z); this.face = c.yaw; this.act("car_get_out", 1.05); this.snd?.bump(.45);
     this.play([[.3, (k) => { c.door = ease(k); }], [.75, (k, dt) => { const e = ease(k), p = this.beside(c, side * (.3 + .7 * e), .1); this.at.set(p.x, c.pos.y - .3 + .3 * e, p.z); this.face = turnTo(this.face, c.yaw + Math.sign(side) * 1.2, dt * 6); }], [.25, (k) => { c.door = 1 - ease(k); }]], () => { out(); this.snd?.bump(.5); }); }
+
+  leaveRoadster(c) {
+    const r = c.roadster;
+    const limit = r.doorLimit(1, c.door || 0, 1, this.body);
+    if (r.phase !== r.target || !r.standClear(this.body) || limit < ROADSTER_DOOR_NEEDED) {
+      this.blockRoadsterDoor(c, limit);
+      return;
+    }
+    const [x, z] = ROADSTER_DOOR_STAND, [seatX, , seatZ] = ROADSTER.cockpit.driver;
+    c.gas = c.turn = 0;
+    c.stop = 1;
+    this.target = c;
+    r.door = r.doorStop = r.doorHold = r.doorGlass = 0;
+    this.play([
+      [.24, (t) => { c.doorWindow = ease(t); }],
+      [.44, (t) => {
+        c.door = r.doorLimit(1, c.door || 0, ease(t), this.body);
+        if (t === 1 && (c.door < ROADSTER_DOOR_NEEDED || !r.standClear(this.body))) {
+          this.blockRoadsterDoor(c, c.door);
+          this.script = null;
+          c.door = c.doorWindow = c.stop = 0;
+        }
+      }],
+      [.82, (t, dt) => {
+        if (this.car) {
+          this.car = null; c.driven = false; c.hand = false; c.head = 0;
+          this.yaw = c.yaw + Math.PI + this.swing; this.pitch = -.1; this.face = c.yaw;
+          this.act("car_get_out", .82);
+        }
+        const e = ease(Math.min(1, t / .79)), q = this.beside(c, seatX + (x - seatX) * e, seatZ + (z - seatZ) * e);
+        this.at.set(q.x, c.pos.y - .16 * (1 - ease(Math.max(0, (t - .62) / .38))), q.z);
+        this.face = turnTo(this.face, c.yaw + 1.2, dt * 6);
+      }],
+      [.32, (t) => { c.door = r.doorLimit(1, c.door, Math.min(c.door, 1 - ease(t)), this.body); }],
+      [.24, (t) => { c.doorWindow = 1 - ease(t); }],
+    ], () => {
+      r.door = c.door; c.door = c.doorWindow = 0;
+      const q = this.beside(c, x, z);
+      this.put(q.x, this.under(q.x, q.z) + .02, q.z);
+      this.snd?.bump(.5);
+    });
+  }
   /** Height of the ground here, seen from hip height. */
   under(x, z) { const from = this.at.y + 1; return from - this.physics.ray(x, from, z, 0, -1, 0, 4, this.target?.body ?? this.body); }
 
@@ -253,6 +359,16 @@ export class Player {
       if (keys.pressed("rightCar")) this.upright();
       if (keys.pressed("lamps")) this.car.head = this.car.head ? 0 : 1;
       if (keys.pressed("horn")) this.onHorn?.();
+      if (this.car.roadster && !this.script && keys.pressed("roof") && !this.car.damage?.exploded) {
+        const c = this.car;
+        if (!c.roadster.toggle(c.roadSpeed, this.body)) {
+          this.roofMessage = c.roadSpeed > ROOF_SPEED_LIMIT ? "Stop to move the roof" : "Roof blocked";
+          this.roofMessageUntil = this.clock + 1.7;
+        } else {
+          this.roofMessageUntil = 0;
+          this.snd?.bump(.25);
+        }
+      }
     } else {
       if (keys.pressed("jump") && !this.blow) this.leap();
       if (keys.pressed("interact")) this.onInteract?.();
@@ -262,7 +378,11 @@ export class Player {
     this.advanceStrike(dt);
     if (this.script) { this.scripted(dt); return; }
     const f = axis.y, s = axis.x, next = this.goal ??= { x: 0, y: 0, z: 0 }, p = this.body.translation();
-    if (this.car) { const c = this.car, q = c.body.translation(); c.gas = axis.y; c.turn = -axis.x; c.hand = !!this.on("handbrake"); this.at.set(q.x, q.y, q.z); next.x = q.x; next.y = q.y + 1; next.z = q.z; this.body.setNextKinematicTranslation(next); if (c.wet > 1.6) { this.leave(true); this.put(q.x, Math.max(-2.6, q.y + 1), q.z + 1.2); } return; }
+    if (this.car) { const c = this.car, q = c.body.translation();
+      const panelsMoving = c.roadster && (c.roadster.phase !== c.roadster.target || c.roadster.door > .04);
+      c.gas = panelsMoving ? 0 : axis.y; c.turn = -axis.x; c.hand = !!this.on("handbrake");
+      if (c.roadster) c.stop = panelsMoving ? 1 : 0;
+      this.at.set(q.x, q.y, q.z); next.x = q.x; next.y = q.y + 1; next.z = q.z; this.body.setNextKinematicTranslation(next); if (c.wet > 1.6) { this.leave(true); this.put(q.x, Math.max(-2.6, q.y + 1), q.z + 1.2); } return; }
     const feet = p.y - TALL / 2, w = waterAt(p.x, p.z), moving = f || s, run = this.on("run") && moving, deep = w.river ? (feet < w.level + .1 ? 9 : 0) : feet < w.level + .4 ? w.depth : 0; this.running = run ? this.running + dt : 0; this.swims = deep > 1.15;
     let speed = this.on("sneak") ? .8 : run ? RUN + (SPRINT - RUN) * Math.max(0, Math.min(1, (this.running - 1.6) / 1.5)) : WALK; if (this.blow > 0) speed *= .25; if (deep) speed = this.swims ? (run ? 1.7 : 1) : speed * Math.max(.4, 1 - deep * .5);
     if (!deep && !this.air) speed *= 1 - .36 * this.injury();
@@ -339,7 +459,45 @@ export class Player {
   pose(dt, p, go) { const m = this.me; if (!m) return; if (this.hero) { const h = this.hero, F = this.shown ??= { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: { x: 0, y: 0, z: 0 }, action: null }, A = this.acts ??= { name: "swim_idle", elapsed: 0, target: undefined, steering: 0 }, a = this.action, cam = this.camera, e = cam.matrixWorld.elements; m.off = true; m.x = p.x; m.y = p.y; m.z = p.z; h.hidden = this.zoom > 1 || (!!this.eyes && !this.pinned) || !!this.car || !!this.inside; if (h.hidden) return; h.setMid(cam.position.distanceToSquared(p) > 144);
       F.x = p.x; F.y = p.y - TALL / 2 - this.sink; F.z = p.z; F.yaw = F.wantYaw = this.face; F.vx = this.car || this.pinned || (this.script && a) ? 0 : this.travelX ?? 0; F.vz = this.car || this.pinned || (this.script && a) ? 0 : this.travelZ ?? 0; F.grounded = !this.air || !!this.script; F.look.x = cam.position.x - e[8] * 30; F.look.y = cam.position.y - e[9] * 30; F.look.z = cam.position.z - e[10] * 30; F.action = null; const clip = a && HERO_ACTIONS[a.name];
       if (clip) { A.name = a.name; A.elapsed = a.elapsed ?? Math.min(1, a.t / a.secs) * clip.duration; A.landing = a.landing; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = A.landing = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = A.landing = undefined; F.action = A; } else if (this.guarding) { A.name = "block"; A.elapsed = this.clock; A.target = A.landing = undefined; F.action = A; }
+      A.crownLimit = undefined;
+      const c = this.target;
+      if (F.action && c?.roadster && c.roadster.phase < .25 && (A.name === "car_get_in" || A.name === "car_get_out")) {
+        const side = (p.x - c.pos.x) * Math.cos(c.yaw) - (p.z - c.pos.z) * Math.sin(c.yaw);
+        const mix = ease(Math.min(1, Math.max(0, (1.08 - side) / .27)));
+        if (mix > 0) A.crownLimit = c.pos.y + ROADSTER.cockpit.roof - .045 + (1 - mix) * .57;
+      }
       F.weaponGrip = this.weaponGrip; F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.aimPitch = this.weaponAim ? this.pitch : undefined; F.aimSupport = this.aimSupport; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
+
+  roadsterDriver(dt, c) {
+    const h = this.hero;
+    if (!h || c.damage?.exploded) return this.pose(dt, c.pos, 0);
+    const f = this.driverFrame ??= {
+      x: 0, y: 0, z: 0, yaw: 0, wantYaw: 0, vx: 0, vz: 0, grounded: true,
+      action: { name: "car_drive", elapsed: 0, target: new THREE.Vector3(),
+        steering: 0, wheelTilt: STEERING_TILT, wheelRadius: STEERING_RADIUS,
+        seatHeight: 0, pedals: [new THREE.Vector3(), new THREE.Vector3()] },
+    };
+    const [x, hip, z] = ROADSTER.cockpit.driver, [wx, wy, wz] = ROADSTER.cockpit.steering;
+    const yaw = c.yaw, sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const base = -.15, a = f.action;
+    f.x = c.pos.x + cos * x + sin * z; f.y = c.pos.y + base; f.z = c.pos.z - sin * x + cos * z;
+    f.yaw = f.wantYaw = yaw;
+    a.elapsed = this.clock % HERO_ACTIONS.car_drive.duration;
+    a.seatHeight = c.pos.y + hip - (h.vera ? 0 : ROADSTER.cockpit.tallDriverDrop);
+    a.steering = steeringRotation(c.steer);
+    a.target.set(c.pos.x + cos * wx + sin * wz, c.pos.y + wy, c.pos.z - sin * wx + cos * wz);
+    const [px, py, pz] = ROADSTER.cockpit.pedals;
+    const left = px + .15, brake = c.brakeLight > .5;
+    const right = px + (brake ? .08 : -.10);
+    const pedal = pz - .145 + (brake ? .012 : c.driveLoad * .013);
+    a.pedals[0].set(c.pos.x + cos * left + sin * (pz - .28), c.pos.y + py - .034, c.pos.z - sin * left + cos * (pz - .28));
+    a.pedals[1].set(c.pos.x + cos * right + sin * pedal, c.pos.y + py, c.pos.z - sin * right + cos * pedal);
+    h.hidden = false;
+    h.setMid(false);
+    h.update(dt, f);
+    h.root.position.set(x, base, z).applyMatrix4(c.matrix);
+    h.root.quaternion.copy(c.quat);
+  }
 
   driveView(dt, back) {
     const c = this.car, cam = this.camera, speed = Math.abs(c.v);
@@ -377,17 +535,31 @@ export class Player {
     this.look.set(x + sx * 2.5, c.pos.y + up * .72 - this.lift * .8, z + sz * 2.5);
     cam.lookAt(this.look);
     this.lens(this.opt.fov - 2 + Math.min(18, speed * .4) * this.opt.sway, 1 - Math.exp(-dt * 4));
-    this.pose(dt, c.pos, 0);
-    this.say(this.exitBlockedUntil > this.clock ? "Exit blocked" : c.roadSpeed < CAR_EXIT_SPEED ? "Get out" : "", "vehicle");
+    if (c.roadster) {
+      this.roadsterDriver(dt, c);
+      const r = c.roadster;
+      if (this.doorMessageUntil > this.clock) this.say(this.doorMessage, "vehicle");
+      else if (this.roofMessageUntil > this.clock) this.say(this.roofMessage, "roof");
+      else if (r.blocked) this.say("Roof blocked · reverse roof", "roof");
+      else if (r.phase !== r.target) this.say(r.target ? "Opening roof" : "Closing roof", "roof");
+      else if (c.roadSpeed <= ROOF_SPEED_LIMIT) this.say(r.target ? "Close roof" : "Open roof", "roof");
+      else this.say(c.roadSpeed < CAR_EXIT_SPEED ? "Get out" : "", "vehicle");
+    } else {
+      this.pose(dt, c.pos, 0);
+      this.say(this.exitBlockedUntil > this.clock ? "Exit blocked" : c.roadSpeed < CAR_EXIT_SPEED ? "Get out" : "", "vehicle");
+    }
   }
 
   frame(dt, now) { // every drawn frame
     const cam = this.camera, back_ = this.on("lookBack") ? Math.PI : 0;
     this.snd?.set(this.car, now / 1000);
     if (this.car) { this.driveView(dt, back_); return; }
-    const p = this.seen ??= new THREE.Vector3(); this.physics.pose(this.track, p, this.q); const go = Math.hypot(this.travelX ?? 0, this.travelZ ?? 0), yaw = this.yaw + back_; this.bob += dt * (3.4 + go * 1.25) * (this.air ? 0 : 1); this.pose(dt, p, go);
+    const p = this.seen ??= new THREE.Vector3(); this.physics.pose(this.track, p, this.q); const go = Math.hypot(this.travelX ?? 0, this.travelZ ?? 0), yaw = this.yaw + back_; this.bob += dt * (3.4 + go * 1.25) * (this.air ? 0 : 1);
+    if (this.inside?.roadster) { this.inside.pose(); this.roadsterDriver(dt, this.inside); }
+    else this.pose(dt, p, go);
     const c = this.script || this.swims ? null : this.nearest(); if (this.room || this.script) this.say("");
     else if (this.swims) this.say("Climb out", "jump");
+    else if (this.doorMessageUntil > this.clock) this.say(this.doorMessage, "vehicle");
     else if (this.interactHint?.()) this.say(this.interactHint(), "interact");
     else if (c && Math.abs(c.v) < 5) this.say(c.ai ? "Take the car" : "Get in", "vehicle");
     else this.say("");
@@ -405,6 +577,6 @@ export class Player {
     const pitch = this.pitch + (this.weaponRecoil ?? 0), shoulder = this.weaponAim ? .43 : SHOULDER; const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = -Math.sin(pitch), dz = Math.cos(yaw) * cp, rx = Math.cos(yaw) * shoulder, rz = -Math.sin(yaw) * shoulder, hy = low + 1.62, want = this.weaponAim ? 1.36 : (3.3 + Math.max(0, go - 4) * .15) * this.opt.far, free = this.physics.ray(p.x + rx, hy, p.z + rz, dx, dy, dz, want + .25, this.script && this.target ? this.target.body : this.body) - .25; this.dist = free < (this.dist ?? want) ? free : (this.dist ?? want) + (Math.min(want, free) - (this.dist ?? want)) * Math.min(1, dt * 4); const t = Math.max(0, this.dist), floor = this.swims || this.sink > .2 ? low + FLOAT + .25 : low + .25; this.up = (this.up ?? hy) + (hy - (this.up ?? hy)) * Math.min(1, dt * 14); cam.position.set(p.x + rx + dx * t, Math.max(floor, this.up + .12 + dy * t), p.z + rz + dz * t); cam.rotation.set(pitch, yaw, 0, "YXZ"); this.lens(this.weaponAim ? 46 : this.opt.fov + Math.max(0, go - 3.5) * 1.8 * this.opt.sway, Math.min(1, dt * 5)); }
 
   /** For saving. A car is saved by kind and place. */
-  save() { const c = this.car; return { at: this.at.toArray().map((v) => +v.toFixed(2)), yaw: this.yaw, health: this.health, car: c ? { kind: c.name, at: [c.pos.x, c.pos.y, c.pos.z], yaw: c.yaw } : null }; }
-  load(s) { if (!s?.at?.every(Number.isFinite) || s.at[1] < -1.5 || s.at[1] > 40) return false; this.health = Math.max(20, s.health || 100); this.put(s.at[0], Math.max(.1, s.at[1]) + .1, s.at[2]); this.yaw = s.yaw || 0; this.pitch = -.08; this.face = this.yaw + Math.PI; if (this.me) this.me.yaw = this.face; if (s.car) { const c = this.garage.cars.find((q) => q.name === s.car.kind && !q.ai); if (c) { c.move(s.car.at[0], Math.max(0, s.car.at[1]), s.car.at[2], s.car.yaw); c.pos.set(...s.car.at); c.yaw = s.car.yaw; const w = this.beside(c, c.width / 2 + .8, 0); this.put(w.x, .2, w.z); } } return true; }
+  save() { const c = this.car; return { at: this.at.toArray().map((v) => +v.toFixed(2)), yaw: this.yaw, health: this.health, car: c ? { kind: c.name, at: [c.pos.x, c.pos.y, c.pos.z], yaw: c.yaw, ...(c.roadster && { roofOpen: c.roadster.phase === 1 }) } : null }; }
+  load(s) { if (!s?.at?.every(Number.isFinite) || s.at[1] < -1.5 || s.at[1] > 40) return false; this.health = Math.max(20, s.health || 100); this.put(s.at[0], Math.max(.1, s.at[1]) + .1, s.at[2]); this.yaw = s.yaw || 0; this.pitch = -.08; this.face = this.yaw + Math.PI; if (this.me) this.me.yaw = this.face; if (s.car) { const c = this.garage.cars.find((q) => q.name === s.car.kind && !q.ai); if (c) { c.move(s.car.at[0], Math.max(0, s.car.at[1]), s.car.at[2], s.car.yaw); c.pos.set(...s.car.at); c.yaw = s.car.yaw; if (c.roadster) c.roadster.phase = c.roadster.target = s.car.roofOpen === true ? 1 : 0; const w = this.beside(c, c.width / 2 + .8, 0); this.put(w.x, .2, w.z); } } return true; }
 }

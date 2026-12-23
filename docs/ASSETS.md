@@ -877,3 +877,7 @@ Original planning overlay and local extract generator in `tools/assets/harbor/`.
 ## Harbor title intro
 
 The three WebP frames in `public/intro/` are original KADE gameplay captures of Tallow Street by day and at dusk and Vera outside the grocery. They reuse the street, clothing and car assets credited above. The intro loads the captures on demand and adds no audio.
+
+## Harbor roadster
+
+`src/world/roadster-model.ts` generates the original KADE body, interior, wheels and moving panels from measured sections and Three.js geometry. The 3.84 m body and 2.36 m wheelbase use a compact two-seat roadster as a packaging reference. The proportions, body surfacing and cockpit geometry were authored for KADE. The driver uses the credited Kade and Vera rigs and the vehicle uses KADE's existing synthesized audio. [Mazda published reference dimensions](https://www.mazdausa.com/static/manuals/2025/mx-5/contents/70070600.html)

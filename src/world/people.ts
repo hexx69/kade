@@ -272,7 +272,8 @@ export class People {
       const aboard = c && (c.driven || (row && c.damage?.driver === "flee"));
       p.tilt = c?.damage?.exploded ? -.68 : 0;
       p.rate = c?.damage?.exploded ? 0 : .76;
-      p.off = !aboard || c.off || (car && c === this.motorist.car && !row)
+      p.off = !aboard || c.off || (!car && c.roadster && !c.damage?.exploded && this.motorist.hero)
+        || (car && c === this.motorist.car && !row)
         || Math.abs(c.pos.x - eye.x) > 50 || Math.abs(c.pos.z - eye.z) > 50 || c.matrix.elements[5] < .8;
       if (p.off) continue;
       const bus = c.name === "bus", school = c.name === "schoolbus";
