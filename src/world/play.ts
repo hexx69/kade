@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { AirUnit } from "./air-unit.ts";
 import { followingSpeed } from "./spacing.ts";
 import * as THREE from "three/webgpu";
 import { ARMS, Arms, ArmsSound, magnification, weaponModels } from "./arms.ts";
@@ -12,6 +13,7 @@ import { launcherKit } from "./launcher.ts";
 import { NightPickup } from "./night-pickup.ts";
 import { Police, POLICE } from "./police.ts";
 
+const packs = {ammo:["pistol",24,"Pistol"], rifleAmmo:["rifle",40,"Rifle"], shells:["shotgun",12,"Shotgun"], smgAmmo:["smg",48,"SMG"]};
 const weapons = Object.keys(ARMS.weapons);
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 const footAngles = [0, .6, -.6, 1.2, -1.2, 1.65, -1.65];
@@ -23,6 +25,7 @@ export function playControls(game) {
     weapons: {
       items: () => game.play?.wheel ?? [],
       active: () => weapons.indexOf(game.play?.arms.state.selected),
+      routeShop: () => game.play?.routeShop(),
       equip: (slot) => game.mode==="story" && game.play?.equip(weapons[slot]),
       timeScale: (scale) => {
         if (!game.play) return;
@@ -94,8 +97,15 @@ export class Play {
     this.input.owner = player.body;
     this.arms.give("pistol", 36);
     this.arms.give("rifle", 40);
+    this.grant=this.grant.bind(this);
     this.equip("fists");
+    this.air=new AirUnit(scene);
     this.police = new Police({
+      aerialSight: target=>{
+        const p=this.air.root.position;
+        return this.air.active && Math.hypot(p.x-target.x,p.z-target.z)<42 &&
+          this.sight(p.x,p.y,p.z,target.x,target.y+.85,target.z);
+      },
       witnesses: this.witnesses,
       lineOfSight: this.sight,
       spawn: this.spawn,
@@ -156,7 +166,7 @@ export class Play {
       for (const w of crowd.list) if (Math.hypot(w.p.x - p.x, w.p.z - p.z) < 14 && w.scared <= 0) { w.p.gaze = p; w.seen = 1; }
     };
     player.onInteract = () => this.interact();
-    player.interactHint = () => !player.car && this.shopDoor() ? "Shop" : this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
+    player.interactHint = () => !player.car && this.shopDoor() ? (this.shopDoor().shop==="hardware"?"Harbor Arms":"Shop") : this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
     this.prepareStreet();
     this.job = new NightPickup(this.economy.doors,{x:lay.X[2]+28,z:lay.Z[2]+3.8});
     this.prepareItems();
@@ -580,7 +590,8 @@ export class Play {
   }
 
   equip(key) {
-    if (!key || !this.arms.equip(key)) return;
+    if (!key) return;
+    if (!this.arms.equip(key)) { this.routeShop(); return; }
     this.refreshWheel();
   }
 
@@ -598,21 +609,61 @@ export class Play {
     return this.economy.nearest(p.x, p.y, p.z);
   }
 
+  routeShop() {
+    const p=this.player.at;
+    let best=Infinity;
+    for(const d of this.economy.doors) {
+      if(d.shop!=="hardware")continue;
+      const dist=Math.hypot(d.x-p.x,d.z-p.z);
+      if(dist<best){best=dist;this.storeTarget=d;}
+    }
+  }
+
+  walkIn() {
+    const p=this.player;
+    if(p.car || p.room || p.script || p.swims || p.air || p.health<=0 || p.pinned || this.selecting || this.ui.paused)return;
+    const door=this.shopDoor();
+    if(!door){this.entered=this.closedDoor=null;return;}
+    if(this.entered===door || !p.on("forward"))return;
+    const dx=door.x-p.at.x,dz=door.z-p.at.z;
+    if(Math.hypot(dx,dz)>1.18 || dx*Math.sin(p.face)+dz*Math.cos(p.face)<-.05)return;
+    this.interact();
+  }
+
   interact() {
     if (this.player.script || this.player.swims) return;
     const door = this.shopDoor();
     if (door) {
-      if (this.economy.open(door.shop, this.sky.hour)) this.ui.shop(this.shop());
-      else this.ui.hint("Closed");
+      this.closedDoor=null;this.entered=door;
+      if (this.economy.open(door.shop, this.sky.hour)) {
+        if(door.shop==="hardware")this.storeTarget=undefined;
+        this.ui.shop(this.shop());
+      }
+      else this.closedDoor=door;
     } else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
   }
 
-  grant = (item) => {
-    if (item === "bat" || item === "bottle") {
-      this.arms.give(item, item === "bottle" ? 1 : 0);
+  grant(item) {
+    if(item==="armour"){
+      if(this.player.armour>=100)return false;
+      this.player.armour=100; return true;
+    }
+    const pack=packs[item];
+    if(pack){
+      const ammo=this.arms.state.inventory[pack[0]];
+      if(!ammo.owned || ammo.reserve+pack[1]>ARMS.maxReserve)return false;
+      this.arms.give(pack[0],pack[1]);this.refreshWheel();return true;
+    }
+    if(weapons.includes(item) && item!=="bottle"){
+      if(this.arms.state.inventory[item].owned)return false;
+      this.arms.give(item,ARMS.weapons[item][1]*2);this.equip(item);return true;
+    }
+    if (item === "bottle") {
+      if(this.arms.state.inventory.bottle.reserve>=ARMS.maxReserve)return false;
+      this.arms.give(item, 1);
       this.refreshWheel(); return true;
     }
-    if (item === "ammo") { this.arms.give("pistol", 24); this.refreshWheel(); return true; }
+
     if (item === "repair" || item === "wash") return false;
     this.player.health = Math.min(100, this.player.health + 20);
     return true;
@@ -623,16 +674,21 @@ export class Play {
     if (action === "buy" && this.economy.purchase(id, this.sky.hour, at.x, at.y, at.z, this.grant)==="purchased") {
       this.job.purchase(id,door);
     }
-    if (action === "equip" && door && ECONOMY.shops[door.shop][2].includes(id)) this.equip(id);
+    if (action === "equip" && this.arms.state.inventory[id]?.owned && door && ECONOMY.shops[door.shop][2].includes(id)) this.equip(id);
     return {
-      name: door ? door.shop[0].toUpperCase() + door.shop.slice(1) : "Shop",
-      kind: door?.shop === "hardware" ? "Equipment" : "Food",
+      name: door?.shop==="hardware" ? "Harbor Arms" : door ? door.shop[0].toUpperCase() + door.shop.slice(1) : "Shop",
+      kind: door?.shop === "hardware" ? "Gun shop" : "Food",
       money: this.economy.state.cash,
-      items: door ? ECONOMY.shops[door.shop][2].filter((id) => id !== "repair" && id !== "wash").map((id) => ({
-        id, name: id[0].toUpperCase() + id.slice(1), price: ECONOMY.price[id],
-        owned: id === "bat" && this.arms.state.inventory.bat.owned,
-        equipped: id === this.arms.state.selected,
-      })) : [],
+      items: door ? ECONOMY.shops[door.shop][2].filter((id) => id !== "repair" && id !== "wash").map(id=>{
+        const pack=packs[id], gun=pack?.[0]??id, inv=this.arms.state.inventory[gun], spec=ARMS.weapons[gun];
+        const armour=id==="armour", owned=!!inv?.owned&&!pack&&id!=="bottle";
+        return {id,supply:armour||!!pack,price:ECONOMY.price[id],owned,slot:spec?weapons.indexOf(gun):undefined,
+          name:armour?"Body armour":pack?pack[2]+" ammo × "+pack[1]:spec?.[0]??(id[0].toUpperCase()+id.slice(1)),
+          description:armour?"Protection "+(this.player.armour??0)+" / 100 · Refill to full":pack?
+            (inv.owned?"Reserve "+inv.reserve+" / "+ARMS.maxReserve:"Requires "+spec[0]):spec?"Slot "+(weapons.indexOf(gun)+1):"",
+          unavailable:armour?this.player.armour>=100:pack?(!inv.owned||inv.reserve+pack[1]>ARMS.maxReserve):false,
+          equipped:owned&&id===this.arms.state.selected};
+      }) : [],
     };
   }
 
@@ -821,7 +877,10 @@ export class Play {
     if (this.rocket?.visible) this.advanceRocket(dt);
     suspect.killer = player.fatalHit?.source?.officer ? player.fatalHit.source : null;
     suspect.health = player.health; suspect.inCar = !!player.car;
+    const dispatch=this.police.state;
+    this.air.step(dt,dispatch.result?0:dispatch.level,dispatch.lastX,dispatch.lastZ);
     this.police.step(dt, suspect);
+    this.walkIn();
     if (this.job.step(dt,player.car,this.police.state.level,!!this.police.state.result || !!player.script)) {
       this.economy.state.cash+=75;
       this.missionComplete();
@@ -900,10 +959,12 @@ export class Play {
       frame.threat=Math.round(Math.atan2(dx*m[0]+dz*m[2],-dx*m[8]-dz*m[10])*180/Math.PI);
     }
     frame.health = p.health < 100 ? p.health : undefined;
-    frame.armour = p.armour || undefined;
+    frame.armour = (p.armour || this.police.state.level) ? (p.armour??0) : undefined;
+    frame.aircraft=this.air?.active?this.air.root.position:undefined;
     frame.wanted = this.police.state.level || undefined;
-    frame.objective=p.room?.message ?? this.job?.objective;
-    frame.destination=p.room ? undefined : this.job?.target;
+    frame.pursuitMode=this.police.state.phase==="search"?"Searching":this.air?.active?"Air pursuit":"Pursuit";
+    frame.objective=p.room?.message ?? (this.closedDoor?"Shop closed":this.storeTarget?"Harbor Arms · Follow the diamond":!p.car && ARMS.weapons[s.selected][1] && !ammo.magazine && !ammo.reserve?"Out of ammo · Hold Tab + G for Harbor Arms":this.job?.objective);
+    frame.destination=p.room ? undefined : this.storeTarget??this.job?.target;
     frame.money = this.economy.state.cash;
     frame.weapon = s.selected;
     frame.sight = !this.selecting && !p.car && !p.swims && !p.script && !p.blow && p.health > 0 && ARMS.weapons[s.selected][1]
@@ -914,12 +975,13 @@ export class Play {
   }
 
   save() {
-    return { version: 1, pickup:this.job.stage, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
+    return { version: 1, armour:this.player.armour??0, pickup:this.job.stage, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
   }
 
   restore(value) {
     if (value?.version !== 1) return;
     try {
+      this.player.armour=Number.isFinite(value.armour)?clamp(value.armour,0,100):0;
       this.arms.restore(value.arms, this.player.body);
       if (!this.arms.state.inventory.rifle.owned) this.arms.give("rifle", 40);
       this.economy.restore(value.economy);
@@ -945,6 +1007,7 @@ export class Play {
     if (this.rocket) this.rocket.visible=false;
     this.player.pinned = false;
     this.police.clear(); this.police.resume();
+    this.closedDoor=this.entered=this.storeTarget=undefined;
     this.player.armour = 0; this.player.blow = 0; this.player.action = null;
     this.player.restart();
     if (place === "station") {

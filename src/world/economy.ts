@@ -1,11 +1,11 @@
 export const ECONOMY = {
   startingCash: 120, drops: 48, dropSeconds: 90, nearDoor: 2.15, nearCash: 1.35,
-  price: { food: 8, coffee: 3, bread: 5, meal: 15, haircut: 20, wash: 12, book: 11, repair: 75, bat: 26, bottle: 3, ammo: 18, drink: 7 },
+  price: { food: 8, coffee: 3, bread: 5, meal: 15, haircut: 20, wash: 12, book: 11, repair: 75, bat: 26, bottle: 3, ammo: 18, shells: 15, rifleAmmo: 24, smgAmmo: 22, armour: 45, knife: 16, pistol: 30, smg: 65, shotgun: 75, rifle: 95, drink: 7 },
   shops: {
     deli: [7, 23, ["food", "coffee"]], bakery: [6, 17, ["bread", "coffee"]],
     diner: [0, 24, ["coffee", "meal"]], barber: [9, 18, ["haircut"]],
     laundry: [7, 22, ["wash"]], bookshop: [10, 19, ["book"]],
-    hardware: [8, 18, ["repair", "bat", "bottle"]], bar: [17, 2, ["drink"]],
+    hardware: [0, 24, ["armour","ammo","rifleAmmo","shells","smgAmmo","pistol","smg","shotgun","rifle","knife","bat","bottle"]], bar: [17, 2, ["drink"]],
   },
 } as const;
 export type Item = keyof typeof ECONOMY.price;

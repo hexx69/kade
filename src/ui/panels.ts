@@ -2,7 +2,7 @@ import type { SaveEntry, SaveSlot, SaveSystem } from "./save.ts";
 
 export interface WeaponItem { name: string; ammunition?: number; reserve?: number; available: boolean }
 export type ShopKind = "Gun shop" | "Equipment" | "Clothing" | "Food" | "Garage";
-export interface ShopItem { id: string; name: string; description?: string; price: number; owned?: boolean; equipped?: boolean }
+export interface ShopItem { supply?:boolean; slot?:number; unavailable?:boolean; id: string; name: string; description?: string; price: number; owned?: boolean; equipped?: boolean }
 export interface ShopState { name: string; kind: ShopKind; money: number; items: readonly ShopItem[] }
 export interface PhoneEntry { id: string; name: string; detail: string }
 export interface PhoneState { messages?: readonly PhoneEntry[]; contacts?: readonly PhoneEntry[] }
@@ -46,7 +46,8 @@ export function makeWheel(host:HTMLElement, choose:(slot:number)=>void) {
   const name=document.createElement("div");
   name.className="kade-wheel-readout";
   const title=document.createElement("strong"),ammo=document.createElement("span");
-  name.append(title,ammo);wheel.append(name);host.append(wheel);
+  const route=document.createElement("small");route.textContent="G  /  Route to gun shop";
+  name.append(title,ammo,route);wheel.append(name);host.append(wheel);
   let items:readonly WeaponItem[]=[], active=-1, original=-1;
   const parts:SVGGElement[]=[];
   const point=(angle:number,r:number)=>[170+Math.cos(angle)*r,170+Math.sin(angle)*r].join(" ");
@@ -70,8 +71,8 @@ export function makeWheel(host:HTMLElement, choose:(slot:number)=>void) {
     label.setAttribute("x",String(x));label.setAttribute("y",String(y+22));
     label.textContent=String(i+1);
     group.append(slice,accent,mark,label);chart.append(group);parts.push(group);
-    group.addEventListener("pointerenter",()=>select(i));
-    group.addEventListener("click",()=>select(i));
+    group.addEventListener("pointerenter",()=>{if(!document.pointerLockElement)select(i)});
+    group.addEventListener("click",()=>{if(!document.pointerLockElement)select(i)});
   }
   function select(index:number) {
     if(active>=0)parts[active].classList.remove("is-active");
@@ -96,13 +97,13 @@ export function makeWheel(host:HTMLElement, choose:(slot:number)=>void) {
       const index=(Math.round((Math.atan2(-y,x)+Math.PI/2)/(Math.PI/4))+8)%8;
       if(index!==active)select(index);
     },
-    close(commit:boolean){wheel.hidden=true;if(commit&&active!==original&&items[active]?.available)choose(active);},
+    close(commit:boolean){wheel.hidden=true;if(commit&&active!==original&&items[active])choose(active);},
   };
 }
 
 export function makeShop(host:HTMLElement, close:()=>void, transact:(action:"buy"|"equip",id:string)=>Promise<ShopState>|ShopState) {
   const panel=makePanel(host,"Shop",close,"kade-shop");
-  let pending=false, epoch=0;
+  let pending=false, epoch=0, supplies=true;
   function draw(state:ShopState) {
     panel.title.textContent=state.name;
     panel.body.replaceChildren();
@@ -110,30 +111,59 @@ export function makeShop(host:HTMLElement, close:()=>void, transact:(action:"buy
     summary.className="kade-shop-summary";
     summary.textContent=`${state.kind} · Balance ${moneyLabel(state.money)}`;
     panel.body.append(summary);
+    const arms=state.kind==="Gun shop" && state.items.some(i=>i.supply);
+    if(arms){
+      const tabs=document.createElement("div");
+      tabs.className="kade-stock";
+      for(const category of [true,false]){
+        const tab=document.createElement("button");
+        tab.textContent=category?"Ammo & armour":"Weapons";
+        tab.setAttribute("aria-pressed",String(category===supplies));
+        tab.onclick=()=>{
+          supplies=category;draw(state);panel.node.scrollTop=0;
+          panel.body.querySelector<HTMLButtonElement>("[aria-pressed=true]")?.focus();
+        };
+        tabs.append(tab);
+      }
+      summary.prepend(tabs);
+    }
     for(const item of state.items){
+      if(arms && !!item.supply!==supplies)continue;
       const row=document.createElement("div"), label=document.createElement("strong"), detail=document.createElement("p");
       row.className="kade-store-row";label.textContent=item.name;detail.textContent=item.description??"";
       const button=document.createElement("button");
-      button.textContent=item.equipped?"Equipped":item.owned?"Equip":"Buy";
-      button.disabled=item.equipped===true || (!item.owned&&item.price>state.money);
+      button.dataset.item=item.id;
+      button.textContent=item.unavailable?(item.id==="armour"?"Full":"Unavailable"):item.equipped?"Equipped":item.owned?"Equip":"Buy";
+      button.disabled=!!item.unavailable || item.equipped===true || (!item.owned&&item.price>state.money);
       const note=document.createElement("span");
       note.textContent=item.owned?"Owned":moneyLabel(item.price);
       button.onclick=async()=>{
         if(pending)return;
         pending=true;button.disabled=true;
         const request=epoch;
-        try{ const next=await transact(item.owned?"equip":"buy",item.id);if(request===epoch)draw(next); }
+        try{ const next=await transact(item.owned?"equip":"buy",item.id);if(request===epoch){
+          draw(next);
+          const receipt=panel.body.querySelector<HTMLElement>("[role=status]")!;
+          receipt.textContent=next.money<state.money?"Purchased · "+item.name:item.owned?"Equipped · "+item.name:"Purchase declined";
+          const current=Array.from(panel.body.querySelectorAll<HTMLButtonElement>("[data-item]")).find(b=>b.dataset.item===item.id);
+          (current&&!current.disabled?current:panel.button).focus({preventScroll:true});
+        } }
         catch(error){if(request===epoch){status.textContent=error instanceof Error?error.message:"Transaction failed";button.disabled=false;}}
         finally{pending=false;}
       };
+      if(item.slot!==undefined){
+        const svg=document.createElementNS(svgNS,"svg"),icon=document.createElementNS(svgNS,"path");
+        svg.setAttribute("viewBox","0 0 100 46");icon.setAttribute("d",iconPaths[item.slot]);
+        svg.append(icon);label.prepend(svg);
+      }
       row.append(label,note,button,detail);panel.body.append(row);
     }
     const status=document.createElement("p");
-    status.setAttribute("role","status");panel.body.append(status);
+    status.setAttribute("role","status");summary.after(status);
   }
   return {
     element:panel.node,
-    open(state:ShopState){epoch++;draw(state);panel.node.hidden=false;panel.button.focus();},
+    open(state:ShopState){epoch++;supplies=true;draw(state);panel.node.hidden=false;panel.node.scrollTop=0;panel.button.focus();},
     close(){epoch++;panel.node.hidden=true;},
   };
 }

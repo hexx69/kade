@@ -38,7 +38,7 @@ export interface GameUIOptions {
   measureQuality?(): Promise<QualityMeasurement>;
   inputContext?(): "foot" | "drive";
   district?: DistrictData;
-  weapons?: { items(): readonly WeaponItem[]; active(): number; equip(slot: number): void; timeScale(scale: number): void };
+  weapons?: { items(): readonly WeaponItem[]; active(): number; equip(slot: number): void; routeShop?():void; timeScale(scale: number): void };
   shop?(action: "buy" | "equip", id: string): ShopState | Promise<ShopState>;
   phone?: { read(): PhoneState; contact?(id: string): void };
   saving?: { player: string; newGame(): void; autosave?: boolean };
@@ -50,10 +50,10 @@ export interface UIFrame extends MapFrame {
   readonly street?: string;
   readonly fps?: number;
   readonly objective?:string;
-  readonly destination?:{x:number;z:number};
+  readonly destination?:{x:number;z:number;shop?:string};
   readonly subtitle?: string;
   readonly health?: number; readonly armour?: number; readonly stamina?: number;
-  readonly wanted?: number; readonly money?: number;
+  readonly wanted?: number; readonly pursuitMode?:string; readonly money?: number;
   readonly threat?:number;
   readonly sight?: ""|"dot"|"aim"|"scope";
   readonly weapon?: string; readonly reloading?: boolean;
@@ -135,7 +135,7 @@ export function createUI(game: GameUIOptions): GameUI {
       <div class="kade-subtitle" hidden></div>
       <div class="kade-fps" hidden></div>
       <div class="kade-vitals" hidden><label>Health <meter min="0" max="100"></meter></label><label>Armour <meter min="0" max="100"></meter></label><label>Stamina <meter min="0" max="100"></meter></label></div>
-      <div class="kade-ledger" hidden><span data-cash></span><span data-pursuit></span></div>
+      <div class="kade-ledger" hidden><span data-cash></span><span data-pursuit><b></b><i></i><i></i><i></i><i></i><i></i></span></div>
       <div data-ammo hidden>
         <b></b><small></small>
         <svg viewBox="0 0 60 84" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
@@ -232,7 +232,7 @@ export function createUI(game: GameUIOptions): GameUI {
   let extra: "district"|"shop"|"phone"|"saves"|"defeat"|undefined;
   let outcomeResume:(()=>void)|undefined;
   const wheel=game.weapons&&makeWheel(document.body,slot=>game.weapons?.equip(slot));
-  let wheelOpen=false,wheelInput:"key"|"pad"="key",wheelCode="",skipUnlock=false;
+  let wheelOpen=false,wheelInput:"key"|"pad"="key",wheelCode="",wheelX=0,wheelY=0;
   let captureBinding:{action:Action;device:Device}|undefined;
   let padNeutral=false;
   let measuredNote="";
@@ -518,12 +518,20 @@ export function createUI(game: GameUIOptions): GameUI {
     sight.dataset.mode="";
     wheel.open(game.weapons.items(),game.weapons.active());
     game.weapons.timeScale(.12);
-    if(document.pointerLockElement){skipUnlock=true;document.exitPointerLock();}
+    wheelX=wheelY=0;
   }
+  window.addEventListener("mousemove",event=>{
+    if(!wheelOpen || !document.pointerLockElement)return;
+    event.stopImmediatePropagation();
+    wheelX+=event.movementX;wheelY-=event.movementY;
+    const scale=Math.max(1,Math.hypot(wheelX,wheelY)/64);
+    wheelX/=scale;wheelY/=scale;
+    wheel?.stick(wheelX/32,wheelY/32);
+  },{capture:true,signal});
   function closeWheel(commit:boolean,relock=true){
     if(!wheelOpen)return;
     wheelOpen=false;wheel?.close(commit);game.weapons?.timeScale(1);
-    if(relock)game.onResume();
+    if(relock&&!document.pointerLockElement)game.onResume();
   }
   function togglePause(): void {
     if (!started) return;
@@ -585,8 +593,7 @@ export function createUI(game: GameUIOptions): GameUI {
   };
   document.addEventListener("pointerlockchange", () => {
     const locked = document.pointerLockElement !== null;
-    if(!locked&&skipUnlock)skipUnlock=false;
-    else if (hadPointerLock && !locked && started && !paused && !wheelOpen) togglePause();
+    if (hadPointerLock && !locked && started && !paused) togglePause();
     hadPointerLock = locked;
   }, { signal });
   dialog.addEventListener("keydown",event=>event.stopPropagation(),{signal});
@@ -666,10 +673,16 @@ export function createUI(game: GameUIOptions): GameUI {
     if(event.ctrlKey&&event.code!=="ControlLeft"&&event.code!=="ControlRight"||event.altKey&&event.code!=="AltLeft"&&event.code!=="AltRight")return;
     const code=event.code;
     const action=(["clean","photo","map","phone","wheel"] as const).find(action=>keys.matches(action,code));
+    if(wheelOpen && code==="KeyG" && game.weapons?.routeShop){
+      event.preventDefault();event.stopImmediatePropagation();
+      closeWheel(false);game.weapons.routeShop();return;
+    }
     if(!action){
-      if(!wheelOpen&&game.weapons&&!event.repeat){
+      if(game.weapons&&!event.repeat && game.inputContext?.()!=="drive"){
         for(let i=0;i<8;i++){
-          if(keys.matches(("weapon"+(i+1)) as Action,code)&&game.weapons.items()[i]?.available){
+          const binding=("weapon"+(i+1)) as Action;
+          if(keys.matches(binding,code) || (code==="Numpad"+(i+1) && keys.matches(binding,"Digit"+(i+1)))){
+            cancelTap();if(wheelOpen)closeWheel(false);
             event.preventDefault();event.stopImmediatePropagation();game.weapons.equip(i);return;
           }
         }
@@ -695,6 +708,9 @@ export function createUI(game: GameUIOptions): GameUI {
   window.addEventListener("blur",()=>{cancelTap();closeWheel(false,false);},{signal});
   signal.addEventListener("abort",cancelTap,{once:true});
   window.addEventListener("mousedown",event=>{
+    if(wheelOpen && document.pointerLockElement && event.button===0){
+      event.preventDefault();event.stopImmediatePropagation();keys.clear();closeWheel(true);return;
+    }
     if(captureBinding?.device==="key"&&!(event.target instanceof Element&&event.target.closest("[data-action=cancel-binding]"))){event.preventDefault();event.stopImmediatePropagation();assignBinding("Mouse"+event.button);}
     else if(started&&!paused&&!wheelOpen&&(event.target instanceof HTMLCanvasElement||document.pointerLockElement)){
       const code="Mouse"+event.button;
@@ -884,7 +900,7 @@ export function createUI(game: GameUIOptions): GameUI {
       if (!started) return;
       if(destination!==state.destination) {
         destination=state.destination;
-        district.mission(destination);
+        district.mission(destination,destination?.shop==="hardware");
         mapUntil=performance.now()+4500;
       }
       district.refresh(state);
@@ -924,7 +940,17 @@ export function createUI(game: GameUIOptions): GameUI {
         const label=state.reloading?"Reloading":state.ammunition===0?(state.reserve?"Reload":"Empty"):"";
         if(status.textContent!==label)status.textContent=label;
       }
-      if(state.wanted!==lastWanted){lastWanted=state.wanted;if(lastWanted)pursuit.textContent=`Pursuit level ${lastWanted}`;}
+      if(state.wanted!==lastWanted || pursuit.dataset.mode!==(state.pursuitMode??"")){
+        lastWanted=state.wanted;
+        pursuit.dataset.mode=state.pursuitMode??"";
+        if(lastWanted){
+          pursuit.firstElementChild!.textContent=state.pursuitMode??"Pursuit";
+          pursuit.setAttribute("aria-label", (state.pursuitMode??"Pursuit")+" level "+lastWanted+" of 5");
+          for(let i=1;i<=5;i++){
+            pursuit.children[i].classList.toggle("lit",i<=lastWanted);
+          }
+        }
+      }
       const now = performance.now();
       if (state.street !== undefined && state.street !== lastStreet) {
         lastStreet = state.street;

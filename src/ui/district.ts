@@ -218,9 +218,9 @@ export function createDistrict(host:HTMLElement, lay:CityLayout, close:()=>void)
   drawBase();view();
   return {
     element:sheet,
-    mission(target?:MapPoint) {
-      const follow=!point || point===mission;
-      mission=target?{id:"pickup",kind:"mission",label:"Night pickup",x:target.x,z:target.z}:undefined;
+    mission(target?:MapPoint,arms=false) {
+      const follow=arms || !point || point===mission;
+      mission=target?{id:arms?"arms":"pickup",kind:"mission",label:arms?"Harbor Arms":"Night pickup",x:target.x,z:target.z}:undefined;
       drawPoints();
       if (follow) {
         point=mission;

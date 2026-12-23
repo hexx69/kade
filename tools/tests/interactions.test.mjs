@@ -260,7 +260,8 @@ test("police telegraph a close shot and keep the lethal officer until Continue",
   const actors=[],shots=[],released=[];
   const p=new Police({witnesses:[w],lineOfSight:()=>true,spawn:i=>actors[i]={...w,x:6+i},release:o=>released.push(o),
     move(){},charge(){},exit(){},respawn(){},shoot:(o,x,y,z,n,gun)=>shots.push(gun)});
-  p.crime("officerHit",0,0,0);p.step(1,player);p.crime("officerHit",0,0,0);
+  // Stay outside firing range while building heat, then enter shotgun range.
+  p.crime("officerHit",0,0,0);p.step(1,{...player,x:60});p.crime("officerHit",0,0,0);
   p.step(.3,player);
   assert.equal(shots.length,0);
   p.step(.4,player);

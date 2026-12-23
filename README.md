@@ -32,12 +32,22 @@ Follow the diamond to the marked diner or deli, buy coffee, then park on Waterfr
 | Kick | K |
 | Aim or use an equipped scope | Hold right click |
 | Holster or open the weapon wheel | Tap or hold Tab |
+| Select an owned slot | 1–8, including the number pad |
+| Route to Harbor Arms | Hold Tab and press G |
 | Reload | R |
 | Camera | V |
 | District map | M |
 | Pause | Escape |
 
 </details>
+
+## Equipment and pursuit
+
+Walk toward a shop entrance to open the counter. E also works within reach. Harbor Arms is open all day. A $45 vest restores 100 armour. Ammo packs add reserve rounds for the matching weapon. Press R to reload.
+
+Use 1 for hands, 2 for the knife, 3 for the bat, 4 for the pistol, 5 for the SMG, 6 for the shotgun, 7 for the rifle and 8 for a bottle. A missing slot routes you to the shop. Hold Tab, move the mouse and release to select. Tap Tab to holster or redraw.
+
+Five lit segments show maximum pursuit. Level one uses arrest tactics. Officers can fire at level two, use close-range shotguns at three and call an aerial spotter at four. Level five adds a launcher specialist against vehicles. Break line of sight and leave the last sighting area while police search.
 
 A burning vehicle can explode after nine seconds. Get out, move at least nine metres from its centre or put solid cover between you and the wreck.
 

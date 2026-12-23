@@ -4,14 +4,14 @@ export const POLICE = {
   witnessReach: 28, officerReach: 48, sample: .14, reportGap: .9,
   chaseUnits: [0, 1, 2, 3, 4, 6], lostAfter: 5, searchSeconds: 23, extraSearch: 7,
   startRadius: 52, endRadius: 7, arrestDistance: 1.23, grabSeconds: .55, cuffSeconds: 1.25, arrestSeconds: 2.15, arrestSpeed: .75,
-  shootingLevel: 4, shotRange: 25, shotGap: 1.15, shotDamage: 15,
+  shootingLevel: 2, shotRange: 25, shotGap: 1.15, shotDamage: 15,
   footSpeed: 4.6, carSpeed: 14.5, fine: 85, hospitalCost: 130, spawnRetry: .8,
 } as const;
 
 export type PoliceWeapon = "pistol" | "shotgun" | "launcher";
 export function policeWeapon(level:number, slot:number, distance:number, driving:boolean): PoliceWeapon {
   if (level >= 5 && driving && slot === 4 && distance >= 12) return "launcher";
-  return distance <= 10 ? "shotgun" : "pistol";
+  return level >= 3 && distance <= 10 ? "shotgun" : "pistol";
 }
 export type Crime = keyof typeof POLICE.severity;
 export type PoliceMode = "patrol" | "chase" | "block" | "search" | "arrest" | "engage";
@@ -27,6 +27,7 @@ export interface Suspect {
 }
 export interface Officer extends PoliceWitness { inCar: boolean; stagger?: number }
 export interface PolicePorts {
+  aerialSight?: (player: Suspect) => boolean;
   witnesses: readonly PoliceWitness[];
   lineOfSight: (ox: number, oy: number, oz: number, x: number, y: number, z: number, witness?: PoliceWitness) => boolean;
   spawn: (slot: number, inCar: boolean, x: number, z: number) => Officer | null;
@@ -130,7 +131,7 @@ export class Police {
     const sense = s.time >= this.nextSense;
     if (sense) {
       this.nextSense = s.time + POLICE.sample;
-      this.visible = false;
+      this.visible = s.level>=4 && !!this.port.aerialSight?.(player);
     }
     let arrestNear = false;
     for (let i = 0; i < POLICE.chaseUnits[s.level]; i++) {
@@ -171,10 +172,10 @@ export class Police {
         unit.aiming += dt;
         this.port.move(o, "engage", player.x, player.z, 0);
         this.port.aim?.(o,gun);
-        const windup = gun === "launcher" ? 1.45 : .62 + .06*i;
+        const windup = gun === "launcher" ? 1.45 : s.level===2 ? 1.25 : .62 + .06*i;
         if (unit.aiming >= windup && s.time >= unit.shotAt) {
           unit.shotAt = s.time + (gun === "launcher" ? 5 : gun === "shotgun" ? 2 : POLICE.shotGap);
-          this.port.shoot(o,player.x,player.y+.85,player.z,gun === "shotgun" ? 26 : POLICE.shotDamage,gun);
+          this.port.shoot(o,player.x,player.y+.85,player.z,gun === "shotgun" ? 26 : s.level===2 ? 9 : POLICE.shotDamage,gun);
         }
       } else if (o.inCar && i > 1 && s.level >= 3) {
         this.port.move(o, "block", s.lastX, s.lastZ, POLICE.carSpeed * .7);
