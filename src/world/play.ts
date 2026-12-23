@@ -9,6 +9,7 @@ import { lay, plan, station } from "./city.ts";
 import { Damage, DamageInstances, damageMaterial } from "./damage.ts";
 import { ECONOMY, Economy } from "./economy.ts";
 import { gaitRate } from "./gait.ts";
+import { available, StreetIncidents } from "./incidents.ts";
 import { InteractionFx } from "./interaction-fx.ts";
 import { RAPIER } from "./physics.ts";
 import { launcherKit } from "./launcher.ts";
@@ -154,6 +155,16 @@ export class Play {
     for (const car of parts.garage.cars) if (car.name === "cop" && car.ai) {
       this.witnesses.push({ car, officer: true, x: 0, y: 0, z: 0, fx: 0, fz: 0, active: false });
     }
+    if (parts.story) this.incidents = crowd.incidents = new StreetIncidents({
+      civilians: crowd.list,
+      random: crowd.rnd,
+      clear: (a, b) => this.sight(a.x, a.y + 1.45, a.z, b.x, b.y + 1.3, b.z),
+      cue: (w, kind) => voices.say(kind, w.p, w.p.x, w.p.z),
+      finish: i => crowd.finishIncident(i),
+      approach: (a, b, dt) => crowd.approachIncident(a, b, dt),
+      strike: (a, b) => crowd.incidentStrike(a, b),
+      officerSaw: (a, b) => this.officerSawIncident(a, b),
+    });
     crowd.officers = this.officers;
     crowd.onOfficerHit = (o, power) => this.hitOfficer(o, power, o.x, o.y + 1, o.z);
     crowd.onAssault = (w) => this.report("assault", w.p.x, w.p.y + 1.1, w.p.z, w);
@@ -171,6 +182,7 @@ export class Play {
     player.interactHint = () => {
       const counter = this.shopCounter();
       if (counter) return this.shopBlock(counter) || "Shop at counter";
+      if (this.canMediate()) return "Break up argument";
       if (this.canPetDog()) return "Pet dog";
       return this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
     };
@@ -341,6 +353,66 @@ export class Play {
       undefined, undefined, undefined, this.clearSight);
   };
 
+  officerSawIncident(a, b) {
+    for (const w of this.witnesses) {
+      const car = w.car;
+      if (!car?.ai || car.off || car === this.player.car) continue;
+      const p = car.pos, dx = a.p.x - p.x, dz = a.p.z - p.z, d = Math.hypot(dx, dz);
+      if (d > POLICE.officerReach || dx * car.fwd.x + dz * car.fwd.z < d * .22) continue;
+      if (this.sight(p.x, p.y + 1.5, p.z, a.p.x, a.p.y + 1.15, a.p.z, w) &&
+          this.sight(p.x, p.y + 1.5, p.z, b.p.x, b.p.y + 1.15, b.p.z, w)) return true;
+    }
+    return false;
+  }
+
+  incidentResponse() {
+    const i = this.incidents?.active, state = this.police.state;
+    let o = this.incidentOfficer;
+    // Player pursuit owns the shared fleet whenever it has a confirmed lead.
+    if (!i?.reported || !i.aggressor || state.level || state.result || this.player.health <= 0) {
+      if (o) this.release(o);
+      this.incidentOfficer = null;
+      return;
+    }
+    if (this.responseIncident !== i.id) {
+      this.responseIncident = i.id;
+      this.responseAt = this.incidents.time;
+      this.incidentResolved = false;
+      this.incidentX = i.x; this.incidentZ = i.z;
+    }
+    if (this.incidentResolved) return;
+    if (!o && this.incidents.time >= this.responseAt) {
+      o = this.incidentOfficer = this.spawn(5, true, i.x, i.z);
+      this.responseAt = this.incidents.time + 1;
+    }
+    if (!o?.active) {
+      if (o) { this.release(o); this.incidentOfficer = null; this.incidentResolved = true; }
+      return;
+    }
+    const a = i.aggressor, p = a.p;
+    const dx = p.x - o.x, dz = p.z - o.z, distance = Math.hypot(dx, dz);
+    const seen = available(a) && distance < 25 && (distance < 2.5 || dx * o.fx + dz * o.fz > distance * .15) &&
+      this.sight(o.x, o.y + 1.5, o.z, p.x, p.y + 1.25, p.z, o);
+    if (seen) { this.incidentX = p.x; this.incidentZ = p.z; }
+    o.tx = this.incidentX; o.tz = this.incidentZ;
+    if (o.inCar) {
+      const arrive = Math.hypot(o.tx - o.x, o.tz - o.z) < 16;
+      o.mode = "search"; o.speed = arrive ? 0 : 9;
+      if (arrive) this.exit(o);
+    } else if (seen && distance < 2.35 && !(o.stagger > 0)) {
+      o.mode = "arrest"; o.speed = 0;
+      o.p.yaw = Math.atan2(dx, dz);
+      o.p.play("react_angry", .85);
+      this.voices.say("CALM_DOWN", o.p, o.x, o.z);
+      p.gaze = o.p;
+      p.play("react_shrug");
+      a.wait = Math.max(a.wait, 2.3);
+      this.incidentResolved = true;
+    } else {
+      o.mode = "search"; o.speed = 2.75;
+    }
+  }
+
   report(kind, x, y, z, victim, body) {
     this.crimeBody = body;
     this.caller = null;
@@ -378,6 +450,7 @@ export class Play {
 
   spawn = (slot, inCar, x, z) => {
     const o = this.officers[slot];
+    if (!o) return null;
     if (inCar) {
       let patrol;
       for (const p of this.patrols) if (!p.owner) { patrol = p; break; }
@@ -651,6 +724,14 @@ export class Play {
       !this.selecting && !this.shopSession && !this.police.state.result && this.dog.near(p);
   }
 
+  canMediate() {
+    const p = this.player;
+    return this.incidents && !p.car && !p.script && !p.pinned && !p.swims && !p.room && !p.frozen &&
+      !p.action && !p.blow && !p.air && !p.weaponAim && p.health > 0 &&
+      !this.selecting && !this.shopSession && !this.police.state.result &&
+      this.incidents.canMediate(p.at, -Math.sin(p.yaw), -Math.cos(p.yaw));
+  }
+
   interact() {
     if (this.player.script || this.player.swims) return;
     const door = this.shopCounter();
@@ -660,6 +741,9 @@ export class Play {
         if(door.shop==="hardware")this.storeTarget=undefined;
         this.ui.shop(this.shop());
       }
+    } else if (this.canMediate()) {
+      const p = this.player;
+      this.incidents.mediate(p.at, -Math.sin(p.yaw), -Math.cos(p.yaw));
     } else if (this.canPetDog()) this.dog.pet();
     else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
   }
@@ -923,7 +1007,11 @@ export class Play {
     suspect.health = player.health; suspect.inCar = !!player.car;
     const dispatch=this.police.state;
     this.air.step(dt,dispatch.result?0:dispatch.level,dispatch.lastX,dispatch.lastZ);
+    if (dispatch.level >= 5 && this.incidentOfficer) {
+      this.release(this.incidentOfficer); this.incidentOfficer = null;
+    }
     this.police.step(dt, suspect);
+    this.incidentResponse();
     if (this.job.step(dt,player.car,this.police.state.level,!!this.police.state.result || !!player.script)) {
       this.economy.state.cash+=75;
       this.saveCheckpoint?.();
@@ -1040,7 +1128,7 @@ export class Play {
   }
 
   save() {
-    return { version: 1, armour:this.player.armour??0, pickup:this.job.stage, pickupReceipt:this.job.receipt, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
+    return { version: 1, incidents: this.incidents?.save(), armour:this.player.armour??0, pickup:this.job.stage, pickupReceipt:this.job.receipt, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
   }
 
   restore(value) {
@@ -1053,6 +1141,7 @@ export class Play {
       this.street.restore(value.street);
       this.damage.restore(value.damage);
       this.police.restore(value.police);
+      this.incidents?.restore(value.incidents);
       this.job.restore(value.pickup, value.pickupReceipt);
       this.refreshWheel();
     } catch { /* Ignore incompatible gameplay data. */ }
@@ -1072,6 +1161,8 @@ export class Play {
     if (this.rocket) this.rocket.visible=false;
     this.player.pinned = false;
     this.police.clear(); this.police.resume();
+    this.incidents?.close();
+    if (this.incidentOfficer) { this.release(this.incidentOfficer); this.incidentOfficer = null; }
     this.storeTarget=undefined;
     this.player.armour = 0; this.player.blow = 0; this.player.action = null;
     this.player.restart();

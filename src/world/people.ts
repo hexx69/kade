@@ -2,6 +2,7 @@
 // People. Every motion of every person is worked out once while loading and kept in a picture (one row per moment, three
 // texels per bone); the graphics chip then poses hundreds of them at almost no cost. Crowd decides what each one does.
 import { HERO_MODELS, WARDROBE_UV_OFFSET, personLook } from "./looks.ts";
+import { available, civilianDrive, strikeContact, strikeEnd, swingFrame } from "./incidents.ts";
 import { wardrobeGeometry } from "./wardrobe-geometry.ts";
 import { gaitRate, travelSpeed } from "./gait.ts";
 import * as THREE from "three/webgpu";
@@ -12,10 +13,9 @@ import { lay, plan, CYCLE } from "./city.ts";
 
 import { loadPoses } from "./load-poses.ts";
 import {keep} from "./pose-library.ts";
-const speaking = ["talk_1", "talk_2", "talk_excited", "talk_arguing", "talk_laugh"];
+const speaking = ["talk_1", "talk_2", "talk_excited", "talk_laugh"];
 const listening = ["talk_listen", "idle_shift_weight", "idle_hands_on_hips"];
 const resting = ["idle_1", "idle_2", "idle_watch", "idle_look_around", "idle_shift_weight"];
-const strikeWind = .24, strikeContact = .38, strikeReturn = .46, strikeEnd = .77;
 const guardHands = [[-.21, 1.45, .25], [.15, 1.48, .32]];
 export const CAST = ["woman_1", "man_2", "woman_8", "man_7", "woman_3", "man_3", "woman_9", "man_8", "man_4", "woman_10", "man_9", "woman_5", "man_5", "woman_11", "man_10", "woman_6", "man_6", "woman_7"];
 
@@ -354,11 +354,11 @@ export class Crowd {
   /** the four sides of a block: north going east, east going south, south going west, west going north */
   side(b, e, inset) { const o = this.o ??= [0, 0, 0, 0, 0], w = b.x1 - b.x0 - 2 * inset, h = b.z1 - b.z0 - 2 * inset; if (e === 0) { o[0] = b.x0 + inset; o[1] = b.z0 + inset; o[2] = 1; o[3] = 0; o[4] = w; } else if (e === 1) { o[0] = b.x1 - inset; o[1] = b.z0 + inset; o[2] = 0; o[3] = 1; o[4] = h; } else if (e === 2) { o[0] = b.x1 - inset; o[1] = b.z1 - inset; o[2] = -1; o[3] = 0; o[4] = w; } else { o[0] = b.x0 + inset; o[1] = b.z1 - inset; o[2] = 0; o[3] = -1; o[4] = h; } return o; }
   body(w) { w.body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(w.p.x, .95, w.p.z)); this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(.55, .28).setSensor(true), w.body); w.next = { x: 0, y: .95, z: 0 }; }
-  base(p) { return { p, flinch: 0, pain: 0, restAt: 3 + p.t, ox: 0, oz: 0, vx: 0, vz: 0, scared: 0, down: 0, wait: 0, seen: 0 }; }
+  base(p, id) { const drive = id ? civilianDrive(id) : null; if (drive) p.nature = drive.nature; return { p, id, drive, flinch: 0, pain: 0, restAt: 3 + p.t, ox: 0, oz: 0, vx: 0, vz: 0, scared: 0, down: 0, wait: 0, seen: 0 }; }
   gait(p) { const mine = Object.entries(p.kind.clips).filter(([n, c]) => c.speed > .5 && c.speed < 2 && n.startsWith("walk")).map(([n]) => n); return mine[Math.floor(this.rnd() * mine.length)] ?? p.walk; }
-  async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length], "civilian", "walker/" + k); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
+  async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length], "civilian", "walker/" + k); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p, "walker/" + k), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
     } }
-  async still(x, y, z, yaw, clip, kind, group = null, id = x + "/" + z) { const p = await this.people.add(kind, "civilian", id); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p), { fixed: [x, y, z, yaw, clip], group }); this.body(w); this.list.push(w); return w; }
+  async still(x, y, z, yaw, clip, kind, group = null, id = x + "/" + z) { const p = await this.people.add(kind, "civilian", id); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p, id), { fixed: [x, y, z, yaw, clip], group }); this.body(w); this.list.push(w); return w; }
   async groups(n) { for (let k = 0; k < n; k++) { const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], e = Math.floor(this.rnd() * 4), [x, z, dx, dz, L] = this.side(b, e, 3.35), u = 6 + this.rnd() * (L - 12), a = this.rnd() * 6.283, m = this.rnd() < .35 ? 3 : 2, group = { turn: 0, t: 0, all: [] }, cx = x + dx * u, cz = z + dz * u; for (let i = 0; i < m; i++) { const q = a + i / m * 6.283, r = .5 + (m - 2) * .12;
       let kind = Math.floor(this.rnd() * CAST.length);
       while (group.all.some(member => member.p.kind.name === CAST[kind])) kind = (kind + 1) % CAST.length;
@@ -383,13 +383,16 @@ export class Crowd {
   }
 
   converse(g, dt) {
+    const incident = this.incidents?.active;
+    if (incident && incident.a.group === g &&
+        (!incident.outcome || this.incidents.time < incident.settledAt)) return;
     g.t -= dt;
     if (g.t > 0) return;
     const count = g.all.length;
     let speaker, listener;
     for (let i = 1; i <= count; i++) {
       const index = (g.turn + i) % count, q = g.all[index];
-      if (q.scared > 0 || q.down > 0 || q.fight > 0 || q.reaction > 0 || q.p.off) continue;
+      if (q.scared > 0 || q.down > 0 || q.fight > 0 || q.reaction > 0 || q.p.off || q.p.hidden || q === incident?.caller) continue;
       if (!speaker) speaker = q;
       else listener = q;
     }
@@ -403,7 +406,7 @@ export class Crowd {
     g.turn = g.all.indexOf(speaker);
     for (let i = 0; i < count; i++) {
       const q = g.all[i];
-      if (q.scared > 0 || q.down > 0 || q.fight > 0 || q.reaction > 0 || q.p.off) continue;
+      if (q.scared > 0 || q.down > 0 || q.fight > 0 || q.reaction > 0 || q.p.off || q.p.hidden || q === incident?.caller) continue;
       this.vary(q.p, q === speaker ? speaking : listening);
       q.p.gaze = q === speaker ? listener.p : speaker.p;
     }
@@ -411,6 +414,7 @@ export class Crowd {
   }
 
   step(dt) { const T = this.traffic.t, me = this.player, foot = me && !me.car, my = me?.car ? me.car.pos : me?.at; this.tick++;
+    if (my && !me.room && !me.frozen && me.health > 0) this.incidents?.step(dt, my);
     // Position, traffic hazards and reactive states advance every physics tick.
     // Stagger only ambient scans and choices whose answers can be reused.
     const hazards = this.hazards;
@@ -442,13 +446,15 @@ export class Crowd {
           w.flinch = Math.max(0, w.flinch - dt);
           p.tilt = -.17 * Math.sin(Math.PI * w.flinch / .32);
         }
-        p.yaw = this.toward(p.yaw, Math.atan2(my.x - p.x, my.z - p.z), dt * 10);
-        p.gaze = my;
+        const source = w.reactionFrom ?? my;
+        p.yaw = this.toward(p.yaw, Math.atan2(source.x - p.x, source.z - p.z), dt * 10);
+        p.gaze = source;
         if (w.reaction <= 0) {
           if (w.reply === "fight" && !(this.fighter?.fight > 0)) {
             this.fighter = w; w.fight = 8; w.strikeTime = 0; w.guardTime = .33;
           }
-          else this.flee(w, p.x - my.x || .1, p.z - my.z, w.reply === "phone" ? 6 : 15);
+          else this.flee(w, p.x - source.x || .1, p.z - source.z, w.reactionFrom ? 3 : w.reply === "phone" ? 6 : 15);
+          w.reactionFrom = null;
         }
         this.push(w); continue;
       }
@@ -468,6 +474,8 @@ export class Crowd {
         if (w.scared <= 0) { if (!w.fixed) { w.cross = null; this.home(w); } w.wait = .4; }
         this.push(w); continue;
       }
+
+      if (this.incidentPose(w, dt)) { this.push(w); continue; }
 
       // what the eyes do: the player when close, else whoever is near, else ahead
       if (ambient && my) { const d = Math.sqrt(range); w.near = d; if (d < (me.car ? 9 : 4.5) && (!w.group || d < 1.8)) { p.gaze = my; w.seen += dt; } else { if (p.gaze === my) p.gaze = null; w.seen = Math.max(0, w.seen - senseElapsed); }
@@ -582,6 +590,7 @@ export class Crowd {
       w.flinch = .32;
       w.reaction = reply === "surrender" ? 2.5 : .48;
       w.reply = reply;
+      w.reactionFrom = null;
       p.play(reply === "surrender" ? "react_shrug" : p.kind.clips.brawl_flinch ? "brawl_flinch" : "react_angry");
     }
     if (!w.fixed) this.home(w);
@@ -592,10 +601,82 @@ export class Crowd {
       const p = w.p, dx = p.x - x, dz = p.z - z, distance = Math.hypot(dx, dz);
       if (p.off || p.hidden || w.down > 0 || w.fight > 0 || (w !== caller && (w === victim || distance > 15))) continue;
       if (w === caller) {
-        w.scared = 0; w.act = null; w.reaction = 2.3; w.reply = "phone"; if (!(w.flinch > 0)) p.play("phone");
+        w.scared = 0; w.act = null; w.reaction = 2.3; w.reply = "phone"; w.reactionFrom = null; if (!(w.flinch > 0)) p.play("phone");
       } else this.flee(w, dx || .1, dz, this.ran(5, 11));
     }
   }
+  incidentPose(w, dt) {
+    const i = this.incidents?.active, p = w.p, time = this.incidents?.time;
+    const partner = i && (w === i.a ? i.b : w === i.b ? i.a : null);
+    const recovering = i?.outcome === "struck" && w === i.aggressor && time < i.recoverAt;
+    const caller = w === i?.caller;
+    const watching = i && !i.outcome && w.group && i.attention.includes(w);
+    if (!caller && !watching && !recovering && !(partner && !i.outcome)) {
+      if (w.incidentGaze) {
+        if (p.gaze === w.incidentGaze) p.gaze = null;
+        w.incidentGaze = null;
+      }
+      return false;
+    }
+    const other = partner?.p ?? i.a.p;
+    p.gaze = w.incidentGaze = other;
+    p.yaw = this.toward(p.yaw, Math.atan2(other.x - p.x, other.z - p.z), dt * 10);
+    if (caller) p.play("phone");
+    else if (i.phase === "approach" && w === i.aggressor) this.walkPose(p, .95);
+    else if (recovering || (i.phase === "swing" && w === i.aggressor)) {
+      p.play("brawl", 0);
+      p.t = swingFrame(strikeEnd - ((recovering ? i.recoverAt : i.next) - time));
+    } else if ((i.phase === "approach" || i.phase === "swing") && w === i.victim) p.play("talk_listen");
+    else p.play(w === i.speaker ? "talk_arguing" : "talk_listen");
+    return true;
+  }
+
+  approachIncident(a, b, dt) {
+    const p = a.p, q = b.p, fist = p.kind.clips.brawl?.fist;
+    if (!fist) return "blocked";
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    // A conversation can start beyond the shorter rigs' reach. Walk the gap
+    // before starting the pose, then check the actual hand again at contact.
+    const step = Math.min(.95 * dt, d - Math.max(.55, Math.min(.82, fist.z + .13)));
+    if (step <= .001) return "ready";
+    const x = dx / d, z = dz / d, nx = p.x + x * step, nz = p.z + z * step;
+    const probe = step + .3, foot = this.physics.ray(nx, p.y + .3, nz, 0, -1, 0, .48, a.body);
+    if (Math.abs(.3 - foot) > .13 || this.physics.ray(p.x, p.y + .85, p.z, x, 0, z, probe, a.body) < probe - .01) return "blocked";
+    p.x = nx; p.z = nz; p.y += .3 - foot;
+    a.ox += x * step; a.oz += z * step;
+    return "walking";
+  }
+
+  incidentStrike(a, b) {
+    if (!available(a) || !available(b)) return false;
+    const p = a.p, q = b.p, fist = p.kind.clips.brawl?.fist;
+    if (!fist) return false;
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+    if (d < .01 || Math.hypot(p.x + cos * fist.x + sin * fist.z - q.x, p.z - sin * fist.x + cos * fist.z - q.z) > .34 ||
+        this.physics.ray(p.x, p.y + fist.y, p.z, dx / d, 0, dz, d, a.body) < d - .04) return false;
+    this.injure(b, 16, dx / d, dz / d);
+    b.reactionFrom = p;
+    return true;
+  }
+
+  finishIncident(i) {
+    for (const w of [i.a, i.b]) {
+      if (w.p.gaze === w.incidentGaze) w.p.gaze = null;
+      w.incidentGaze = null;
+      if (!available(w) || (i.outcome === "struck" && w === i.aggressor)) continue;
+      w.wait = w === i.a ? 1.8 : 1.25;
+      w.p.play(i.outcome === "interrupted" ? "idle_watch" : "react_shrug");
+    }
+    i.a.group.t = 6;
+    if (i.outcome === "struck") {
+      for (const w of i.eyewitnesses) {
+        if (w === i.caller || w.drive.caution >= .22 || !available(w)) continue;
+        this.flee(w, w.p.x - i.x || .1, w.p.z - i.z, 2.8);
+      }
+    }
+  }
+
   brawl(w, dt) {
     const p = w.p, me = this.player, at = me.at;
     const dx = at.x - p.x, dz = at.z - p.z, distance = Math.hypot(dx, dz) || .001;
@@ -623,10 +704,7 @@ export class Crowd {
     if (w.strikeTime > 0) {
       const before = w.strikeTime, time = w.strikeTime += dt;
       // Once the shoulders commit, the player can step out of the punch.
-      p.t = time < strikeWind ? time / strikeWind
-        : time < strikeContact ? 1 + (time - strikeWind) / (strikeContact - strikeWind)
-        : 2 * Math.max(0, 1 - (time - strikeReturn) / (strikeEnd - strikeReturn));
-      p.t = Math.min(2, p.t);
+      p.t = swingFrame(time);
       if (before < strikeContact && time >= strikeContact) this.brawlContact(w, fist, x, z, distance);
       if (time >= strikeEnd) { w.strikeTime = 0; w.guardTime = this.ran(.3, .65); }
       return;
