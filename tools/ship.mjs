@@ -150,7 +150,7 @@ try {
   const names = new Set([
     ...Array.from(code("city.ts").matchAll(/floor\("([a-z0-9_]+)"/g), (match) => match[1]),
     ...Array.from(code("shed.ts").matchAll(/(?:surface|set)\("([a-z0-9_]+)"/g), (match) => match[1]),
-    "brick_wall_001",
+    "asphalt_02", "concrete_pavement", "concrete_floor_worn_001", "brick_wall_001",
   ]);
   for (const name of names) for (const channel of ["diff", "nor", "arm"]) {
     const close = /^(?:asphalt_02|brick_wall_001)$/.test(name);

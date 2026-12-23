@@ -218,7 +218,7 @@ export const localSettings: readonly (keyof Settings)[] = [
 
 /** The existing world adapter applies these before it opts into per-setting flags. */
 export const legacyWorldSettings: readonly (keyof Settings)[] = [
-  "quality","renderScale","autoSharpness","targetFps","shadows","ambientShade","viewDistance",
+  "quality","renderScale","autoSharpness","targetFps","shadows","ambientShade","viewDistance","reflections",
   "people","traffic","fov","cameraDistance","sensitivity","invert","motion","brightness",
   "master","voices","engine","city","timeOfDay","timeSpeed",
 ];

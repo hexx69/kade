@@ -4,6 +4,7 @@
 import * as THREE from "three/webgpu";
 import { float, vec3, mix, smoothstep, positionLocal, uniform, instanceIndex, attribute, uv, step } from "three/tsl";
 import { RAPIER } from "./physics.ts";
+import { roadSurface, pavementSurface, kerbSurface } from "./street-ground.ts";
 
 export const plan = {
   seed: 11, road: 11.4, walk: 4.4, kerb: .15, corner: 4.2,
@@ -24,7 +25,7 @@ export function waterAt(x, z) { if (z > QUAY + .1) { wet.river = true; wet.level
 export async function build({ scene, kit, S, physics }) {
   let seed = plan.seed; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (l) => l[Math.floor(rnd() * l.length)], ran = (a, b) => a + (b - a) * rnd(), { road, walk, kerb, corner } = plan, { X, Z, W, D, blocks } = lay, H = road / 2, x0 = -W / 2, x1 = W / 2, z0 = -D / 2, z1 = D / 2, OUT = 26;
   const flat = (a, b, c, d, y, m, cast) => { const o = new THREE.Mesh(new THREE.PlaneGeometry(b - a, d - c).rotateX(-Math.PI / 2), m); o.position.set((a + b) / 2, y, (c + d) / 2); o.receiveShadow = true; scene.add(o); return o; };
-  const mats = { road: S.floor("asphalt_02", 3.1, { gain: .95, stain: .35 }), walk: S.floor("concrete_pavement", 2.6, { gain: 1.05 }), kerb: S.floor("concrete_floor_worn_001", 2, { gain: .95 }), yard: S.floor("concrete_floor_damaged_01", 5, { gain: .7, stain: .4 }), grass: S.floor("leafy_grass", 3, { gain: .8, patchy: .5, tint: [.62, .95, .42] }), path: S.floor("gravel_floor_02", 2.4, { gain: 1 }), quay: S.floor("concrete_pavement_03", 2.2, { gain: 1 }) };
+  const mats = { road: roadSurface(S, X, Z, H), walk: pavementSurface(S, X, Z, H), kerb: kerbSurface(S, X, Z, H), yard: S.floor("concrete_floor_damaged_01", 5, { gain: .7, stain: .4 }), grass: S.floor("leafy_grass", 3, { gain: .8, patchy: .5, tint: [.62, .95, .42] }), path: S.floor("gravel_floor_02", 2.4, { gain: 1 }), quay: S.floor("concrete_pavement_03", 2.2, { gain: 1 }) };
 
   // ---- ground: one road bed, raised blocks with round corners on top
   flat(x0 - OUT, x1 + OUT, z0 - OUT, z1, 0, mats.road); physics.box(0, -.5, (z0 - 80 + QUAY) / 2, W / 2 + 80, .5, (QUAY - z0 + 80) / 2); physics.box(0, -4, QUAY - .5, W / 2 + 80, 4, .5); // ground, and the quay wall down into the river
@@ -32,13 +33,6 @@ export async function build({ scene, kit, S, physics }) {
     const g = new THREE.ExtrudeGeometry(s, { depth: kerb - .02, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2, curveSegments: 8 }).rotateX(-Math.PI / 2).translate(a, 0, d), o = new THREE.Mesh(g, mats.kerb); o.receiveShadow = true; scene.add(o); const e = .17, q = new THREE.Shape(s.getPoints(8).map((p) => new THREE.Vector2((p.x - w / 2) * (1 - 2 * e / w) + w / 2, (p.y - h / 2) * (1 - 2 * e / h) + h / 2))), t = new THREE.Mesh(new THREE.ShapeGeometry(q).rotateX(-Math.PI / 2).translate(a, kerb + .004, d), top); t.receiveShadow = true; scene.add(t); physics.box((a + b) / 2, kerb / 2, (c + d) / 2, w / 2, kerb / 2, h / 2); };
   for (const b of blocks) slab(b.x0, b.x1, b.z0, b.z1, corner, mats.walk);
   slab(x0 - OUT, x1 + OUT, z0 - OUT, z0, .1, mats.walk); slab(x0 - OUT, x0, z0 + .0, z1, .1, mats.walk); slab(x1, x1 + OUT, z0, z1, .1, mats.walk);
-
-  // ---- paint on the road
-  { const paint = new THREE.MeshStandardNodeMaterial({ roughness: .8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { mx_fractal_noise_float, positionWorld } = await import("three/tsl"), wear = mx_fractal_noise_float(positionWorld.mul(vec3(2.6, 0, 2.6)), 4); paint.colorNode = attribute("ink"); paint.opacityNode = smoothstep(-.42, .12, wear).mul(.86); const list = [], bar = (x, z, w, d, c) => list.push([x, z, w, d, c]), white = [.62, .61, .58], yellow = [.62, .40, .05], stopAt = H + 4.4;
-    const line = (along, at, a, b) => { for (let p = a; p < b - 1; p += 3) { const q = p + 1.5; for (const s of [-.12, .12]) along === "x" ? bar(q, at + s, 3, .1, yellow) : bar(at + s, q, .1, 3, yellow); } for (const s of [-1, 1]) for (let p = a; p < b; p += 5.6) along === "x" ? bar(p, at + s * (H - 2.25), .1, 2.1, white) : bar(at + s * (H - 2.25), p, 2.1, .1, white); };
-    for (const z of Z) for (let i = 0; i < X.length - 1; i++) line("x", z, X[i] + stopAt + .6, X[i + 1] - stopAt - .6); for (const x of X) for (let j = 0; j < Z.length - 1; j++) line("z", x, Z[j] + stopAt + .6, Z[j + 1] - stopAt - .6);
-    X.forEach((x, i) => Z.forEach((z, j) => { for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (!X[i + dx] && dx || !Z[j + dz] && dz) continue; for (let k = -4; k <= 4; k++) dx ? bar(x + dx * (H + 2), z + k * 1.15, 2.6, .5, white) : bar(x + k * 1.15, z + dz * (H + 2), .5, 2.6, white); dx ? bar(x + dx * stopAt, z + dx * -H / 2 * -1 * -1, .4, H - .5, white) : bar(x + dz * -H / 2, z + dz * stopAt, H - .5, .4, white); } }));
-    const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), ink = new Float32Array(list.length * 3); list.forEach((l, i) => ink.set(l[4], i * 3)); g.setAttribute("ink", new THREE.InstancedBufferAttribute(ink, 3)); const im = new THREE.InstancedMesh(g, paint, list.length), o = new THREE.Object3D(); list.forEach(([x, z, w, d], i) => { o.position.set(x, .006, z); o.scale.set(w, 1, d); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.receiveShadow = true; im.frustumCulled = false; im.renderOrder = 1; scene.add(im); }
 
   // ---- buildings along one line: from a to b on a wall that faces dir
   const { pieces } = await import("./kit.ts"), tagged = (t) => Object.keys(pieces).filter((n) => pieces[n].tags?.split(" ").includes(t)), used = [], jobs = []; await Promise.all(["shop", "home", "corner", "big", "tower", "ruin"].flatMap(tagged).map((n) => kit.load(n)));

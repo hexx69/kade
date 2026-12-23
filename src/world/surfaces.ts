@@ -5,7 +5,7 @@ import { Fn, float, vec2, vec3, vec4, texture, uv, positionWorld, positionView, 
 
 export const P = positionWorld;
 export class Surfaces {
-  constructor(manager, base, packedTextures) { this.packedTextures = packedTextures; this.tl = new THREE.TextureLoader(manager); this.base = base; this.seen = new Map(); this.windows = null; this.night = uniform(0).setGroup(renderGroup); /* shared by things that never move: must live in the group that is sent every frame */ }
+  constructor(manager, base, packedTextures) { this.packedTextures = packedTextures; this.tl = new THREE.TextureLoader(manager); this.base = base; this.seen = new Map(); this.windows = null; this.night = uniform(0).setGroup(renderGroup); /* shared by things that never move: must live in the group that is sent every frame */ this.morningDamp = uniform(0).setGroup(renderGroup); this.streetDetail = uniform(2).setGroup(renderGroup); }
   tex(path, srgb = false, repeat = true, o = {}) { const k = path + srgb; if (this.seen.has(k)) return this.seen.get(k); const t = this.packedTextures?.get(path) ?? this.tl.load(this.base + path); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; Object.assign(t, o); this.seen.set(k, t); return t; }
 
   /** Ground. metres: size of one tile. tint, gain: colour. patchy: broad light and dark areas, so that repetition never shows. */
@@ -42,7 +42,13 @@ export class Surfaces {
   house_(m) { const n = m.name, tone = hash(instanceIndex.add(3)), vc = attribute("color", "vec4"), u1 = attribute("uv1", "vec2"), dice = fract(sin(u1.x.mul(91.7).add(float(instanceIndex).mul(3.17))).mul(43758.5)), dice2 = fract(dice.mul(17.3));
     if (/glass/.test(n)) { const g = new THREE.MeshPhysicalNodeMaterial({ color: 0x0a0e10, roughness: .04, metalness: 0, transparent: true, depthWrite: false }), f = float(1).sub(normalView.dot(positionViewDirection).abs()).pow(4); g.opacityNode = mix(mix(float(.60), float(.30), u1.y), float(.97), f); return g; }
     const q = new THREE.MeshStandardNodeMaterial({ roughness: 1, metalness: 0 }); const l = this.house?.[n], pic = (f, srgb) => f ? this.tex("buildings/tex/" + f, srgb, true, { flipY: false }) : null; if (l) { q.map = pic(l.map, true); q.normalMap = pic(l.normal, false); q.roughnessMap = pic(l.arm, false); q.normalScale.set(l.strength ?? 1, l.strength ?? 1); } const base = q.map ? texture(q.map).rgb : vec3(1), foot = smoothstep(2.6, 0, P.y.add(mx_noise_float(P.mul(vec3(.9, .6, .9))).mul(.9))), shade = vc.a.mul(.75).add(.25);
-    q.colorNode = base.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(vc.rgb).mul(shade).mul(/brick|stone|paint/.test(n) ? tone.mul(.30).add(.84) : 1).mul(float(1).sub(foot.mul(.28))); q.aoNode = vc.a;
+    let pigment = vc.rgb;
+    if (n === "nyc_wood_painted") {
+      q.userData.shopPaint = true;
+      const wear = smoothstep(.19, .43, mx_noise_float(P.mul(vec3(7, 9, 7)))).mul(.46).add(foot.mul(.16));
+      pigment = mix(vc.rgb, vec3(.215, .176, .129), wear);
+    }
+    q.colorNode = base.mul(vec3(m.color.r, m.color.g, m.color.b)).mul(pigment).mul(shade).mul(/brick|stone|paint/.test(n) ? tone.mul(.30).add(.84) : 1).mul(float(1).sub(foot.mul(.28))); q.aoNode = vc.a;
     if (/room/.test(n)) { q.emissiveNode = base.mul(vc.rgb).add(.10).mul(mix(vec3(1, .52, .20), vec3(1, .78, .50), dice2)).mul(step(mix(float(.50), float(.12), u1.y), dice)).mul(mix(float(1.5), float(1.2), u1.y)).mul(this.night); }
     else if (/interior/.test(n)) q.emissiveNode = base.mul(vc.rgb).mul(vec3(1, .74, .46)).mul(this.night.mul(1.1).add(.16));
     return q; }
