@@ -883,6 +883,8 @@ The three WebP frames in `public/intro/` are original KADE gameplay captures of 
 
 `src/world/roadster-model.ts` generates the original KADE body, interior, wheels and moving panels from measured sections and Three.js geometry. The 3.84 m body and 2.36 m wheelbase use a compact two-seat roadster as a packaging reference. The proportions, body surfacing and cockpit geometry were authored for KADE. The driver uses the credited Kade and Vera rigs and the vehicle uses KADE's existing synthesized audio. [Mazda published reference dimensions](https://www.mazdausa.com/static/manuals/2025/mx-5/contents/70070600.html)
 
+The damage pass adds original procedural fascias and mounting tabs, a chassis-local paint scoring shader and pane impact geometry derived from the roadster's own glazing. Loose panels share the mounted geometry and materials. Glass shards and engine fire reuse the existing interaction renderer. Collision, glass and explosion cues use the existing synthesized noise buffer and new filter envelopes. The Washington Street photograph in the location study was used for review only. [Photograph by Eugene Krasnaok, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Manhattan_Bridge_view_from_Washington_Street_DUMBO_Brooklyn_Morning_2022.jpg)
+
 - [Harbor illustration and wildlife](../src/world/illustrated.ts) uses an original 64 × 64 generated stipple, [procedural birds, insects and promenade asters](../src/world/harbor-wildlife.ts), and the existing character, street and vehicle assets credited above. The supplied portrait and coastal illustrations informed colour and material decisions. Their pixels are absent from the build.
 
 ### Harbor residents and bus service

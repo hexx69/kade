@@ -5,6 +5,7 @@ import {Damage, DAMAGE} from "../../src/world/damage.ts";
 import {Play} from "../../src/world/play.ts";
 import {Crowd, People} from "../../src/world/people.ts";
 import {Player} from "../../src/world/player.ts";
+import {Physics} from "../../src/world/physics.ts";
 
 await RAPIER.init();
 function scene() {
@@ -18,10 +19,11 @@ function scene() {
     at:{x:5,y:0,z:0}, health:100, vel:{x:0,z:0}, act(){}
   });
   const game = Object.assign(Object.create(Play.prototype), {
-    physics,crowd,player,officers:[],driverPool:[],ray:new RAPIER.Ray({x:0,y:0,z:0},{x:1,y:0,z:0})
+    physics,crowd,player,officers:[],driverPool:[],garage:{cars:[car]},ray:new RAPIER.Ray({x:0,y:0,z:0},{x:1,y:0,z:0})
   });
   game.clearBlast = c => !game.blastTarget || c.parent() !== game.blastTarget;
   const damage = new Damage({blast:game.vehicleBlast.bind(game)});
+  game.damage = damage;
   car.damage = damage.add("test",car);
   for(let i=0;i<2;i++) damage.hit(car,0,0,1,0,0,-1,60000);
   const ignite = () => {world.step(); damage.step(DAMAGE.fireSeconds);};
@@ -86,4 +88,69 @@ test("bus passengers stay aboard after driver flight and slump in the wreck",()=
   car.damage.exploded=true;
   people.seatRiders(car.pos);
   assert.ok(p.tilt<0 && p.rate===0);
+});
+
+test("a blast knocks down a survivor and ignites only an exposed nearby car", () => {
+  const { game, world, crowd, damage, walker, ignite } = scene();
+  const nearby = (x, z, id) => {
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, 0, z));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(.65, .5, 1), body);
+    const car = { body, height: 1.4, length: 2, width: 1.3 };
+    car.damage = damage.add(id, car);
+    game.garage.cars.push(car);
+    return car;
+  };
+  const exposed = nearby(0, -3.2, "exposed"), shielded = nearby(0, 3.2, "shielded");
+  world.createCollider(RAPIER.ColliderDesc.cuboid(1.2, 1, .11).setTranslation(0, 1, 2.2));
+  const survivor = walker(-4.5, 0);
+  crowd.list.push(survivor);
+  ignite();
+  assert.ok(survivor.hp > 0 && survivor.hp < 45);
+  assert.ok(Number.isFinite(survivor.down) && survivor.down > 0);
+  assert.ok(exposed.damage.fire > 0);
+  assert.equal(shielded.damage.fire, 0);
+  damage.restore(damage.save());
+  damage.step(4);
+  assert.ok(exposed.damage.exploded);
+  assert.equal(shielded.damage.exploded, false);
+  world.free();
+});
+
+test("vehicle sound falls off with listener distance and silences out of range", () => {
+  const levels = [];
+  const game = { player: { at: { x: 0, y: 0, z: 0 }, snd: { vehicle: (_, gain) => levels.push(gain) } } };
+  for (const distance of [0, 7, 13]) Play.prototype.vehicleAudio.call(game, "glass", distance, 1, 0, 1);
+  assert.equal(levels[0], 1);
+  assert.ok(levels[1] > 0 && levels[1] < .25);
+  assert.equal(levels.length, 2);
+});
+
+test("passengers use the clear side of a damaged bus and each seat empties once", () => {
+  const physics = new Physics();
+  const body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  physics.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 1, 4), body);
+  physics.box(-1.7, 1, 0, .14, 1, 5);
+  const car = { body, length: 8, width: 2, fwd: { x: 0, z: 1 }, yaw: 0 };
+  const crowd = new Crowd(null, physics, null, null, null);
+  const person = () => ({ x: 0, y: 0, z: 0, off: true, play(name) { this.clip = name; } });
+  const riders = [0, 1, 2].map(row => ({ car, row, p: person() }));
+  const people = Object.assign(Object.create(People.prototype), { riders });
+  const driverPool = riders.map(() => {
+    const walker = crowd.base(person());
+    crowd.body(walker);
+    walker.body.setEnabled(false);
+    return walker;
+  });
+  const game = { physics, people, player: { under: () => 0 }, crowd, driverPool };
+  physics.world.step();
+  Play.prototype.eject.call(game, car, true);
+  assert.equal(riders[0].detached, undefined);
+  for (const rider of riders.slice(1)) {
+    assert.equal(rider.detached, true);
+    assert.equal(rider.p.clip, "sprint");
+    assert.ok(rider.p.x > 1.7);
+  }
+  Play.prototype.eject.call(game, car, true);
+  assert.equal(driverPool.filter(w => w.body.isEnabled()).length, 2);
+  physics.world.free();
 });

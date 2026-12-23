@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { float, materialColor, mix, normalView, positionGeometry, positionViewDirection, vec3 } from "three/tsl";
+import type { Node } from "three/webgpu";
+import { float, mix, normalView, positionViewDirection, positionWorld, sin, smoothstep, uniform, vec3, vec4 } from "three/tsl";
 import { illustrated, stipple } from "./illustrated.ts";
+import { DAMAGE } from "./damage.ts";
+import type { CarDamageState } from "./damage.ts";
 
 // Chassis-local metres; origin is on the road at the centre of the wheelbase.
 export const ROADSTER = {
@@ -22,10 +25,49 @@ export const STEERING_RADIUS = .17, STEERING_TILT = -.32;
 export const REAR_ROOF_LENGTH = .6, FRONT_ROOF_LENGTH = .66, ROOF_RISE = .13;
 export const roofBaseAngle = (t: number) => -3.60 * Math.max(0, t * 2 - 1);
 export const roofLeafAngle = (t: number) => -Math.PI * Math.min(1, t * 2);
+export const ROADSTER_VENT = [0, .708, 1.15] as const;
+const WINDSCREEN = [0, 1.05, .574] as const;
+const WINDOW_Y = .585, WINDOW_Z = -.487, WINDOW_X = .053;
+export const ROADSTER_FASCIAS = [
+  { bit: 1, y: .44, z: 1.91, halfWidth: .61 },
+  { bit: 2, y: .45, z: -1.91, halfWidth: .62 },
+] as const;
+
+/** Projects the proxy contact back onto one measured pane before emitting shards. */
+export function roadsterGlass(at: THREE.Vector3, ray: THREE.Vector3, shot: boolean, phase: number, rightWindow: number) {
+  let mask = 0, distance = Infinity, resultX = 0, resultY = 0, resultZ = 0;
+  const pane = (bit: number, x: number, y: number, z: number, nx: number, ny: number, nz: number, w: number, h: number) => {
+    const offset = (x - at.x) * nx + (y - at.y) * ny + (z - at.z) * nz;
+    const incidence = ray.x * nx + ray.y * ny + ray.z * nz;
+    if (Math.abs(incidence) < .28) return;
+    const t = offset / incidence, reach = shot ? .34 : .20;
+    if (Math.abs(t) > reach || Math.abs(t) >= distance) return;
+    const px = at.x + ray.x * t, py = at.y + ray.y * t, pz = at.z + ray.z * t;
+    const across = nx ? pz - z : px - x;
+    const up = nx ? py - y : (py - y) * nz - (pz - z) * ny;
+    if (Math.abs(across) > w || Math.abs(up) > h) return;
+    mask = bit; distance = Math.abs(t); resultX = px; resultY = py; resultZ = pz;
+  };
+  pane(4, ...WINDSCREEN, 0, Math.sin(.56), Math.cos(.56), .695, .295);
+  if (phase < .18) {
+    for (const side of [-1, 1]) {
+      const [x, y, z] = side < 0 ? ROADSTER.pivots.leftDoor : ROADSTER.pivots.rightDoor;
+      const drop = Math.max(phase * 5, side > 0 ? rightWindow : 0) * .518;
+      const halfHeight = (.52 - drop) * .5;
+      if (halfHeight > .02) pane(side < 0 ? 1 : 2, x - side * WINDOW_X, y + WINDOW_Y - drop * .5,
+        z + WINDOW_Z, side, 0, 0, .415, halfHeight);
+    }
+  }
+  if (phase <= .2) pane(8, 0, ROADSTER.pivots.roof[1] + .059, ROADSTER.pivots.roof[2] + .02, 0, 0, 1, .54, .0715);
+  if (mask) at.set(resultX, resultY, resultZ);
+  return mask;
+}
+
 export interface RoadsterPose {
   leftDoor: number; rightDoor: number; leftWindow: number; rightWindow: number;
   roof: number; steering: number; accel: number; brake: number;
   windows: number; exploded: boolean; head: number; brakeLight: number;
+  damage?: CarDamageState;
 }
 
 /** One instance, mounted by its caller using the chassis matrix. Fractions are 0..1. */
@@ -33,14 +75,35 @@ export function createRoadsterModel() {
   const root = new THREE.Group();
   root.matrixAutoUpdate = false;
   const paint = new THREE.MeshStandardNodeMaterial({ color: 0x527476, metalness: .55, roughness: .3 });
+  const inverse = uniform(new THREE.Matrix4());
+  const marks = Array.from({ length: DAMAGE.dentSlots }, () => uniform(new THREE.Vector4()));
+  const strengths = Array.from({ length: DAMAGE.dentSlots }, () => uniform(0));
+  const finish = uniform(new THREE.Color(0x527476));
+  const point = inverse.mul(vec4(positionWorld, 1)).xyz;
+  let scar: Node<"float"> = float(0);
+  let scuff: Node<"float"> = float(0);
+  for (let i = 0; i < marks.length; i++) {
+    const at = marks[i];
+    const rel = point.sub(at.xyz);
+    const edge = float(1).sub(rel.length().div(at.w.max(.001))).clamp(0, 1);
+    const weight = edge.pow(1.6).mul(strengths[i]);
+    const bend = sin(rel.x.mul(7).add(rel.z.mul(9))).mul(.014);
+    const cut = rel.y.add(rel.z.mul(.24)).add(rel.x.mul(.1)).add(bend);
+    const groove = smoothstep(.003, .021, cut.abs()).oneMinus();
+    const chips = sin(rel.x.mul(92).add(rel.z.mul(47)))
+      .mul(sin(rel.z.mul(63).sub(rel.y.mul(36)))).mul(.5).add(.5).pow(5);
+    scar = scar.max(groove.mul(.6).add(chips.mul(.55)).mul(weight));
+    scuff = scuff.max(weight);
+  }
   const grazing = float(1).sub(normalView.dot(positionViewDirection).abs().clamp(0, 1)).pow(3);
-  const marks = stipple(positionGeometry.xz.mul(5).add(positionGeometry.y.mul(3)));
-  paint.colorNode = materialColor.rgb.mul(vec3(1).add(vec3(-.20, .02, .24).mul(grazing)
-    .add(marks.mul(.26)).mul(illustrated)));
-  paint.roughnessNode = mix(float(.30), float(.38).sub(grazing.mul(.08)), illustrated);
+  const pigment = finish.rgb.mul(vec3(1).add(vec3(-.20, .02, .24).mul(grazing)
+    .add(stipple(point.xz.mul(5).add(point.y.mul(3))).mul(.26)).mul(illustrated)));
+  paint.colorNode = mix(pigment, vec3(.39, .34, .28), scar.mul(4.5).min(.8));
+  paint.roughnessNode = mix(mix(float(.30), float(.38).sub(grazing.mul(.08)), illustrated),
+    float(.67), scuff.mul(2.2).min(.85));
   const dark = new THREE.MeshStandardNodeMaterial({ color: 0x202627, roughness: .76 });
   const trim = new THREE.MeshStandardNodeMaterial({ color: 0x84908d, metalness: .8, roughness: .28 });
-  trim.roughnessNode = mix(float(.28), stipple(positionGeometry.zy.mul(9)).mul(.22).add(.37), illustrated);
+  trim.roughnessNode = mix(float(.28), stipple(point.zy.mul(9)).mul(.22).add(.37), illustrated);
   const seat = new THREE.MeshStandardNodeMaterial({ color: 0x754c39, roughness: .8 });
   const glass = new THREE.MeshStandardNodeMaterial({ color: 0x9bbfc3, transparent: true, opacity: .3, roughness: .15, metalness: .1, depthWrite: false, side: THREE.DoubleSide });
   const lamp = new THREE.MeshStandardNodeMaterial({ color: 0xe7e1c6, emissive: 0xffe7bb, emissiveIntensity: 0, roughness: .22 });
@@ -75,9 +138,23 @@ export function createRoadsterModel() {
   loft([[-1.92, .62, .29, .59], [-1.87, .75, .24, .64], [-1.63, .79, .25, .69],
     [-1.25, .65, .36, .73], [-.91, .69, .31, .76], [-.61, .74, .25, .79]]);
   box(root, dark, 1.46, .11, 3.10, 0, .235, 0);
-  box(root, dark, .86, .105, .045, 0, .36, 1.918);
-  for (let i = -3; i <= 3; i++) box(root, trim, .012, .073, .014, i * .106, .36, 1.945);
-  box(root, trim, .23, .074, .024, 0, .42, -1.926);
+  const fascias = ROADSTER_FASCIAS.map(({ bit, y, z, halfWidth }) => {
+    const panel = new THREE.Group();
+    panel.position.set(0, y, z);
+    root.add(panel);
+    const side = Math.sign(z);
+    box(panel, paint, halfWidth * 2, .092, .079, 0, .006, 0);
+    for (const x of [-1, 1]) {
+      const end = box(panel, paint, .116, .084, .074, x * halfWidth, .006, -side * .027);
+      end.rotation.y = x * side * .62;
+      box(root, trim, .048, .033, .032, x * .49, y, z - side * .056);
+    }
+    if (bit === 1) {
+      box(panel, dark, .86, .061, .045, 0, -.002, .042);
+      for (let i = -3; i <= 3; i++) box(panel, trim, .012, .044, .014, i * .106, -.002, .07);
+    } else box(panel, trim, .23, .065, .018, 0, -.003, -.043);
+    return panel;
+  });
   const wheels = {} as Record<typeof WHEEL_KEYS[number], THREE.Group>;
   const tyreGeo = new THREE.CylinderGeometry(.31, .31, .19, 28).rotateZ(Math.PI / 2);
   for (const s of [-1, 1]) {
@@ -129,7 +206,7 @@ export function createRoadsterModel() {
     tower.rotation.x = .15;
   }
   box(root, dark, 1.45, .18, .25, 0, .74, .62);
-  const wind = box(root, glass, 1.39, .59, .025, 0, 1.05, .574); wind.rotation.x = -.56;
+  const wind = box(root, glass, 1.39, .59, .025, ...WINDSCREEN); wind.rotation.x = -.56;
   for (const s of [-1, 1]) { const pillar = box(root, trim, .037, .61, .037, s * .706, 1.05, .574); pillar.rotation.x = -.56; }
   box(root, dark, 1.44, .036, .038, 0, 1.30, .419);
   box(root, dark, .19, .065, .04, 0, 1.24, .443);
@@ -159,7 +236,7 @@ export function createRoadsterModel() {
     box(door, trim, .025, .025, .17, s * .055, .26, -.82);
     box(door, dark, .175, .095, .17, s * .11, .38, -.06);
     box(door, trim, .146, .068, .012, s * .11, .38, -.151);
-    const window = box(door, glass, .025, .52, .83, -s * .053, .585, -.487); windows.push(window);
+    const window = box(door, glass, .025, .52, .83, -s * WINDOW_X, WINDOW_Y, WINDOW_Z); windows.push(window);
   }
   // Rear hinge rotates the two leaves together, then folds the front leaf back.
   const roof = new THREE.Group(); roof.position.set(...ROADSTER.pivots.roof); root.add(roof);
@@ -182,12 +259,20 @@ export function createRoadsterModel() {
     windows[1].position.y = .585 - clamp(p.rightWindow) * .518;
     windows[0].visible = !p.exploded && !(p.windows & 1);
     windows[1].visible = !p.exploded && !(p.windows & 2);
-    wind.visible = rearGlass.visible = !p.exploded && p.windows !== 3;
+    wind.visible = !p.exploded && !(p.windows & 4);
+    rearGlass.visible = !p.exploded && !(p.windows & 8);
     const t = clamp(p.roof); leaf.rotation.x = roofLeafAngle(t); roof.rotation.x = roofBaseAngle(t);
     steering.rotation.z = p.steering; accel.rotation.x = clamp(p.accel) * .28; brake.rotation.x = clamp(p.brake) * .28;
     lamp.emissiveIntensity = p.exploded ? 0 : p.head * 2;
     tail.emissiveIntensity = p.exploded ? 0 : p.brakeLight * 1.8 + p.head * .32;
-    paint.color.setHex(p.exploded ? 0x221f1c : 0x527476);
+    finish.value.setHex(p.exploded ? 0x221f1c : 0x527476);
+    inverse.value.copy(root.matrix).invert();
+    for (let i = 0; i < marks.length; i++) {
+      const d = p.damage?.dents, slot = i * 8;
+      marks[i].value.set(d?.[slot] ?? 0, d?.[slot + 1] ?? 0, d?.[slot + 2] ?? 0, d?.[slot + 3] ?? 0);
+      strengths[i].value = d?.[slot + 7] ?? 0;
+    }
+    for (let i = 0; i < fascias.length; i++) fascias[i].visible = !((p.damage?.panels ?? 0) & ROADSTER_FASCIAS[i].bit);
   }
-  return { root, wheels, pose };
+  return { root, wheels, pose, fascias };
 }

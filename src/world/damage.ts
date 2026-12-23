@@ -14,6 +14,13 @@ export interface DamageCar {
   length: number;
   width: number;
   height: number;
+  damageProfile?: {
+    vent: readonly [number, number, number];
+    glass: (at: Vector3, direction: Vector3, shot: boolean) => number;
+    panel: (at: Vector3, direction: Vector3) => number;
+    save: () => number[];
+    restore: (pose?: number[]) => void;
+  };
 }
 export interface CarDamageState {
   integrityLost: number;
@@ -28,11 +35,15 @@ export interface CarDamageState {
   dirt: number;
   scratches: number;
   dents: Float32Array;
+  panels: number;
+  playerCaused: boolean;
 }
 export interface DamagePorts<C> {
   blast?: (car: C, x: number, y: number, z: number) => void;
   effect?: (kind: "smoke" | "fire" | "explosion" | "glass", car: C, x: number, y: number, z: number) => void;
-  driver?: (car: C, action: "stop" | "flee") => void;
+  driver?: (car: C, action: "stop" | "flee", restoring?: boolean) => void;
+  impact?: (car: C, x: number, y: number, z: number, severity: number) => void;
+  panel?: (car: C, part: number) => void;
 }
 interface Entry<C> {
   id: string;
@@ -49,7 +60,7 @@ interface Entry<C> {
 
 const clean = (): CarDamageState => ({
   integrityLost: 0, pull: 0, power: 1, lamps: 0, windows: 0, bumper: 0,
-  fire: 0, exploded: false, driver: "drive", dirt: 0, scratches: 0,
+  fire: 0, exploded: false, driver: "drive", dirt: 0, scratches: 0, panels: 0, playerCaused: false,
   dents: new Float32Array(DAMAGE.dentSlots * 8),
 });
 
@@ -61,6 +72,7 @@ export class Damage<C extends DamageCar> {
   private readonly active: Entry<C>[] = [];
   private readonly local = new Vector3();
   private readonly inward = new Vector3();
+  private readonly glass = new Vector3();
   private readonly inverse = new Quaternion();
   private time = 0;
   private readonly ports: DamagePorts<C>;
@@ -86,7 +98,8 @@ export class Damage<C extends DamageCar> {
     this.active.push(entry);
   }
 
-  hit(car: C, x: number, y: number, z: number, inX: number, inY: number, inZ: number, joules: number) {
+  hit(car: C, x: number, y: number, z: number, inX: number, inY: number, inZ: number, joules: number,
+    shot = false, playerCaused = false) {
     const entry = this.byCar.get(car);
     if (!entry || joules < DAMAGE.minImpact || entry.state.exploded) return false;
     const { state: s } = entry, p = car.body.translation(), q = car.body.rotation();
@@ -94,45 +107,69 @@ export class Damage<C extends DamageCar> {
     const at = this.local.set(x - p.x, y - p.y, z - p.z).applyQuaternion(this.inverse);
     const direction = this.inward.set(inX, inY, inZ).normalize().applyQuaternion(this.inverse);
     const severity = Math.min(.65, (joules - DAMAGE.minImpact) / DAMAGE.crashScale);
+    if (severity > 0 && playerCaused) s.playerCaused = true;
     s.integrityLost = Math.min(1, s.integrityLost + severity);
     s.scratches = Math.min(1, s.scratches + severity * 2.2);
     s.dirt = Math.min(1, s.dirt + severity * .55);
-    s.power = 1 - Math.max(0, s.integrityLost - DAMAGE.engineAt) / (1 - DAMAGE.engineAt);
+    const enginePower = 1 - Math.max(0, s.integrityLost - DAMAGE.engineAt) / (1 - DAMAGE.engineAt);
+    s.power = s.fire > 0 ? Math.min(.22, enginePower) : enginePower;
     s.pull = Math.max(-DAMAGE.maxPull, Math.min(DAMAGE.maxPull, s.pull + direction.x * severity));
     const side = at.x < 0 ? 0 : 1;
     const front = at.z >= 0;
     if (severity >= DAMAGE.lampAt && Math.abs(at.z) > car.length * .29) s.lamps |= 1 << (side + (front ? 0 : 2));
-    if (severity >= DAMAGE.windowAt && at.y > car.height * .48 && !(s.windows & (1 << side))) {
+    if (car.damageProfile) {
+      if (severity >= DAMAGE.windowAt || shot) {
+        const pane = car.damageProfile.glass(this.glass.copy(at), direction, shot);
+        if (pane && !(s.windows & pane)) {
+          s.windows |= pane;
+          const point = this.glass.applyQuaternion(this.inverse.invert()).add(p);
+          this.ports.effect?.("glass", car, point.x, point.y, point.z);
+        }
+      }
+      if (severity >= DAMAGE.bumperAt) {
+        const part = car.damageProfile.panel(at, direction);
+        if (part && !(s.panels & part)) {
+          s.panels |= part;
+          this.ports.panel?.(car, part);
+        }
+        if (part) at.y = Math.min(at.y, .56);
+      }
+    } else if (severity >= DAMAGE.windowAt && at.y > car.height * .48 && !(s.windows & (1 << side))) {
       s.windows |= 1 << side;
       this.ports.effect?.("glass", car, x, y, z);
     }
     if (severity >= DAMAGE.bumperAt && Math.abs(at.z) > car.length * .3) s.bumper = front ? 1 : -1;
     if (s.integrityLost >= DAMAGE.abandonAt && s.driver === "drive") s.driver = "stop";
 
-    const dst = entry.cursor * 8, d = s.dents;
+    this.mark(entry, at, direction, severity);
+    this.wake(entry);
+    return true;
+  }
+
+  private mark(entry: Entry<C>, at: Vector3, direction: Vector3, severity: number, scrape = false) {
+    const dst = entry.cursor * 8, d = entry.state.dents;
     entry.cursor = (entry.cursor + 1) % DAMAGE.dentSlots;
     d[dst] = at.x;
     d[dst + 1] = at.y;
     d[dst + 2] = at.z;
     d[dst + 3] = DAMAGE.dentRadius * (.55 + severity);
-    const depth = Math.min(DAMAGE.maxDent, severity * .55);
+    const depth = scrape ? 0 : Math.min(DAMAGE.maxDent, severity * .55);
     d[dst + 4] = direction.x * depth;
     d[dst + 5] = direction.y * depth;
     d[dst + 6] = direction.z * depth;
     d[dst + 7] = severity;
-    this.wake(entry);
-    return true;
   }
 
   /** Feed the largest contact force for this car, once per fixed step, in newtons. */
-  contact(car: C, x: number, y: number, z: number, nx: number, ny: number, nz: number, force: number, dt: number) {
+  contact(car: C, x: number, y: number, z: number, nx: number, ny: number, nz: number, force: number, dt: number,
+    playerCaused = false) {
     // For a crash the impulse divided by mass estimates change in speed.
     const entry = this.byCar.get(car);
-    if (!entry) return false;
+    if (!entry || entry.state.exploded) return false;
     const mass = Math.max(1, car.body.mass()), delta = force * dt / mass;
     // Parking bumps and loaded tyres scraping a kerb carry force without a crash-sized change in speed.
     const joules = .5 * mass * Math.max(0, delta ** 2 - DAMAGE.crashDelta ** 2);
-    if (joules < DAMAGE.minImpact * .5) {
+    if (delta < .85 || (!car.damageProfile && joules < DAMAGE.minImpact * .5)) {
       // One empty solver frame can occur during the same scrape or bounce.
       if (entry.crashing && (entry.quietContact += dt) >= DAMAGE.crashGap) {
         entry.crashing = false;
@@ -140,11 +177,35 @@ export class Damage<C extends DamageCar> {
       }
       return false;
     }
-    const extra = entry.crashing ? Math.max(0, joules - entry.eventImpact) : joules;
+    const first = !entry.crashing;
+    const extra = first ? joules : Math.max(0, joules - entry.eventImpact);
     entry.crashing = true;
     entry.quietContact = 0;
     entry.eventImpact = Math.max(entry.eventImpact, joules);
-    return this.hit(car, x, y, z, nx, ny, nz, extra);
+    const damaged = this.hit(car, x, y, z, nx, ny, nz, extra, false, playerCaused);
+    if (damaged) {
+      this.ports.impact?.(car, x, y, z, Math.min(1, extra / DAMAGE.crashScale + .2));
+    } else if (first && car.damageProfile) {
+      const q = car.body.rotation(), p = car.body.translation();
+      this.inverse.set(q.x, q.y, q.z, q.w).invert();
+      const at = this.local.set(x - p.x, y - p.y, z - p.z).applyQuaternion(this.inverse);
+      if (at.y < .12) return false;
+      // The solver reports the lower corner of the belt collider first.
+      at.y = Math.max(.28, at.y);
+      this.mark(entry, at, this.inward.set(0, 0, 0), .09, true);
+      this.ports.impact?.(car, x, y, z, .12);
+    }
+    return damaged;
+  }
+
+  ignite(car: C, playerCaused: boolean) {
+    const entry = this.byCar.get(car), s = entry?.state;
+    if (!entry || !s || s.exploded || s.fire > 0) return;
+    s.fire = DAMAGE.fireSeconds - 3;
+    s.power = Math.min(.22, s.power);
+    if (s.driver === "drive") s.driver = "stop";
+    s.playerCaused ||= playerCaused;
+    this.wake(entry);
   }
 
   dirt(car: C, amount: number) {
@@ -170,47 +231,64 @@ export class Damage<C extends DamageCar> {
         s.exploded = true;
         s.power = 0;
         s.lamps = 15;
-        s.windows = 3;
+        s.windows = e.car.damageProfile ? 15 : 3;
+        if (s.driver !== "flee") {
+          s.driver = e.previousDriver = "flee";
+          this.ports.driver?.(e.car, "flee");
+        }
+        if (e.car.damageProfile && !(s.panels & 1)) {
+          s.panels |= 1;
+          this.ports.panel?.(e.car, 1);
+        }
         const p = e.car.body.translation();
         this.ports.blast?.(e.car, p.x, p.y + .55, p.z);
         this.ports.effect?.("explosion", e.car, p.x, p.y + .55, p.z);
-      } else if (!s.exploded && s.integrityLost >= DAMAGE.smokeAt && this.time >= e.nextFx) {
+      } else if (!s.exploded && (fire || s.integrityLost >= DAMAGE.smokeAt) && this.time >= e.nextFx) {
         e.nextFx = this.time + DAMAGE.effectSeconds;
         const p = e.car.body.translation();
         const q = e.car.body.rotation();
         this.inverse.set(q.x,q.y,q.z,q.w);
-        const vent = this.local.set(0, Math.min(1.05,e.car.height*.62), e.car.length*.32).applyQuaternion(this.inverse);
+        const vent = (e.car.damageProfile
+          ? this.local.set(...e.car.damageProfile.vent)
+          : this.local.set(0, Math.min(1.05,e.car.height*.62), e.car.length*.32)).applyQuaternion(this.inverse);
         this.ports.effect?.(fire ? "fire" : "smoke", e.car, p.x+vent.x, p.y+vent.y, p.z+vent.z);
       }
-      if ((s.exploded || s.integrityLost < DAMAGE.smokeAt) && s.driver !== "stop") {
+      if ((s.exploded || !fire && s.integrityLost < DAMAGE.smokeAt) && s.driver !== "stop") {
         e.active = false;
-        this.active[i] = this.active[this.active.length - 1];
-        this.active.pop();
+        // A blast can append an ignited car while this row is being advanced.
+        const last = this.active.pop()!;
+        if (i < this.active.length) this.active[i] = last;
       }
     }
   }
 
   save() {
-    return Array.from(this.byId.values(), e => ({ id: e.id, cursor: e.cursor, ...e.state, dents: Array.from(e.state.dents) }));
+    return Array.from(this.byId.values(), e => ({
+      id: e.id, cursor: e.cursor, ...e.state, dents: Array.from(e.state.dents),
+      pose: e.state.dents.some(Boolean) || e.state.fire > 0 || e.state.exploded ? e.car.damageProfile?.save() : undefined,
+    }));
   }
   restore(saved: ReturnType<Damage<C>["save"]>) {
     this.active.length = 0;
     for (const e of this.byId.values()) {
       Object.assign(e.state, clean());
+      e.car.damageProfile?.restore();
       e.active = e.crashing = false;
       e.eventImpact = e.quietContact = e.cursor = e.nextFx = 0;
       e.previousDriver = "drive";
     }
-    for (const { id, dents, cursor, ...data } of saved) {
+    for (const { id, dents, cursor, pose, ...data } of saved ?? []) {
       const e = this.byId.get(id);
       if (!e) continue;
       Object.assign(e.state, data);
-      e.cursor = cursor;
+      if (e.state.exploded) e.state.driver = "flee";
+      e.cursor = Number.isInteger(cursor) && cursor >= 0 && cursor < DAMAGE.dentSlots ? cursor : 0;
       e.state.dents.set(dents.slice(0, e.state.dents.length));
-      if (e.state.driver === "stop" || !e.state.exploded && e.state.integrityLost >= DAMAGE.smokeAt) this.wake(e);
+      if (pose) e.car.damageProfile?.restore(pose);
+      if (e.state.driver === "stop" || !e.state.exploded && (e.state.fire > 0 || e.state.integrityLost >= DAMAGE.smokeAt)) this.wake(e);
       if (e.state.driver === "flee") {
         e.previousDriver = "flee";
-        this.ports.driver?.(e.car, "flee");
+        this.ports.driver?.(e.car, "flee", true);
       }
     }
   }

@@ -13,6 +13,12 @@ export function sound() { const A = new AudioContext(), out = A.createGain(); ou
   const [w1, wf] = noise(420, .6, "bandpass"), [air, af] = noise(900, .4, "bandpass"), [tyre] = noise(1500, .8, "bandpass"); const eng = A.createGain(), ef = A.createBiquadFilter(); eng.gain.value = 0; ef.type = "lowpass"; ef.frequency.value = 500; const ws = A.createWaveShaper(), cv = new Float32Array(257); for (let i = 0; i < 257; i++) cv[i] = Math.tanh((i / 128 - 1) * 2.4); ws.curve = cv; ws.connect(ef).connect(eng).connect(out); const os = [[1, "sawtooth", .34], [.5, "sawtooth", .42], [1.5, "triangle", .22], [2.02, "sawtooth", .12]].map(([m, t, g]) => { const o = A.createOscillator(), q = A.createGain(); o.type = t; q.gain.value = g; o.connect(q).connect(ws); o.start(); return [o, m]; });
   const siren = A.createOscillator(), sirenGain = A.createGain();
   siren.type = "triangle"; sirenGain.gain.value = 0; siren.connect(sirenGain).connect(out); siren.start();
+  const impacts = {
+    scrape: { frequency: 1800, duration: .19, gain: .24 },
+    impact: { frequency: 450, duration: .34, gain: .65 },
+    glass: { frequency: 3200, duration: .24, gain: .28 },
+    explosion: { frequency: 185, duration: .68, gain: 1.12 },
+  };
   return { context: A, out, siren(level, phase) {
     const now = A.currentTime;
     siren.frequency.setTargetAtTime(670 + 340 * Math.sin(phase * 7), now, .04);
@@ -30,6 +36,18 @@ export function sound() { const A = new AudioContext(), out = A.createGain(); ou
       currentStep = source;
       source.onended = () => { if (currentStep === source) currentStep = null; };
       source.start();
+    },
+    vehicle(kind, strength) {
+      const tone = impacts[kind], level = tone.gain * strength * this.vol.city;
+      if (level < .002 || A.state !== "running") return;
+      const source = A.createBufferSource(), filter = A.createBiquadFilter(), gain = A.createGain();
+      source.buffer = nb;
+      filter.type = kind === "scrape" || kind === "glass" ? "highpass" : "lowpass";
+      filter.frequency.value = tone.frequency;
+      gain.gain.setValueAtTime(level, A.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, A.currentTime + tone.duration);
+      source.connect(filter).connect(gain).connect(out);
+      source.start(0, Math.random() * 2, tone.duration);
     },
     set(car, t, shoreDistance = Infinity, sheltered = false, shorePan = 0) {
       const now = A.currentTime, rpm = car?.rpm ?? 0, load = car?.driveLoad ?? 0, speed = car?.roadSpeed ?? 0;

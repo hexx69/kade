@@ -7,7 +7,7 @@ import { RAPIER } from "./physics.ts";
 import { cutDoors } from "./doors.ts";
 import { join } from "./kit.ts";
 import { QUAY, RIVER } from "./city.ts";
-import { createRoadsterModel, ROADSTER } from "./roadster-model.ts";
+import { createRoadsterModel, ROADSTER, ROADSTER_FASCIAS, ROADSTER_VENT, roadsterGlass } from "./roadster-model.ts";
 import { RoadsterMotion, roofPanel, roofWindow, steeringRotation } from "./roadster-motion.ts";
 
 const GEARS = [0, .14, .25, .39, .56, .76, 1.05];
@@ -81,6 +81,15 @@ export class Garage {
       c.model = createRoadsterModel();
       this.scene.add(c.model.root);
       for (const key of KEYS) this.scene.add(c.model.wheels[key]);
+      c.debris = ROADSTER_FASCIAS.map((part, i) => {
+        const mesh = c.model.fascias[i].clone();
+        const body = this.physics.loose(0, 0, 0, 0, part.halfWidth, .056, .054, 4);
+        const track = this.physics.track(body);
+        body.setEnabled(false);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        return { mesh, body, part, track };
+      });
     }
     kind.list.push(c); this.cars.push(c); return c;
   }
@@ -90,6 +99,11 @@ export class Garage {
     if (c !== player && !c.off) c.pose();
     const { root, wheels, pose } = c.model;
     const d = c.pos.distanceToSquared(eye);
+    for (const { mesh, body, part, track } of c.debris) {
+      mesh.visible = body.isEnabled() && Boolean(c.damage?.panels & part.bit);
+      if (!mesh.visible) continue;
+      this.physics.pose(track, mesh.position, mesh.quaternion);
+    }
     this.ball.center.copy(c.pos); this.ball.radius = 2.55;
     const visible = !c.off && d < 110 ** 2 && this.frustum.intersectsSphere(this.ball);
     root.visible = visible;
@@ -108,6 +122,7 @@ export class Garage {
     p.steering = steeringRotation(c.steer);
     p.accel = c.driveLoad; p.brake = c.brakeLight;
     p.windows = c.damage?.windows ?? 0; p.exploded = c.damage?.exploded ?? false;
+    p.damage = c.damage;
     p.head = Math.max(c.head, this.night.value * (c.driven ? 1 : 0)); p.brakeLight = c.brakeLight;
     pose(p);
   }
@@ -153,6 +168,18 @@ export class Car {
     const tall = B[4] > 2; part((belt - mid) / 2, (belt + mid) / 2, hz, 0, hx);
     if (name === "roadster") {
       this.roadster = new RoadsterMotion(w, this.body);
+      this.damageProfile = {
+        vent: ROADSTER_VENT,
+        glass: (at, ray, shot) => roadsterGlass(at, ray, shot, this.roadster.phase,
+          Math.max(this.doorWindow || 0, this.roadster.doorGlass)),
+        // The unchanged belt collider can take the blow at its top edge.
+        panel: (at, ray) => Math.abs(at.z) > 1.63 && at.y < .89 && Math.abs(ray.z) > .55 ? (at.z > 0 ? 1 : 2) : 0,
+        save: () => {
+          const p = this.body.translation(), q = this.body.rotation();
+          return [p.x, p.y, p.z, q.x, q.y, q.z, q.w, this.roadster.phase];
+        },
+        restore: pose => this.restoreRoadster(pose),
+      };
       this.panelPose = { leftDoor: 0, rightDoor: 0, leftWindow: 0, rightWindow: 0, roof: 0,
         steering: 0, accel: 0, brake: 0, windows: 0, exploded: false, head: 0, brakeLight: 0 };
       this.roofCollider = part((B[4] - belt) / 2, (B[4] + belt) / 2, .62, -.14, .68);
@@ -167,15 +194,63 @@ export class Car {
     this.spin = [0, 0, 0, 0]; this.fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); this.tick = (dt) => this.step(dt); physics.before.push(this.tick); this.warm = 90; }
 
   get asleep() { return this.body.isSleeping(); }
+
+  shedFascia(bit) {
+    const piece = this.debris?.find(d => d.part.bit === bit);
+    if (!piece || piece.body.isEnabled()) return;
+    const { body, part, track } = piece, source = this.body, side = Math.sign(part.z);
+    const q = this.debrisRotation ??= new THREE.Quaternion();
+    const p = this.debrisPoint ??= new THREE.Vector3();
+    const launch = this.debrisVelocity ??= new THREE.Vector3();
+    q.copy(source.rotation());
+    p.set(0, part.y, part.z + side * .16).applyQuaternion(q).add(source.translation());
+    // Collision has already removed the closing speed. The broken mounts
+    // throw the light fascia ahead of the retained chassis.
+    const velocity = source.linvel();
+    launch.set(.65, 1.25, side * 2.4).applyQuaternion(q);
+    launch.x += velocity.x * .68; launch.y += velocity.y * .68; launch.z += velocity.z * .68;
+    body.setEnabled(true);
+    body.setTranslation(p, true);
+    body.setRotation(q, true);
+    body.setLinvel(launch, true);
+    body.setAngvel({ x: side * 6, y: 1.1, z: 1.4 }, true);
+    for (const sample of [track.a, track.b]) {
+      Object.assign(sample.p, p); Object.assign(sample.q, { x: q.x, y: q.y, z: q.z, w: q.w });
+    }
+    track.still = false;
+  }
+
+  restoreRoadster(pose) {
+    for (const piece of this.debris ?? []) {
+      piece.body.sleep();
+      piece.body.setEnabled(false);
+    }
+    if (!Array.isArray(pose) || pose.length !== 8 || !pose.every(Number.isFinite)) return;
+    const [x, y, z, qx, qy, qz, qw, phase] = pose;
+    if (Math.hypot(qx, qy, qz, qw) < .99 || Math.hypot(qx, qy, qz, qw) > 1.01) return;
+    const p = { x, y, z }, q = { x: qx, y: qy, z: qz, w: qw }, b = this.body;
+    b.setTranslation(p, true);
+    b.setRotation(q, true);
+    b.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    b.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    for (const sample of [this.track.a, this.track.b]) {
+      Object.assign(sample.p, p); Object.assign(sample.q, q);
+    }
+    this.track.still = false;
+    this.roadster.phase = Math.max(0, Math.min(1, phase));
+    this.roadster.target = phase < .5 ? 0 : 1;
+    this.pose();
+  }
   step(dt) {
     if (this.roadster && !this.off) {
-      this.roadster.step(dt, this.roadSpeed);
+      if (!this.damage?.exploded) this.roadster.step(dt, this.roadSpeed);
       const closed = this.roadster.phase <= .2;
       if (this.roofCollider.isEnabled() !== closed) this.roofCollider.setEnabled(closed);
     }
     if (this.off || (!this.driven && this.body.isSleeping())) return; { const t = this.body.translation(); if (t.z > QUAY && t.y < RIVER + .5) { if (!this.wet) { this.wet = 0; this.body.setLinearDamping(2.6); this.body.setAngularDamping(2.4); } this.wet += dt; if (t.y < -7.5) { this.body.sleep(); return; } } } if (this.wet) this.gas = 0; const v = this.car, b = this.body, r = b.rotation(), u = b.linvel(), fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), fy = 2 * (r.y * r.z - r.w * r.x), s = u.x * fx + u.y * fy + u.z * fz, a = Math.abs(s); this.v = s; if (a > .02) { const l = Math.hypot(fx, fz) || 1; this.fwd.set(fx / l, 0, fz / l); }
     // engine: strong from standing, then limited by its power; holding the opposite way brakes first
-    let push = 0, brake = this.stop, g = this.driven ? this.gas : 0;
+    const evacuating = this.ai && this.damage?.driver === "stop";
+    let push = 0, brake = evacuating ? 1 : this.stop, g = this.driven && !evacuating ? this.gas : 0;
     // The suspension can write velocity while Rapier still has a parked body asleep.
     if (g && b.isSleeping()) b.wakeUp();
     if (s * Math.sign(g) < -DIRECTION_CHANGE_SPEED) { brake = Math.max(brake, Math.abs(g)); g = 0; }

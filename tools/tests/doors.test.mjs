@@ -7,6 +7,7 @@ import {cutDoors} from "../../src/world/doors.ts";
 import {station,plan} from "../../src/world/city.ts";
 import {Play,playControls} from "../../src/world/play.ts";
 import {DamageInstances} from "../../src/world/damage.ts";
+import {Physics,RAPIER} from "../../src/world/physics.ts";
 
 test("wheel slows Story only and suppresses combat until release in both modes",()=>{
   for(const mode of ["story","online"]) {
@@ -78,21 +79,34 @@ test("closing the arrest screen and continuing both release at Harbor Police",()
 
 test("rockets travel over time and cover shields the player from blast damage",async()=>{
   const {Vector3}=await import("three/webgpu");
+  await RAPIER.init();
+  const physics=new Physics();
   const play=Object.create(Play.prototype);
   const hits=[];
+  const ignited=[];
+  const carBody=physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,.8,1.75));
+  const car={body:carBody};
   Object.assign(play,{player:{at:new Vector3(0,0,3),hurt:(...hit)=>hits.push(hit)},
     fx:{car(){},arms(){}},gunner:{unit:5,walker:{}},flight:new Vector3(0,0,1),
     rocket:{visible:true,position:new Vector3(0,.8,0)},remaining:10,
-    physics:{ray:()=>10},sight:()=>false});
+    ray:new RAPIER.Ray(new Vector3(),new Vector3(0,0,1)),physics,sight:()=>false,
+    damage:{carForBody:handle=>handle===carBody.handle?car:undefined,ignite:(...args)=>ignited.push(args)}});
+  const wall=physics.box(0,.8,1.65,.5,.7,.1);
+  physics.world.step();
   play.advanceRocket(.05);
   assert.equal(play.rocket.visible,true);
   assert.ok(play.rocket.position.z>1);
-  play.physics.ray=()=>.5;
   play.advanceRocket(.05);
   assert.equal(play.rocket.visible,false);
   assert.equal(hits.length,0);
+  assert.equal(ignited.length,0);
+  physics.world.removeCollider(wall,true);
+  physics.world.createCollider(RAPIER.ColliderDesc.cuboid(.4,.4,.1),carBody);
+  physics.world.step();
   play.rocket.visible=true;play.sight=()=>true;
   play.advanceRocket(.05);
   assert.equal(hits.length,1);
   assert.equal(hits[0][3],"Officer 5 · Rocket blast");
+  assert.deepEqual(ignited,[[car,false]]);
+  physics.world.free();
 });

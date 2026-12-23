@@ -84,7 +84,7 @@ export class InteractionFx {
     this.burst(kind, x, y, z, dx * 1.3, dz * 1.3, jet ? 7 : 13, jet ? 5.4 : 3.6, jet ? 1.12 : 1.5, size, 1, jet);
   };
   readonly car = (kind: "smoke" | "fire" | "explosion" | "glass", _car: DamageCar, x: number, y: number, z: number) => {
-    if (kind === "glass") this.street(kind, x, y, z, 0, 0, false);
+    if (kind === "glass") this.burst(kind, x, y, z, 0, 0, 16, 2.2, .54, .033, 1);
     else if (kind === "explosion") {
       this.light(x, y, z, 2);
       this.burst("explosion", x, y, z, 0, 0, 24, 7, 1.2, .27, .38);

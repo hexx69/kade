@@ -267,11 +267,17 @@ export class People {
     }
     for (const {car} of patrols) await seat(car, "man_3", "patrol/" + i++);
   }
-  releaseDriver(car) {
-    const rider = this.riders.find(r => r.car === car && r.row === 0 && !r.detached);
+  releaseDriver(car, passenger = false) {
+    const rider = this.riders.find(r => r.car === car && (r.row > 0) === passenger && !r.detached);
     if (!rider) return null;
     rider.detached = true;
     return rider.p;
+  }
+  clearCabin(car) {
+    for (const rider of this.riders) if (rider.car === car && !rider.detached) {
+      rider.detached = true;
+      rider.p.off = true;
+    }
   }
   seatRiders(eye) {
     for (const {p, car, side, row, detached} of this.riders) {
@@ -658,7 +664,7 @@ export class Crowd {
     }
     return victim;
   }
-  injure(w, power, dx, dz, reply = "flee", lethal = false) {
+  injure(w, power, dx, dz, reply = "flee", lethal = false, knockdown = false) {
     if (w.down > 0) {
       if (lethal && w.down !== Infinity) {
         w.hp = Math.max(0, (w.hp ?? 100) - power);
@@ -669,9 +675,9 @@ export class Crowd {
     const p = w.p;
     w.hp = (w.hp ?? 100) - power;
     w.act = null; w.fight = w.scared = w.strikeTime = 0; w.cross = null;
-    if (w.hp <= 0) {
-      w.hp = lethal ? 0 : 65;
-      w.down = lethal ? Infinity : this.ran(12, 20);
+    if (w.hp <= 0 || knockdown) {
+      if (w.hp <= 0) w.hp = lethal ? 0 : 65;
+      w.down = w.hp === 0 ? Infinity : knockdown ? this.ran(5, 8) : this.ran(12, 20);
       w.reaction = w.flinch = 0;
       p.gaze = null;
       p.yaw = Math.atan2(dx, dz);
