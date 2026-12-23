@@ -47,7 +47,7 @@ async function glb(path, source = R + path, bare = false) {
       const srgb = roles.some((role) => /^(baseColor|emissive|specularColor|sheenColor)Texture$/.test(role));
       const input = join(staging, "embedded-image");
       writeFileSync(input, picture.getImage());
-      const hero = path === "hero/player.glb";
+      const hero = path.startsWith("hero/");
       const hair = hero && /opacity|hair/i.test(picture.getName());
       const head = hero && /head/i.test(picture.getName());
       const maximum = hero ? (hair ? 1024 : srgb ? 2048 : 1536) : (srgb ? 768 : 512);
@@ -76,7 +76,7 @@ if (process.argv.length > 2) {
   const paths = process.argv.slice(2);
   try {
     for (const path of paths) {
-      if (path === "buildings/index.json" || /^yard\/(atlas\.png|[^/]+\/(index\.json|CREDITS\.md))$/.test(path)) copy(path);
+      if (path === "hero/vera.json" || path === "buildings/index.json" || /^yard\/(atlas\.png|[^/]+\/(index\.json|CREDITS\.md))$/.test(path)) copy(path);
       else await glb(path);
     }
     for (const path of paths) {
@@ -160,6 +160,7 @@ try {
       : pavement && channel === "diff" ? 1536 : /grass|mud_leaves|gravel/.test(name) && channel === "nor" ? 512 : 1024;
     pack.picture(`tex/${name}/${channel}.jpg`, `tex/${name}/${channel}-1k.jpg`, channel === "diff", maximum, true);
   }
+  if (existsSync(R + "hero/vera.glb")) { await glb("hero/vera.glb"); copy("hero/vera.json"); }
   if (existsSync(R + "hero/player.glb")) { await glb("hero/player.glb"); copy("hero/motion.json"); for (const file of list("hero", /(NOTICE|LICENSE)\.md$/)) copy(file); }
   if (/furniture\//.test(code("catalog.ts")) && existsSync(R + "furniture/index.json")) {
     for (const file of list("furniture", /\.glb$/)) await glb(file, R + file, true);

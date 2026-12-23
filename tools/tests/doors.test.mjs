@@ -4,7 +4,8 @@ import {readFileSync, readdirSync} from "node:fs";
 import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
 import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
 import {cutDoors} from "../../src/world/doors.ts";
-import {playControls} from "../../src/world/play.ts";
+import {station,plan} from "../../src/world/city.ts";
+import {Play,playControls} from "../../src/world/play.ts";
 import {DamageInstances} from "../../src/world/damage.ts";
 
 test("wheel slows Story only and suppresses combat until release in both modes",()=>{
@@ -62,4 +63,15 @@ test("driving permits weapon preselection during Story slowdown",()=>{
   controls.timeScale(1);
   assert.equal(selected,"pistol");
   assert.equal(game.play.scale,1);
+});
+
+test("closing the arrest screen and continuing both release at Harbor Police",()=>{
+  const play=Object.create(Play.prototype);
+  play.police={state:{result:"busted"},clear(){},resume(){this.state.result=null}};
+  play.player={pinned:true,restart(){this.at=[0,0,0]},view(at){this.at=at},save(){return {at:this.at}}};
+  const pending=play.checkpoint();
+  assert.deepEqual(pending,{at:[station.x,plan.kerb+.08,station.z+3.4],yaw:0,health:100,car:null});
+  play.restart("station");
+  assert.equal(play.player.pinned,false);
+  assert.deepEqual(play.checkpoint().at,pending.at);
 });

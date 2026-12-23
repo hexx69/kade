@@ -793,6 +793,7 @@ export function createUI(game: GameUIOptions): GameUI {
       if(!started)return;
       outcomeResume=resume;
       resultView.querySelector("h2")!.textContent = kind === "arrested" ? "Arrested" : "Down";
+      proceed.firstChild!.textContent = kind === "arrested" ? "Leave Harbor Police " : "Continue ";
       openExtra("defeat");
     },
     hint(value,action) {

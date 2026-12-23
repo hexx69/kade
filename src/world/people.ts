@@ -53,7 +53,7 @@ export class People {
       this.riders.push({ p, car, side, row });
     };
     this.motorist = player;
-    await seat(null, "player");
+    await seat(null, this.kinds.has("woman_4") ? "woman_4" : "player");
     let i = 0;
     for (const {car} of traffic.drivers) {
       await seat(car, CAST[i++ % CAST.length]);

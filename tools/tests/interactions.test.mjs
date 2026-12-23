@@ -158,7 +158,7 @@ test("police require witnesses, shrink the search, arrest and charge once", () =
   assert.ok(p.crime("vandalism", 0, 1, 0));
   for (let i = 0; i < 130; i++) p.step(step, player);
   assert.deepEqual(costs, [POLICE.fine]);
-  assert.deepEqual(respawns, [["garage", "busted"]]);
+  assert.deepEqual(respawns, [["station", "busted"]]);
   p.resume();
   p.step(step, { ...player, health: 0 });
   assert.deepEqual(respawns[1], ["hospital", "wasted"]);
@@ -229,4 +229,28 @@ test("a downed witness cannot begin or complete a delayed call", () => {
   assert.equal(police.crime("assault",0,0,0,1),true);
   police.step(1.1,player);
   assert.equal(police.state.level,1);
+});
+
+test("an officer must win the grab, bring the player down and finish cuffing",()=>{
+  const officer={x:1,y:0,z:0,fx:-1,fz:0,active:true,officer:true,inCar:false,stagger:0};
+  const suspect={...player,resisting:true};
+  const ends=[], holds=[];
+  let cuffed=false;
+  const p=new Police({witnesses:[officer],lineOfSight:()=>true,spawn:()=>officer,release(){},move(){},exit(){},shoot(){},
+    restraint:(o,t)=>{holds.push(t);return cuffed},charge(){},respawn:place=>ends.push(place)});
+  p.crime("assault",0,0,0);
+  for(let i=0;i<180;i++)p.step(step,suspect);
+  assert.equal(p.state.arrest,0);
+  suspect.resisting=false;
+  p.step(.42,suspect);
+  officer.stagger=.3;
+  p.step(step,suspect);
+  assert.equal(holds.at(-1),0);
+  officer.stagger=0;
+  for(let i=0;i<155;i++)p.step(step,suspect);
+  assert.ok(holds.at(-1)>POLICE.cuffSeconds);
+  assert.deepEqual(ends,[]);
+  cuffed=true;
+  for(let i=0;i<40;i++)p.step(step,suspect);
+  assert.deepEqual(ends,["station"]);
 });

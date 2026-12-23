@@ -16,6 +16,9 @@ export const lay = (() => { // turn sizes into places; the middle of the map is 
   const { columns, rows, road } = plan, W = columns.reduce((a, b) => a + b, 0) + road * (columns.length + 1), D = rows.reduce((a, b) => a + b, 0) + road * (rows.length + 1), X = [], Z = [], blocks = []; let x = -W / 2; for (let i = 0; i <= columns.length; i++) { X.push(x + road / 2); x += road + (columns[i] ?? 0); } let z = -D / 2; for (let j = 0; j <= rows.length; j++) { Z.push(z + road / 2); z += road + (rows[j] ?? 0); }
   rows.forEach((_, j) => columns.forEach((_, i) => blocks.push({ i, j, kind: plan.blocks[j][i], x0: X[i] + road / 2, x1: X[i + 1] - road / 2, z0: Z[j] + road / 2, z1: Z[j + 1] - road / 2 }))); return { X, Z, W, D, blocks }; })();
 
+// Downtown's south-facing civic building shares its frontage with the release point.
+const civic = lay.blocks.find(b => b.kind === "D");
+export const station = { x:civic.x0 + plan.walk + 18, z:civic.z1 - plan.walk - 1.5 };
 /** Where the ground ends and the river begins, and the lake in the park. */
 export const QUAY = lay.D / 2 + 13.2, RIVER = -1.9, lakes = lay.blocks.filter((b) => b.kind === "P").map((b) => ({ x: (b.x0 + b.x1) / 2 + 4, z: (b.z0 + b.z1) / 2 + 1, rx: 25, rz: 13.5 })), shore = (t) => 1 + .16 * Math.sin(t * 2 + 1) + .09 * Math.sin(t * 3 + 4) + .05 * Math.sin(t * 5);
 const dry = { depth: 0, level: 0, river: false }, wet = { depth: 0, level: 0, river: false };
@@ -48,7 +51,7 @@ export async function build({ scene, kit, S, physics }) {
   for (const b of blocks) { const a = b.x0 + walk, c = b.x1 - walk, n = b.z0 + walk, s = b.z1 - walk, mid = (b.z0 + b.z1) / 2;
     if (b.kind === "P") { park(b); continue; }
     flat(a, c, n + 4, s - 4, kerb + .008, mats.yard);
-    if (b.kind === "D") { stand("ModernOffice_5_B", a + 18, s - 1.5, "s"); stand("Residential_3", c - 18.6, s - 1.5, "s"); stand("ArtDeco_1", a + 40.5, n + 31.5 - 31.3 + .5, "n"); for (const [x, z] of [[a + 40, s - 5], [a + 44, s - 10]]) P("bush", x, z, ran(0, 6)); }
+    if (b.kind === "D") { stand("ModernOffice_5_B", station.x, station.z, "s"); stand("Residential_3", c - 18.6, s - 1.5, "s"); stand("ArtDeco_1", a + 40.5, n + 31.5 - 31.3 + .5, "n"); for (const [x, z] of [[a + 40, s - 5], [a + 44, s - 10]]) P("bush", x, z, ran(0, 6)); }
     else if (b.kind === "G") { row(a, c, n, "n", street); row(a + 34, c, s, "s", street); b.yard = { x0: a, x1: a + 34, z0: mid + 1, z1: s }; garage(b.yard); }
     else { row(a, c, n, "n", street); row(a, c, s, "s", street); }
     // back yards, closed towards the side streets
@@ -127,7 +130,7 @@ export async function build({ scene, kit, S, physics }) {
   const moving = []; for (const [, list] of kit.placed) for (const h of list) { const p = h.piece, s = h.scale, b = p.body, c = Math.cos(h.ry), q = Math.sin(h.ry); if (b === "none" || Math.abs(h.x) > W / 2 + 40 || h.z < z0 - 45 || h.z > z1 + 30) continue;
     if (b === "pole") h.collider = physics.box(h.x, h.y + 1.5, h.z, .13 * Math.max(1, s), 1.5, .13 * Math.max(1, s)); else if (typeof b === "number") { h.body = physics.loose(h.x, h.y + .01, h.z, h.ry, p.size.x * s / 2 * .96, p.size.y * s / 2, p.size.z * s / 2 * .96, b, p.round); h.track = physics.track(h.body); h.track.still = true; moving.push(h); }
     else { const front = p.stand === "wall" && !p.steps ? Math.min(p.box.max.z, p.face + .12) : p.box.max.z, m = p.box.getCenter(new THREE.Vector3()); m.z = (front + p.box.min.z) / 2; m.multiplyScalar(s); if (p.hollow) { for (const [dx, dz, hx, hz] of [[-p.size.x / 2 + .08, 0, .08, p.size.z / 2], [0, p.size.z / 2 - .08, p.size.x / 2, .08], [0, -p.size.z / 2 + .08, p.size.x / 2, .08]]) physics.box(h.x + dx * c + dz * q, h.y + 1.2, h.z + dz * c - dx * q, hx, 1.2, hz, h.ry); continue; } h.collider = physics.box(h.x + m.x * c + m.z * q, h.y + m.y, h.z + m.z * c - m.x * q, p.size.x * s / 2, p.size.y * s / 2, Math.max(.05, (front - p.box.min.z) * s / 2), h.ry); } }
-  const fascia = []; for (const [n, at, line, dir] of used) { const info = kit.houses?.[n]; if (!info) continue; for (const s of info.signs) { if (s.normal[2] < .5) continue; const r = face[dir], c = Math.cos(r), q = Math.sin(r), [x, y, z] = s.position, X_ = dir === "s" || dir === "n" ? at : line, Z_ = dir === "s" || dir === "n" ? line : at; fascia.push([X_ + x * c + (z + .02) * q, kerb + y, Z_ - x * q + (z + .02) * c, r, s.size[0], s.size[1], info.shop]); } }
+  const fascia = [[station.x, 3.45, station.z+.28, 0, 7, .86, "station"]]; for (const [n, at, line, dir] of used) { const info = kit.houses?.[n]; if (!info) continue; for (const s of info.signs) { if (s.normal[2] < .5) continue; const r = face[dir], c = Math.cos(r), q = Math.sin(r), [x, y, z] = s.position, X_ = dir === "s" || dir === "n" ? at : line, Z_ = dir === "s" || dir === "n" ? line : at; fascia.push([X_ + x * c + (z + .02) * q, kerb + y, Z_ - x * q + (z + .02) * c, r, s.size[0], s.size[1], info.shop]); } }
   // ---- where dirt and paint go: side walls that look into a gap, doorsteps, open ground for pigeons
   const walls = []; for (const [n, at, line, dir] of used) { const h = kit.houses?.[n]; if (!h) continue; const r = face[dir], along = dir === "s" || dir === "n", put = (t, d) => { const x = along ? at : line, z = along ? line : at; return [x + Math.cos(r) * t - Math.sin(r) * d, z - Math.sin(r) * t - Math.cos(r) * d]; };
     for (const q of h.doors ?? []) { const [x, z] = put(q.position[0], -.9); walls.push({ kind: "door", at: [x, kerb + .004, z], yaw: r }); }

@@ -117,6 +117,10 @@ export class Player {
 
   step(dt) { // fixed rate
     if (this.frozen) return;
+    if (this.pinned) {
+      if (this.action) this.action.t = Math.min(this.action.secs,this.action.t+dt);
+      return;
+    }
     const keys = this.keys, axis = keys.axis();
     if (keys.pressed("vehicle") && !this.blow) this.use();
     if (keys.pressed("camera")) this.eyes = !this.eyes;
@@ -192,7 +196,7 @@ export class Player {
   }
 
   /** What the body shows. Hero (hero.ts) knows actions by name; the simple figure makes do with the nearest clip. */
-  pose(dt, p, go) { const m = this.me; if (!m) return; if (this.hero) { const h = this.hero, F = this.shown ??= { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: { x: 0, y: 0, z: 0 }, action: null }, A = this.acts ??= { name: "swim_idle", elapsed: 0, target: undefined, steering: 0 }, a = this.action, cam = this.camera, e = cam.matrixWorld.elements; m.off = true; m.x = p.x; m.y = p.y; m.z = p.z; h.hidden = this.zoom > 1 || !!this.eyes || !!this.car || !!this.inside; if (h.hidden) return; h.setMid(cam.position.distanceToSquared(p) > 144);
+  pose(dt, p, go) { const m = this.me; if (!m) return; if (this.hero) { const h = this.hero, F = this.shown ??= { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: { x: 0, y: 0, z: 0 }, action: null }, A = this.acts ??= { name: "swim_idle", elapsed: 0, target: undefined, steering: 0 }, a = this.action, cam = this.camera, e = cam.matrixWorld.elements; m.off = true; m.x = p.x; m.y = p.y; m.z = p.z; h.hidden = this.zoom > 1 || (!!this.eyes && !this.pinned) || !!this.car || !!this.inside; if (h.hidden) return; h.setMid(cam.position.distanceToSquared(p) > 144);
       F.x = p.x; F.y = p.y - TALL / 2 - this.sink; F.z = p.z; F.yaw = F.wantYaw = this.face; F.vx = this.vel.x; F.vz = this.vel.z; F.grounded = !this.air || !!this.script; F.look.x = cam.position.x - e[8] * 30; F.look.y = cam.position.y - e[9] * 30; F.look.z = cam.position.z - e[10] * 30; F.action = null; const clip = a && HERO_ACTIONS[a.name];
       if (clip) { A.name = a.name; A.elapsed = Math.min(1, a.t / a.secs) * clip.duration; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = undefined; F.action = A; }
       F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, Math.max(.55, Math.min(1.35, go / c[w].speed)), true); } }
@@ -217,7 +221,7 @@ export class Player {
       this.dist = .35;
       return;
     }
-    if (this.eyes) { const amp = Math.min(1, go / 2) * (go > 4 ? .042 : .018) * this.opt.sway; cam.position.set(p.x + Math.cos(this.bob) * amp * .5 * Math.cos(yaw), low + EYE + Math.sin(this.bob * 2) * amp, p.z - Math.cos(this.bob) * amp * .5 * Math.sin(yaw)); cam.rotation.set(this.pitch, yaw, 0, "YXZ"); this.lens(this.opt.fov + 4, Math.min(1, dt * 6)); return; }
+    if (this.eyes && !this.pinned) { const amp = Math.min(1, go / 2) * (go > 4 ? .042 : .018) * this.opt.sway; cam.position.set(p.x + Math.cos(this.bob) * amp * .5 * Math.cos(yaw), low + EYE + Math.sin(this.bob * 2) * amp, p.z - Math.cos(this.bob) * amp * .5 * Math.sin(yaw)); cam.rotation.set(this.pitch, yaw, 0, "YXZ"); this.lens(this.opt.fov + 4, Math.min(1, dt * 6)); return; }
     // straight behind him and a little above, never inside a wall
     const pitch = this.pitch + (this.weaponRecoil ?? 0), shoulder = this.weaponAim ? .43 : SHOULDER; const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = -Math.sin(pitch), dz = Math.cos(yaw) * cp, rx = Math.cos(yaw) * shoulder, rz = -Math.sin(yaw) * shoulder, hy = low + 1.62, want = this.weaponAim ? 1.36 : (3.3 + Math.max(0, go - 4) * .15) * this.opt.far, free = this.physics.ray(p.x + rx, hy, p.z + rz, dx, dy, dz, want + .25, this.script && this.target ? this.target.body : this.body) - .25; this.dist = free < (this.dist ?? want) ? free : (this.dist ?? want) + (Math.min(want, free) - (this.dist ?? want)) * Math.min(1, dt * 4); const t = Math.max(.35, this.dist), floor = this.swims || this.sink > .2 ? low + FLOAT + .25 : low + .25; this.up = (this.up ?? hy) + (hy - (this.up ?? hy)) * Math.min(1, dt * 14); cam.position.set(p.x + rx + dx * t, Math.max(floor, this.up + .12 + dy * t), p.z + rz + dz * t); cam.rotation.set(pitch, yaw, 0, "YXZ"); this.lens(this.weaponAim ? 46 : this.opt.fov + Math.max(0, go - 3.5) * 1.8 * this.opt.sway, Math.min(1, dt * 5)); }
 

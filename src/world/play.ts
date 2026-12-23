@@ -3,12 +3,12 @@ import { followingSpeed } from "./spacing.ts";
 import * as THREE from "three/webgpu";
 import { ARMS, Arms, ArmsSound, magnification, weaponModels } from "./arms.ts";
 import { BREAK, StreetBreaks, streetKind } from "./break.ts";
-import { lay, plan } from "./city.ts";
+import { lay, plan, station } from "./city.ts";
 import { Damage, DamageInstances, damageMaterial } from "./damage.ts";
 import { ECONOMY, Economy } from "./economy.ts";
 import { InteractionFx } from "./interaction-fx.ts";
 import { RAPIER } from "./physics.ts";
-import { Police } from "./police.ts";
+import { Police, POLICE } from "./police.ts";
 
 const weapons = Object.keys(ARMS.weapons);
 const directions = [[1, 0], [0, 1], [-1, 0], [0, -1]];
@@ -108,7 +108,26 @@ export class Play {
       canReport: w => w.officer || !w.walker || !(w.walker.down > 0 || w.walker.p.off || w.walker.p.hidden || w.walker.fight > 0),
       report: (w) => { this.caller = w.walker; },
       charge: (amount) => this.economy.charge(amount),
-      respawn: (_place, result) => this.outcome(result === "busted" ? "arrested" : "down", () => this.restart()),
+      restraint: (o, seconds) => {
+        if (!o) {
+          if (player.pinned) player.act("get_up", 1.64);
+          player.pinned = false;
+          return false;
+        }
+        if (seconds >= POLICE.grabSeconds && !player.pinned) {
+          player.pinned = true;
+          // Land alongside the officer so the wrists stay within reach.
+          player.face = Math.atan2(o.x-player.at.x,o.z-player.at.z) + 1.88;
+          player.vel.set(0,0,0);
+          player.act("restrained", POLICE.arrestSeconds-POLICE.grabSeconds);
+        }
+        o.p.play(seconds < POLICE.grabSeconds ? "react_angry" : "sit", .65);
+        o.p.yaw = Math.atan2(player.at.x-o.x,player.at.z-o.z);
+        o.p.tilt = -Math.min(.55,seconds*.39);
+        return player.pinned && player.action?.name === "restrained" &&
+          player.action.t >= POLICE.cuffSeconds;
+      },
+      respawn: (place, result) => this.outcome(result === "busted" ? "arrested" : "down", () => this.restart(place)),
     });
     for (const w of crowd.list) {
       this.actors.set(w.body.handle, w);
@@ -405,6 +424,8 @@ export class Play {
       o.p.play("react_shrug");
       return;
     }
+    if (o.mode === "arrest") return;
+    o.p.tilt = 0;
     const dx = o.tx - o.x, dz = o.tz - o.z, distance = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
     const step = Math.min(Math.max(0, distance - 1.05), o.speed * dt), p = o.p;
     let moved = false;
@@ -569,7 +590,7 @@ export class Play {
 
   attack(dt) {
     const { player, ui, input } = this, keys = ui.keys, s = this.arms.state;
-    const enabled = input.enabled = !player.car && !player.swims && !player.script && !player.frozen && !this.selecting;
+    const enabled = input.enabled = !player.car && !player.swims && !player.script && !player.frozen && !player.pinned && !this.selecting;
     const press = keys.pressed("attack") && enabled;
     const reload = keys.pressed("reload") && enabled, fists = s.selected === "fists";
     const kick = keys.pressed("kick") && enabled;
@@ -657,6 +678,8 @@ export class Play {
     }
     suspect.x = player.at.x; suspect.y = player.at.y; suspect.z = player.at.z;
     suspect.speed = player.car ? player.car.v : Math.hypot(player.vel.x, player.vel.z);
+    const interrupted = player.pinned && player.action?.name !== "restrained";
+    suspect.resisting = interrupted || player.blow > 0 || player.air || player.swims || !!player.script || this.input.fire;
     suspect.health = player.health; suspect.inCar = !!player.car;
     const searching = this.police.state.phase === "search";
     this.police.step(dt, suspect);
@@ -756,9 +779,23 @@ export class Play {
     } catch { /* Ignore incompatible gameplay data. */ }
   }
 
-  restart() {
+  checkpoint() {
+    if (this.police.state.result !== "busted") return this.player.save();
+    return { at: this.stationExit(), yaw: 0, health: 100, car: null };
+  }
+
+  stationExit() {
+    return [station.x, plan.kerb + .08, station.z + 3.4];
+  }
+
+  restart(place) {
+    this.player.pinned = false;
     this.police.clear(); this.police.resume();
     this.player.armour = 0; this.player.blow = 0; this.player.action = null;
     this.player.restart();
+    if (place === "station") {
+      const at = this.stationExit();
+      this.player.view(at,[at[0],1.55,at[2]-5]);
+    }
   }
 }

@@ -831,3 +831,9 @@ Vehicle occupants reuse the existing KADE player and street cast with the seated
 The title reuses KADE's existing load.jpg and live hero. The eight equipment profiles are original SVG paths in src/ui/panels.ts. Door seams are generated on the shipped vehicle bodies and glass, preserving their existing materials and licenses. The engine plume uses procedural opacity and the shared effects pool.
 
 The Long Acre optic uses original procedural geometry with the existing weapon materials. The center marks and scope mask use original CSS shapes.
+
+## Vera and Harbor Police
+
+- `hero/vera.glb` uses the Microsoft Rocketbox Female_Adult_11 rig, outfit and textures listed above (MIT), packed from `raw/people/woman_4.glb`. The seated driver uses that same character.
+- `hero/vera.json` combines the existing licensed KADE motion library with Rocketbox walk_confident_f and walk_hurried_f. Generate with `node tools/assets/hero/motion.mjs raw/hero/capture raw/hero/vera.glb raw/people/motions.glb raw/hero --vera` after building the base library.
+- The tapered ponytail, wrist bands, restraint poses and Harbor Police sign are original procedural KADE additions. The station reuses the existing ModernOffice_5_B exterior.

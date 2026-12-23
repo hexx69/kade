@@ -3,7 +3,7 @@ export const POLICE = {
   severity: { vandalism: 1, theft: 2, assault: 2, discharge: 2, injury: 4, officerHit: 6 },
   witnessReach: 28, officerReach: 48, sample: .14, reportGap: .9,
   chaseUnits: [0, 1, 2, 3, 4, 6], lostAfter: 5, searchSeconds: 23, extraSearch: 7,
-  startRadius: 52, endRadius: 7, arrestDistance: 2.1, arrestSeconds: 1.65, arrestSpeed: .75,
+  startRadius: 52, endRadius: 7, arrestDistance: 1.23, grabSeconds: .55, cuffSeconds: 1.25, arrestSeconds: 2.15, arrestSpeed: .75,
   shootingLevel: 4, shotRange: 25, shotGap: 1.15, shotDamage: 15,
   footSpeed: 4.6, carSpeed: 14.5, fine: 85, hospitalCost: 130, spawnRetry: .8,
 } as const;
@@ -17,9 +17,9 @@ export interface PoliceWitness {
   officer?: boolean;
 }
 export interface Suspect {
-  x: number; y: number; z: number; speed: number; inCar: boolean; health: number;
+  x: number; y: number; z: number; speed: number; inCar: boolean; health: number; resisting?: boolean;
 }
-export interface Officer extends PoliceWitness { inCar: boolean }
+export interface Officer extends PoliceWitness { inCar: boolean; stagger?: number }
 export interface PolicePorts {
   witnesses: readonly PoliceWitness[];
   lineOfSight: (ox: number, oy: number, oz: number, x: number, y: number, z: number, witness?: PoliceWitness) => boolean;
@@ -31,7 +31,8 @@ export interface PolicePorts {
   canReport?: (witness: PoliceWitness) => boolean;
   report?: (witness: PoliceWitness, crime: Crime) => void;
   charge: (cost: number) => void;
-  respawn: (at: "garage" | "hospital", result: "busted" | "wasted") => void;
+  restraint?: (officer: Officer | null, seconds: number) => boolean;
+  respawn: (at: "station" | "hospital", result: "busted" | "wasted") => void;
 }
 const fresh = () => ({
   time: 0, heat: 0, level: 0, phase: "clear" as "clear" | "chase" | "search",
@@ -43,6 +44,8 @@ export class Police {
   readonly state = fresh();
   private readonly units = Array.from({ length: 6 }, () => ({ actor: null as Officer | null, shotAt: 0, spawnAt: 0 }));
   private readonly call = { witness: undefined as PoliceWitness | undefined, at: 0, kind: "assault" as Crime, x: 0, y: 0, z: 0 };
+  private detainedBy: Officer | null = null;
+  private captor: Officer | null = null;
   private nextSense = 0;
   private visible = false;
   private readonly port: PolicePorts;
@@ -123,9 +126,10 @@ export class Police {
       }
       const close = distance <= POLICE.arrestDistance;
       if (o.inCar && !player.inCar && distance < 9) this.port.exit(o);
-      if (s.level < POLICE.shootingLevel && close && !o.inCar && !player.inCar &&
+      if (!arrestNear && (!this.captor || this.captor === o) && !player.resisting && !(o.stagger && o.stagger > 0) &&
+          s.level < POLICE.shootingLevel && close && !o.inCar && !player.inCar &&
           Math.abs(player.speed) <= POLICE.arrestSpeed && this.sees(o, player.x, player.y + .85, player.z, POLICE.arrestDistance, false, o)) {
-        arrestNear = true;
+        this.captor = o; arrestNear = true;
         this.port.move(o, "arrest", player.x, player.z, 0);
       } else if (s.level >= POLICE.shootingLevel && !o.inCar && distance < POLICE.shotRange && s.time >= unit.shotAt &&
           this.sees(o, player.x, player.y + .85, player.z, POLICE.shotRange, false, o)) {
@@ -143,8 +147,15 @@ export class Police {
       s.phase = "chase";
       s.unseen = s.radius = 0;
     } else s.unseen += dt;
+    if (!arrestNear && this.captor) {
+      this.captor = null;
+      this.port.restraint?.(null,0);
+    }
     s.arrest = arrestNear ? s.arrest + dt : 0;
-    if (s.arrest >= POLICE.arrestSeconds) { this.finish("busted"); return; }
+    const cuffed = arrestNear && (this.port.restraint
+      ? this.port.restraint(this.captor, s.arrest)
+      : s.arrest >= POLICE.grabSeconds + POLICE.cuffSeconds);
+    if (cuffed && s.arrest >= POLICE.arrestSeconds) { this.finish("busted"); return; }
     if (s.unseen < POLICE.lostAfter) return;
     s.phase = "search";
     const duration = POLICE.searchSeconds + s.level * POLICE.extraSearch, fraction = Math.min(1, (s.unseen - POLICE.lostAfter) / duration);
@@ -156,11 +167,13 @@ export class Police {
     const s = this.state;
     s.heat = s.level = s.radius = s.unseen = s.arrest = 0;
     s.phase = "clear";
+    if (this.captor && !s.result) this.port.restraint?.(null,0);
+    this.captor = null;
     this.visible = false;
     this.call.at = 0;
     this.nextSense = 0;
     for (const unit of this.units) {
-      if (unit.actor) this.port.release(unit.actor);
+      if (unit.actor && unit.actor !== this.detainedBy) this.port.release(unit.actor);
       unit.actor = null;
       unit.shotAt = unit.spawnAt = 0;
     }
@@ -168,10 +181,15 @@ export class Police {
   private finish(result: "busted" | "wasted") {
     this.state.result = result;
     this.port.charge(result === "busted" ? POLICE.fine * Math.max(1, this.state.level) : POLICE.hospitalCost);
+    if (result === "busted") this.detainedBy = this.captor;
     this.clear();
-    this.port.respawn(result === "busted" ? "garage" : "hospital", result);
+    this.port.respawn(result === "busted" ? "station" : "hospital", result);
   }
-  resume() { this.state.result = null; }
+  resume() {
+    if (this.detainedBy) this.port.release(this.detainedBy);
+    this.detainedBy = null;
+    this.state.result = null;
+  }
   save() { return { ...this.state }; }
   restore(saved: typeof this.state) { this.clear(); Object.assign(this.state, saved); }
 }

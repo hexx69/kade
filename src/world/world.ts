@@ -63,12 +63,14 @@ function outcome(kind, resume) {
   if (cinema.shot && !player.car && !player.swims) {
     player.eyes = false;
     player.vel.set(0,0,0);
-    player.act(kind === "down" ? "knocked_down" : "surrender", kind === "down" ? 1.18 : 1.2);
+    if (kind === "down") player.act("knocked_down", 1.18);
   }
+  if (kind === "arrested") save();
   ui.outcome(kind, () => {
     cinema.stop(camera);
     player.eyes = eyes;
     resume();
+    save();
     startShot("arrival");
   });
 }
@@ -127,7 +129,7 @@ function apply(s, changed) {
   crowd.limit = Math.round(crowd.list.length * Math.min(1, s.people / 100)); traffic.limit = Math.round(traffic.drivers.length * Math.min(1, s.traffic / 100)); Object.assign(player.opt, { fov: s.fov - 4, far: s.cameraDistance / 100, sense: s.sensitivity / 100, invert: s.invert ? -1 : 1, sway: s.motion ? 1 : 0 });
   sky.bright = s.brightness / 100; if (!Q.has("speed")) sky.speed = s.timeSpeed; if (changed === "timeOfDay") sky.set(s.timeOfDay); else sky.apply(); voices.volume = s.master * s.voices / 1e4; if (player.snd) { player.snd.out.gain.value = .8 * s.master / 100; player.snd.vol.engine = s.engine / 100; player.snd.vol.city = s.city / 100; } }
 // ---- saving: the player's own browser keeps it
-const KEEP = "kade.autosave.1"; function save() { if (!G.ready || Q.has("res")) return; try { localStorage.setItem(KEEP, JSON.stringify({ v: 1, when: Date.now(), hour: sky.hour, player: player.save(), gameplay: play.save() })); } catch { /* private window */ } } addEventListener("pagehide", save); setInterval(() => { if (!ui.paused) save(); }, 10000);
+const KEEP = "kade.autosave.1"; function save() { if (!G.ready || Q.has("res")) return; try { localStorage.setItem(KEEP, JSON.stringify({ v: 1, when: Date.now(), hour: sky.hour, player: play.checkpoint(), gameplay: play.save() })); } catch { /* private window */ } } addEventListener("pagehide", save); setInterval(() => { if (!ui.paused) save(); }, 10000);
 G.player = player; G.voices = voices; G.capture = () => { pipe.render(); return renderer.domElement; };
 { let s = null; try { s = JSON.parse(localStorage.getItem(KEEP) ?? "null"); } catch { /* damaged */ } if (s?.v === 1 && !Q.has("at") && !Q.has("res") && player.load(s.player)) { if (Number.isFinite(s.hour)) sky.set(s.hour); play.restore(s.gameplay); } }
 // ---- what can this machine do? Draw some frames, wait for the graphics card, choose the sharpness from the time it took

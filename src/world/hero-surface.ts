@@ -1,3 +1,4 @@
+import type { Ponytail } from "./ponytail.ts";
 import { DoubleSide, Float32BufferAttribute, MeshPhysicalNodeMaterial, Vector3 } from "three/webgpu";
 import type { MeshStandardMaterial, Node, Object3D, SkinnedMesh } from "three/webgpu";
 import { Fn, If, attribute, float, normalLocal, normalView, positionLocal, positionViewDirection, texture,
@@ -64,6 +65,9 @@ export class HeroSurface {
   private cloth = uniform(new Vector3());
   private leftBend = uniform(new Vector3());
   private rightBend = uniform(new Vector3());
+  tail?: Ponytail;
+  private swing = new Spring();
+  private lift = new Spring();
   private hairX = new Spring();
   private hairY = new Spring();
   private hairZ = new Spring();
@@ -96,6 +100,8 @@ export class HeroSurface {
       this.lastHead.copy(this.head);
       this.lastVX = vx;
       this.lastVZ = vz;
+      this.swing.reset();
+      this.lift.reset();
       this.hairX.reset();
       this.hairY.reset();
       this.hairZ.reset();
@@ -111,6 +117,10 @@ export class HeroSurface {
     const dz = (this.head.z - this.lastHead.z) / dt;
     const wind = Math.sin(time * 1.8) * .002 + Math.sin(time * 4.7 + .9) * .0011;
     const travel = clamp((vx * sine + vz * cosine) * .0034, -.009, .020);
+    const drift = dx*cosine - dz*sine, lateral = ax*cosine - az*sine;
+    this.swing.step(clamp(12*wind - drift*.65 - lateral*.019,-.48,.48),dt,12);
+    this.lift.step(clamp(travel*21 - dy*.22 - dz*.06,-.04,.65),dt,14);
+    this.tail?.move(this.swing.value,this.lift.value);
     this.hairX.step(clamp(wind - (dx * cosine - dz * sine) * .017 - (ax * cosine - az * sine) * .0009, -.012, .012), dt, 26);
     this.hairY.step(clamp(-dy * .009, -.0025, .0085), dt, 25);
     this.hairZ.step(clamp(wind - (dx * sine + dz * cosine) * .014 - (ax * sine + az * cosine) * .00075, -.011, .011), dt, 26);
@@ -135,9 +145,25 @@ export class HeroSurface {
   }
 
   prepare(mesh: SkinnedMesh, kind: string) {
+    if (kind === "hair") {
+      const pos=mesh.geometry.getAttribute("position"), weights=new Float32Array(pos.count);
+      for(let i=0;i<pos.count;i++) {
+        const edge=Math.max(Math.abs(pos.getX(i)), -pos.getZ(i));
+        weights[i]=clamp((1.715-pos.getY(i))*6,0,1)*clamp((edge-.055)*23,0,1);
+      }
+      mesh.geometry.setAttribute("strand",new Float32BufferAttribute(weights,1));
+      return;
+    }
     if (kind !== "cloth" || mesh.geometry.hasAttribute("_hero_flex")) return;
     const count = mesh.geometry.getAttribute("position").count;
-    mesh.geometry.setAttribute("_hero_flex", new Float32BufferAttribute(new Float32Array(count * 4), 4));
+    const position=mesh.geometry.getAttribute("position"), flex=new Float32Array(count*4);
+    for(let i=0;i<count;i++) {
+      const y=position.getY(i), x=Math.abs(position.getX(i));
+      flex[i*4]=clamp(1-Math.abs(y-.72)/.19,0,1)*1.9;
+      flex[i*4+1]=clamp(1-Math.abs(y-1.09)/.14,0,1)*.55;
+      flex[i*4+2]=clamp(1-Math.abs(x-.33)/.09,0,1)*clamp((y-1)/.2,0,1);
+    }
+    mesh.geometry.setAttribute("_hero_flex",new Float32BufferAttribute(flex,4));
   }
 
   material(source: MeshStandardMaterial, kind: string) {
@@ -160,8 +186,7 @@ export class HeroSurface {
       m.specularIntensity = .29;
       m.alphaTest = source.alphaTest || .38;
       m.side = DoubleSide;
-      const atlas = uv();
-      const tip = float(1).sub(atlas.y).pow(2).mul(atlas.x.step(.5));
+      const tip = attribute("strand","float").mul(2.3);
       const outward = normalLocal.normalize();
       const shift = this.hair.sub(outward.mul(this.hair.dot(outward).min(0)));
       m.positionNode = positionLocal.add(shift.mul(tip).mul(this.active));

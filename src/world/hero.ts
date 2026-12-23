@@ -1,7 +1,8 @@
+import { Ponytail } from "./ponytail.ts";
 import {
-  Group, Quaternion, Vector3,
+  Group, Quaternion, Vector3, Mesh, MeshStandardMaterial, TorusGeometry,
 } from "three/webgpu";
-import type { Object3D, Scene, SkinnedMesh, MeshStandardMaterial, MeshPhysicalNodeMaterial } from "three/webgpu";
+import type { Object3D, Scene, SkinnedMesh, MeshPhysicalNodeMaterial } from "three/webgpu";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { HeroSurface } from "./hero-surface.ts";
 
@@ -10,7 +11,7 @@ export type HeroAction = "jump" | "landSoft" | "landHard" | "stepUp" | "stepDown
 
 export type HeroActionName =
   "punch_left" | "punch_right" | "punch_heavy" | "kick" | "block" | "hit_front" |
-  "hit_back" | "surrender" | "knocked_down" | "get_up" | "fight_idle" | "vault_low" | "climb_high" |
+  "hit_back" | "restrained" | "surrender" | "knocked_down" | "get_up" | "fight_idle" | "vault_low" | "climb_high" |
   "fall" | "land_hard" | "roll" | "car_open_door" | "car_get_in" | "car_close_door" |
   "car_drive" | "car_get_out" | "pull_driver_out" | "being_pulled_out" | "swim_idle" |
   "swim_forward" | "swim_fast" | "climb_out_of_water";
@@ -76,6 +77,9 @@ const entries = {
     [0, neutral], [.35, { left: -.62, right: -.48, leftElbow: -.84, rightElbow: -.78 }],
     [.88, { left: -1.67, right: -1.51, leftElbow: -1.32, rightElbow: -1.43, pitch: .05 }],
     [1.2, { left: -1.57, right: -1.48, leftElbow: -1.35, rightElbow: -1.42, pitch: .08 }],
+  ] },
+  restrained: { duration: 1.6, contact: .8, offGround:true, keys: [
+    [0, guard], [.24,{...flinch, lift:-.22, pitch:-.49}], [.72,{...lying,leftHip:.12,rightHip:.04}], [1.6,{...lying,leftHip:.14,rightHip:.1}],
   ] },
   knocked_down: { duration: 1.18, contact: .72, offGround: true, keys: [[0, guard], [.19, flinch], [.42, { ...flinch, lift: -.33, pitch: -.84 }], [.72, lying], [1.18, lying]] },
   get_up: { duration: 1.64, contact: .43, offGround: true, keys: [[0, lying], [.43, { ...folded, pitch: -.61, left: .39, right: -.4 }], [.85, folded], [1.17, crouch], [1.64, neutral]] },
@@ -236,6 +240,7 @@ export class Hero {
   private actionPose: ActionPose = {};
   private handTarget = new Vector3();
   private eyeRest: Quaternion[];
+  private cuffs: Mesh[] = [];
   private bones: Object3D[];
   private fingers: { joint: Object3D, rest: Quaternion, closed: Quaternion }[] = [];
   private library: Library;
@@ -287,8 +292,8 @@ export class Hero {
   static async load({ gl, base, scene, ground }: HeroOptions): Promise<Hero> {
     const path = base.replace(/\/?$/, "/") + "hero/";
     const [asset, library] = await Promise.all([
-      gl.loadAsync(path + "player.glb"),
-      fetch(path + "motion.json").then(r => {
+      gl.loadAsync(path + "vera.glb"),
+      fetch(path + "vera.json").then(r => {
         if (!r.ok) throw new Error("Hero motion load failed: " + r.status);
         return r.json() as Promise<Library>;
       }),
@@ -326,6 +331,7 @@ export class Hero {
     this.spine = joint(model, "Spine2");
     this.neck = joint(model, "Neck");
     this.head = joint(model, "Head");
+    surface.tail = new Ponytail(this.root, this.head);
     this.feet = [new Foot(model, "L"), new Foot(model, "R")];
     this.hips = joint(model, "Pelvis");
     this.arms = [new Foot(model, "L", true), new Foot(model, "R", true)];
@@ -337,6 +343,16 @@ export class Hero {
       const angle = digit[1] === "0" ? .36 : digit[2] === "1" ? 1.34 : digit[2] ? .93 : .98;
       this.fingers.push({joint, rest, closed: rest.clone().multiply(new Quaternion().setFromAxisAngle(this.axisZ, angle))});
     });
+    const band = new TorusGeometry(.036, .008, 6, 20);
+    const steel = new MeshStandardMaterial({color:0xbcc8d5,metalness:.58,roughness:.26});
+    for (const arm of this.arms) {
+      const cuff = new Mesh(band,steel);
+      cuff.visible = false;
+      cuff.rotation.y = Math.PI/2;
+      cuff.position.x = -.018;
+      arm.ankle.add(cuff);
+      this.cuffs.push(cuff);
+    }
     this.bones = library.joints.map(name => model.getObjectByName(name)!);
     this.lids = ["LEyeBlinkTop", "REyeBlinkTop", "LEyeBlinkBottom", "REyeBlinkBottom"].map(n => joint(model, n));
     this.lidRest = this.lids.map(b => b.position.clone());
@@ -628,6 +644,19 @@ export class Hero {
       foot.ankle.getWorldPosition(foot.last);
     }
     if (state && clip?.hands) this.placeHands(state, clip, clipTime, s, c);
+    const holding = state?.name === "restrained";
+    for (let i=0;i<2;i++) {
+      this.cuffs[i].visible = holding && clipTime >= 1.02+i*.23;
+      if (!holding || clipTime < .62) continue;
+      this.hips.getWorldPosition(this.handTarget);
+      const offset = i ? -.046 : .046;
+      this.handTarget.x += c*offset - s*.23;
+      this.handTarget.z -= s*offset + c*.23;
+      this.handTarget.y += .28;
+      const arm = this.arms[i];
+      arm.ankle.getWorldPosition(this.target).lerp(this.handTarget,smooth((clipTime-.62)/.39));
+      this.solve(arm,this.target);
+    }
     const seated = (state?.name.startsWith("car_") ?? false) || action === "enterCar" || action === "exitCar";
     this.surface.update(dt, this.elapsed, this.root.position, this.head, vx, vz, s, c, reset, seated,
       this.hips, this.spine, this.arms, this.feet);

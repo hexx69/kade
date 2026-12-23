@@ -226,6 +226,14 @@ function captured(name, kind, desired, sign = 0) {
   return true;
 }
 
+if (process.argv.includes("--vera")) {
+  const library = JSON.parse(await readFile(join(output,"motion.json"),"utf8"));
+  rocket("walk", "walk_confident_f", 1.101, .56);
+  rocket("fastWalk", "walk_hurried_f", 1.595, .56);
+  Object.assign(library.takes, takes);
+  await writeFile(join(output,"vera.json"), JSON.stringify(library));
+  process.exit(0);
+}
 rocket("idle", "idle_2", 0, 1);
 rocket("walk", "walk_m", 1.031, .56);
 rocket("fastWalk", "walk_hurried_m", 1.486, .56);
