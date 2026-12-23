@@ -20,7 +20,7 @@ import { Play, playControls } from "./play.ts";
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) ?? d).toString().split(",").map(Number), base = "/city/", clock = performance.now();
 // ---- title, menus, settings. They exist before the world does, so what they ask for is kept until there is something to apply it to.
 const G = { mode: "story", ready: false, set: null }; // what the menu may reach
-const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); startFull(); } }, capture: () => G.capture?.() });
+const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.() });
 immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
@@ -157,8 +157,9 @@ function apply(s, changed) {
   auto = s.autoSharpness && !Q.has("res"); target = s.targetFps; ceiling = Math.min(devicePixelRatio, 2) * s.renderScale / 150; if (!Q.has("res") && (!changed || /renderScale|autoSharpness|quality/.test(changed))) { ratio = Math.max(.6, ceiling); fit(); }
   if (sky.shade !== s.shadows) sky.shadows(s.shadows); shade.value = [0, .7, 1, 1][s.ambientShade]; gtao.samples.value = [4, 6, 8, 16][s.ambientShade]; distance = s.viewDistance / 900; camera.far = Math.max(500, s.viewDistance * 1.6); camera.updateProjectionMatrix();
   setReflections(s.reflections); S.streetDetail.value = s.textures;
-  crowd.limit = Math.round(crowd.list.length * Math.min(1, s.people / 100)); traffic.limit = Math.round(traffic.drivers.length * Math.min(1, s.traffic / 100)); Object.assign(player.opt, { fov: s.fov - 4, far: s.cameraDistance / 100, sense: s.sensitivity / 100, invert: s.invert ? -1 : 1, sway: s.motion ? 1 : 0 });
-  sky.bright = s.brightness / 100; if (!Q.has("speed")) sky.speed = s.timeSpeed; if (changed === "timeOfDay") sky.set(s.timeOfDay); else sky.apply(); voices.volume = s.master * s.voices / 1e4; if (player.snd) { player.snd.out.gain.value = .8 * s.master / 100; player.snd.vol.engine = s.engine / 100; player.snd.vol.city = s.city / 100; } }
+  crowd.limit = Math.round(crowd.list.length * Math.min(1, s.people / 100)); traffic.limit = Math.round(traffic.drivers.length * Math.min(1, s.traffic / 100)); Object.assign(player.opt, { fov: s.fov - 4, far: s.cameraDistance / 100, driveFar: s.drivingCameraDistance / 100, sense: s.sensitivity / 100, invert: s.invert ? -1 : 1, sway: s.motion ? 1 : 0 });
+  sky.bright = s.brightness / 100; if (!Q.has("speed")) sky.speed = s.timeSpeed; if (changed === "timeOfDay") sky.set(s.timeOfDay); else sky.apply(); voices.volume = s.master * s.voices / 1e4; applyAudio(s); }
+function applyAudio(s) { const sound = G.player?.snd; if (sound && s) { sound.out.gain.value = .8 * s.master / 100; sound.vol.engine = s.engine / 100; sound.vol.city = s.city / 100; } }
 // ---- saving: the player's own browser keeps it
 const KEEP = "kade.autosave.1"; function save() { if (G.mode==="online" || !G.ready || Q.has("res")) return; try { localStorage.setItem(KEEP, JSON.stringify({ v: 1, when: Date.now(), hour: sky.hour, player: play.checkpoint(), gameplay: play.save() })); } catch { /* private window */ } } addEventListener("pagehide", save); setInterval(() => { if (!ui.paused) save(); }, 10000);
 G.player = player; G.voices = voices; G.capture = () => { pipe.render(); return renderer.domElement; };
@@ -181,7 +182,7 @@ G.ready = true; apply(G.set ?? ui.settings); if (G.fits && auto) { ratio = Math.
 const cars_ = traffic.drivers.map((d) => d.car.pos), state = { x: 0, z: 0, heading: 0, officers: play.officers, traffic: cars_, speedKmh: 0, gear: undefined, street: "", fps: 0 }, avenues = ["Dock Avenue", "Mercy Avenue", "Orchard Avenue", "Foundry Avenue"], streets = ["Pike Street", "Tallow Street", "Waterfront Drive"];
 /** Which street is this? The nearest one, if we stand on it. */
 function where(x, z) { const H = plan.road / 2 + 4; for (let j = 0; j < lay.Z.length; j++) if (Math.abs(z - lay.Z[j]) < H) return streets[j]; for (let i = 0; i < lay.X.length; i++) if (Math.abs(x - lay.X[i]) < H) return avenues[i]; return z > lay.D / 2 ? "Waterfront Promenade" : state.street; }
-function hud() { const c = player.car, p = c ? c.pos : player.at; state.x = p.x; state.z = p.z; state.heading = c ? Math.atan2(c.fwd.x, -c.fwd.z) : -player.yaw; state.speedKmh = c ? Math.abs(c.v) * 3.6 : undefined; state.gear = c ? (c.v < -.3 ? "R" : c.gear ?? 1) : undefined; state.street = where(p.x, p.z); state.fps = api.fps; state.subtitle = voices.subtitle; play.hud(state); ui.frame(state); }
+function hud() { const c = player.car, p = c ? c.pos : player.at; state.x = p.x; state.z = p.z; state.heading = c ? Math.atan2(c.fwd.x, -c.fwd.z) : -player.yaw; state.speedKmh = c ? c.roadSpeed * 3.6 : undefined; state.gear = c?.gear; state.street = where(p.x, p.z); state.fps = api.fps; state.subtitle = voices.subtitle; play.hud(state); ui.frame(state); }
 let last = performance.now(), n = 0, stamp = last, worst = 0, cpu = 0, bad = 0, good = 0; camera.layers.enable(0);
 const movers = [player.at]; let faults = 0; renderer.setAnimationLoop((now) => { try { turn(now); faults = Math.max(0, faults - .02); } catch (e) { faults++; if (faults < 3) console.error("[frame]", e?.stack ?? e); if (faults > 20) again(String(e?.message ?? e)); } });
 function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (ui.paused && api.loaded) {
@@ -202,6 +203,7 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
     G.still = (G.still ?? 0) + 1; if (G.still < 4) pipe.render(); return; } G.still = 0; worst = Math.max(worst, dt); cinema.restore(camera);
   const sim = dt * play.scale;
   physics.step(sim);
+  player.car?.pose();
   if (!Q.has("free")) player.frame(sim, now);
   if (cinema.shot) {
     if (!ui.paused && (player.weaponAim || player.eyes || player.script || !ui.settings.motion || reduced.matches)) cinema.stop(camera);

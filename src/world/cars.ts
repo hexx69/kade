@@ -9,6 +9,7 @@ import { join } from "./kit.ts";
 import { QUAY, RIVER } from "./city.ts";
 
 const GEARS = [0, .14, .25, .39, .56, .76, 1.05];
+const REVERSE_LIMIT = 9, DIRECTION_CHANGE_SPEED = .3;
 const KEYS = ["FL", "FR", "RL", "RR"], ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 /** What an engine can do. watts: power; grip: how much sideways and forward force a tyre holds, relative to its load; top: m/s. */
 const nature = { polestar: { watts: 330e3, grip: 1.55, top: 64 }, vette: { watts: 340e3, grip: 1.6, top: 78 }, supra: { watts: 240e3, grip: 1.5, top: 70 }, coupe75: { watts: 190e3, grip: 1.4, top: 68 }, sport: { watts: 260e3, grip: 1.55, top: 72 }, fiat126: { watts: 24e3, grip: 1.05, top: 32 }, sedan71: { watts: 185e3, grip: 1.12, top: 52 }, roadjack: { watts: 165e3, grip: 1.12, top: 50 }, bus: { watts: 200e3, grip: .95, top: 26 }, schoolbus: { watts: 170e3, grip: .95, top: 28 }, firetruck: { watts: 300e3, grip: 1, top: 32 } };
@@ -41,7 +42,7 @@ export class Garage {
   /** Write this frame's positions. Detailed bodies only for cars that are near and in view. */
   draw(camera, player) {
     this.pm ??= new THREE.Matrix4(); this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const ball = this.ball ??= new THREE.Sphere(), e = camera.position, gm = this.gm ??= new THREE.Matrix4(); let g = 0; for (const c of this.cars) { if (c.ai) c.head = this.night.value > .3 ? 1 : 0; if (c.head > .5 && (c.damage?.lamps & 3) !== 3 && c !== player && g < 40 && Math.hypot(c.pos.x - e.x, c.pos.z - e.z) < 150) { gm.copy(c.matrix); gm.elements[12] += c.fwd.x * c.length / 2; gm.elements[14] += c.fwd.z * c.length / 2; this.glow.setMatrixAt(g++, gm); } } this.glow.count = g; this.glow.visible = g > 0; if (g) this.glow.instanceMatrix.needsUpdate = true;
-    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0, s = 0, t = 0; for (const c of k.list) { if (c.off) continue; c.pose(); const p = c.pos, d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 260) continue; ball.center.copy(p); ball.radius = c.length * .62; const seen = this.frustum.intersectsSphere(ball), on = Math.max(c.head, this.night.value * (c.driven ? 1 : 0));
+    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0, s = 0, t = 0; for (const c of k.list) { if (c.off) continue; if (c !== player) c.pose(); const p = c.pos, d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 260) continue; ball.center.copy(p); ball.radius = c.length * .62; const seen = this.frustum.intersectsSphere(ball), on = Math.max(c.head, this.night.value * (c.driven ? 1 : 0));
         if (seen) { const fine = !k.hasFar || d < 34 || c === player; const list = fine ? k.near : k.far, i = fine ? n++ : f++, a = fine ? k.lamp : k.lampFar; for (const im of list) im.setMatrixAt(i, c.matrix); a.setXY(i, on, c.brakeLight); (fine ? k.nearDamage : k.farDamage)?.write(i, c.damage, c.fwd, (c.door || 0) * (c.doorSide || 1)); }
         if (d < 110) { k.shadowDamage?.write(s, c.damage, c.fwd); for (const im of k.shade) im.setMatrixAt(s, c.matrix); }
         if (d < 95) { for (const q of ["L", "R"]) for (const l of [k.wheel[q], k.wheel[q + "s"]]) for (const im of l) { im.setMatrixAt(t * 2, c.wheel["F" + q]); im.setMatrixAt(t * 2 + 1, c.wheel["R" + q]); } t++; } if (d < 110) s++; }
@@ -71,6 +72,7 @@ export class Car {
   constructor(physics, kind, name, x, y, z, yaw) {
     const S = kind.spec, B = S.box, w = physics.world; this.physics = physics; this.kind = kind; this.name = name; this.spec = S; this.kg = S.kg; this.length = B[5] - B[2]; this.width = B[3] - B[0]; this.height = B[4];
     this.n = { watts: S.kg * 65, grip: 1.2, top: 45, ...nature[name] }; this.gas = 0; this.turn = 0; this.hand = false; this.stop = 0; this.head = 0; this.brakeLight = 0; this.driven = false; this.v = 0; this.rpm = 0; this.idle = 0;
+    this.roadSpeed = 0; this.driveLoad = 0; this.gear = 1;
     this.body = w.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y + .02, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }).setAngularDamping(.35).setCcdEnabled(true));
     // the shape that hits things, and the weight, kept low as in a real car
     const bottom = Math.min(...KEYS.map((k) => S.wheels[k].r)) * .62, mid = B[1] < bottom ? bottom : B[1], belt = B[4] * .62, hz = this.length / 2 - .04, hx = this.width / 2 - .08; const part = (hy, cy, sz, cz, sx) => w.createCollider(RAPIER.ColliderDesc.roundCuboid(Math.max(.05, sx - .06), Math.max(.03, hy - .06), sz - .06, .06).setTranslation(0, cy, cz).setDensity(0).setFriction(.25).setRestitution(.12), this.body);
@@ -87,7 +89,10 @@ export class Car {
   step(dt) {
     if (this.off || (!this.driven && this.body.isSleeping())) return; { const t = this.body.translation(); if (t.z > QUAY && t.y < RIVER + .5) { if (!this.wet) { this.wet = 0; this.body.setLinearDamping(2.6); this.body.setAngularDamping(2.4); } this.wet += dt; if (t.y < -7.5) { this.body.sleep(); return; } } } if (this.wet) this.gas = 0; const v = this.car, b = this.body, r = b.rotation(), u = b.linvel(), fx = 2 * (r.x * r.z + r.w * r.y), fz = 1 - 2 * (r.x * r.x + r.y * r.y), fy = 2 * (r.y * r.z - r.w * r.x), s = u.x * fx + u.y * fy + u.z * fz, a = Math.abs(s); this.v = s; if (a > .02) { const l = Math.hypot(fx, fz) || 1; this.fwd.set(fx / l, 0, fz / l); }
     // engine: strong from standing, then limited by its power; holding the opposite way brakes first
-    let push = 0, brake = this.stop, g = this.driven ? this.gas : 0; if (g && s * g < -1.2) { brake = Math.max(brake, Math.abs(g)); g = 0; } if (g > 0) push = Math.min(this.kg * 6.2 * Math.min(1, this.n.grip / 1.3), this.n.watts / Math.max(a, 4)) * g * Math.max(0, 1 - (a / this.n.top) ** 4); else if (g < 0) push = this.kg * 3.2 * g * Math.max(0, 1 - a / 9);
+    let push = 0, brake = this.stop, g = this.driven ? this.gas : 0;
+    if (s * Math.sign(g) < -DIRECTION_CHANGE_SPEED) { brake = Math.max(brake, Math.abs(g)); g = 0; }
+    if (g > 0) push = Math.min(this.kg * 6.2 * Math.min(1, this.n.grip / 1.3), this.n.watts / Math.max(a, 4)) * g * Math.max(0, 1 - (a / this.n.top) ** 4);
+    else if (g < 0) push = this.kg * 3.2 * g * Math.max(0, 1 - a / REVERSE_LIMIT);
     const drag = (.42 * s * a + this.kg * (g ? .12 : .75) * Math.sign(s)) * (a > .3 ? 1 : 0); const pull = push * (this.damage?.power ?? 1) - drag, park = !this.driven || (!g && a < .6 && !brake);
     // steering: wide when slow, narrow when fast; the front wheels never ask for more than the tyres can hold
     const wide = Math.min(.62, Math.atan(this.base * this.n.grip * 9.81 * .95 / Math.max(9, s * s)) + .035); this.steer += (Math.max(-1, Math.min(1, this.turn + (this.damage?.pull ?? 0))) * wide - this.steer) * Math.min(1, dt * (Math.abs(this.turn) > .05 ? 6 : 9));
@@ -97,8 +102,17 @@ export class Car {
     for (let i = 0; i < 4; i++) { const front = i < 2; v.setWheelEngineForce(i, brake || park || (this.hand && !front) ? 0 : pull * (front ? this.axles.drive : 1 - this.axles.drive) / 2); v.setWheelBrake(i, Math.max(hold / 4, stopping * (front ? this.axles.brake : 1 - this.axles.brake) / 2, this.hand && !front ? this.kg * 5 * dt / 2 : 0)); v.setWheelFrictionSlip(i, this.n.grip * (front ? 1 : this.hand ? .55 : 1.04)); }
     v.updateVehicle(dt, undefined, undefined, this.wheelFilter);
     this.brakeLight = this.driven && (brake > .05 || this.hand) ? 1 : 0; const still = a < .06 && Math.abs(b.angvel().y) < .02 && !this.driven; this.idle = still ? this.idle + dt : 0; if (this.idle > 1.2) { b.sleep(); this.idle = 0; }
-    // gears only matter for the sound
-    const top = this.n.top, gears = GEARS; let q = 1; while (q < 6 && a > gears[q] * top) q++; this.gear = q; const lo = gears[q - 1] * top, t = (a - lo * .7) / (gears[q] * top - lo * .7); this.rpm += ((.15 + .85 * Math.max(0, Math.min(1, t))) * (g ? 1 : .8) - this.rpm) * Math.min(1, dt * 8);
+    // Instruments and sound use the same drivetrain state after brake arbitration.
+    this.roadSpeed = Math.hypot(u.x, u.z);
+    this.driveLoad = brake ? 0 : Math.abs(g) * (this.damage?.power ?? 1);
+    const reverse = s < -DIRECTION_CHANGE_SPEED || (!brake && g < 0);
+    const top = this.n.top;
+    let q = 1;
+    while (q < 6 && a > GEARS[q] * top) q++;
+    this.gear = reverse ? "R" : q;
+    const lo = GEARS[q - 1] * top * .7;
+    const t = reverse ? Math.max(0, -s) / REVERSE_LIMIT : (a - lo) / (GEARS[q] * top - lo);
+    this.rpm += ((.15 + .85 * Math.max(0, Math.min(1, t))) * (this.driveLoad ? 1 : .8) - this.rpm) * Math.min(1, dt * 8);
     let load = 0; for (let i = 0; i < 4; i++) { this.hang[i] = v.wheelSuspensionLength(i) ?? this.rest; this.spin[i] = v.wheelRotation(i) ?? 0; load += v.wheelIsInContact(i) ? 1 : 0; } this.onGround = load; const sx = fz, sz = -fx, side = u.x * sx + u.z * sz; this.slide = load > 1 ? Math.abs(side) : 0; }
 
   pose() { this.physics.pose(this.track, this.pos, this.quat); this.matrix.compose(this.pos, this.quat, this.one); const m = Car.m ??= new THREE.Matrix4(), e = Car.e ??= new THREE.Euler(), q = Car.q ??= new THREE.Quaternion(), p = Car.p ??= new THREE.Vector3(); KEYS.forEach((k, i) => { const w = this.spec.wheels[k], c = this.car.wheelChassisConnectionPointCs(i); p.set(w.at[0], c.y - this.hang[i], w.at[2]); e.set(this.spin[i], i < 2 ? this.steer : 0, 0, "YXZ"); m.compose(p, q.setFromEuler(e), this.one); this.wheel[k].multiplyMatrices(this.matrix, m); }); this.yaw = Math.atan2(2 * (this.quat.x * this.quat.z + this.quat.w * this.quat.y), 1 - 2 * (this.quat.x ** 2 + this.quat.y ** 2)); this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }

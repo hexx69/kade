@@ -9,13 +9,14 @@ import { sound } from "./sound.ts";
 import { HERO_ACTIONS } from "./hero.ts";
 
 const EYE = 1.66, TALL = 1.8, WIDE = .3, WALK = 1.5, RUN = 4.9, SPRINT = 6.3, FLOAT = 1.28, SHOULDER = .16;
+const CAR_EXIT_SPEED = 4, CAMERA_CLEARANCE = .4;
 const ease = (k) => k * k * (3 - 2 * k), turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
 
 export class Player {
   constructor({ renderer, camera, physics, garage, say, at, to, keys }) {
     Object.assign(this, { renderer, camera, physics, garage, say });
     this.keys = keys; this.car = null; this.script = null; this.snd = null; this.fall = 0; this.sink = 0; this.swims = false; this.glance = null; this.noticeAt = 0; this.health = 100; this.hurtAt = -99; this.clock = 0; this.running = 0; this.blow = 0;
-    this.vel = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.look = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.at = new THREE.Vector3(...at); this.bob = 0; this.swing = 0; this.lift = 0; this.face = 0; this.opt = { fov: 58, far: 1, sense: 1, invert: 1, sway: 1 };
+    this.vel = new THREE.Vector3(); this.aim = new THREE.Vector3(); this.look = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.at = new THREE.Vector3(...at); this.bob = 0; this.swing = 0; this.lift = 0; this.rest = 0; this.face = 0; this.opt = { fov: 58, far: 1, driveFar: 1, sense: 1, invert: 1, sway: 1 };
     this.body = physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at[0], at[1] + TALL / 2, at[2])); this.shape = physics.world.createCollider(RAPIER.ColliderDesc.capsule(TALL / 2 - WIDE, WIDE), this.body);
     const c = this.walk = physics.world.createCharacterController(.02); c.enableAutostep(.32, .15, true); c.enableSnapToGround(.3); c.setMaxSlopeClimbAngle(.9); c.setApplyImpulsesToDynamicBodies(true); c.setCharacterMass(80); this.track = physics.track(this.body);
     this.aimAt(at, to); camera.position.set(at[0], at[1] + EYE, at[2]);
@@ -41,7 +42,7 @@ export class Player {
 
   // ---- cars
   nearest() { const p = this.at; let best = null, d = 1e9; for (const c of this.garage.cars) { if (c.off) continue; const x = p.x - c.pos.x, z = p.z - c.pos.z, q = Math.hypot(x, z); if (q > d || q > 9) continue; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); if (Math.abs(x * k - z * s) < c.width / 2 + 1.7 && Math.abs(x * s + z * k) < c.length / 2 + 1.2) { d = q; best = c; } } return best; }
-  use() { if (this.script) return; if (this.car) { if (Math.abs(this.car.v) < 4) this.leave(); return; } if (this.swims) return; const c = this.nearest(); if (c && Math.abs(c.v) < 5 && !c.wet) this.enter(c); }
+  use() { if (this.script) return; if (this.car) { if (this.car.roadSpeed < CAR_EXIT_SPEED) this.leave(); return; } if (this.swims) return; const c = this.nearest(); if (c && Math.abs(c.v) < 5 && !c.wet) this.enter(c); }
   /** A point beside the car in its own measures: side to the left, along to the front. */
   beside(c, side, along, out = this.look) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return out.set(c.pos.x + k * side + s * along, 0, c.pos.z - s * side + k * along); }
   enter(c) {
@@ -53,7 +54,7 @@ export class Player {
     if (taken) steps.push([.8, () => once(2, () => { this.act("pull_driver_out", .8); this.onEject?.(c); })]);
     steps.push([.75, (t, dt) => { once(3, () => this.act("car_get_in", .75)); const e = ease(t), q = this.beside(c, door[0] * (1 - e) + .36 * e, door[1] * (1 - e) - .1 * e); this.at.set(q.x, c.pos.y + .02 - .34 * e, q.z); this.face = turnTo(this.face, c.yaw, dt * 9); }]);
     steps.push([.3, (t) => { once(4, () => { this.act("car_close_door", .3); this.inside = c; this.snd?.bump(.6); }); c.door = 1 - ease(t); }]);
-    this.play(steps, () => { this.shape.setEnabled(false); this.car = c; c.driven = true; c.stop = 0; c.door = 0; c.body.wakeUp(); this.inside = null; this.aim.copy(this.camera.position); this.swing = this.lift = 0; if (this.garage.night.value > .3) c.head = 1; }); }
+    this.play(steps, () => { this.shape.setEnabled(false); this.car = c; c.driven = true; c.stop = 0; c.door = 0; c.body.wakeUp(); this.inside = null; this.swing = this.lift = this.rest = 0; this.was = undefined; if (this.garage.night.value > .3) c.head = 1; }); }
   leave(quick = false) {
     const c = this.car; c.driven = false; c.gas = c.turn = 0; c.hand = false; c.head = 0; this.car = null; this.target = c; let side = c.width / 2 + .5; const dx = Math.cos(c.yaw), dz = -Math.sin(c.yaw); if (this.physics.ray(c.pos.x, c.pos.y + .9, c.pos.z, dx, 0, dz, side + .4, c.body) < side + .38) side = -side;
     c.doorSide = Math.sign(side);
@@ -260,11 +261,50 @@ export class Player {
       if (clip) { A.name = a.name; A.elapsed = Math.min(1, a.t / a.secs) * clip.duration; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = undefined; F.action = A; }
       F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
 
+  driveView(dt, back) {
+    const c = this.car, cam = this.camera, speed = Math.abs(c.v);
+    const reach = (c.length * .5 + 3.1 + speed * .035) * this.opt.driveFar;
+    const up = Math.max(1.35, c.height * 1.02) + .25;
+    const release = Math.max(0, dt - this.rest);
+    this.rest = Math.max(0, this.rest - dt);
+    const decay = Math.exp(-release * 3);
+    this.swing *= decay;
+    this.lift *= decay;
+
+    const velocity = c.body.linvel(), sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
+    const forward = velocity.x * sin + velocity.z * cos;
+    const sideways = velocity.x * cos - velocity.z * sin;
+    const weight = ease(Math.max(0, Math.min(1, (forward - 3) / 2)));
+    const turn = Math.atan2(sideways, forward);
+    const angle = c.yaw + Math.max(-.5, Math.min(.5, turn)) * .55 * weight + this.swing + back;
+    const sx = Math.sin(angle), sz = Math.cos(angle);
+    const x = c.pos.x, y = c.pos.y + up * .8, z = c.pos.z;
+    this.aim.set(x - sx * reach, Math.max(c.pos.y + .5, y + (.16 + this.lift) * reach), z - sz * reach);
+    if (back !== this.was || cam.position.distanceToSquared(this.aim) > 196) cam.position.copy(this.aim);
+    else cam.position.lerp(this.aim, 1 - Math.exp(-dt * 9));
+
+    // A corner can occlude the smoothed position even when the target is visible.
+    const dx = cam.position.x - x, dy = cam.position.y - y, dz = cam.position.z - z;
+    const distance = Math.hypot(dx, dy, dz);
+    if (distance > .001) {
+      const hit = this.physics.ray(x, y, z, dx / distance, dy / distance, dz / distance, distance + CAMERA_CLEARANCE, c.body);
+      if (hit < distance + CAMERA_CLEARANCE) {
+        const fraction = Math.max(0, hit - CAMERA_CLEARANCE) / distance;
+        cam.position.set(x + dx * fraction, y + dy * fraction, z + dz * fraction);
+      }
+    }
+    this.was = back;
+    this.look.set(x + sx * 2.5, c.pos.y + up * .72 - this.lift * .8, z + sz * 2.5);
+    cam.lookAt(this.look);
+    this.lens(this.opt.fov - 2 + Math.min(18, speed * .4) * this.opt.sway, 1 - Math.exp(-dt * 4));
+    this.pose(dt, c.pos, 0);
+    this.say(c.roadSpeed < CAR_EXIT_SPEED ? "Get out" : "", "vehicle");
+  }
+
   frame(dt, now) { // every drawn frame
-    const cam = this.camera, back_ = this.on("lookBack") ? Math.PI : 0; this.snd?.set(this.car ?? this.garage.cars[0], !!this.car, 0, now / 1000); this.snd?.rattle?.(!!this.car && this.car.slide > 2.2);
-    if (this.car) { const c = this.car, v = Math.abs(c.v), back = (c.length * .5 + 3.1 + v * .035) * this.opt.far, up = Math.max(1.35, c.height * 1.02) + .25; this.rest = (this.rest ?? 0) - dt; if (this.rest < 0) { this.swing *= Math.exp(-dt * 3); this.lift *= Math.exp(-dt * 3); } const vx = c.body.linvel(), go = Math.hypot(vx.x, vx.z), heading = go > 4 && c.v > 0 ? Math.atan2(vx.x, vx.z) : c.yaw; let turn = heading - c.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); const a = c.yaw + Math.max(-.5, Math.min(.5, turn)) * .55 + this.swing + back_;
-      const hx = c.pos.x, hy = c.pos.y + up * .8, hz = c.pos.z, dx = -Math.sin(a), dz = -Math.cos(a), dy = .16 + this.lift, far = Math.max(1.6, this.physics.ray(hx, hy, hz, dx, dy, dz, back + .4, c.body) - .4), t = Math.min(back, far); this.aim.set(hx + dx * t, Math.max(c.pos.y + .5, hy + dy * t), hz + dz * t); if (back_ !== this.was || cam.position.distanceTo(this.aim) > 14) cam.position.copy(this.aim); else cam.position.lerp(this.aim, 1 - Math.exp(-dt * 9)); this.was = back_;
-      this.look.set(hx + Math.sin(a) * 2.5, c.pos.y + up * .72 - this.lift * .8, hz + Math.cos(a) * 2.5); cam.lookAt(this.look); this.lens(this.opt.fov - 2 + Math.min(18, v * .4) * this.opt.sway, Math.min(1, dt * 4)); this.pose(dt, c.pos, 0); this.say(v < 1 ? "Get out" : "", "vehicle"); return; }
+    const cam = this.camera, back_ = this.on("lookBack") ? Math.PI : 0;
+    this.snd?.set(this.car, now / 1000);
+    if (this.car) { this.driveView(dt, back_); return; }
     const p = this.seen ??= new THREE.Vector3(); this.physics.pose(this.track, p, this.q); const go = Math.hypot(this.travelX ?? 0, this.travelZ ?? 0), yaw = this.yaw + back_; this.bob += dt * (3.4 + go * 1.25) * (this.air ? 0 : 1); this.pose(dt, p, go);
     const c = this.script || this.swims ? null : this.nearest(); if (this.room || this.script) this.say("");
     else if (this.swims) this.say("Climb out", "jump");

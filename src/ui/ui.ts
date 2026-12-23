@@ -981,7 +981,7 @@ export function createUI(game: GameUIOptions): GameUI {
         nav.classList.toggle("is-idle", !state.wanted && now >= mapUntil && !activeRoute.length);
         if (settings.hudMap&&(now<mapUntil||activeRoute.length||state.wanted)) map(state,activeRoute,routeColours[settings.routeColour]);
       }
-      speed.hidden = !settings.hudSpeed || state.speedKmh === undefined || Math.abs(state.speedKmh) < .5;
+      speed.hidden = !settings.hudSpeed || state.speedKmh === undefined;
       if (state.speedKmh !== undefined) {
         const next = limitNumber(Math.abs(state.speedKmh));
         if (next !== lastSpeed) { lastSpeed = next; speedNumber.textContent = speedText[next]; }
@@ -989,7 +989,6 @@ export function createUI(game: GameUIOptions): GameUI {
           lastGear = state.gear;
           gear.textContent = state.gear === undefined ? "" : String(state.gear);
         }
-        speed.classList.toggle("is-idle", next === 0 && now >= mapUntil);
       }
       const task=state.objective??"";
       if (objective.textContent!==task) objective.textContent=task;
