@@ -21,7 +21,7 @@ export function playControls(game) {
     weapons: {
       items: () => game.play?.wheel ?? [],
       active: () => weapons.indexOf(game.play?.arms.state.selected),
-      equip: (slot) => { if (!game.player?.car) game.play?.equip(weapons[slot]); },
+      equip: (slot) => game.play?.equip(weapons[slot]),
       timeScale: (scale) => {
         if (!game.play) return;
         game.play.selecting = scale < 1;

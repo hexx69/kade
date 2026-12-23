@@ -11,7 +11,7 @@ test("wheel slows Story only and suppresses combat until release in both modes",
   for(const mode of ["story","online"]) {
     const game={mode,play:{}}, controls=playControls(game).weapons;
     controls.timeScale(.12);
-    assert.equal(game.play.scale,mode==="story"?.12:1);
+    assert.equal(game.play.scale,mode === "story" ? .12 : 1);
     assert.equal(game.play.selecting,true);
     controls.timeScale(1);
     assert.equal(game.play.scale,1);
@@ -50,4 +50,16 @@ test("shipped car shells have independent front panels on both sides",async()=>{
     });
     assert.deepEqual(sides,new Set([-1,0,1]),file);
   }
+});
+
+test("driving permits weapon preselection during Story slowdown",()=>{
+  let selected;
+  const game={mode:"story", player:{car:{}}, play:{equip(key){selected=key;}}};
+  const controls=playControls(game).weapons;
+  controls.timeScale(.12);
+  assert.equal(game.play.scale,.12);
+  controls.equip(3);
+  controls.timeScale(1);
+  assert.equal(selected,"pistol");
+  assert.equal(game.play.scale,1);
 });

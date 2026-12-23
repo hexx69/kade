@@ -602,7 +602,7 @@ export function createUI(game: GameUIOptions): GameUI {
       }
       return;
     }
-    if((action==="phone"&&!phone)||(action==="wheel"&&(!wheel||game.inputContext?.()==="drive")))return;
+    if((action==="phone"&&!phone)||(action==="wheel"&&!wheel))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(event.repeat)return;
     runAction(action,"key",code);
@@ -643,7 +643,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(action==="photo")screenshot();
     if(action==="map")openExtra("district");
     if(action==="phone"&&phone)openExtra("phone");
-    if(action==="wheel"&&game.inputContext?.()!=="drive")openWheel(device,code);
+    if(action==="wheel"&&(device==="key"||game.inputContext?.()!=="drive"))openWheel(device,code);
     if(action==="pause"){if(extra)closeExtra();else togglePause();}
   }
 

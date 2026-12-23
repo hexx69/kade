@@ -163,9 +163,11 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
     matches(action: Action, code: string) { return !!code && (bindings[action].key === code || bindings[action].pad === code); },
     label(action: Action, device: Device = "key") { return inputLabel(bindings[action][device]); },
     conflicts(action: Action, device: Device, code: string) {
-      const mode = contextOf(action);
+      // Tab works in both contexts. The controller bumper remains the handbrake while driving.
+      const scope = (a: Action) => a === "wheel" && device === "key" ? "all" : contextOf(a);
+      const mode = scope(action);
       return code ? actionNames.filter(other => other !== action && bindings[other][device] === code &&
-        (mode === "all" || contextOf(other) === "all" || mode === contextOf(other))) : [];
+        (mode === "all" || scope(other) === "all" || mode === scope(other))) : [];
     },
     assign(action: Action, device: Device, code: string) {
       if (code && !(device === "key" ? codePattern : padPattern).test(code)) return false;
