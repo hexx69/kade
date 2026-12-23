@@ -1,6 +1,14 @@
+[![KADE — New York Harbor at dusk](docs/harbor.svg)](https://kade-one.vercel.app/)
+
+<div align="center">
+
+**[Play in your browser](https://kade-one.vercel.app/)　·　[Release notes](https://kade-one.vercel.app/changelog.html)　·　[Contribute](CONTRIBUTING.md)　·　[Engine audit](docs/ENGINE-AUDIT.md)**
+
+</div>
+
 # KADE
 
-[Play Story](https://kade-one.vercel.app/) · [Release history](https://kade-one.vercel.app/changelog.html) · [Engine audit](docs/ENGINE-AUDIT.md)
+**A $75 coffee run through New York Harbor.** Pick up the order, get a car and reach Waterfront Drive. If the police spot you, lose them before you make the drop.
 
 KADE is an original third-person city game for the browser. The playable district is New York Harbor in 2026. Explore on foot, drive, visit shops, take a job and evade police. Vera is the default character. You can also choose Kade on the Story screen.
 
@@ -10,7 +18,9 @@ Use a desktop browser with WebGPU and a keyboard and mouse. Story saves locally 
 
 Follow the diamond to the marked diner or deli, buy coffee, then park on Waterfront Drive for three seconds without an active pursuit. Night Pickup pays $75.
 
-## Controls
+<details>
+<summary><strong>Keyboard and mouse controls</strong></summary>
+
 
 | Action | Input |
 | --- | --- |
@@ -27,9 +37,13 @@ Follow the diamond to the marked diner or deli, buy coffee, then park on Waterfr
 | District map | M |
 | Pause | Escape |
 
+</details>
+
 A burning vehicle can explode after nine seconds. Get out, move at least nine metres from its centre or put solid cover between you and the wreck.
 
-## Development
+## Build and contribute
+
+Start with the [contributor guide](CONTRIBUTING.md) for skill selection, test requirements and asset rights.
 
 The client uses TypeScript, Three.js with WebGPU and TSL, and Rapier physics. Use Node.js 22.18+ and pnpm 10. Install with `pnpm install --frozen-lockfile`. On a dedicated development host, `pnpm dev` starts Vite and `pnpm build` writes the production client to `dist/`.
 

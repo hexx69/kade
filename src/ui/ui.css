@@ -15,7 +15,7 @@
 .kade-tabs button{font:700 12px var(--mono);padding:10px 4px;border-bottom:2px solid transparent;letter-spacing:.06em;text-transform:uppercase}
 .kade-tabs button[aria-pressed=true]{border-color:var(--amber);color:var(--amber)}
 .kade-fields{max-height:calc(100dvh - 248px);min-height:min(240px,34dvh);overflow:auto;scrollbar-color:#606d78 #101318}
-.kade-setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,29%) 66px;gap:3px 18px;padding:9px 6px 9px 0;border-bottom:1px solid #ffffff1f;align-items:center}
+.kade-setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,29%) 78px;gap:3px 18px;padding:9px 6px 9px 0;border-bottom:1px solid #ffffff1f;align-items:center}
 .kade-setting label{font-weight:680;font-size:clamp(14px,1.1vw,18px)}
 .kade-setting p{grid-column:1;grid-row:2;margin:0;color:var(--dim);font-size:clamp(12px,.9vw,15px);line-height:1.35}
 .kade-setting-control{grid-column:2;grid-row:1/3;display:flex;gap:9px;align-items:center}

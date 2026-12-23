@@ -48,6 +48,25 @@ export class Garage {
       const done = (l, c) => { for (const im of l) { im.count = c; im.visible = c > 0; if (c) im.instanceMatrix.needsUpdate = true; } }; done(k.near, n); done(k.far, f); done(k.shade, s); for (const q in k.wheel) done(k.wheel[q], t * 2); if (n) { k.lamp.needsUpdate = true; k.nearDamage?.upload(); } if (f) { k.lampFar.needsUpdate = true; k.farDamage?.upload(); } if (s) k.shadowDamage?.upload(); } }
 }
 
+// Tuned estimates for the fictional fleet. Rapier handles dynamic weight
+// transfer through the suspension, so only set static balance here.
+export function axleSetup(name, wheels) {
+  const front = (wheels.FL.at[2] + wheels.FR.at[2]) / 2;
+  const rear = (wheels.RL.at[2] + wheels.RR.at[2]) / 2;
+  let load = .53, drive = 0;
+  switch(name) {
+    case "bus": load=.38; break;
+    case "schoolbus": case "firetruck": case "tow": load=.44; break;
+    case "fiat126": load=.41; break;
+    case "polestar": load=.5; drive=.5; break;
+    case "sport": case "vette": load=.48; break;
+    case "offroad": case "suv": case "cop": load=.54; drive=.4; break;
+    case "hatch": case "compact": case "minivan": case "sedan": case "taxi":
+      load=.59; drive=1; break;
+  }
+  return {wheelbase:front-rear, centre:rear+(front-rear)*load, drive, brake:load+.1};
+}
+
 export class Car {
   constructor(physics, kind, name, x, y, z, yaw) {
     const S = kind.spec, B = S.box, w = physics.world; this.physics = physics; this.kind = kind; this.name = name; this.spec = S; this.kg = S.kg; this.length = B[5] - B[2]; this.width = B[3] - B[0]; this.height = B[4];
@@ -56,10 +75,12 @@ export class Car {
     // the shape that hits things, and the weight, kept low as in a real car
     const bottom = Math.min(...KEYS.map((k) => S.wheels[k].r)) * .62, mid = B[1] < bottom ? bottom : B[1], belt = B[4] * .62, hz = this.length / 2 - .04, hx = this.width / 2 - .08; const part = (hy, cy, sz, cz, sx) => w.createCollider(RAPIER.ColliderDesc.roundCuboid(Math.max(.05, sx - .06), Math.max(.03, hy - .06), sz - .06, .06).setTranslation(0, cy, cz).setDensity(0).setFriction(.25).setRestitution(.12), this.body);
     const tall = B[4] > 2; part((belt - mid) / 2, (belt + mid) / 2, hz, 0, hx); part((B[4] - belt) / 2, (B[4] + belt) / 2, tall ? hz - .1 : hz * .52, tall ? 0 : -hz * .12, hx * .84); const L = this.length, W = this.width, H = B[4], cy = tall ? H * .32 : Math.min(.5, H * .36);
-    this.body.setAdditionalMassProperties(S.kg, { x: 0, y: cy, z: 0 }, { x: S.kg * (L * L + H * H) / 12 * 1.05, y: S.kg * (L * L + W * W) / 12 * 1.05, z: S.kg * (W * W + H * H) / 12 * 1.35 }, { x: 0, y: 0, z: 0, w: 1 }, true);
+    this.axles = axleSetup(name,S.wheels);
+    this.wheelFilter = c => c.parent()?.handle !== this.body.handle && !c.isSensor();
+    this.body.setAdditionalMassProperties(S.kg, { x: 0, y: cy, z: this.axles.centre }, { x: S.kg * (L * L + H * H) / 12 * 1.05, y: S.kg * (L * L + W * W) / 12 * 1.05, z: S.kg * (W * W + H * H) / 12 * 1.35 }, { x: 0, y: 0, z: 0, w: 1 }, true);
     const v = this.car = w.createVehicleController(this.body); v.indexUpAxis = 1; v.setIndexForwardAxis = 2; const k = tall ? 34 : 30, sag = 9.81 / (4 * k), rest = .30; this.rest = rest;
     KEYS.forEach((key, i) => { const q = S.wheels[key]; v.addWheel({ x: q.at[0], y: q.r + rest - sag, z: q.at[2] }, { x: 0, y: -1, z: 0 }, { x: -1, y: 0, z: 0 }, rest, q.r); v.setWheelSuspensionStiffness(i, k); v.setWheelSuspensionCompression(i, .55 * 2 * Math.sqrt(k) * .5); v.setWheelSuspensionRelaxation(i, .75 * 2 * Math.sqrt(k) * .5); v.setWheelMaxSuspensionTravel(i, .2); v.setWheelMaxSuspensionForce(i, S.kg * 60); v.setWheelFrictionSlip(i, this.n.grip * (i < 2 ? 1 : 1.04)); v.setWheelSideFrictionStiffness(i, 1); });
-    this.base = S.wheels.FL.at[2] - S.wheels.RL.at[2]; this.hang = KEYS.map(() => rest - sag); this.steer = 0; this.track = physics.track(this.body); this.pos = new THREE.Vector3(x, y, z); this.quat = new THREE.Quaternion(); this.matrix = new THREE.Matrix4(); this.wheel = Object.fromEntries(KEYS.map((q) => [q, new THREE.Matrix4()])); this.one = new THREE.Vector3(1, 1, 1);
+    this.base = this.axles.wheelbase; this.hang = KEYS.map(() => rest - sag); this.steer = 0; this.track = physics.track(this.body); this.pos = new THREE.Vector3(x, y, z); this.quat = new THREE.Quaternion(); this.matrix = new THREE.Matrix4(); this.wheel = Object.fromEntries(KEYS.map((q) => [q, new THREE.Matrix4()])); this.one = new THREE.Vector3(1, 1, 1);
     this.spin = [0, 0, 0, 0]; this.fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); this.tick = (dt) => this.step(dt); physics.before.push(this.tick); this.warm = 90; }
 
   get asleep() { return this.body.isSleeping(); }
@@ -71,8 +92,10 @@ export class Car {
     // steering: wide when slow, narrow when fast; the front wheels never ask for more than the tyres can hold
     const wide = Math.min(.62, Math.atan(this.base * this.n.grip * 9.81 * .95 / Math.max(9, s * s)) + .035); this.steer += (Math.max(-1, Math.min(1, this.turn + (this.damage?.pull ?? 0))) * wide - this.steer) * Math.min(1, dt * (Math.abs(this.turn) > .05 ? 6 : 9));
     v.setWheelSteering(0, this.steer); v.setWheelSteering(1, this.steer); const stopping = brake * this.kg * 9.4 * dt, hold = park ? this.kg * 4 * dt : 0;
-    for (let i = 0; i < 4; i++) { const front = i < 2; v.setWheelEngineForce(i, front ? 0 : pull / 2); v.setWheelBrake(i, Math.max(hold / 4, stopping * (front ? .31 : .19), this.hand && !front ? this.kg * 5 * dt / 2 : 0)); v.setWheelFrictionSlip(i, this.n.grip * (front ? 1 : this.hand ? .55 : 1.04)); }
-    v.updateVehicle(dt, undefined, undefined, (c) => c.parent()?.handle !== b.handle && !c.isSensor());
+    // Rapier picks engine force before the brake impulse. Even coasting drag
+    // on a driven wheel would suppress its brake, especially on AWD cars.
+    for (let i = 0; i < 4; i++) { const front = i < 2; v.setWheelEngineForce(i, brake || park || (this.hand && !front) ? 0 : pull * (front ? this.axles.drive : 1 - this.axles.drive) / 2); v.setWheelBrake(i, Math.max(hold / 4, stopping * (front ? this.axles.brake : 1 - this.axles.brake) / 2, this.hand && !front ? this.kg * 5 * dt / 2 : 0)); v.setWheelFrictionSlip(i, this.n.grip * (front ? 1 : this.hand ? .55 : 1.04)); }
+    v.updateVehicle(dt, undefined, undefined, this.wheelFilter);
     this.brakeLight = this.driven && (brake > .05 || this.hand) ? 1 : 0; const still = a < .06 && Math.abs(b.angvel().y) < .02 && !this.driven; this.idle = still ? this.idle + dt : 0; if (this.idle > 1.2) { b.sleep(); this.idle = 0; }
     // gears only matter for the sound
     const top = this.n.top, gears = GEARS; let q = 1; while (q < 6 && a > gears[q] * top) q++; this.gear = q; const lo = gears[q - 1] * top, t = (a - lo * .7) / (gears[q] * top - lo * .7); this.rpm += ((.15 + .85 * Math.max(0, Math.min(1, t))) * (g ? 1 : .8) - this.rpm) * Math.min(1, dt * 8);

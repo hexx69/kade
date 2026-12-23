@@ -19,7 +19,7 @@ export default defineConfig({
       const id=createHash("sha256").update(data).digest("hex").slice(0,20);
       poses={fileName:"assets/poses-"+id+".bin",source:data};
       for (const file of readdirSync("public/city", {recursive:true}).sort()) {
-        if (!/\.(glb|ktx2)$/.test(file)) continue;
+        if (!/\.(glb|ktx2|webp|wasm)$/.test(file)) continue;
         const url = "/city/" + file.replaceAll("\\","/");
         revisions[url] = createHash("sha256").update(readFileSync("public"+url)).digest("hex").slice(0,24);
       }

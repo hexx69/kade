@@ -40,7 +40,7 @@
 .kade-stage{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px;font:600 clamp(12px,1.1vw,19px)/1.4 Arial;overflow-wrap:anywhere}
 #line{height:3px;background:#ffffff38}#p{height:100%;background:white;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 #load[data-phase=error] #line,#load[data-phase=error] #kade-percent{display:none}
-#load[data-phase=error] .kade-copy{max-height:76%;overflow:auto}
+#load[data-phase=error] .kade-copy{max-height:76%;overflow-y:auto;overflow-x:hidden;padding:8px;margin:-8px}
 @media(max-aspect-ratio:1/1){#portrait{width:100vw;left:56%;height:78%;top:3%;mask-image:linear-gradient(black 66%,transparent)}.kade-copy{width:88%;bottom:6%}.kade-copy h1{font-size:15vw}.kade-place{margin:1em 0 2em}}
 #h,#credits{position:fixed;z-index:2;bottom:22px;color:var(--paper);font:13px system-ui}#h{left:24px}#credits{right:24px}
 

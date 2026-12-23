@@ -6,6 +6,11 @@ set -euo pipefail
 HOST="${KADE_BUILD_HOST:?set KADE_BUILD_HOST to the build server}"; R=kade-build/web; SSH="ssh -o BatchMode=yes -o ConnectTimeout=25"; cd "$(dirname "$0")/.."
 case "$1" in
   check)
+    if [[ "$HOST" == github && "${GITHUB_ACTIONS:-}" == true ]]; then
+      pnpm check
+      node --experimental-strip-types --test tools/tests/*.test.mjs
+      exit 0
+    fi
     # The deployment builder can run the headless suite even when the GPU
     # host is offline. Browser captures still run only on the graphics host.
     if [[ "$HOST" == vercel && "${VERCEL:-}" == 1 ]]; then

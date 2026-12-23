@@ -1,7 +1,7 @@
 {
   "name": "kade",
   "private": true,
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
   "scripts": {
     "room": "KADE_ROOM=1 node --experimental-strip-types scripts/play.mjs dist",

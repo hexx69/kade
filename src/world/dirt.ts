@@ -1,3 +1,4 @@
+import { cityURL } from "./city-url.ts";
 import * as THREE from "three/webgpu";
 import { attribute, cameraPosition, float, fract, hash, instanceIndex, mix, mx_noise_float, positionGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, vec3 } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -136,7 +137,7 @@ function place(anchors: readonly DirtAnchor[], sheets: Sheet[], rng: () => numbe
 }
 
 async function bitmap(url: string) {
-  const response = await fetch(url);
+  const response = await fetch(cityURL(url));
   if (!response.ok) throw new Error(`${response.status} loading ${url}`);
   return createImageBitmap(await response.blob(), { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
 }

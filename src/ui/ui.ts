@@ -415,7 +415,7 @@ export function createUI(game: GameUIOptions): GameUI {
       }
       const estimate = cost(field, settings);
       const badge = input.parentElement!.nextElementSibling!;
-      badge.textContent = estimate;
+      badge.textContent = estimate + " cost";
       badge.setAttribute("data-cost", estimate);
       badge.setAttribute("aria-label", `Estimated performance cost: ${estimate.toLowerCase()}`);
     }
@@ -823,10 +823,10 @@ export function createUI(game: GameUIOptions): GameUI {
         const sample=await Promise.race([game.measureQuality(),deadline]).finally(()=>clearTimeout(timer));
         const selected=sample&&recommendQuality(sample);
         if(sample&&selected&&settings.quality==="Auto"){
-          setPreset(selected);if(supported.has("autoSharpness")) settings.autoSharpness=true;
+          // A benchmark may recommend a preset, but only player input chooses one.
           measuredNote=`${selected} recommended from ${Math.round(sample.fps)} fps over ${sample.sampleCount} sample frames.`;
           try{localStorage.setItem("kade.quality.note",measuredNote);}catch{/* Session only. */}
-          commitSettings("quality");
+          if(page==="settings") refreshFields();
         }
       }catch{/* Keep automatic defaults if the benchmark fails. */}
     }

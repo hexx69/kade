@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 510" role="img" aria-label="KADE — a suspension bridge crosses New York Harbor at dusk">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#182034"/><stop offset=".46" stop-color="#b66d73"/><stop offset=".76" stop-color="#ffbc79"/><stop offset="1" stop-color="#431e35"/></linearGradient>
+ <linearGradient id="shade"><stop stop-color="#070b16"/><stop offset=".28" stop-color="#090f1eed"/><stop offset=".72" stop-color="#11182800"/></linearGradient>
+ <linearGradient id="river" x2="0" y2="1"><stop stop-color="#945460"/><stop offset="1" stop-color="#111526"/></linearGradient>
+ <pattern id="lit" width="27" height="35" patternUnits="userSpaceOnUse"><path fill="#ffd397" d="M0 0h4v2H0zm14 12h3v3h-3zM7 30h4v2H7z"/></pattern>
+ <pattern id="wire" width="17" height="400" patternUnits="userSpaceOnUse"><path stroke="#181528" d="M1 0v400"/></pattern>
+ <path id="city" d="M450 400V290h40v23h43v-52h18v-21h7v-36h2v36h12v18h21v66h34v-52h16v-30h24v30h9v51h21v-34h38v-62h13v-22h5v-72h3v72h7v22h12v104h35v-59h42v31h30v-59h31v78h47v-38h52v53h33v-40h38v-27h54v45h18v-90h56v89h28v-40h29v-54h67v96h31v-82h42v193Z"/>
+ <path id="bridge" d="M480 300Q820 371 1140 80Q1310 214 1440 185V225L480 365Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0h1440v510H0z"/>
+<circle cx="985" cy="249" r="85" fill="#ffe3a4"/>
+<path fill="#ffada0" opacity=".35" d="m730 205 403-9-115 9zm189 23 411-6-120 8zm-270 50 410-6-210 9z"/>
+<use href="#city" fill="#523044" opacity=".72"/><use href="#city" transform="translate(-38 98) scale(1.05 .77)" fill="#241e34"/>
+<use href="#city" transform="translate(-38 98) scale(1.05 .77)" fill="url(#lit)" opacity=".6"/>
+<path fill="url(#river)" d="M0 383h1440v127H0z"/>
+<path stroke="#ffb37c" opacity=".64" stroke-width="3" d="M937 388h110m-89 6h53m-88 7h90m-42 7h66m-120 9h91m-54 11h94m-137 7h61m-20 12h72m-104 15h70m-27 15h80"/>
+<use href="#bridge" fill="url(#wire)"/>
+<g fill="#101322" stroke="#101322"><path d="M480 300Q820 371 1140 80Q1310 214 1440 185" fill="none" stroke-width="5"/>
+<path d="M1098 398l13-346h16l-2 346zm52 0-1-351h16l13 351zM1119 77l39-4v27l-39 3zm-6 52 45-5v12l-45 5zm0 63 45-5v12l-45 5zm0 109h48v12h-48zM1090 378h95v28h-95z"/>
+<path d="M440 364 1440 214v42L440 374zm830-90h42l8 135h-60z"/></g>
+<path stroke="#ffd290" stroke-width="3" stroke-dasharray="4 18" d="M440 363 1440 213"/>
+<path fill="#ff525e" d="M1116 47h5v4h-5zm38-5h5v4h-5z"/>
+<path fill="url(#shade)" d="M0 0h1440v510H0z"/>
+<g transform="translate(92 157)" fill="#f5f5f2" fill-rule="evenodd">
+<path d="M0 0h40v65L100 0h51L78 77l78 88h-54L40 92v73H0zM143 165 205 0h53l63 165h-45l-11-32h-68l-11 32zm66-66h44l-22-63zM329 0h70Q484 0 484 83T399 165H329zM370 37v91h27q44 0 44-45t-44-46zM500 0h128v35h-87v29h78v35h-78v31h89v35H500z"/>
+<path fill="#ff3657" d="M2 205h53v9H2z"/>
+<text x="77" y="217" font-family="monospace" font-size="20" font-weight="bold" letter-spacing="5">NEW YORK HARBOR / 2026</text></g></svg>

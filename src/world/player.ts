@@ -64,10 +64,29 @@ export class Player {
 
   // ---- jumping, climbing
   leap() { if (this.script || this.car || this.climb()) return; if (!this.air && !this.swims && this.sink < .4) { this.jump = true; this.act("jump", .7); } }
+  vaultClear(x,z,dx,dz,near,land,high,ground) {
+    const world = this.physics.world;
+    const capsule = this.vaultShape ??= new RAPIER.Capsule(TALL / 2 - WIDE, WIDE);
+    const pos = this.vaultPos ??= new THREE.Vector3();
+    const rotation = this.vaultRot ??= new THREE.Quaternion();
+    const start = Math.max(0, near - WIDE - .03);
+    const steps = Math.ceil((land - start) / .18);
+    for (let i=0; i<=steps; i++) {
+      const d = start + (land - start) * i / steps;
+      pos.set(x + dx*d, high + TALL/2 + .15, z + dz*d);
+      if (world.intersectionWithShape(pos, rotation, capsule, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+        undefined, undefined, this.body)) return false;
+    }
+    pos.y = ground + TALL/2 + .03;
+    return !world.intersectionWithShape(pos, rotation, capsule, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined, undefined, this.body);
+  }
   climb() {
     const inWater = this.swims, y = this.at.y - this.sink, f = this.on("forward") ? this.yaw + Math.PI : this.face, dx = Math.sin(f), dz = Math.cos(f), P = this.physics, limit = inWater ? 3.7 : 2.75, x = this.at.x, z = this.at.z; let near = 9; for (const h of [.4, .95, 1.6, 2.2, 3]) if (h < limit) near = Math.min(near, P.ray(x, y + h, z, dx, 0, dz, 1.1, this.body)); if (near > .95) return false;
-    const top = (d) => { const from = y + limit + .35; return from - P.ray(x + dx * d, from, z + dz * d, 0, -1, 0, limit + 3, this.body); }, edge = near + .05, high = top(edge), h = high - y; if (h < .42 || h > limit) return false;
-    let land = edge + .25, ground = high; for (const d of [.35, .6, .9, 1.25, 1.7]) { const g = top(edge + d); if (g > high + .3) break; land = edge + d; ground = g; if (g < high - .4) break; }
+    const top = (d) => { const from = y + limit + .35; return from - P.ray(x + dx * d, from, z + dz * d, 0, -1, 0, limit + 3, this.body); }, edge = near + .05, high = top(edge), h = high - y; if (h < .32 || h > limit) return false;
+    let land = edge + .25, ground = high; for (const d of [.35, .6, .9, 1.25, 1.7]) { const g = top(edge + d); if (g > high + .3) break; land = edge + d; ground = g; if (g < high - .4 && d >= .6) break; }
+    // A single centre ray can land on a fence tip or miss a low ceiling.
+    if (ground < y - 2.5 || !this.vaultClear(x,z,dx,dz,near,land,high,ground)) return false;
     const over = ground < high - .4, up = h > 1.35, a = this.at.clone(), t1 = up ? .35 + h * .3 : .16 + h * .16, t2 = up ? .5 : .3, pull = up ? .55 : .1; a.y = y; this.act(inWater ? "climb_out_of_water" : up ? "climb_high" : "vault_low", t1 + t2 + .2, [x + dx * edge, high, z + dz * edge]);
     const go = (d, height) => this.at.set(a.x + dx * d, height, a.z + dz * d), hang = Math.max(0, near - .32); this.sink = 0; this.swims = false; this.face = f;
     this.play([[t1, (k) => { const e = ease(k); go(hang * e, a.y + (high - a.y - pull) * e); }], [t2, (k) => { const e = ease(k); go(hang + (land - hang) * e, high - pull * (1 - e) * (1 - e) + (over ? Math.sin(k * 3.14) * .12 : 0)); }]], () => { this.put(this.at.x, this.at.y + .02, this.at.z); this.vel.set(dx * 1.2, 0, dz * 1.2); this.drop = this.at.y; }); return true; }

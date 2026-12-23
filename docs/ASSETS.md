@@ -856,3 +856,5 @@ The selector reuses the original Rocketbox-based Kade and Vera assets and their 
 ### Crowd motion sample library
 
 The generated poses binary reuses the existing KADE crowd motion GLB and motion metadata with the same underlying sources and licenses. The build samples position and quaternion tracks with Three.js. No new external recordings or models were added.
+
+- docs/harbor.svg — original KADE vector cover artwork for the repository. No third-party imagery. This is an illustration, not a gameplay capture.

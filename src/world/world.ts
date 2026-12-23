@@ -1,5 +1,7 @@
 // @ts-nocheck
 // Puts the parts together: sky and sun, city, cars, traffic, player, picture. Measures are metres and seconds.
+import { shutterBlocked } from "./shutter.ts";
+import { cityURL } from "./city-url.ts";
 import * as THREE from "three/webgpu";
 import { Fn, If, float, vec3, vec4, mix, smoothstep, dot, pass, mrt, output, normalView, velocity, screenUV, renderOutput, positionView, positionWorld, exp, fog, color, time, positionLocal, normalLocal, transformNormalToView, normalize, texture, uv, mx_noise_float, sin, uniform, vec2, screenSize } from "three/tsl";
 import { makeLoaders } from "./packed.ts";
@@ -25,8 +27,7 @@ const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, d
 const marks = [], stage = (text, upTo) => { marks.push([text, Math.round(performance.now() - clock)]); console.log("[load]", text, Math.round(performance.now() - clock)); from = to; to = upTo; part = 0; doing = text; show_(); return new Promise((r) => setTimeout(r, 24)); };
 const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = Q.get("tone") === "agx" ? THREE.AgXToneMapping : THREE.NeutralToneMapping; renderer.toneMappingExposure = 1; document.body.prepend(renderer.domElement); await renderer.init();
 if (typeof __KADE_CITY__ !== "undefined") {
-  const revisions = __KADE_CITY__;
-  manager.setURLModifier(url => revisions[url] ? url + "?rev=" + revisions[url] : url);
+  manager.setURLModifier(cityURL);
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/city-worker.js", {updateViaCache:"none"}).catch(() => {});
 }
 const { gl, loadStack, preloadTextures } = await makeLoaders(renderer, manager, base);
@@ -171,12 +172,12 @@ if (G.mode==="online") {
   player.room=await walkRoom(player,peers,shore);
 }
 // ---- what can this machine do? Draw some frames, wait for the graphics card, choose the sharpness from the time it took
-if (!Q.has("res")) { await stage("Checking what your graphics card can do", 1); ratio = 1; fit(); player.frame(.016, 0); camera.updateMatrixWorld(); people.draw(.016, camera); garage.draw(camera, null); sky.update(.016); kit.look(camera.position); const queue = renderer.backend.device.queue; let t = 0; for (let i = 0; i < 14; i++) { const a = performance.now(); pipe.render(); await queue.onSubmittedWorkDone(); if (i > 3) t += performance.now() - a; } G.frameMs = t / 10; const room = Math.sqrt(13 / Math.max(3, G.frameMs)); G.fits = Math.max(.85, Math.min(devicePixelRatio, 2, room)); console.log("[load] one frame takes", G.frameMs.toFixed(1), "ms; sharpness", G.fits.toFixed(2)); }
+if (!Q.has("res") && (G.set ?? ui.settings).autoSharpness) { await stage("Checking what your graphics card can do", 1); ratio = 1; fit(); player.frame(.016, 0); camera.updateMatrixWorld(); people.draw(.016, camera); garage.draw(camera, null); sky.update(.016); kit.look(camera.position); const queue = renderer.backend.device.queue; let t = 0; for (let i = 0; i < 14; i++) { const a = performance.now(); pipe.render(); await queue.onSubmittedWorkDone(); if (i > 3) t += performance.now() - a; } G.frameMs = t / 10; const room = Math.sqrt(13 / Math.max(3, G.frameMs)); G.fits = Math.max(.85, Math.min(devicePixelRatio, 2, room)); console.log("[load] one frame takes", G.frameMs.toFixed(1), "ms; sharpness", G.fits.toFixed(2)); }
 /** Something broke that cannot be mended while running. Keep the place, load again by itself; give up after two tries in five minutes and say why. */
 function again(why) { if (G.over) return; G.over = true; console.error("[stopped]", why); save(); renderer.setAnimationLoop(null); let tries = []; try { tries = JSON.parse(sessionStorage.getItem("kade.again") ?? "[]").filter((t) => Date.now() - t < 3e5); sessionStorage.setItem("kade.again", JSON.stringify([...tries, Date.now()])); localStorage.setItem("kade.lasterror", new Date().toISOString() + " " + why); } catch { /* private window */ }
   const box = document.createElement("div"); box.className = "kade-stopped"; box.setAttribute("role", "alert"); const line = document.createElement("p"), go = document.createElement("button"); line.textContent = tries.length < 2 ? "The picture stopped. Your place is saved, loading again." : "The game stopped twice. Lower the quality in Settings, or send this line: " + why; go.textContent = "Load again"; go.onclick = () => location.reload(); box.append(line, go); document.body.append(box); document.exitPointerLock?.(); if (tries.length < 2) setTimeout(() => location.reload(), 1800); }
 renderer.onDeviceLost = (info) => again("graphics card lost: " + (info?.message ?? "no reason given"));
-G.ready = true; apply(G.set ?? ui.settings); if (G.fits && auto) { ratio = Math.min(ceiling, G.fits); fit(); }
+G.ready = true; apply(G.set ?? ui.settings); if (G.fits && auto) { ratio = Math.min(ceiling, Math.max(ceiling * .8, G.fits)); fit(); }
 const cars_ = traffic.drivers.map((d) => d.car.pos), state = { x: 0, z: 0, heading: 0, officers: play.officers, traffic: cars_, speedKmh: 0, gear: undefined, street: "", fps: 0 }, avenues = ["Dock Avenue", "Mercy Avenue", "Orchard Avenue", "Foundry Avenue"], streets = ["Pike Street", "Tallow Street", "Waterfront Drive"];
 /** Which street is this? The nearest one, if we stand on it. */
 function where(x, z) { const H = plan.road / 2 + 4; for (let j = 0; j < lay.Z.length; j++) if (Math.abs(z - lay.Z[j]) < H) return streets[j]; for (let i = 0; i < lay.X.length; i++) if (Math.abs(x - lay.X[i]) < H) return avenues[i]; return z > lay.D / 2 ? "Waterfront Promenade" : state.street; }
@@ -207,7 +208,10 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
     else cinema.frame(camera,player,sim);
   } beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
-  camera.updateMatrixWorld(); garage.draw(camera, player.car); people.draw(sim, camera); sky.update(sim); lamps.update(camera.position); grime.update(sim, camera.position, movers); shedded?.update(sim, camera.position); play.step(sim); if (n % 8 === 0) { kit.look(camera.position, distance); shopRooms.look(camera.position); } hud(now);
+  camera.updateMatrixWorld(); garage.draw(camera, player.car); people.draw(sim, camera); sky.update(sim); lamps.update(camera.position); grime.update(sim, camera.position, movers); if (shedded) {
+    shedded.blocked = !shedded.want && shedded.open > 0 && shutterBlocked(shedded.at, player.at, garage.cars);
+    shedded.update(sim, camera.position);
+  } play.step(sim); if (n % 8 === 0) { kit.look(camera.position, distance); shopRooms.look(camera.position); } hud(now);
   cpu += performance.now() - t0; pipe.render(); n++;
-  if (now - stamp > 1000) { api.fps = Math.round(n * 1000 / (now - stamp)); api.slow = Math.round(worst * 1000); api.cpu = +(cpu / n).toFixed(1); if (auto && api.loaded && document.hasFocus()) { const floor = Math.min(ceiling, .85); if (api.fps < target * .82) { bad++; good = 0; } else if (api.fps >= target - 2) { good++; bad = 0; } if (bad >= 3 && ratio > floor) { ratio = Math.max(floor, ratio - .1); bad = 0; fit(); } if (good > 15 && ratio < ceiling) { ratio = Math.min(ratio + .08, ceiling); good = 0; fit(); } } n = 0; cpu = 0; worst = 0; stamp = now; } }
+  if (now - stamp > 1000) { api.fps = Math.round(n * 1000 / (now - stamp)); api.slow = Math.round(worst * 1000); api.cpu = +(cpu / n).toFixed(1); if (auto && api.loaded && !ui.paused && document.hasFocus()) { const floor = Math.min(ceiling, Math.max(.85, ceiling * .8)); if (api.fps < target * .82) { bad++; good = 0; } else if (api.fps >= target - 2) { good++; bad = 0; } else { good = bad = 0; } if (bad >= 3 && ratio > floor) { ratio = Math.max(floor, ratio - .1); bad = 0; fit(); } if (good > 15 && ratio < ceiling) { ratio = Math.min(ratio + .08, ceiling); good = 0; fit(); } } n = 0; cpu = 0; worst = 0; stamp = now; } }
 console.log("[load] ready", Math.round(performance.now() - clock)); marks.push(["ready", Math.round(performance.now() - clock)]); kit.files.clear(); api.loaded = Math.round(performance.now() - clock); globalThis.yardReady = true; if (Q.has("res")) { ui.ready(); setTimeout(() => { for (const b of document.querySelectorAll("#kade-enter,.kade-title-choices button:last-of-type")) if (!b.hidden && !b.closest("[hidden]")) { b.click(); break; } }, 400); } else { await ui.ready(); startShot("arrival"); }
