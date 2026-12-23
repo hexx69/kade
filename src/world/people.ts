@@ -1,7 +1,7 @@
 // @ts-nocheck
 // People. Every motion of every person is worked out once while loading and kept in a picture (one row per moment, three
 // texels per bone); the graphics chip then poses hundreds of them at almost no cost. Crowd decides what each one does.
-import { HERO_MODELS, WARDROBE_UV_OFFSET, personLook } from "./looks.ts";
+import { HERO_MODELS, WARDROBE_UV_OFFSET, personLook, personScale } from "./looks.ts";
 import { available, civilianDrive, strikeContact, strikeEnd, swingFrame } from "./incidents.ts";
 import { wardrobeGeometry } from "./wardrobe-geometry.ts";
 import { nightStreet } from "./residents.ts";
@@ -153,7 +153,10 @@ export class People {
       const gear = attribute("wardrobe", "vec4").w;
       const selected = tag.lessThan(4).select(gear.mod(4), gear.div(4).floor().mul(4)).equal(tag);
       const visible = tag.lessThan(1).or(selected);
-      const ct = cos(at.w), st = sin(at.w), tip = (v) => vec3(v.x, v.y.mul(ct).add(v.z.mul(st)), v.z.mul(ct).sub(v.y.mul(st))), cy = cos(who.w), sy = sin(who.w), turn = (v) => vec3(v.x.mul(cy).add(v.z.mul(sy)), v.y, v.z.mul(cy).sub(v.x.mul(sy))), out = turn(visible.select(tip(p), vec3(0))).add(who.xyz).toVar(); normalLocal.assign(turn(tip(q)).normalize()); positionPrevious.assign(out); return out; })(); }
+      // Both LODs and every accessory share a uniform scale around the
+      // original foot-space origin. A positive uniform scale leaves normals alone.
+      const stature = attribute("stature", "float");
+      const ct = cos(at.w), st = sin(at.w), tip = (v) => vec3(v.x, v.y.mul(ct).add(v.z.mul(st)), v.z.mul(ct).sub(v.y.mul(st))), cy = cos(who.w), sy = sin(who.w), turn = (v) => vec3(v.x.mul(cy).add(v.z.mul(sy)), v.y, v.z.mul(cy).sub(v.x.mul(sy))), out = turn(visible.select(tip(p.mul(stature)), vec3(0))).add(who.xyz).toVar(); normalLocal.assign(turn(tip(q)).normalize()); positionPrevious.assign(out); return out; })(); }
   shape({ name, index, clips, neck, under, root, bones, data, B }) {
     const out = { name, index, neck, clips, list: [], near: [], far: [] };
     let wardrobe;
@@ -168,15 +171,20 @@ export class People {
         parts.push(geometry);
       });
       let body = mergeGeometries(parts);
+      if (which === "near") {
+        body.computeBoundingBox();
+        out.height = body.boundingBox.max.y - body.boundingBox.min.y;
+      }
       wardrobe ??= wardrobeGeometry(name, body, bones, this.mat);
       if (wardrobe.length) body = mergeGeometries([body, ...wardrobe]);
-      const stream = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max * 16), 16)
+      const stream = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max * 17), 17)
         .setUsage(THREE.DynamicDrawUsage);
       const who = new THREE.InterleavedBufferAttribute(stream, 4, 0);
       const pose = new THREE.InterleavedBufferAttribute(stream, 4, 4);
       const look = new THREE.InterleavedBufferAttribute(stream, 4, 8);
       const outfit = new THREE.InterleavedBufferAttribute(stream, 4, 12);
-      out[which + "At"] = [who, pose, look, stream, outfit];
+      const stature = new THREE.InterleavedBufferAttribute(stream, 1, 16);
+      out[which + "At"] = [who, pose, look, stream, outfit, stature];
 
       const geometry = new THREE.InstancedBufferGeometry();
       geometry.setIndex(body.index);
@@ -185,6 +193,7 @@ export class People {
       geometry.setAttribute("pose", pose);
       geometry.setAttribute("look", look);
       geometry.setAttribute("wardrobe", outfit);
+      geometry.setAttribute("stature", stature);
       const joints = body.attributes.skinIndex, weights = body.attributes.skinWeight, top = new Float32Array(joints.count);
       for (let i = 0; i < joints.count; i++) {
         for (let k = 0; k < 4; k++) {
@@ -231,7 +240,7 @@ export class People {
   async add(name, role, id, outfit) {
     const kind = this.kinds.get(name);
     if (!kind || kind.list.length >= this.max) return null;
-    const p = new Person(kind, personLook(name, role, id, outfit));
+    const p = new Person(kind, personLook(name, role, id, outfit), personScale(name, role, id, kind.height));
     kind.list.push(p);
     this.all.push(p);
     return p;
@@ -282,7 +291,7 @@ export class People {
       const z = row ? c.length * .32 - row * 1.26 : bus ? 4.52 : school ? 2.28 : c.name === "pickup" ? -.22 : .06;
       const seat = bus ? .96 : school ? 1.18 : c.name === "cop" ? .08 : Math.max(-.08, c.height - 1.36);
       const roof = bus || school ? c.height - .12 : c.kind?.roof ?? c.height - .12;
-      const y = Math.min(seat, roof - (p.clip?.crown ?? 1.55) - .07);
+      const y = Math.min(seat, roof - (p.clip?.crown ?? 1.55) * (p.scale ?? 1) - .07);
       const m = c.matrix.elements;
       p.x = m[12] + m[0]*x + m[4]*y + m[8]*z;
       p.y = m[13] + m[1]*x + m[5]*y + m[9]*z;
@@ -291,11 +300,43 @@ export class People {
     }
   }
   draw(dt, camera) { if (this.riders) this.seatRiders(camera.position); const e = camera.position; this.f ??= new THREE.Frustum(); this.m ??= new THREE.Matrix4(); this.b ??= new THREE.Sphere(new THREE.Vector3(), 1.6); this.f.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0; for (const p of k.list) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (p.hidden || p.off || d > 150) continue; this.b.center.set(p.x, p.y + .9, p.z); if (d > 12 && !this.f.intersectsSphere(this.b)) continue; p.advance(dt); const near = d < 17, i = near ? n++ : f++, [w, a, l, , style] = near ? k.nearAt : k.farAt; const { tint, gear } = p.appearance; style.setXYZW(i, tint[0], tint[1], tint[2], gear); l.setXYZW(i, p.lookX, p.lookY, k.index, k.neck); w.setXYZW(i, p.x, p.y, p.z, p.yaw); a.setXYZW(i, p.r0, p.r1, p.mix, p.tilt); }
+    for (const k of this.kinds.values()) {
+      if (!k.list) continue;
+      let n = 0, f = 0;
+      for (const p of k.list) {
+        const d = Math.hypot(p.x - e.x, p.z - e.z);
+        if (p.hidden || p.off || d > 150) continue;
+        this.b.center.set(p.x, p.y + .9 * p.scale, p.z);
+        this.b.radius = 1.6 * p.scale;
+        if (d > 12 && !this.f.intersectsSphere(this.b)) continue;
+        p.advance(dt);
+        const near = d < 17, i = near ? n++ : f++;
+        const [w, a, l, , style, stature] = near ? k.nearAt : k.farAt;
+        const { tint, gear } = p.appearance;
+        style.setXYZW(i, tint[0], tint[1], tint[2], gear);
+        stature.setX(i, p.scale);
+        l.setXYZW(i, p.lookX, p.lookY, k.index, k.neck);
+        w.setXYZW(i, p.x, p.y, p.z, p.yaw);
+        a.setXYZW(i, p.r0, p.r1, p.mix, p.tilt);
+      }
       for (const [l, c, at] of [[k.near, n, k.nearAt], [k.far, f, k.farAt]]) { for (const m of l) { m.geometry.instanceCount = c; m.visible = c > 0; } if (c) at[3].needsUpdate = true; } } }
 }
 class Person {
-  constructor(kind, appearance) { this.kind = kind; this.appearance = appearance; this.x = this.y = this.z = this.yaw = this.tilt = 0; this.rate = 1; this.lookX = this.lookY = 0; this.gaze = null; this.hidden = false; this.woman = /^woman/.test(kind.name); this.walk = this.woman ? "walk_f" : "walk_m"; this.clip = this.old = kind.clips.idle_1; this.t = Math.random() * 9; this.t0 = 0; this.fade = 1; this.r0 = this.r1 = this.mix = 0; }
+  constructor(kind, appearance, scale) {
+    Object.assign(this, { kind, appearance, scale });
+    this.x = this.y = this.z = this.yaw = this.tilt = 0;
+    this.rate = 1;
+    this.lookX = this.lookY = 0;
+    this.gaze = null;
+    this.hidden = false;
+    this.woman = /^woman/.test(kind.name);
+    this.walk = this.woman ? "walk_f" : "walk_m";
+    this.clip = this.old = kind.clips.idle_1;
+    this.t = Math.random() * 9;
+    this.t0 = 0;
+    this.fade = 1;
+    this.r0 = this.r1 = this.mix = 0;
+  }
   play(name, rate = 1, keepStep = false) {
     const c = this.kind.clips[name];
     if (c !== this.clip) {
@@ -317,7 +358,7 @@ class Person {
       const d = Math.atan2(Math.sin(angle), Math.cos(angle));
       if (Math.abs(d) < 1.9) {
         gx = Math.max(-1.15, Math.min(1.15, d));
-        gy = Math.max(-.35, Math.min(.35, -Math.atan2(z.y - this.y - 1.6, Math.hypot(z.x - this.x, z.z - this.z))));
+        gy = Math.max(-.35, Math.min(.35, -Math.atan2(z.y - this.y - 1.6 * this.scale, Math.hypot(z.x - this.x, z.z - this.z))));
       }
     }
     const k = Math.min(1, dt * 5), c = this.clip;
@@ -354,22 +395,48 @@ export class Crowd {
   block(i, j) { return lay.blocks.find((b) => b.i === i && b.j === j); }
   /** the four sides of a block: north going east, east going south, south going west, west going north */
   side(b, e, inset) { const o = this.o ??= [0, 0, 0, 0, 0], w = b.x1 - b.x0 - 2 * inset, h = b.z1 - b.z0 - 2 * inset; if (e === 0) { o[0] = b.x0 + inset; o[1] = b.z0 + inset; o[2] = 1; o[3] = 0; o[4] = w; } else if (e === 1) { o[0] = b.x1 - inset; o[1] = b.z0 + inset; o[2] = 0; o[3] = 1; o[4] = h; } else if (e === 2) { o[0] = b.x1 - inset; o[1] = b.z1 - inset; o[2] = -1; o[3] = 0; o[4] = w; } else { o[0] = b.x0 + inset; o[1] = b.z1 - inset; o[2] = 0; o[3] = -1; o[4] = h; } return o; }
-  body(w) { w.body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(w.p.x, .95, w.p.z)); this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(.55, .28).setSensor(true), w.body); w.next = { x: 0, y: .95, z: 0 }; }
+  body(w) {
+    const p = w.p, scale = p.scale ?? 1;
+    const y = p.y + .85 * scale;
+    w.body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(p.x, y, p.z));
+    w.sensor = this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(.55 * scale, .28 * scale).setSensor(true), w.body);
+    w.bodyScale = scale;
+    w.next = { x: p.x, y, z: p.z };
+  }
   base(p, id) { const drive = id ? civilianDrive(id) : null; if (drive) p.nature = drive.nature; return { p, id, drive, flinch: 0, pain: 0, restAt: 3 + p.t, ox: 0, oz: 0, vx: 0, vz: 0, scared: 0, down: 0, wait: 0, seen: 0 }; }
   gait(p) { const mine = Object.entries(p.kind.clips).filter(([n, c]) => c.speed > .5 && c.speed < 2 && n.startsWith("walk")).map(([n]) => n); return mine[Math.floor(this.rnd() * mine.length)] ?? p.walk; }
   async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length], "civilian", "walker/" + k); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p, "walker/" + k), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
     } }
-  async still(x, y, z, yaw, clip, kind, group = null, id = x + "/" + z, role = "civilian") { const p = await this.people.add(kind, role, id); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p, id), { fixed: [x, y, z, yaw, clip], group }); w.streetHours = (group?.all[0]?.streetHours ?? w.drive.urgency); this.body(w); this.list.push(w); return w; }
+  async still(x, y, z, yaw, clip, kind, group = null, id = x + "/" + z, role = "civilian") {
+    const fit = role === "civilian" && clip.startsWith("sit") ? "bench" : role;
+    const p = await this.people.add(kind, fit, id);
+    if (!p) return null;
+    p.x = x; p.y = y; p.z = z; p.yaw = yaw;
+    p.play(clip, this.ran(.9, 1.1));
+    const w = Object.assign(this.base(p, id), { fixed: [x, y, z, yaw, clip], group });
+    w.streetHours = (group?.all[0]?.streetHours ?? w.drive.urgency);
+    this.body(w); this.list.push(w); return w;
+  }
   async groups(n) { for (let k = 0; k < n; k++) { const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], e = Math.floor(this.rnd() * 4), [x, z, dx, dz, L] = this.side(b, e, 3.35), u = 6 + this.rnd() * (L - 12), a = this.rnd() * 6.283, m = this.rnd() < .35 ? 3 : 2, group = { turn: 0, t: 0, all: [] }, cx = x + dx * u, cz = z + dz * u; for (let i = 0; i < m; i++) { const q = a + i / m * 6.283, r = .5 + (m - 2) * .12;
       let kind = Math.floor(this.rnd() * CAST.length);
       while (group.all.some(member => member.p.kind.name === CAST[kind])) kind = (kind + 1) % CAST.length;
       const w = await this.still(cx + Math.sin(q) * r, plan.kerb, cz + Math.cos(q) * r, q + Math.PI, "idle_1", CAST[kind], group, "group/" + k + "/" + i); if (w) group.all.push(w); } } }
   set(w) { const [x, z, dx, dz] = this.side(w.b, w.e, w.inset), p = w.p; p.x = x + dx * w.u + w.ox; p.z = z + dz * w.u + w.oz; p.y = plan.kerb; w.hx = dx * w.dir; w.hz = dz * w.dir; w.want = Math.atan2(w.hx, w.hz); }
   toward(a, b, k) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
-  push(w) { const n = w.next; n.x = w.p.x; n.y = w.p.y + .85; n.z = w.p.z; w.body.setNextKinematicTranslation(n); }
+  push(w) {
+    const p = w.p, scale = p.scale ?? 1, n = w.next;
+    // Ejected riders take over a pooled body. Fit it when its occupant changes.
+    if (w.sensor && scale !== w.bodyScale) {
+      w.sensor.setHalfHeight(.55 * scale);
+      w.sensor.setRadius(.28 * scale);
+      w.bodyScale = scale;
+    }
+    n.x = p.x; n.y = p.y + .85 * scale; n.z = p.z;
+    w.body.setNextKinematicTranslation(n);
+  }
   /** Something frightening happened here: everybody close runs. */
   scare(x, z, r = 22) { this.alarm = { x, z }; for (const w of this.list) { const d = Math.hypot(w.p.x - x, w.p.z - z); if (d > r || w.down > 0 || w.p.hidden || w.p.off || w.p.aboard) continue; this.flee(w, w.p.x - x || .1, w.p.z - z, this.ran(3, 7) * (1 - d / r * .5)); } }
-  flee(w, dx, dz, time) { const l = Math.hypot(dx, dz) || 1, p = w.p; if (w.scared <= 0) this.voices?.say("SCARED", p, p.x, p.z); w.scared = Math.max(w.scared, time); w.act = null; w.fight = 0; w.strikeTime = 0; w.vx = dx / l * 4.4; w.vz = dz / l * 4.4; p.gaze = null; p.play("sprint", this.ran(.95, 1.2)); }
+  flee(w, dx, dz, time) { const l = Math.hypot(dx, dz) || 1, p = w.p; if (w.scared <= 0) this.voices?.say("SCARED", p, p.x, p.z); w.scared = Math.max(w.scared, time); w.act = null; w.fight = 0; w.strikeTime = 0; w.vx = dx / l * 4.4; w.vz = dz / l * 4.4; p.gaze = null; p.play("sprint", this.ran(.95, 1.2) / (p.scale ?? 1)); }
 
   vary(p, choices) {
     const i = Math.floor(this.rnd() * choices.length);
@@ -483,7 +550,7 @@ export class Crowd {
       if (w.scared > 0) {
         w.scared -= dt;
         const pace = 1 - w.pain * .48;
-        if (w.pain > 0) p.rate = pace;
+        if (w.pain > 0) p.rate = pace / (p.scale ?? 1);
         const vx = w.vx * pace, vz = w.vz * pace, speed = Math.hypot(vx, vz) || 1;
         if (this.physics.ray(p.x, p.y + .8, p.z, vx / speed, 0, vz / speed, .8, w.body) > .75) {
           p.x += vx * dt; p.z += vz * dt; w.ox += vx * dt; w.oz += vz * dt;
@@ -510,7 +577,7 @@ export class Crowd {
         continue;
       }
       if (w.fixed) { // people who stay: they talk in turns and look at each other
-        if (back) { p.play(p.walk, 1); w.ox -= w.ox * back; w.oz -= w.oz * back; p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; p.yaw = this.toward(p.yaw, Math.atan2(-w.ox, -w.oz), dt * 8); this.push(w); if (off < .05) { w.ox = w.oz = 0; p.play(w.fixed[4]); } continue; }
+        if (back) { this.walkPose(p, off * back / dt); w.ox -= w.ox * back; w.oz -= w.oz * back; p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; p.yaw = this.toward(p.yaw, Math.atan2(-w.ox, -w.oz), dt * 8); this.push(w); if (off < .05) { w.ox = w.oz = 0; p.play(w.fixed[4]); } continue; }
         p.yaw = this.toward(p.yaw, w.fixed[3], dt * 4); if (!w.group && w.fixed[4].startsWith("idle") && (w.restAt -= dt) <= 0) {
           this.vary(p, resting);
           w.restAt = this.ran(5, 13);
@@ -549,7 +616,7 @@ export class Crowd {
   }
   walkPose(p, speed, max = 2.5) {
     if (speed < .15) p.play("idle_1");
-    else p.play(p.walk, gaitRate(speed, p.kind.clips[p.walk].speed, 0, max), true);
+    else p.play(p.walk, gaitRate(speed / (p.scale ?? 1), p.kind.clips[p.walk].speed, 0, max), true);
   }
   /** The friend who walks along. */
   beside(w, dt, standing = false) { const m = w.mate, p = w.p, c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = p.x + c * .72 - s * .12, z = p.z - s * .72 - c * .12, k = Math.min(1, dt * 6), ox = m.x, oz = m.z; if (Math.hypot(x - ox, z - oz) > 6) { m.x = x; m.z = z; } else { m.x += (x - ox) * k; m.z += (z - oz) * k; } m.y = p.y; const v = travelSpeed(m.x - ox, m.z - oz, dt, 0); m.yaw = this.toward(m.yaw, standing ? Math.atan2(p.x - m.x, p.z - m.z) : p.yaw, dt * 5); w.talk = (w.talk ?? this.rnd() * 6) - dt; if (w.talk <= 0) { w.talk = this.ran(3, 9); w.who = !w.who; if (this.rnd() < .5) this.voices?.say("CHAT", w.who ? p : m, p.x, p.z, .7); } if (w.who) m.gaze = p; else { m.gaze = null; if (!p.gaze) p.gaze = m; } if (p.gaze === m && w.who) p.gaze = null; if (standing) m.play("talk_2"); else this.walkPose(m, v, 1.7); }
@@ -663,7 +730,7 @@ export class Crowd {
     const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
     // A conversation can start beyond the shorter rigs' reach. Walk the gap
     // before starting the pose, then check the actual hand again at contact.
-    const step = Math.min(.95 * dt, d - Math.max(.55, Math.min(.82, fist.z + .13)));
+    const step = Math.min(.95 * dt, d - Math.max(.55, Math.min(.82, fist.z * (p.scale ?? 1) + .13)));
     if (step <= .001) return "ready";
     const x = dx / d, z = dz / d, nx = p.x + x * step, nz = p.z + z * step;
     const probe = step + .3, foot = this.physics.ray(nx, p.y + .3, nz, 0, -1, 0, .48, a.body);
@@ -678,9 +745,9 @@ export class Crowd {
     const p = a.p, q = b.p, fist = p.kind.clips.brawl?.fist;
     if (!fist) return false;
     const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
-    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
-    if (d < .01 || Math.hypot(p.x + cos * fist.x + sin * fist.z - q.x, p.z - sin * fist.x + cos * fist.z - q.z) > .34 ||
-        this.physics.ray(p.x, p.y + fist.y, p.z, dx / d, 0, dz, d, a.body) < d - .04) return false;
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw), scale = p.scale ?? 1;
+    if (d < .01 || Math.hypot(p.x + (cos * fist.x + sin * fist.z) * scale - q.x, p.z + (cos * fist.z - sin * fist.x) * scale - q.z) > .34 ||
+        this.physics.ray(p.x, p.y + fist.y * scale, p.z, dx / d, 0, dz, d, a.body) < d - .04) return false;
     this.injure(b, 16, dx / d, dz / d);
     b.reactionFrom = p;
     return true;
@@ -736,7 +803,7 @@ export class Crowd {
       return;
     }
     p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 12);
-    const reach = fist.z + .19;
+    const scale = p.scale ?? 1, reach = fist.z * scale + .19;
     if (distance > reach) {
       const step = Math.min(distance - reach, (distance > 4 ? 3.6 : 1.6) * dt);
       const probe = step + .34, nx = p.x + x * step, nz = p.z + z * step;
@@ -745,7 +812,7 @@ export class Crowd {
         if (ground < .65) {
           p.x = nx; p.z = nz; p.y += .35 - ground;
           w.ox += x * step; w.oz += z * step;
-          if (distance > 4) p.play("run", gaitRate(step / dt, p.kind.clips.run.speed), true);
+          if (distance > 4) p.play("run", gaitRate(step / dt / scale, p.kind.clips.run.speed), true);
           else this.walkPose(p, step / dt);
           this.push(w);
           return;
@@ -757,15 +824,15 @@ export class Crowd {
     w.guardTime -= dt;
     const facing = x * Math.sin(p.yaw) + z * Math.cos(p.yaw);
     if (w.guardTime <= 0 && distance <= reach && facing > .96 &&
-        Math.abs(at.y - p.y) < .45 && this.physics.ray(p.x, p.y + fist.y, p.z, x, 0, z, distance, me.body) >= distance) {
+        Math.abs(at.y - p.y) < .45 && this.physics.ray(p.x, p.y + fist.y * scale, p.z, x, 0, z, distance, me.body) >= distance) {
       w.strikeTime = dt;
     }
   }
 
   brawlContact(w, fist, x, z, distance) {
     const p = w.p, me = this.player, at = me.at;
-    const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
-    const fx = p.x + c * fist.x + s * fist.z, fy = p.y + fist.y, fz = p.z - s * fist.x + c * fist.z;
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw), scale = p.scale ?? 1;
+    const fx = p.x + (c * fist.x + s * fist.z) * scale, fy = p.y + fist.y * scale, fz = p.z + (c * fist.z - s * fist.x) * scale;
     if (me.script || me.pinned || fy < at.y + .64 || fy > at.y + 1.62 ||
         Math.hypot(fx - at.x, fz - at.z) > .30 ||
         this.physics.ray(p.x, fy, p.z, x, 0, z, distance, me.body) < distance) return;

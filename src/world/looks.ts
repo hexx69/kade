@@ -25,24 +25,44 @@ export const WARDROBE_UV_OFFSET = 32;
 export const HEADWEAR = { none: 0, beanie: 1, cap: 2, headwrap: 3 } as const;
 export const ACCESSORY = { none: 0, apron: 4, patch: 8, satchel: 12 } as const;
 type Look = { tint: Tint; gear: number };
-export type AppearanceRole = "civilian" | "grocery" | "arms" | "peer" | "rider" | "officer" | "hero";
+export type AppearanceRole = "civilian" | "bench" | "grocery" | "arms" | "peer" | "rider" | "officer" | "hero";
 
 const plain: Tint = [1, 1, 1];
-const palettes: readonly Tint[] = [
-  plain, [1.3, .8, .76], [.68, .87, 1.3], [.82, 1.12, .72], [1.24, 1.08, .73], [.78, .74, 1.05],
-];
+const palette = {
+  original: plain,
+  brick: [1.32, .81, .74],
+  denim: [.68, .87, 1.29],
+  olive: [.82, 1.13, .71],
+  tobacco: [1.23, 1.06, .72],
+  plum: [.89, .76, 1.18],
+} as const satisfies Record<string, Tint>;
+const everyday = Object.values(palette);
+const knitwear = [palette.original, palette.brick, palette.plum, palette.denim];
+const workwear = [palette.original, palette.denim, palette.olive, palette.tobacco];
+const leather = [palette.original, palette.brick, palette.olive, palette.tobacco];
 export const headwearFits = new Set<string>([
   ...PEER_MODELS, CLERK_MODELS.grocery, CLERK_MODELS.arms, "man_4", "man_7", "man_8", "man_9",
 ]);
 export const satchelFits = new Set<string>(["woman_1", "woman_3", "man_2", "man_3", "man_7", "man_9"]);
 
+export function personScale(kind: string, role: AppearanceRole, id: string, height: number) {
+  if (role !== "civilian" && role !== "rider") return 1;
+  if (!(height > 0) || !Number.isFinite(height)) return 1;
+  // Keep the measured differences between models, with a stable spread in
+  // metres within each model. Cabin poses stay inside the authored rig size.
+  const fraction = ((appearanceSeed(id + "/" + kind) >>> 8) & 0xffff) / 0xffff;
+  const offset = role === "rider" ? -.11 * fraction : -.145 + .27 * fraction;
+  return Math.max(.91, Math.min(role === "rider" ? 1 : 1.07, (height + offset) / height));
+}
+
 export function personLook(kind: string, role: AppearanceRole, id: string, outfit: HeroOutfit = "original"): Look {
   if (role === "hero") return { tint: HERO_OUTFITS[outfit].tint, gear: 0 };
   if (role === "officer") return { tint: plain, gear: 0 };
   const seed = appearanceSeed(kind + "/" + id);
-  if (role === "grocery") return { tint: palettes[seed % palettes.length], gear: HEADWEAR.headwrap + ACCESSORY.apron };
-  if (role === "arms") return { tint: palettes[seed % palettes.length], gear: HEADWEAR.cap + ACCESSORY.patch };
+  if (role === "grocery") return { tint: leather[seed % leather.length], gear: HEADWEAR.headwrap + ACCESSORY.apron };
+  if (role === "arms") return { tint: workwear[seed % workwear.length], gear: HEADWEAR.cap + ACCESSORY.patch };
   const head = headwearFits.has(kind) && (seed >>> 7) % 5 < 2 ? 1 + (seed >>> 16) % 2 : HEADWEAR.none;
   const bag = role !== "rider" && satchelFits.has(kind) && (seed >>> 20) % 4 === 0;
-  return { tint: palettes[seed % palettes.length], gear: head + (bag ? ACCESSORY.satchel : ACCESSORY.none) };
+  const colors = bag ? leather : head === HEADWEAR.beanie ? knitwear : head === HEADWEAR.cap ? workwear : everyday;
+  return { tint: colors[(seed >>> 1) % colors.length], gear: head + (bag ? ACCESSORY.satchel : ACCESSORY.none) };
 }
