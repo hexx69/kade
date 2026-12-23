@@ -6,10 +6,13 @@ import { MeshoptSimplifier as Thin } from "meshoptimizer";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { shopLayout } from "./shop-layout.ts";
 
-function clearShopPane(geometry, room) {
+function clearShopDoor(geometry, room, material) {
   const p = geometry.attributes.position, index = geometry.index, keep = [];
-  const inDoor = i => Math.abs(p.getX(i) - room.entryX) < .54 &&
-    Math.abs(p.getZ(i) - room.entryZ - .005) < .007 && p.getY(i) < room.height + .2;
+  const inDoor = material === "nyc_glass"
+    ? i => Math.abs(p.getX(i) - room.entryX) < .54 &&
+      Math.abs(p.getZ(i) - room.entryZ - .005) < .007 && p.getY(i) < room.height + .2
+    : i => Math.abs(p.getX(i) - room.entryX - .40) < .024 &&
+      Math.abs(p.getZ(i) - room.entryZ - .074) < .026 && Math.abs(p.getY(i) - 1.06) < .16;
   for (let i = 0; i < (index?.count ?? p.count); i += 3) {
     const a = index ? index.getX(i) : i, b = index ? index.getX(i + 1) : i + 1, c = index ? index.getX(i + 2) : i + 2;
     if (!(inDoor(a) && inDoor(b) && inDoor(c))) keep.push(a, b, c);
@@ -62,7 +65,7 @@ export class Kit {
         file.scene.getObjectByName(n).traverse((o) => {
           if (!o.isMesh) return;
           const g = o.geometry.clone().applyMatrix4(turn.clone().multiply(o.matrixWorld));
-          if (store && o.material.name === "nyc_glass") clearShopPane(g, store);
+          if (store && ["nyc_glass", "nyc_iron"].includes(o.material.name)) clearShopDoor(g, store, o.material.name);
           l.push([g, o.material]);
         });
         return join(l).map(([g, m]) => { g.computeBoundingSphere(); return [g, this.skin(m, p)]; });
