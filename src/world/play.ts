@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { Dog } from "./dog.ts";
 import { AirUnit } from "./air-unit.ts";
 import { followingSpeed } from "./spacing.ts";
 import * as THREE from "three/webgpu";
@@ -164,10 +165,13 @@ export class Play {
       voices.horn(p.x, p.z, car.kg > 3000 ? .7 : 1);
       for (const w of crowd.list) if (Math.hypot(w.p.x - p.x, w.p.z - p.z) < 14 && w.scared <= 0) { w.p.gaze = p; w.seen = 1; }
     };
+    this.dogReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    if (parts.story) this.dog = new Dog(scene, lay.X[1] - 36, plan.kerb, lay.Z[1] - 9.4);
     player.onInteract = () => this.interact();
     player.interactHint = () => {
       const counter = this.shopCounter();
       if (counter) return this.shopBlock(counter) || "Shop at counter";
+      if (this.canPetDog()) return "Pet dog";
       return this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
     };
     this.prepareStreet();
@@ -623,7 +627,10 @@ export class Play {
 
   shopBlock(door) {
     if (this.police?.state.level || this.police?.state.result) return "Counter service paused during pursuit";
-    if (!this.economy.open(door.shop, this.sky.hour)) return "Counter closed";
+    if (!this.economy.open(door.shop, this.sky.hour)) {
+      const [open] = ECONOMY.shops[door.shop];
+      return `Counter closed · Opens at ${String(open).padStart(2, "0")}:00`;
+    }
     return "";
   }
 
@@ -637,6 +644,13 @@ export class Play {
     }
   }
 
+  canPetDog() {
+    const p = this.player;
+    return !!this.dog && !p.car && !p.script && !p.pinned && !p.swims && !p.room && !p.frozen &&
+      !p.action && !p.blow && !p.air && !p.weaponAim && p.health > 0 &&
+      !this.selecting && !this.shopSession && !this.police.state.result && this.dog.near(p);
+  }
+
   interact() {
     if (this.player.script || this.player.swims) return;
     const door = this.shopCounter();
@@ -646,7 +660,8 @@ export class Play {
         if(door.shop==="hardware")this.storeTarget=undefined;
         this.ui.shop(this.shop());
       }
-    } else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
+    } else if (this.canPetDog()) this.dog.pet();
+    else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
   }
 
   grant(item) {
@@ -940,6 +955,7 @@ export class Play {
   step(dt) {
     const { camera, player, arms, economy } = this;
     const e = camera.position, time = this.police.state.time;
+    this.dog?.step(dt, this.canPetDog(), this.ui.settings.motion && !this.dogReducedMotion.matches);
     this.frustum.setFromProjectionMatrix(this.rotation.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     if (!this.armsSound && player.snd) this.armsSound = new ArmsSound(player.snd.context);
     this.fx.step(dt, e.x, e.y, e.z);

@@ -18,6 +18,18 @@ The grocery and Harbor Arms each passed a walk-in and walk-out on the remote gra
 
 The remote baseline reproduced two civilian hits during `talk_arguing`. The combat candidate uses the baked fist position for one contact check. A keyboard sidestep and a stationary right-mouse guard each kept full health through contact. A player punch started a witness call and a road response. The responding officer pursued on foot after leaving the cruiser. A kick interrupted the initial grab. The street camera showed the officer beside the car after dismount. Door and body movement through the exit still need a visual pass. [Dated combat evidence](DELIVERY.md#24-december-2026--street-combat--baseline-7c24782)
 
+## 24 December 2026 · Story clock and street interactions
+
+Story stores its hour in the existing `kade.autosave.1` checkpoint with player and gameplay state. New profiles start at 17:36. Settings → City provides Daylight, Evening and Night, a 24-hour slider, clock speed, and Fair, Overcast and Damp weather. The saved hour controls shop opening times as well as sky and street lamps. Weather is a player preference. Damp increases wet patches in the shared street shader.
+
+The title shows current keyboard bindings and offers a three-shot preview from KADE captures. Play loads Story directly. The preview supports a separate Skip to play button. The procedural dog on the opening sidewalk responds to Interact at close range. The bakery counter names its next opening time when closed.
+
+Taxi hire, passenger routing, a rider exit, hand-contact pet animation, other animals, rain, automatic weather changes, and a continuous shop-to-waterfront route are open. The Water Street exploration district is a separate mode. Full play coverage of the camera, audio and controller settings and graphics performance on the 16 GB M4 Air remain open.
+
+TypeScript and 124 tests passed on the isolated build. Chrome on the RTX 4070 SUPER started with 11,788 MiB of GPU memory free. Native input opened and skipped the intro, walked to interaction range after aiming at the dog from spawn, triggered the response, and ended it by stepping away. At 1280 × 720, the three presets drove the sun and lamps. Keyboard input changed the slider and stopped the clock, and the time shortcut advanced the phase. Overcast reduced the daylight intensity from 5.2 to 2.34. Damp lowered it to 1.456 and raised the shared dampness uniform to 0.22. The WebGPU readback supplied day, evening, night and damp street views. The title accepted keyboard navigation and manual advance with reduced motion at 1728 × 1117, 2560 × 1440 and 1280 × 800.
+
+Reloading the same browser restored 22:30 and Damp. The bakery counter showed its 06:00 opening time and rejected Interact at 22:30. At 12:30 the same input opened the counter, and a native click on Buy charged $5 for bread and checkpointed the new balance of $115. The harness placed Vera at the counter to isolate service from doorway navigation. The browser also verified the interaction remap and master mute.
+
 ## One continuous playthrough
 
 Start a fresh Story save as Vera. Keep the camera at player height and record the build, graphics settings and elapsed game time. Repeat the movement and fight sections with Kade.

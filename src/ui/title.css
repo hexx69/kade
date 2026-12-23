@@ -1,0 +1,23 @@
+#title-extras{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#load #title-extras button:not([hidden]),.kade-title-dialog button{
+  display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:42px;height:auto;
+  padding:8px 14px;border:1px solid #ffffff40;border-radius:4px;background:#111419;color:#f3f5f6;
+  font:550 15px Geist,system-ui,sans-serif;text-transform:none;letter-spacing:0;cursor:pointer
+}
+#load #title-extras button::after{content:none}
+#load #title-extras button:hover,.kade-title-dialog button:hover{border-color:#8ce7ff;background:#1b2730}
+.kade-title-dialog button:focus-visible{outline:2px solid #8ce7ff;outline-offset:3px}
+.kade-title-dialog button[data-skip]:enabled{background:#8ce7ff;color:#090a0c}
+.kade-title-dialog button:disabled{opacity:.55;cursor:default}
+.kade-title-dialog{
+  width:min(800px,calc(100vw - 32px));max-height:calc(100dvh - 32px);padding:16px;
+  border:1px solid #ffffff40;border-radius:4px;background:#090a0c;color:#f3f5f6;
+  font:15px Geist,system-ui,sans-serif
+}
+.kade-title-dialog::backdrop{background:#090a0cd9}
+.kade-title-dialog header,.kade-title-dialog footer{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center}
+.kade-title-dialog h2{font-size:clamp(18px,2.3vw,27px);font-weight:550;margin:0}
+.kade-title-intro img{display:block;width:100%;height:auto;max-height:calc(100dvh - 170px);object-fit:contain;background:#111419;margin:12px 0}
+.kade-title-controls dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;margin:16px 0 0}
+.kade-title-controls dd{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:4px;margin:0}
+.kade-title-controls kbd{padding:4px 8px;background:#111419;border:1px solid #ffffff35;border-radius:4px;font:inherit;color:#8ce7ff}

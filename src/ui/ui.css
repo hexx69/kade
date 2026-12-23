@@ -22,6 +22,8 @@
 .kade-setting input,.kade-setting select{width:100%;min-width:0;accent-color:var(--amber);margin:0}
 .kade-setting select{background:#1b2028;border:1px solid var(--menu-edge);border-radius:0;color:var(--paper);padding:5px;font-size:clamp(13px,1vw,16px)}
 .kade-setting output{min-width:47px;text-align:right;white-space:nowrap;font:700 11px var(--mono);color:var(--paper)}
+.kade-time-choices{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-block:8px 2px}
+.kade-time-choices button{padding:6px 12px;border:1px solid var(--menu-edge);border-radius:.28em}
 .kade-cost{grid-column:3;grid-row:1/3;text-align:right;color:var(--dim);font:650 10px var(--mono);letter-spacing:.025em;text-transform:uppercase}
 .kade-cost[data-cost=Medium]{color:#e3c87f}.kade-cost[data-cost=Heavy]{color:#ffad84}
 .kade-panel-foot{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:12px;color:var(--dim);font-size:12px}

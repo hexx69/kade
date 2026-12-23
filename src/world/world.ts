@@ -24,7 +24,7 @@ import { Play, playControls } from "./play.ts";
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) ?? d).toString().split(",").map(Number), base = "/city/", clock = performance.now();
 // ---- title, menus, settings. They exist before the world does, so what they ask for is kept until there is something to apply it to.
 const G = { mode: "story", ready: false, set: null }; // what the menu may reach
-const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.() });
+const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.(), timeOfDay: () => sky.hour });
 immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
@@ -43,7 +43,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerW
 const voices = new Voices(camera, base + "audio/");
 let hero = await loadHero(vera);
 if (!Q.has("res")) {
-  const selection = await studio(hero,loadHero,() => { void voices.start().catch(error => console.warn("Voice audio unavailable",error)); });
+  const selection = await studio(hero,loadHero,ui.keys,() => ui.settings.motion,() => { void voices.start().catch(error => console.warn("Voice audio unavailable",error)); });
   G.mode = selection.mode;
   hero = selection.hero;
 }
@@ -118,7 +118,7 @@ function outcome(kind, resume) {
     startShot("arrival");
   }, cause);
 }
-const play = G.play = await Play.load({ outcome, missionComplete, saveCheckpoint: save, scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
+const play = G.play = await Play.load({ outcome, missionComplete, saveCheckpoint: save, story: G.mode === "story", scene, camera, physics, city, kit, lamps, garage, traffic, people, crowd, player, ui, voices, sky, shed: shedded });
 const shopClerks = await ShopClerks.create(people, play.economy, player.at);
 await people.cabins(traffic, play.patrols, player);
 const beams = [-1, 1].map((s) => { const l = new THREE.SpotLight(0xffe6c0, 0, 70, .46, 1, 1.7); l.userData.s = s; scene.add(l, l.target); return l; });
@@ -226,12 +226,24 @@ function apply(s, changed) {
   if (sky.shade !== s.shadows) sky.shadows(s.shadows); shade.value = [0, .7, 1, 1][s.ambientShade]; gtao.samples.value = [4, 6, 8, 16][s.ambientShade]; distance = s.viewDistance / 900; camera.far = Math.max(500, s.viewDistance * 1.6); camera.updateProjectionMatrix();
   setReflections(s.reflections); S.streetDetail.value = s.textures;
   crowd.limit = Math.round(crowd.list.length * Math.min(1, s.people / 100)); traffic.limit = Math.round(traffic.drivers.length * Math.min(1, s.traffic / 100)); Object.assign(player.opt, { fov: s.fov - 4, far: s.cameraDistance / 100, driveFar: s.drivingCameraDistance / 100, sense: s.sensitivity / 100, invert: s.invert ? -1 : 1, sway: s.motion ? 1 : 0 });
-  sky.bright = s.brightness / 100; if (!Q.has("speed")) sky.speed = s.timeSpeed; if (changed === "timeOfDay") sky.set(s.timeOfDay); else sky.apply(); voices.volume = s.master * s.voices / 1e4; applyAudio(s); }
+  sky.bright = s.brightness / 100;
+  if (!Q.has("speed")) sky.speed = s.timeSpeed;
+  const weatherChanged = sky.weather !== s.weather;
+  sky.weather = s.weather;
+  if (changed === "timeOfDay") {
+    sky.set(s.timeOfDay);
+    save();
+  } else sky.apply(weatherChanged);
+  if (changed === "timeOfDay" || weatherChanged) {
+    lamps.update(camera.position);
+    G.still = 0;
+  }
+  voices.volume = s.master * s.voices / 1e4; applyAudio(s); }
 function applyAudio(s) { const sound = G.player?.snd; if (sound && s) { sound.out.gain.value = .8 * s.master / 100; sound.vol.engine = s.engine / 100; sound.vol.city = s.city / 100; } }
 // ---- saving: the player's own browser keeps it
-const KEEP = "kade.autosave.1"; function save() { if (G.mode==="online" || !G.ready || Q.has("res")) return; try { localStorage.setItem(KEEP, JSON.stringify({ v: 1, when: Date.now(), hour: sky.hour, player: play.checkpoint(), gameplay: play.save() })); } catch { /* private window */ } } addEventListener("pagehide", save); setInterval(() => { if (!ui.paused) save(); }, 10000);
+const KEEP = "kade.autosave.1"; function save() { if (G.mode==="online" || !G.ready || !ui.started || Q.has("res")) return; try { localStorage.setItem(KEEP, JSON.stringify({ v: 1, when: Date.now(), hour: sky.hour, player: play.checkpoint(), gameplay: play.save() })); } catch { /* private window */ } } addEventListener("pagehide", save); setInterval(() => { if (!ui.paused) save(); }, 10000);
 G.player = player; G.voices = voices; G.capture = () => { pipe.render(); return renderer.domElement; };
-{ let s = null; try { s = JSON.parse(localStorage.getItem(KEEP) ?? "null"); } catch { /* damaged */ } if (G.mode==="story" && s?.v === 1 && !Q.has("at") && !Q.has("res") && player.load(s.player)) { if (Number.isFinite(s.hour)) sky.set(s.hour); play.restore(s.gameplay); } }
+{ let s = null; try { s = JSON.parse(localStorage.getItem(KEEP) ?? "null"); } catch { /* damaged */ } if (G.mode==="story" && s?.v === 1 && !Q.has("at") && !Q.has("res") && player.load(s.player)) { if (!Q.has("hour") && Number.isFinite(s.hour)) sky.set(s.hour); play.restore(s.gameplay); } }
 if (G.mode==="online") {
   const {walkRoom}=await import("../network/walk.ts");
   const peers=[];
@@ -242,7 +254,7 @@ if (G.mode==="online") {
 }
 await warmOpeningStreet();
 // ---- what can this machine do? Draw some frames, wait for the graphics card, choose the sharpness from the time it took
-if (!Q.has("res") && (G.set ?? ui.settings).autoSharpness) { await stage("Checking what your graphics card can do", 1); ratio = 1; fit(); player.frame(.016, 0); camera.updateMatrixWorld(); people.draw(.016, camera); garage.draw(camera, null); sky.update(.016); kit.look(camera.position); const queue = renderer.backend.device.queue; let t = 0; for (let i = 0; i < 14; i++) { const a = performance.now(); pipe.render(); await queue.onSubmittedWorkDone(); if (i > 3) t += performance.now() - a; } G.frameMs = t / 10; const room = Math.sqrt(13 / Math.max(3, G.frameMs)); G.fits = Math.max(.85, Math.min(devicePixelRatio, 2, room)); console.log("[load] one frame takes", G.frameMs.toFixed(1), "ms; sharpness", G.fits.toFixed(2)); }
+if (!Q.has("res") && (G.set ?? ui.settings).autoSharpness) { await stage("Checking what your graphics card can do", 1); ratio = 1; fit(); player.frame(.016, 0); camera.updateMatrixWorld(); people.draw(.016, camera); garage.draw(camera, null); sky.update(0); kit.look(camera.position); const queue = renderer.backend.device.queue; let t = 0; for (let i = 0; i < 14; i++) { const a = performance.now(); pipe.render(); await queue.onSubmittedWorkDone(); if (i > 3) t += performance.now() - a; } G.frameMs = t / 10; const room = Math.sqrt(13 / Math.max(3, G.frameMs)); G.fits = Math.max(.85, Math.min(devicePixelRatio, 2, room)); console.log("[load] one frame takes", G.frameMs.toFixed(1), "ms; sharpness", G.fits.toFixed(2)); }
 /** Something broke that cannot be mended while running. Keep the place, load again by itself; give up after two tries in five minutes and say why. */
 function again(why) { if (G.over) return; G.over = true; console.error("[stopped]", why); save(); renderer.setAnimationLoop(null); let tries = []; try { tries = JSON.parse(sessionStorage.getItem("kade.again") ?? "[]").filter((t) => Date.now() - t < 3e5); sessionStorage.setItem("kade.again", JSON.stringify([...tries, Date.now()])); localStorage.setItem("kade.lasterror", new Date().toISOString() + " " + why); } catch { /* private window */ }
   const box = document.createElement("div"); box.className = "kade-stopped"; box.setAttribute("role", "alert"); const line = document.createElement("p"), go = document.createElement("button"); line.textContent = tries.length < 2 ? "The picture stopped. Your place is saved, loading again." : "The game stopped twice. Lower the quality in Settings, or send this line: " + why; go.textContent = "Load again"; go.onclick = () => location.reload(); box.append(line, go); document.body.append(box); document.exitPointerLock?.(); if (tries.length < 2) setTimeout(() => location.reload(), 1800); }
@@ -288,7 +300,7 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
     else cinema.frame(camera,player,sim);
   } beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
-  camera.updateMatrixWorld(); garage.draw(camera, player.car); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(sim); lamps.update(camera.position); grime.update(sim, camera.position, movers); if (shedded) {
+  camera.updateMatrixWorld(); garage.draw(camera, player.car); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(ui.started ? sim : 0); lamps.update(camera.position); grime.update(sim, camera.position, movers); if (shedded) {
     shedded.blocked = !shedded.want && shedded.open > 0 && shutterBlocked(shedded.at, player.at, garage.cars);
     shedded.update(sim, camera.position);
   } play.step(sim); if (n % 8 === 0) {

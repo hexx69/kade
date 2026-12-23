@@ -871,3 +871,9 @@ The civilian guard, windup, extended fist and flinch are original KADE poses bui
 ## Water Street research study · 23 December 2026
 
 Original planning overlay and local extract generator in `tools/assets/harbor/`. The [location study](HARBOR-STUDY.md) lists the City of New York open datasets, metadata, terms and the coordinate conversion. Source IDs are 5zhs-2jue, i36f-5ih7, 59xk-wagz and inkn-q76z. The generated reference and municipal data stay outside the game bundle and Git. No third-party game content, reference photos or externally sourced 3D models were imported. Confirm current dataset-specific terms before redistributing a game asset made from the geometry.
+
+- `src/world/dog.ts` — original KADE procedural dog made from Three.js primitives; no external model or texture.
+
+## Harbor title intro
+
+The three WebP frames in `public/intro/` are original KADE gameplay captures of Tallow Street by day and at dusk and Vera outside the grocery. They reuse the street, clothing and car assets credited above. The intro loads the captures on demand and adds no audio.

@@ -36,6 +36,7 @@ export interface GameUIOptions {
   /** Return the world canvas, or render and return it for a WebGPU capture. */
   capture?(): HTMLCanvasElement | void;
   supportedSettings?: readonly (keyof Settings)[];
+  timeOfDay?(): number;
   /** Run a short representative world render at the baseline settings. */
   measureQuality?(): Promise<QualityMeasurement>;
   inputContext?(): "foot" | "drive";
@@ -82,6 +83,7 @@ export interface GameUI {
   /** Pass a reusable state and traffic array from the world loop. */
   frame(state: UIFrame): void;
   readonly paused: boolean;
+  readonly started: boolean;
   readonly settings: Readonly<Settings>;
   /** Show a terminal startup error with a reload action. */
   fail(text: string): void;
@@ -309,6 +311,7 @@ export function createUI(game: GameUIOptions): GameUI {
   }
 
   function drawFields(): void {
+    if (section === "City" && game.timeOfDay) settings.timeOfDay = Math.floor(game.timeOfDay() * 10) / 10;
     const list = panel.querySelector(".kade-fields")!;
     list.innerHTML = "";
     for (const field of fields[section]) {
@@ -346,6 +349,24 @@ export function createUI(game: GameUIOptions): GameUI {
         commitSettings(field.key);
       });
       list.append(row);
+      if (field.key === "timeOfDay" && input instanceof HTMLInputElement) {
+        const times = document.createElement("div");
+        times.className = "kade-time-choices";
+        times.setAttribute("role", "group");
+        times.setAttribute("aria-label", "Set time of day");
+        for (const [label, hour] of [["Daylight", 12.5], ["Evening", 17.6], ["Night", 22.5]] as const) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.onclick = () => {
+            settings.timeOfDay = hour;
+            refreshFields();
+            commitSettings("timeOfDay");
+          };
+          times.append(button);
+        }
+        row.append(times);
+      }
     }
     refreshFields();
   }
@@ -1009,6 +1030,7 @@ export function createUI(game: GameUIOptions): GameUI {
       }
     },
     get paused() { return paused || !started; },
+    get started() { return started; },
     settings,
     dispose() {
 

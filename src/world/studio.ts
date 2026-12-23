@@ -1,10 +1,12 @@
 import { heroWardrobe } from "../ui/hero-wardrobe.ts";
+import { titleExtras } from "../ui/title.ts";
+import type { Keys } from "../ui/keys.ts";
 import { startFull } from "../ui/immerse.ts";
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGPURenderer, NeutralToneMapping } from "three/webgpu";
 import type { Hero } from "./hero.ts";
 
 // Keep the transparent title canvas separate from the opaque city compositor.
-export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>, startVoices?:()=>void) {
+export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>, keys: Keys, motion: () => boolean, startVoices?:()=>void) {
   let mode: "story" | "online" = "story";
   const renderer = new WebGPURenderer({forceWebGL:true, alpha:true, antialias:true});
   renderer.toneMapping = NeutralToneMapping;
@@ -120,8 +122,10 @@ export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>
         }
       } catch { /* Static hosts have no room server. */ }
     };
+    const removeExtras = titleExtras(cover, play, keys, motion);
     play.focus({preventScroll:true});
     await new Promise<void>(resolve => play.onclick = () => { startVoices?.(); startFull(); resolve(); });
+    removeExtras();
     cast.hidden = true;
     wardrobe.dispose();
     for (const button of buttons) button.onclick = null;

@@ -31,7 +31,7 @@ const SPLITS = [20, 78, 330], MOVING = 2, STILL = 3;
 
 export class Sky {
   constructor({ scene, renderer, camera, night, morningDamp }) {
-    Object.assign(this, { scene, renderer, camera, night, morningDamp }); this.p = {}; for (const [n, v] of Object.entries(keys[0])) this.p[n] = v.isColor ? v.clone() : v; this.hour = 18; this.speed = 0; this.tick = 0;
+    Object.assign(this, { scene, renderer, camera, night, morningDamp }); this.p = {}; for (const [n, v] of Object.entries(keys[0])) this.p[n] = v.isColor ? v.clone() : v; this.hour = 18; this.weather = "Fair"; this.speed = 0; this.tick = 0;
     this.air = createAtmosphere({ renderer, scene, textures: createNoiseTextures(), sunAzimuth: AZIMUTH, haze: 30 });
     const s = this.sun = new THREE.DirectionalLight(0xffffff, 5); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { near: 1, far: 1600 }); s.shadow.bias = -.00004; s.shadow.normalBias = .02; s.shadow.radius = 1.6; scene.add(s, s.target); this.fill = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); scene.add(this.fill);
     const csm = this.csm = new CSMShadowNode(s, { cascades: SPLITS.length, maxFar: SPLITS.at(-1), mode: "custom", lightMargin: 420, customSplitsCallback: (_n, _near, far, out) => { for (const x of SPLITS) out.push(Math.min(1, x / far)); } }); csm.fade = true; csm._init({ camera, renderer }); s.shadow.shadowNode = csm;
@@ -40,12 +40,25 @@ export class Sky {
   /** 0 none, 1 low, 2 high, 3 ultra */
   shadows(level) { this.shade = level; const size = [512, 1024, 2048, 3072][level]; this.csm.lights.forEach((l) => { l.shadow.mapSize.set(size, size); l.shadow.intensity = level ? 1 : 0; l.shadow.needsUpdate = true; }); }
   next() { const l = Object.values(HOURS); this.set(l.find((h) => h > this.hour + .05) ?? l[0]); }
-  apply(force = false) { const h = this.hour; let i = 0; while (i < keys.length - 2 && h > keys[i + 1].h) i++; const a = keys[i], b = keys[i + 1], t = (h - a.h) / (b.h - a.h), p = this.p; for (const n in a) if (a[n].isColor) p[n].copy(a[n]).lerp(b[n], t); else p[n] = a[n] + (b[n] - a[n]) * t; p.t = h / 6; this.air.apply(p); const d = this.air.uniforms.lightDir.value; this.sun.position.copy(d).multiplyScalar(600); this.sun.target.position.set(0, 0, 0); this.sun.color.copy(p.sunColor); this.sun.intensity = p.sunIntensity; this.fill.color.copy(p.hemiSky); this.fill.groundColor.copy(p.hemiGround); const dark = p.lamps * p.lamps;
+  apply(force = false) { const h = this.hour; let i = 0; while (i < keys.length - 2 && h > keys[i + 1].h) i++; const a = keys[i], b = keys[i + 1], t = (h - a.h) / (b.h - a.h), p = this.p; for (const n in a) if (a[n].isColor) p[n].copy(a[n]).lerp(b[n], t); else p[n] = a[n] + (b[n] - a[n]) * t;
+    if (this.weather !== "Fair") {
+      const damp = this.weather === "Damp";
+      p.cloudAmount = damp ? .9 : .78;
+      p.sunIntensity *= damp ? .28 : .45;
+      p.hemiIntensity *= .85;
+      p.fogDensity *= damp ? 2.5 : 1.6;
+      p.glow *= .35;
+      p.stars *= .15;
+      p.skyZenith.lerp(p.skyMid, .45);
+      p.skyHorizonSun.lerp(p.skyHorizonAway, .65);
+      p.cloudLit.lerp(p.cloudShade, .45);
+    }
+    p.t = h / 6; this.air.apply(p); const d = this.air.uniforms.lightDir.value; this.sun.position.copy(d).multiplyScalar(600); this.sun.target.position.set(0, 0, 0); this.sun.color.copy(p.sunColor); this.sun.intensity = p.sunIntensity; this.fill.color.copy(p.hemiSky); this.fill.groundColor.copy(p.hemiGround); const dark = p.lamps * p.lamps;
     this.fill.intensity = p.hemiIntensity * (.94 + .29 * dark);
     this.scene.environmentIntensity = .80 + .18 * dark;
     this.renderer.toneMappingExposure = p.exposure * (1.20 + .10 * dark) * (this.bright ?? 1);
     this.night.value = p.lamps;
-    this.morningDamp.value = .10 * Math.max(0, 1 - Math.abs(h - 6) / 4); if (force) { this.air.update(0, p, true); this.csm.lights.forEach((l) => { l.shadow.needsUpdate = true; }); } }
+    this.morningDamp.value = this.weather === "Damp" ? .22 : .10 * Math.max(0, 1 - Math.abs(h - 6) / 4); if (force) { this.air.update(0, p, true); this.csm.lights.forEach((l) => { l.shadow.needsUpdate = true; }); } }
   /** Once a frame, before drawing. */
   update(dt) { const c = this.camera, e = c.projectionMatrix.elements; if (this.speed) { this.hour = (this.hour + dt * this.speed / 3600) % 24; this.apply(); } this.air.update(dt, this.p); if (c.aspect !== this.aspect) { this.aspect = c.aspect; const f = c.fov; c.fov = 80; c.updateProjectionMatrix(); this.csm.updateFrustums(); c.fov = f; c.updateProjectionMatrix(); } /* the shadow squares fit the widest view, so that a changing lens never moves them */ const l = this.csm.lights, k = this.tick++; if (this.shade === 0) return; l[0].shadow.needsUpdate = true; if (k % 2 === 0) l[1].shadow.needsUpdate = true; if (k % 4 === 1) l[2].shadow.needsUpdate = true; }
 }

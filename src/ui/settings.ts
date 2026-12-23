@@ -54,6 +54,7 @@ export interface Settings {
   showFps: boolean;
   timeOfDay: number;
   timeSpeed: number;
+  weather: "Fair" | "Overcast" | "Damp";
 }
 
 const high = { renderScale: 100, autoSharpness: true, shadows: 2, reflections: 2,
@@ -76,7 +77,7 @@ const defaults: Readonly<Settings> = {
   ...high, quality: "Auto", targetFps: 60, fov: 62, cameraDistance: 100,
   sensitivity: 100, invert: false, motion: true, brightness: 100, master: 85,
   voices: 100, engine: 85, city: 75, music: 65, subtitles: true, showFps: false,
-  timeOfDay: 17.6, timeSpeed: 60,
+  timeOfDay: 17.6, timeSpeed: 60, weather: "Fair",
 };
 
 type Value = Settings[keyof Settings];
@@ -122,6 +123,7 @@ export const fields: Record<Section, readonly SettingField[]> = {
     { key: "traffic", label: "Traffic", description: "Number of cars on the road.", range: [0, 150, 5], unit: "%", costAt: [60, 110] },
     { key:"variety",label:"Population variety",description:"Number of distinct pedestrian and vehicle models.",range:[25,100,5],unit:"%",costAt:[55,90] },
     { key: "timeOfDay", label: "Time of day", description: "Set the city clock using 24-hour time.", range: [0, 23.9, .1] },
+    { key: "weather", label: "Weather", description: "Change cloud cover and street dampness.", options: [["Fair", "Fair"], ["Overcast", "Overcast"], ["Damp", "Damp"]] },
     { key: "timeSpeed", label: "Speed of time", description: "In-game seconds per real second. Zero holds the clock.", range: [0, 240, 5], unit: "×" },
   ],
   Camera: [
@@ -220,5 +222,5 @@ export const localSettings: readonly (keyof Settings)[] = [
 export const legacyWorldSettings: readonly (keyof Settings)[] = [
   "quality","renderScale","autoSharpness","targetFps","shadows","ambientShade","viewDistance","reflections",
   "people","traffic","fov","cameraDistance","drivingCameraDistance","sensitivity","invert","motion","brightness",
-  "master","voices","engine","city","timeOfDay","timeSpeed",
+  "master","voices","engine","city","timeOfDay","timeSpeed","weather",
 ];
