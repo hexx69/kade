@@ -3,7 +3,7 @@ import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGPURend
 import type { Hero } from "./hero.ts";
 
 // Keep the transparent title canvas separate from the opaque city compositor.
-export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>) {
+export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>, startVoices?:()=>void) {
   let mode: "story" | "online" = "story";
   const renderer = new WebGPURenderer({forceWebGL:true, alpha:true, antialias:true});
   renderer.toneMapping = NeutralToneMapping;
@@ -107,7 +107,7 @@ export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>
     story.onclick = () => select(false);
     online.onclick = () => select(true);
     play.focus({preventScroll:true});
-    await new Promise<void>(resolve => play.onclick = () => { startFull(); resolve(); });
+    await new Promise<void>(resolve => play.onclick = () => { startVoices?.(); startFull(); resolve(); });
     cast.hidden = true;
     for (const button of buttons) button.onclick = null;
     models.clear();

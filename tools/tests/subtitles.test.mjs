@@ -1,0 +1,44 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Voices} from '../../src/world/voices.ts';
+import lines from '../../story/barks.json' with {type:'json'};
+
+const camera = {position:{x:0,z:0},matrixWorld:{elements:[1,0,0]}};
+const index = JSON.parse(readFileSync(new URL('../../public/city/audio/voice-index.json',import.meta.url)));
+test('each street line matches an entry in both voice banks',()=>{
+  for (const [kind,group] of Object.entries(lines)) for (const [nature,texts] of Object.entries(group)) {
+    for (const [n,text] of texts.entries()) {
+      const key = [kind,nature,n].join('.');
+      assert.ok(text.trim() && index[key]?.webm && index[key]?.aac,key);
+    }
+  }
+});
+test('subtitle and audio use the same random take and clear after playback',async()=>{
+  const v=new Voices(camera);
+  let slice,started=false;
+  const node={connect:()=>node,pan:{},gain:{},playbackRate:{},start(){started=true;}};
+  v.index=index;
+  v.codec='webm';
+  v.bank={slice:(a,b)=>{slice=[a,b-a]}};
+  v.ctx={state:'running',decodeAudioData:async()=>({duration:3}),createBufferSource:()=>node,
+    createGain:()=>node,createStereoPanner:()=>node};
+  await v.say('CHAT',{nature:'wary'},1,1);
+  const take=lines.CHAT.wary.findIndex((_,i)=>index['CHAT.wary.'+i].webm[0]===slice[0]);
+  assert.ok(started && take>=0);
+  assert.equal(v.subtitle,lines.CHAT.wary[take]);
+  assert.ok(v.until>performance.now()+3000);
+  v.until=0;
+  assert.equal(v.subtitle,'');
+});
+test('captions work silently, respect distance and keep nearby reactions readable',async()=>{
+  const v=new Voices(camera);
+  v.volume=0;
+  await v.say('CHAT',{nature:'weary'},26,0);
+  assert.equal(v.subtitle,'');
+  await v.say('GREET',{nature:'weary'},1,0);
+  const greeting=v.subtitle;
+  assert.ok(lines.GREET.weary.includes(greeting));
+  await v.say('CHAT',{nature:'wary'},9,0);
+  assert.equal(v.subtitle,greeting);
+});

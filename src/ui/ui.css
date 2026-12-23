@@ -46,7 +46,7 @@
 .kade-context,.kade-subtitle,.kade-location,.kade-fps{padding:7px 12px;background:#151914ee;box-shadow:0 3px 14px #0005}
 .kade-context,.kade-subtitle{left:50%;transform:translateX(-50%);max-width:min(68vw,620px);text-align:center}
 .kade-context{bottom:calc(var(--hud-gap) + 32px);font:700 13px var(--mono);white-space:pre-wrap}
-.kade-subtitle{bottom:calc(var(--hud-gap) + 77px)}
+.kade-subtitle{bottom:calc(var(--hud-gap) + 77px);width:max-content;background:#090a0cd9;color:#fff;font-size:clamp(16px,1.22vw,22px);line-height:1.35;font-weight:550;text-wrap:balance;text-shadow:0 1px 3px #000}
 .kade-location{top:var(--hud-gap);left:var(--hud-gap);border-left:2px solid var(--amber);font-size:17px;font-weight:750}
 .kade-fps{top:var(--hud-gap);right:var(--hud-gap)}
 .kade-context,.kade-location,.kade-nav.is-idle,.kade-speed.is-idle{opacity:0;transition:opacity .75s ease}
@@ -111,7 +111,7 @@
 .kade-ledger{right:var(--hud-gap);bottom:calc(var(--hud-gap) + 78px);display:grid;gap:4px;text-align:right}
 .kade-ledger [data-pursuit]{color:#ffc098}
 .kade-save-sign{right:16px;top:16px;z-index:18}
-.kade-subtitle[data-size=Small]{font-size:13px}.kade-subtitle[data-size=Large]{font-size:21px}
+.kade-subtitle[data-size=Small]{font-size:clamp(13px,1vw,18px)}.kade-subtitle[data-size=Large]{font-size:clamp(21px,1.65vw,30px)}
 @media(max-width:720px){.kade-extra{width:calc(100% - 28px)}.kade-district{width:100%}.kade-phone{width:min(88vw,300px)}.kade-map-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.kade-map-body aside{border-left:0;border-top:1px solid var(--rule);max-height:34vh}.kade-map-filters{display:flex;flex-wrap:wrap;gap:4px 12px}.kade-save-row{grid-template-columns:1fr 1fr}.kade-save-row>div{grid-column:1/-1;justify-content:start}}
 .kade-menu[data-page=settings] .kade-fields{max-height:calc(100dvh - 324px);min-height:min(180px,24dvh)}
 .kade-map-chart>svg:focus-visible{outline-offset:-3px}

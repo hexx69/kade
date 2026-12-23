@@ -34,9 +34,11 @@ doing = "Preparing character"; show_();
 let vera = true;
 try { vera = localStorage.getItem("kade.hero") !== "kade"; } catch {}
 const loadHero = vera => Hero.load({ vera, gl, base, scene: new THREE.Scene(), ground: (x, z, y) => { if (!G.player) return y; const d = physics.ray(x, y + .5, z, 0, -1, 0, 1.1, player.body); return d < 1.1 ? y + .5 - d : y; } });
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .12, 1500);
+const voices = new Voices(camera, base + "audio/");
 let hero = await loadHero(vera);
 if (!Q.has("res")) {
-  const selection = await studio(hero,loadHero);
+  const selection = await studio(hero,loadHero,() => { void voices.start().catch(error => console.warn("Voice audio unavailable",error)); });
   G.mode = selection.mode;
   hero = selection.hero;
 }
@@ -50,7 +52,6 @@ const [{textures:packedTextures,loadGarage},physics,windows,houses,furniture,mat
   preloadTextures(), Physics.make(), metadata("kit/relief/list.json"), metadata("buildings/index.json"),
   metadata("furniture/materials.json"), metadata("buildings/materials.json"),
 ]);
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .12, 1500);
 
 const S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night, morningDamp: S.morningDamp }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = windows;
 const melt = new Melt(loadStack); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false, sky.air.uniforms), melt.tree(true, sky.air.uniforms)]);
@@ -63,7 +64,6 @@ const few = Q.has("few"), fleet = ["taxi", "sedan", "suv", "taxi", "hatch", "min
 { const { X, Z } = lay; for (const [k, x, z, yaw] of [["polestar", X[1] - 24, Z[2] - 4.45, Math.PI * 1.5], ["sedan71", X[1] - 31, Z[2] - 4.45, Math.PI * 1.5], ["roadjack", X[1] - 38, Z[2] - 4.45, Math.PI * 1.5], ["coupe75", X[1] - 17, Z[2] + 4.45, Math.PI / 2], ["fiat126", X[1] - 24, Z[2] + 4.45, Math.PI / 2], ["spitfire", X[1] - 31, Z[2] + 4.45, Math.PI / 2], ["supra", X[1] - 38, Z[2] + 4.45, Math.PI / 2]].slice(0, few ? 1 : 9)) await garage.add(k, x, z, yaw); }
 if (!few) { await park(garage, ["sedan", "hatch", "coupe", "minivan", "offroad", "pickup", "wagon", "suv", "compact", "sedan71"], 5, .34); const seen = new Set(); garage.cars = garage.cars.filter((c) => { for (const o of seen) if (Math.hypot(o.pos.x - c.pos.x, o.pos.z - c.pos.z) < 5.4) { physics.world.removeRigidBody(c.body); physics.before.splice(physics.before.indexOf(c.tick), 1); physics.moving.delete(c.track); c.kind.list.splice(c.kind.list.indexOf(c), 1); return false; } seen.add(c); return true; }); const D = [[1, 0], [0, 1], [-1, 0], [0, -1]]; let n = 0; for (let j = 0; j < lay.Z.length; j++) for (let i = 0; i < lay.X.length; i++) for (const d of D) if (n < fleet.length && traffic.open(i + d[0], j + d[1]) && (i * 3 + j * 5 + D.indexOf(d)) % 2 === 0) await traffic.add(fleet[n++], i, j, d, .35 + (n % 3) * .15); }
 const home = [lay.X[1] - 30, plan.kerb + .1, lay.Z[1] - 8.4] /* open pavement: the camera needs three metres behind him */, at = Q.has("at") ? num("at") : home, player = new Player({ renderer, camera, physics, garage, say: (t, action) => ui.hint(t, action), keys: ui.keys, at, to: Q.has("to") ? num("to") : [lay.X[1] - 70, 1.6, lay.Z[1] - 9.5] }); player.home = home; player.homeTo = [lay.X[1] - 70, 1.6, lay.Z[1] - 9.5];
-const voices = new Voices(camera, base + "audio/");
 await stage("Waking people up", .66); const people = new People(gl, base, scene, 24), crowd = new Crowd(people, physics, traffic, garage, voices); people.melt = melt; await people.start(few ? ["player", "man_1", "woman_4"] : ["player", ...CAST]); crowd.player = player; traffic.crowd = crowd; traffic.walker = player; player.crowd = crowd; traffic.things = city.moving; player.me = await people.add("player"); player.hero = hero; scene.add(hero.root);
 if (!few) { await crowd.walkers(num("walkers", 58)[0]); await crowd.groups(num("groups", 9)[0]); for (let i = 0; i < city.benches.length; i += 3) { const [x, y, z, ry] = city.benches[i]; await crowd.still(x + Math.cos(ry) * .3, y, z - Math.sin(ry) * .3, ry, ["sit", "sit_relaxed", "sit_look_around"][i % 3 === 0 ? (i / 3) % 3 : 0], ["woman_9", "man_8", "woman_5", "man_5", "woman_10", "man_9"][i / 3 % 6]); } }
 
@@ -172,7 +172,7 @@ G.ready = true; apply(G.set ?? ui.settings); if (G.fits && auto) { ratio = Math.
 const cars_ = traffic.drivers.map((d) => d.car.pos), state = { x: 0, z: 0, heading: 0, officers: play.officers, traffic: cars_, speedKmh: 0, gear: undefined, street: "", fps: 0 }, avenues = ["Dock Avenue", "Mercy Avenue", "Orchard Avenue", "Foundry Avenue"], streets = ["Pike Street", "Tallow Street", "Waterfront Drive"];
 /** Which street is this? The nearest one, if we stand on it. */
 function where(x, z) { const H = plan.road / 2 + 4; for (let j = 0; j < lay.Z.length; j++) if (Math.abs(z - lay.Z[j]) < H) return streets[j]; for (let i = 0; i < lay.X.length; i++) if (Math.abs(x - lay.X[i]) < H) return avenues[i]; return z > lay.D / 2 ? "Waterfront Promenade" : state.street; }
-function hud() { const c = player.car, p = c ? c.pos : player.at; state.x = p.x; state.z = p.z; state.heading = c ? Math.atan2(c.fwd.x, -c.fwd.z) : -player.yaw; state.speedKmh = c ? Math.abs(c.v) * 3.6 : undefined; state.gear = c ? (c.v < -.3 ? "R" : c.gear ?? 1) : undefined; state.street = where(p.x, p.z); state.fps = api.fps; play.hud(state); ui.frame(state); }
+function hud() { const c = player.car, p = c ? c.pos : player.at; state.x = p.x; state.z = p.z; state.heading = c ? Math.atan2(c.fwd.x, -c.fwd.z) : -player.yaw; state.speedKmh = c ? Math.abs(c.v) * 3.6 : undefined; state.gear = c ? (c.v < -.3 ? "R" : c.gear ?? 1) : undefined; state.street = where(p.x, p.z); state.fps = api.fps; state.subtitle = voices.subtitle; play.hud(state); ui.frame(state); }
 let last = performance.now(), n = 0, stamp = last, worst = 0, cpu = 0, bad = 0, good = 0; camera.layers.enable(0);
 const movers = [player.at]; let faults = 0; renderer.setAnimationLoop((now) => { try { turn(now); faults = Math.max(0, faults - .02); } catch (e) { faults++; if (faults < 3) console.error("[frame]", e?.stack ?? e); if (faults > 20) again(String(e?.message ?? e)); } });
 function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (ui.paused && api.loaded) {
