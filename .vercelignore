@@ -1,6 +1,7 @@
 raw
 node_modules
 tools/*
+!tools/profile-compare.mjs
 !tools/tests/
 !tools/tests/*.test.mjs
 docs
