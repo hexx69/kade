@@ -1,0 +1,27 @@
+.kade-district-atlas { --atlas-ice: #8ce7ff; }
+.kade-district-atlas > header { padding-inline: clamp(16px, 3vw, 42px); }
+.kade-district-atlas .kade-map-chart { background: #101e2b; }
+.district-atlas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.district-atlas:active { cursor: grabbing; }
+.district-atlas:focus-visible { outline: 2px solid var(--atlas-ice); outline-offset: -3px; }
+.kade-district-atlas .kade-map-body aside { background: #111419; }
+.kade-district-atlas .kade-map-body aside h3 { color: #f3f5f6; font-size: 16px; font-weight: 550; text-transform: none; }
+.kade-district-atlas .kade-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-block: 12px; }
+.kade-district-atlas .kade-actions button { min-width: 38px; min-height: 38px; padding: 6px 9px; }
+.kade-district-atlas button[aria-pressed="true"] { border-color: var(--atlas-ice); color: var(--atlas-ice); }
+.district-atlas-places { display: grid; gap: 1px; margin-block: 12px; }
+.district-atlas-places button { text-align: left; border-width: 0 0 1px; border-color: #ffffff22; padding: 7px 0; background: none; }
+.kade-district-atlas [data-map-status] { min-height: 2em; color: var(--atlas-ice); }
+.kade-district-atlas .district-caption { margin-bottom: 16px; }
+.district-header-actions { display: flex; gap: 8px; }
+.district-header-actions button { white-space: nowrap; }
+.kade-district-atlas .district-source a { color: var(--atlas-ice); text-decoration: underline; }
+@media (max-width: 600px) {
+  .kade-district-atlas > header { padding-block: 11px; }
+  .kade-district-atlas .kade-map-body aside { max-height: 40dvh; }
+  .kade-district-atlas .district-caption { display: none; }
+}
+
+@media (pointer: coarse) {
+  .kade-district-atlas .district-caption { display: none; }
+}

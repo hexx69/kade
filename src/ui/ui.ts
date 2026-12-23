@@ -3,6 +3,7 @@ import "./ui.css";
 import { setFull } from "./immerse.ts";
 import { cost, fields, format, loadSettings, localSettings, legacyWorldSettings, presets, recommendQuality, resetSettings, saveSettings } from "./settings.ts";
 import type { Quality, QualityMeasurement, Section, Settings } from "./settings.ts";
+import { createExploreMinimap } from "./explore-minimap.ts";
 import { createMap } from "./map.ts";
 import type { CityLayout, CityPlan, MapFrame } from "./map.ts";
 
@@ -10,7 +11,8 @@ import { actions, actionNames, createKeys } from "./keys.ts";
 import type { Action, Device, Keys } from "./keys.ts";
 import { createSave, slots } from "./save.ts";
 import type { SaveSystem } from "./save.ts";
-import { createDistrict } from "./district.ts";
+import { createDistrictOverlay } from "./district-overlay.ts";
+import type { DistrictExplore } from "./district-overlay.ts";
 import type { DistrictData } from "./district.ts";
 import { makePhone, makeSavePanel, makeShop, makeWheel, moneyLabel } from "./panels.ts";
 import type { PhoneState, ShopState, WeaponItem } from "./panels.ts";
@@ -38,6 +40,7 @@ export interface GameUIOptions {
   measureQuality?(): Promise<QualityMeasurement>;
   inputContext?(): "foot" | "drive";
   district?: DistrictData;
+  explore?: DistrictExplore;
   weapons?: { items(): readonly WeaponItem[]; active(): number; equip(slot: number): void; routeShop?():void; timeScale(scale: number): void };
   shop?(action: "buy" | "equip", id: string): ShopState | Promise<ShopState>;
   phone?: { read(): PhoneState; contact?(id: string): void };
@@ -161,7 +164,7 @@ export function createUI(game: GameUIOptions): GameUI {
             <button type="button" data-page="controls">${menuIcon("keys")}Controls${menuIcon("chevron")}</button>
             <button type="button" data-page="credits">${menuIcon("info")}Credits${menuIcon("chevron")}</button>
             <button type="button" data-action="changelog">${menuIcon("message")}Changelog${menuIcon("chevron")}</button>
-            <button type="button" data-page="restart">${menuIcon("garage")}Restart at garage${menuIcon("chevron")}</button>
+            <button type="button" data-page="restart">${menuIcon("garage")}${game.explore?"Return to Washington Street":"Restart at garage"}${menuIcon("chevron")}</button>
             <button type="button" data-action="title">${menuIcon("back")}Main menu${menuIcon("chevron")}</button>
           </nav>
           <section class="kade-menu-panel"></section>
@@ -169,7 +172,8 @@ export function createUI(game: GameUIOptions): GameUI {
       </div>
     </dialog><p class="kade-save-sign" role="status" hidden></p>`);
   const hud = document.querySelector<HTMLElement>(".kade-hud")!;
-  const map = createMap(hud.querySelector("canvas")!, game.plan, game.lay);
+  const mapCanvas = hud.querySelector("canvas")!;
+  const map = game.explore ? createExploreMinimap(mapCanvas, game.explore.surface) : createMap(mapCanvas, game.plan, game.lay);
   const bearing = hud.querySelector<HTMLElement>(".kade-bearing")!;
   let direction:number|undefined;
   const sight = hud.querySelector<HTMLElement>(".kade-sight")!;
@@ -216,7 +220,7 @@ export function createUI(game: GameUIOptions): GameUI {
   let lastWeapon="", cashUntil=0;
   let lastCash:number|undefined,lastAmmo:number|undefined,lastReserve:number|undefined,lastWanted:number|undefined;
   let lastSearchSeconds: number | undefined;
-  const district=createDistrict(dialog,game.lay,closeExtra);
+  const district=createDistrictOverlay(dialog,game.lay,closeExtra,()=>settings.motion,game.explore);
   if(game.district)district.data(game.district);
   const shop=game.shop&&makeShop(dialog,closeExtra,game.shop);
   const phone=game.phone&&makePhone(dialog,closeExtra,app=>{
@@ -287,10 +291,10 @@ export function createUI(game: GameUIOptions): GameUI {
       case "credits":
         panel.innerHTML = `<h2 id="kade-menu-title">Credits</h2>
           <div class="kade-prose"><p>An original open-world game set on the New York waterfront.</p>
-          <p>The district survey was drawn from the game’s city plan.</p><a href="/credits.html" target="_blank" rel="noopener">Asset credits <span aria-hidden="true">↗</span></a></div>`;
+          ${game.explore?'<p>Water Street uses NYC Open Data. <a href="/credits.html#water-street" target="_blank" rel="noopener">District sources</a></p>':'<p>The district survey was drawn from the game’s city plan.</p>'}<a href="/credits.html" target="_blank" rel="noopener">Asset credits <span aria-hidden="true">↗</span></a></div>`;
         break;
       case "restart":
-        panel.innerHTML = `<h2 id="kade-menu-title">Restart at the garage?</h2>
+        panel.innerHTML = `<h2 id="kade-menu-title">${game.explore?"Return to Washington Street?":"Restart at the garage?"}</h2>
           <div class="kade-prose"><p>Return to the starting point in the district.</p>
           <div class="kade-actions"><button type="button" data-page="pause">Cancel</button><button type="button" data-action="restart">Restart</button></div></div>`;
         break;
@@ -1010,6 +1014,7 @@ export function createUI(game: GameUIOptions): GameUI {
       wheel?.element.remove();saveSign.remove();titleChoices.remove();
       if(wheelOpen)closeWheel(false,false);
       events.abort();
+      district.dispose();
       dialog.remove();
       hud.remove();
       document.body.classList.remove("kade-ui");

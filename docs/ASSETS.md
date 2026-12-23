@@ -35,6 +35,8 @@ The street shaders reuse the shipped 2K asphalt colour scan, its normal map, and
 
 | File | Source URL or project source | Author | Licence | Verified |
 | --- | --- | --- | --- | --- |
+| public/harbor/district.json | [NYC Open Data geometry, extraction and modifications](../public/harbor/PROVENANCE.md) | NYC Office of Technology and Innovation, KADE | NYC Open Data public-use terms | 2026-12-23 |
+| Water Street brick, bridges, fixtures and skyline | [KADE procedural geometry](../src/world/harbor-geometry.ts) | KADE | Original | 2026-12-23 |
 | public/audio/city.{webm,m4a} | https://freesound.org/people/Colonnades/sounds/805343/ | Colonnades | CC0 | 2026-12-22 |
 | public/audio/rain.{webm,m4a} | https://freesound.org/people/RyanKingArt/sounds/607228/ | RyanKingArt | CC0 | 2026-12-22 |
 | public/audio/rain-roof.{webm,m4a} | https://freesound.org/people/Simon%20Spiers/sounds/577507/ | Simon Spiers | CC0 | 2026-12-22 |
