@@ -4,6 +4,7 @@ import type { Hero } from "./hero.ts";
 
 // Keep the transparent title canvas separate from the opaque city compositor.
 export async function studio(hero: Hero) {
+  let mode: "story" | "online" = "story";
   const renderer = new WebGPURenderer({forceWebGL:true, alpha:true, antialias:true});
   renderer.toneMapping = NeutralToneMapping;
   await renderer.init();
@@ -12,12 +13,14 @@ export async function studio(hero: Hero) {
   const play = document.querySelector<HTMLButtonElement>("#play")!;
   const progress = document.querySelector<HTMLElement>("#kade-progress")!;
   const scene = new Scene(), camera = new PerspectiveCamera(26, 1, .1, 12);
-  camera.position.set(0, .83, 4.65);
-  camera.lookAt(0, .94, 0);
-  const key = new DirectionalLight(0xffead9, 2.05), rim = new DirectionalLight(0xb5d7ff, 10);
+  camera.position.set(0, 1.39, 2.65);
+  camera.lookAt(0, 1.31, 0);
+  const key = new DirectionalLight(0xffe1d1, 2.8), rim = new DirectionalLight(0xa7dbff, 12);
   key.position.set(-3, 4, 2);
   rim.position.set(2, 3, -2);
-  scene.add(hero.root, key, rim, new HemisphereLight(0xc6d5ff, 0x736861, .55));
+  const edge = new DirectionalLight(0xff2447, 5);
+  edge.position.set(-3, 1, -3);
+  scene.add(hero.root, key, rim, edge, new HemisphereLight(0xc6d5ff, 0x736861, .55));
   const canvas = renderer.domElement;
   stage.append(canvas);
   renderer.setClearColor(0, 0);
@@ -59,6 +62,7 @@ export async function studio(hero: Hero) {
     const online = document.querySelector<HTMLButtonElement>("#online")!;
     const notice = document.querySelector<HTMLElement>("#offline")!;
     function select(network: boolean) {
+      mode = network ? "online" : "story";
       story.setAttribute("aria-pressed", String(!network));
       online.setAttribute("aria-pressed", String(network));
       notice.hidden = !network;
@@ -86,4 +90,5 @@ export async function studio(hero: Hero) {
   stage.replaceChildren(still);
   await renderer.dispose();
   scene.remove(hero.root);
+  return mode;
 }

@@ -1,0 +1,53 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync, readdirSync} from "node:fs";
+import {GLTFLoader} from "three/addons/loaders/GLTFLoader.js";
+import {MeshoptDecoder} from "three/addons/libs/meshopt_decoder.module.js";
+import {cutDoors} from "../../src/world/doors.ts";
+import {playControls} from "../../src/world/play.ts";
+import {DamageInstances} from "../../src/world/damage.ts";
+
+test("wheel slows Story only and suppresses combat until release in both modes",()=>{
+  for(const mode of ["story","online"]) {
+    const game={mode,play:{}}, controls=playControls(game).weapons;
+    controls.timeScale(.12);
+    assert.equal(game.play.scale,mode==="story"?.12:1);
+    assert.equal(game.play.selecting,true);
+    controls.timeScale(1);
+    assert.equal(game.play.scale,1);
+    assert.equal(game.play.selecting,false);
+  }
+});
+
+test("reusing a car instance clears the old door angle",()=>{
+  const bank=new DamageInstances(1), heading={x:0,z:1};
+  bank.write(0,undefined,heading,-.5);
+  assert.equal(bank.texels.at(-2),-.5);
+  bank.write(0,undefined,heading);
+  assert.equal(bank.texels.at(-2),0);
+});
+
+test("shipped car shells have independent front panels on both sides",async()=>{
+  const dir=new URL("../../public/city/melt/garage/",import.meta.url);
+  const specs=JSON.parse(readFileSync(new URL("../../public/city/garage/specs.json",import.meta.url)));
+  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const files=readdirSync(dir).filter(f=>f.endsWith(".glb"));
+  assert.ok(files.length>=16);
+  for(const file of files) {
+    const data=readFileSync(new URL(file,dir)), name=file.slice(0,-4);
+    const gltf=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),"");
+    const sides=new Set();
+    gltf.scene.getObjectByName("body").traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      const geo=cutDoors(mesh.geometry,name,specs[name].box);
+      const tags=geo.attributes.doorSide.array, ids=geo.index.array;
+      for(let i=0;i<ids.length;i+=3) {
+        const s=tags[ids[i]];
+        assert.ok(s===tags[ids[i+1]] && s===tags[ids[i+2]],file);
+        sides.add(s);
+      }
+      assert.ok(geo.attributes.position.array.every(Number.isFinite), file);
+    });
+    assert.deepEqual(sides,new Set([-1,0,1]),file);
+  }
+});

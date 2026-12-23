@@ -1,5 +1,7 @@
 raw
 node_modules
-tools
+tools/*
+!tools/tests/
+!tools/tests/*.test.mjs
 docs
 story

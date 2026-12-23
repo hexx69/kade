@@ -51,9 +51,9 @@
 .kade-nav{left:var(--hud-gap);bottom:var(--hud-gap);width:clamp(170px,17vw,270px)}
 .kade-nav canvas{width:100%;height:auto}
 .kade-speed{right:var(--hud-gap);bottom:var(--hud-gap);padding:0;color:white;text-shadow:0 2px 6px #000,0 0 18px #000b;display:flex;align-items:center;gap:12px}
-.kade-speed b{display:block;font:900 clamp(27px,4vw,52px)/.85 var(--display);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.kade-speed b{display:block;font:600 clamp(27px,3.4vw,47px)/.95 Arial;letter-spacing:-.06em;font-variant-numeric:tabular-nums}
 .kade-speed small,.kade-speed span,.kade-fps{font:700 11px var(--mono);color:var(--amber)}
-.kade-speed small,.kade-speed span{color:white}.kade-speed span{font-size:19px;padding-left:9px;border-left:1px solid #ffffff80}.kade-speed span:empty{display:none}
+.kade-speed small,.kade-speed span{color:white}.kade-speed span{font-size:19px;padding-left:4px;opacity:.78}.kade-speed span:empty{display:none}
 .kade-context,.kade-subtitle,.kade-location,.kade-fps{padding:7px 12px;background:#151914ee;box-shadow:0 3px 14px #0005}
 .kade-context,.kade-subtitle{left:50%;transform:translateX(-50%);max-width:min(68vw,620px);text-align:center}
 .kade-context{bottom:calc(var(--hud-gap) + 32px);font:700 13px var(--mono);white-space:pre-wrap}
@@ -101,14 +101,6 @@
 .district-route{fill:none;stroke:var(--route-colour,#ffd37b);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;paint-order:stroke}
 .district-points path,.district-pin,.district-player{stroke:#181d15;stroke-width:1.3;fill:#ffd37b;stroke-linejoin:round}
 .district-points path{stroke:#fff0c1;stroke-width:1.05;fill:#24291e}.district-pin{fill:#bfe8fb}.district-player{fill:#fff6de}
-.kade-wheel{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:#14181180}
-.kade-wheel>svg{width:min(76vh,78vw,620px);height:auto;overflow:visible;filter:drop-shadow(0 10px 28px #0009)}
-.wheel-sector{fill:#292e24;stroke:#827350;stroke-width:1}.wheel-icon{fill:none;stroke:#e7dbc0;stroke-width:1.6;stroke-linejoin:round;pointer-events:none}
-.kade-wheel .is-active .wheel-sector{fill:#72613a;stroke:var(--amber);stroke-width:1.8}
-.kade-wheel .is-empty .wheel-icon{opacity:.38}
-.kade-wheel-readout{position:absolute;width:min(32vh,34vw,260px);text-align:center;pointer-events:none;display:grid;gap:6px}
-.kade-wheel-readout strong{font-size:clamp(14px,2.7vh,26px)}.kade-wheel-readout span{font:700 clamp(11px,1.5vh,16px) var(--mono);color:var(--amber)}
-.kade-wheel-readout span:empty{display:none}
 .kade-shop,.kade-saves{max-width:880px}
 .kade-shop-summary{color:var(--amber);font:700 13px var(--mono)}
 .kade-store-row,.kade-save-row{display:grid;align-items:center;grid-template-columns:minmax(110px,1fr) minmax(100px,.8fr) auto;gap:8px 16px;padding:11px 0;border-bottom:1px solid #625b48}
@@ -138,7 +130,6 @@
 .kade-map-chart text.district-river-label,.kade-map-chart text.district-compass{fill:#dfd6ad;stroke:none;letter-spacing:.6px}
 .kade-phone nav button{border:0;border-bottom:1px solid #706449;border-radius:0;background:transparent;padding:.65em .45em}
 .kade-phone nav button:hover{background:#ffd37b12}
-.kade-wheel-readout{background:#181e17db;border-top:1px solid #a98e56;padding:.55em 1em;width:auto;min-width:9ch}
 .kade-vitals meter::-webkit-meter-optimum-value{background:#bfca8b}
 .kade-hud[data-vision="Red-green"] meter::-webkit-meter-optimum-value{background:#91c9ff}
 .kade-hud[data-vision="Blue-yellow"] meter::-webkit-meter-optimum-value{background:#f1b2dd}
@@ -149,7 +140,6 @@
 .kade-menu>.kade-save-sign{margin:0}
 .kade-menu[data-page=settings] .kade-fields{max-height:calc(100dvh - 365px);min-height:min(148px,20dvh)}
 .kade-bind-list{max-height:calc(100dvh - 325px)}
-.kade-wheel>svg{width:min(76vh,78vw,755px)}
 .kade-phone{width:min(88vw,clamp(290px,16vw,365px))}
 .kade-menu>.kade-save-sign{top:auto;right:24px;bottom:24px}
 .kade-save-row{grid-template-columns:minmax(110px,24%) minmax(90px,1fr) minmax(170px,44%)}
@@ -188,3 +178,27 @@
 .kade-outcome button span{font-size:1.6em;transition:transform .2s}
 .kade-outcome button:hover span{transform:translateX(5px)}
 .kade-menu .kade-outcome button:focus-visible{outline:1px solid white;outline-offset:4px}
+
+.kade-wheel{position:fixed;inset:0;z-index:12;display:grid;place-items:center;background:radial-gradient(circle at center,#050912d9 0, #080d1661 48%,#04061155);backdrop-filter:blur(3px) saturate(.45)}
+.kade-wheel>svg{width:min(78vh,92vw,720px);overflow:visible}
+.wheel-sector{fill:#080e18ba;stroke:#ffffff38;stroke-width:.45;transition:fill .12s}
+.wheel-rim{stroke:#ffffff5c;stroke-width:1;fill:none}
+.wheel-icon{fill:white;fill-rule:evenodd}
+.wheel-key{font:700 7px Arial;fill:#ffffff9e;text-anchor:middle}
+.wheel-icon,.wheel-key,.wheel-rim{pointer-events:none}
+.kade-wheel .is-empty .wheel-icon,.kade-wheel .is-empty .wheel-key{opacity:.32}
+.kade-wheel .is-active .wheel-sector{fill:#f5f8fd}
+.kade-wheel .is-active .wheel-rim{stroke:#ff284e;stroke-width:3}
+.kade-wheel .is-active .wheel-icon,.kade-wheel .is-active .wheel-key{fill:#0b101b}
+.kade-wheel-readout{position:absolute;width:min(31vh,38vw,285px);color:white;text-align:center;pointer-events:none;display:grid;gap:7px}
+.kade-wheel-readout:before{content:"";background:#ff3051;width:26px;height:3px;justify-self:center}
+.kade-wheel-readout strong{font:900 clamp(12px,min(2.8vh,3.3vw),27px)/1 Arial;letter-spacing:-.045em;text-transform:uppercase}
+.kade-wheel-readout span{font:600 clamp(10px,1.7vh,16px) Arial;letter-spacing:.1em;text-transform:uppercase}
+.kade-wheel-readout span:empty{display:none}
+.kade-menu{--paper:#fff;--amber:#ff4866;--dim:#adb9ca;--rule:#ffffff24;--mono:Arial,sans-serif}
+.kade-menu::backdrop{background:linear-gradient(90deg,#060a14f2,#060a1455);backdrop-filter:blur(6px) saturate(.55)}
+.kade-menu-sheet{--menu-edge:#ffffff50;background:#080d17dc;border:0;box-shadow:none}
+.kade-menu[data-page=pause] .kade-menu-sheet{background:none;margin-top:5vh}
+.kade-menu[data-page=pause] .kade-menu-mast{display:none}
+.kade-menu[data-page=pause] nav button{border:0;font:800 clamp(16px,2.1vw,26px) Arial;text-transform:uppercase;letter-spacing:-.03em;color:#ccd2dc}
+.kade-menu[data-page=pause] nav button:is(:hover,:focus-visible,[aria-current]){color:white;background:linear-gradient(90deg,#ff294c 4px,#ffffff17 4px,transparent);outline:0}

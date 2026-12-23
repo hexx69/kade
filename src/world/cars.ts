@@ -4,6 +4,7 @@
 import * as THREE from "three/webgpu";
 import { float, vec3, mix, smoothstep, attribute, positionGeometry, normalView, positionViewDirection, step, texture, uv } from "three/tsl";
 import { RAPIER } from "./physics.ts";
+import { cutDoors } from "./doors.ts";
 import { join } from "./kit.ts";
 import { QUAY, RIVER } from "./city.ts";
 
@@ -28,7 +29,7 @@ export class Garage {
       this.carMaterials = M;
       const meshes = (node) => { const o = []; g.scene.getObjectByName(node)?.traverse((q) => { if (q.isMesh) o.push([q.geometry, q.material]); }); return o; };
       const seen = (node, wheel) => join(meshes(node).map(([q, m]) => [q, skin(m, wheel)])), whole = (node) => join(meshes(node).filter(([, m]) => !/glass/.test(m.name)).map(([q]) => [new THREE.BufferGeometry().setAttribute("position", q.attributes.position).setIndex(q.index), M.dark]));
-      for (const [q, m] of seen("body")) k.near.push(make(q, m, this.max, lamp)); const light = seen("far"); k.hasFar = light.length > 0; for (const [q, m] of light) k.far.push(make(q, m, this.max, lampFar));
+      for (const [q, m] of seen("body")) k.near.push(make(cutDoors(q, name, spec.box), m, this.max, lamp)); const light = seen("far"); k.hasFar = light.length > 0; for (const [q, m] of light) k.far.push(make(q, m, this.max, lampFar));
       const shade = (list, n) => list.map(([q, m]) => { const im = make(q, m, n); im.castShadow = true; im.receiveShadow = false; im.layers.set(2); return im; }); k.shade = shade(whole(k.hasFar ? "far" : "body"), this.max);
       // wheels: one shape for the left side, one for the right
       for (const [side, node] of [["L", "wheel_FL"], ["R", "wheel_FR"]]) { k.wheel[side] = seen(node, true).map(([q, m]) => make(q, m, this.max * 2)); k.wheel[side + "s"] = shade(whole(node), this.max * 2); }
@@ -41,7 +42,7 @@ export class Garage {
   draw(camera, player) {
     this.pm ??= new THREE.Matrix4(); this.frustum.setFromProjectionMatrix(this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const ball = this.ball ??= new THREE.Sphere(), e = camera.position, gm = this.gm ??= new THREE.Matrix4(); let g = 0; for (const c of this.cars) { if (c.ai) c.head = this.night.value > .3 ? 1 : 0; if (c.head > .5 && (c.damage?.lamps & 3) !== 3 && c !== player && g < 40 && Math.hypot(c.pos.x - e.x, c.pos.z - e.z) < 150) { gm.copy(c.matrix); gm.elements[12] += c.fwd.x * c.length / 2; gm.elements[14] += c.fwd.z * c.length / 2; this.glow.setMatrixAt(g++, gm); } } this.glow.count = g; this.glow.visible = g > 0; if (g) this.glow.instanceMatrix.needsUpdate = true;
     for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0, s = 0, t = 0; for (const c of k.list) { if (c.off) continue; c.pose(); const p = c.pos, d = Math.hypot(p.x - e.x, p.z - e.z); if (d > 260) continue; ball.center.copy(p); ball.radius = c.length * .62; const seen = this.frustum.intersectsSphere(ball), on = Math.max(c.head, this.night.value * (c.driven ? 1 : 0));
-        if (seen) { const fine = !k.hasFar || d < 34 || c === player; const list = fine ? k.near : k.far, i = fine ? n++ : f++, a = fine ? k.lamp : k.lampFar; for (const im of list) im.setMatrixAt(i, c.matrix); a.setXY(i, on, c.brakeLight); (fine ? k.nearDamage : k.farDamage)?.write(i, c.damage, c.fwd); }
+        if (seen) { const fine = !k.hasFar || d < 34 || c === player; const list = fine ? k.near : k.far, i = fine ? n++ : f++, a = fine ? k.lamp : k.lampFar; for (const im of list) im.setMatrixAt(i, c.matrix); a.setXY(i, on, c.brakeLight); (fine ? k.nearDamage : k.farDamage)?.write(i, c.damage, c.fwd, (c.door || 0) * (c.doorSide || 1)); }
         if (d < 110) { k.shadowDamage?.write(s, c.damage, c.fwd); for (const im of k.shade) im.setMatrixAt(s, c.matrix); }
         if (d < 95) { for (const q of ["L", "R"]) for (const l of [k.wheel[q], k.wheel[q + "s"]]) for (const im of l) { im.setMatrixAt(t * 2, c.wheel["F" + q]); im.setMatrixAt(t * 2 + 1, c.wheel["R" + q]); } t++; } if (d < 110) s++; }
       const done = (l, c) => { for (const im of l) { im.count = c; im.visible = c > 0; if (c) im.instanceMatrix.needsUpdate = true; } }; done(k.near, n); done(k.far, f); done(k.shade, s); for (const q in k.wheel) done(k.wheel[q], t * 2); if (n) { k.lamp.needsUpdate = true; k.nearDamage?.upload(); } if (f) { k.lampFar.needsUpdate = true; k.farDamage?.upload(); } if (s) k.shadowDamage?.upload(); } }

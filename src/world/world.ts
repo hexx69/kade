@@ -16,7 +16,7 @@ import { Play, playControls } from "./play.ts";
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) ?? d).toString().split(",").map(Number), base = "/city/", clock = performance.now();
 // ---- title, menus, settings. They exist before the world does, so what they ask for is kept until there is something to apply it to.
-const G = { ready: false, set: null }; // what the menu may reach
+const G = { mode: "story", ready: false, set: null }; // what the menu may reach
 const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); startFull(); } }, capture: () => G.capture?.() });
 immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
@@ -26,7 +26,7 @@ const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "
 const { gl, loadStack, preloadTextures } = await makeLoaders(renderer, manager, base);
 doing = "Preparing character"; show_();
 const hero = await Hero.load({ gl, base, scene: new THREE.Scene(), ground: (x, z, y) => { if (!G.player) return y; const d = physics.ray(x, y + .5, z, 0, -1, 0, 1.1, player.body); return d < 1.1 ? y + .5 - d : y; } });
-if (!Q.has("res")) await studio(hero);
+if (!Q.has("res")) G.mode = await studio(hero);
 await stage("Loading street textures", .06);
 const packedTextures = await preloadTextures();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .12, 1500);
@@ -156,14 +156,15 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
       return;
     }
     G.still = (G.still ?? 0) + 1; if (G.still < 4) pipe.render(); return; } G.still = 0; worst = Math.max(worst, dt); cinema.restore(camera);
-  physics.step(dt * play.scale);
-  if (!Q.has("free")) player.frame(dt, now);
+  const sim = dt * play.scale;
+  physics.step(sim);
+  if (!Q.has("free")) player.frame(sim, now);
   if (cinema.shot) {
     if (!ui.paused && (player.weaponAim || player.eyes || player.script || !ui.settings.motion || reduced.matches)) cinema.stop(camera);
-    else cinema.frame(camera,player,dt);
+    else cinema.frame(camera,player,sim);
   } beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
-  camera.updateMatrixWorld(); garage.draw(camera, player.car); people.draw(dt, camera); sky.update(dt); lamps.update(camera.position); grime.update(dt, camera.position, movers); shedded?.update(dt, camera.position); play.step(dt); if (n % 8 === 0) { kit.look(camera.position, distance); shopRooms.look(camera.position); } hud(now);
+  camera.updateMatrixWorld(); garage.draw(camera, player.car); people.draw(sim, camera); sky.update(sim); lamps.update(camera.position); grime.update(sim, camera.position, movers); shedded?.update(sim, camera.position); play.step(sim); if (n % 8 === 0) { kit.look(camera.position, distance); shopRooms.look(camera.position); } hud(now);
   cpu += performance.now() - t0; pipe.render(); n++;
   if (now - stamp > 1000) { api.fps = Math.round(n * 1000 / (now - stamp)); api.slow = Math.round(worst * 1000); api.cpu = +(cpu / n).toFixed(1); if (auto && api.loaded && document.hasFocus()) { const floor = Math.min(ceiling, .85); if (api.fps < target * .82) { bad++; good = 0; } else if (api.fps >= target - 2) { good++; bad = 0; } if (bad >= 3 && ratio > floor) { ratio = Math.max(floor, ratio - .1); bad = 0; fit(); } if (good > 15 && ratio < ceiling) { ratio = Math.min(ratio + .08, ceiling); good = 0; fit(); } } n = 0; cpu = 0; worst = 0; stamp = now; } }
 console.log("[load] ready", Math.round(performance.now() - clock)); marks.push(["ready", Math.round(performance.now() - clock)]); kit.files.clear(); api.loaded = Math.round(performance.now() - clock); globalThis.yardReady = true; if (Q.has("res")) { ui.ready(); setTimeout(() => { for (const b of document.querySelectorAll("#kade-enter,.kade-title-choices button:last-of-type")) if (!b.hidden && !b.closest("[hidden]")) { b.click(); break; } }, 400); } else { await ui.ready(); startShot("arrival"); }

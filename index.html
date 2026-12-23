@@ -19,30 +19,34 @@
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--paper);font-family:system-ui,sans-serif}canvas{display:block}body>canvas{position:fixed;inset:0}[hidden]{display:none!important}
 #load{position:fixed;inset:0;z-index:15;isolation:isolate;color:white;background:radial-gradient(ellipse at 51% 68%,#8193aa 0,#293346 27%,#101424 55%,#060713 86%);font-family:Arial,sans-serif;transition:opacity .55s}
 #load .kade-full{background:none;border:0;color:white;font:inherit;text-transform:uppercase;cursor:pointer}#load.is-leaving{opacity:0;pointer-events:none}
-.studio{position:absolute;width:100%;height:100%;inset:0}
-#portrait{position:absolute;height:100%;width:min(80vh,78vw);left:55%;transform:translateX(-50%)}
+.studio{position:absolute;inset:-4%;background:linear-gradient(90deg,#040811 8%,#07111dce 39%,#12233750 78%,#060817ab),url(/load.jpg) center/cover;filter:blur(9px) saturate(.55)}
+.studio:before{content:"";position:absolute;inset:0;background:linear-gradient(116deg,transparent 49%,#ff1c4244 49.5%,#ff2044 50%,transparent 51%),radial-gradient(ellipse at 74% 37%,#cbe6ff80,transparent 42%)}
+#load:after{content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(0deg,#050813 0%,transparent 26%,transparent 80%,#05071380);z-index:0}
+#load .kade-copy,#load .kade-mast{z-index:1}
+#portrait{position:absolute;height:100%;width:min(105vh,84vw);left:69%;transform:translateX(-50%)}
 #portrait canvas{width:100%;height:100%}
 #portrait:before{content:"";position:absolute;inset:89% 15% 2%;background:radial-gradient(ellipse,#04050ae0,transparent 68%);z-index:-1}
 .kade-mast{position:absolute;inset:6% 5% auto;display:flex;align-items:center;gap:3vw;font:bold clamp(10px,1vw,18px) Arial;letter-spacing:.08em;text-transform:uppercase}
 .kade-mast b{font:1000 clamp(21px,2.2vw,48px)/1 var(--display);letter-spacing:-.035em}
 .kade-mast a{color:inherit;text-decoration:none;margin-left:auto}
-.kade-copy{position:absolute;bottom:12%;left:6%;width:32%}
-.kade-copy h1{margin:0 0 .1em -.055em;font:1000 min(10.65vw,20vh)/.82 var(--display);letter-spacing:-.015em;transform:scaleX(1.08);transform-origin:left;text-shadow:0 6px 30px #0006;text-transform:uppercase}
+.kade-copy{position:absolute;bottom:18%;left:7%;width:min(36vw,520px)}
+.kade-copy h1{margin:0 0 .1em -.055em;font:1000 min(11.1vw,19vh)/.82 var(--display);letter-spacing:-.015em;transform:scaleX(1.08);transform-origin:left;text-shadow:0 6px 30px #0006;text-transform:uppercase}
 .kade-place{margin:1.6em 0 3em;font:800 clamp(10px,1vw,20px)/1.2 Arial;letter-spacing:.17em;text-transform:uppercase}
 .kade-place:before{content:"";display:inline-block;background:#ff294c;width:2.4em;height:.67em;margin-right:.7em}
-#load .kade-copy button{width:100%;border:none;border-radius:0;cursor:pointer;background:white;color:#080914;font:1000 clamp(16px,2.2vw,48px)/1 var(--display);text-transform:uppercase;letter-spacing:-.045em;height:clamp(46px,9vh,115px)}
+#load .kade-copy button:not([hidden]){display:flex;align-items:center;justify-content:space-between;width:min(100%,340px);padding:0 1.2em;border:0;border-left:4px solid #ff294c;cursor:pointer;background:white;color:#080914;font:900 clamp(15px,1.5vw,28px)/1 Arial;text-transform:uppercase;letter-spacing:.04em;height:clamp(46px,7.4vh,80px)}
+#load .kade-copy button:after{content:"→";font-weight:400;font-size:1.5em}
 #load .kade-copy button:hover{background:#ff294c;color:white}
 #load .kade-copy button:focus-visible{outline:2px solid white;outline-offset:5px}
 .kade-stage{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px;font:600 clamp(12px,1.1vw,19px)/1.4 Arial;overflow-wrap:anywhere}
 #line{height:3px;background:#ffffff38}#p{height:100%;background:white;transform:scaleX(0);transform-origin:left;transition:transform .3s}
 #load[data-phase=error] #line,#load[data-phase=error] #kade-percent{display:none}
 #load[data-phase=error] .kade-copy{max-height:76%;overflow:auto}
-@media(max-aspect-ratio:1/1){#portrait{left:58%;height:76%;top:5%}.kade-copy{width:88%;bottom:6%}.kade-copy h1{font-size:15vw}.kade-place{margin:1em 0 2em}}
+@media(max-aspect-ratio:1/1){#portrait{width:100vw;left:56%;height:78%;top:3%;mask-image:linear-gradient(black 66%,transparent)}.kade-copy{width:88%;bottom:6%}.kade-copy h1{font-size:15vw}.kade-place{margin:1em 0 2em}}
 #h,#credits{position:fixed;z-index:2;bottom:22px;color:var(--paper);font:13px system-ui}#h{left:24px}#credits{right:24px}
 
-.kade-mast nav{display:flex;background:#080914eb}
-.kade-mast nav button{background:none;color:white;padding:.7em 1.4em;font:inherit;letter-spacing:inherit;text-transform:inherit;border:0;cursor:pointer}
-.kade-mast nav button[aria-pressed=true]{background:white;color:#080914}
+.kade-mast nav{display:flex;gap:1.4em}
+.kade-mast nav button{background:none;color:white;padding:.85em .1em;font:inherit;letter-spacing:inherit;text-transform:inherit;border:0;cursor:pointer}
+.kade-mast nav button[aria-pressed=true]{box-shadow:inset 0 -3px #ff294c}
 .kade-mast nav button:hover{box-shadow:inset 0 -3px #ff294c}
 #load:not([data-phase=menu]) nav{pointer-events:none;visibility:hidden}
 #offline{font-weight:bold}
@@ -50,22 +54,9 @@
 @media(max-width:590px){.kade-mast{gap:8px}.kade-mast nav button{padding:.7em}.kade-mast .kade-full{display:none}}
 </style></head><body>
 <main id="load" data-phase="loading" aria-labelledby="kade-title">
-<svg class="studio" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
-<defs>
-<path id="arc" d="M618 675 Q620 205 1230 -95"/>
-<g id="bank" fill="none" stroke="#f7fbff" stroke-width="16">
-<use href="#arc"/><use href="#arc" x="32"/><use href="#arc" x="64"/><use href="#arc" x="96"/><use href="#arc" x="128"/>
-</g>
-<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="25"/></filter>
-<filter id="reflection" x="-60%" width="220%"><feTurbulence type="fractalNoise" baseFrequency=".006 .095" numOctaves="2" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="64"/><feGaussianBlur stdDeviation="17 3"/></filter>
-<radialGradient id="floor" cx=".47" cy="0" r=".65"><stop stop-color="#dceaff"/><stop offset=".24" stop-color="#65748b"/><stop offset=".65" stop-color="#161b2a"/><stop offset="1" stop-color="#090b17"/></radialGradient>
-</defs>
-<use href="#bank" filter="url(#glow)" opacity=".74"/><use href="#bank"/>
-<path fill="url(#floor)" d="M0 673H1600V900H0Z"/>
-<use href="#bank" transform="translate(0 1348) scale(1 -1)" filter="url(#reflection)" opacity=".85"/>
-</svg>
+<div class="studio" aria-hidden="true"></div>
 <div id="portrait" aria-hidden="true"></div>
-<header class="kade-mast"><b>KADE</b><nav aria-label="Mode"><button aria-pressed="true" id="story">Story</button><button aria-pressed="false" id="online">Online</button></nav><a href="/credits.html">Credits</a></header>
+<header class="kade-mast"><img src="/favicon.svg?v=2" width="42" height="42" alt="KADE"><nav aria-label="Mode"><button aria-pressed="true" id="story">Story</button><button aria-pressed="false" id="online">Online</button></nav><a href="/credits.html">Credits</a></header>
 <section class="kade-copy"><h1 id="kade-title">Kade</h1><p class="kade-place">New York Harbor &nbsp; / &nbsp; 2026</p>
 <p id="offline" role="status" hidden>Online multiplayer is unavailable.</p>
 <button id="play" hidden>Play</button>

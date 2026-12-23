@@ -451,7 +451,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(!wheel||!game.weapons||wheelOpen||paused)return;
     wheelOpen=true;wheelInput=device;wheelCode=code;
     wheel.open(game.weapons.items(),game.weapons.active());
-    game.weapons.timeScale(.22);
+    game.weapons.timeScale(.12);
     if(document.pointerLockElement){skipUnlock=true;document.exitPointerLock();}
   }
   function closeWheel(commit:boolean,relock=true){
@@ -846,7 +846,7 @@ export function createUI(game: GameUIOptions): GameUI {
         if (activeRoute.length || state.wanted) nav.classList.remove("is-idle");
         if (settings.hudMap&&(now<mapUntil||activeRoute.length||state.wanted)) map(state,activeRoute,routeColours[settings.routeColour]);
       }
-      speed.hidden = !settings.hudSpeed||state.speedKmh === undefined;
+      speed.hidden = !settings.hudSpeed || state.speedKmh === undefined || Math.abs(state.speedKmh) < .5;
       if (state.speedKmh !== undefined) {
         const next = limitNumber(Math.abs(state.speedKmh));
         if (next !== lastSpeed) { lastSpeed = next; speedNumber.textContent = speedText[next]; }

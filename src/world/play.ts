@@ -22,7 +22,11 @@ export function playControls(game) {
       items: () => game.play?.wheel ?? [],
       active: () => weapons.indexOf(game.play?.arms.state.selected),
       equip: (slot) => { if (!game.player?.car) game.play?.equip(weapons[slot]); },
-      timeScale: (scale) => { if (game.play) game.play.scale = scale; },
+      timeScale: (scale) => {
+        if (!game.play) return;
+        game.play.selecting = scale < 1;
+        game.play.scale = game.mode === "online" ? 1 : scale;
+      },
     },
     shop: (action, id) => game.play?.shop(action, id),
   };
@@ -39,6 +43,7 @@ export class Play {
   }
 
   scale = 1;
+  selecting = false;
   officers = [];
   patrols = [];
   lanes = [];
@@ -251,7 +256,9 @@ export class Play {
           let material = materials.get(source);
           if (!material) {
             const surface = meshes === kind.shade ? "shadow" : source === this.garage.carMaterials.glass ? "glass" : "body";
-            material = damageMaterial(source, surface, bank);
+            const {hingeX, hingeZ} = mesh.geometry.userData;
+            material = damageMaterial(source, surface, bank, hingeX, hingeZ);
+            if (hingeX) material.side = THREE.DoubleSide;
             materials.set(source, material);
           }
           mesh.material = material;
@@ -564,7 +571,7 @@ export class Play {
 
   attack(dt) {
     const { player, ui, input } = this, keys = ui.keys, s = this.arms.state;
-    const enabled = input.enabled = !player.car && !player.swims && !player.script && !player.frozen && this.scale === 1;
+    const enabled = input.enabled = !player.car && !player.swims && !player.script && !player.frozen && !this.selecting;
     const press = keys.pressed("attack") && enabled;
     const reload = keys.pressed("reload") && enabled, fists = s.selected === "fists";
     const kick = keys.pressed("kick") && enabled;

@@ -1,6 +1,6 @@
 import { DataTexture, FloatType, RGBAFormat, Vector3, Quaternion, MeshStandardNodeMaterial } from "three/webgpu";
 import type { Node, NodeMaterial } from "three/webgpu";
-import { float, instanceIndex, int, ivec2, mix, mul,  positionGeometry, positionLocal, sin, textureLoad, vec3 } from "three/tsl";
+import { attribute, cos, float, instanceIndex, int, ivec2, mix, mul,  positionGeometry, positionLocal, sin, textureLoad, vec3 } from "three/tsl";
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 
 export const DAMAGE = {
@@ -168,7 +168,10 @@ export class Damage<C extends DamageCar> {
       } else if (!s.exploded && s.integrityLost >= DAMAGE.smokeAt && this.time >= e.nextFx) {
         e.nextFx = this.time + DAMAGE.effectSeconds;
         const p = e.car.body.translation();
-        this.ports.effect?.(fire ? "fire" : "smoke", e.car, p.x, p.y + .75, p.z);
+        const q = e.car.body.rotation();
+        this.inverse.set(q.x,q.y,q.z,q.w);
+        const vent = this.local.set(0, Math.min(1.05,e.car.height*.62), e.car.length*.32).applyQuaternion(this.inverse);
+        this.ports.effect?.(fire ? "fire" : "smoke", e.car, p.x+vent.x, p.y+vent.y, p.z+vent.z);
       }
       if ((s.exploded || s.integrityLost < DAMAGE.smokeAt) && s.driver !== "stop") {
         e.active = false;
@@ -215,7 +218,7 @@ export class DamageInstances {
     this.texture.needsUpdate = true;
   }
   /** heading: which way the car points, so that dents turn with it. */
-  write(slot: number, state: CarDamageState | undefined, heading: { x: number; z: number }) {
+  write(slot: number, state: CarDamageState | undefined, heading: { x: number; z: number }, door = 0) {
     const i = slot * this.stride, data = this.texels;
     data[i] = state?.dirt ?? 0;
     data[i + 1] = state?.scratches ?? 0;
@@ -225,11 +228,12 @@ export class DamageInstances {
     else data.fill(0, i + 4, i + this.stride);
     data[i + this.stride - 4] = heading.x;
     data[i + this.stride - 3] = heading.z;
+    data[i + this.stride - 2] = door;
   }
   upload() { this.texture.needsUpdate = true; }
 }
 
-export function damageMaterial(material: NodeMaterial, surface: "body" | "glass" | "shadow", bank: DamageInstances) {
+export function damageMaterial(material: NodeMaterial, surface: "body" | "glass" | "shadow", bank: DamageInstances, hingeX = 0, hingeZ = 0) {
   const m = material.clone();
   const row = int(instanceIndex);
   const read = (slot: number) => textureLoad(bank.texture, ivec2(slot, row));
@@ -244,6 +248,13 @@ export function damageMaterial(material: NodeMaterial, surface: "body" | "glass"
   }
   // positionLocal already carries the place of this copy: add to it, never replace it
   const way = read(1 + DAMAGE.dentSlots * 2);
+  if (hingeX) {
+    const panel = attribute("doorSide", "float");
+    const angle = way.z.mul(panel).max(0).mul(panel).mul(-1.08);
+    const x = positionGeometry.x.sub(panel.mul(hingeX)), z = positionGeometry.z.sub(hingeZ);
+    const delta = cos(angle).sub(1), swing = sin(angle);
+    dent = dent.add(vec3(x.mul(delta).add(z.mul(swing)), 0, z.mul(delta).sub(x.mul(swing))));
+  }
   m.positionNode = positionLocal.add(vec3(dent.x.mul(way.y).add(dent.z.mul(way.x)), dent.y, dent.z.mul(way.y).sub(dent.x.mul(way.x))));
   const side = positionGeometry.x.greaterThanEqual(0).select(float(1), float(0));
   const rear = positionGeometry.z.lessThan(0).select(float(2), float(0));

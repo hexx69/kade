@@ -7,15 +7,16 @@ export interface ShopState { name: string; kind: ShopKind; money: number; items:
 export interface PhoneEntry { id: string; name: string; detail: string }
 export interface PhoneState { messages?: readonly PhoneEntry[]; contacts?: readonly PhoneEntry[] }
 
+// Horizontal profiles in inventory order, with cutouts for the guards and stocks.
 const iconPaths = [
-  "M4 14v-5h3V5h3v3h3V5h3v4h4v7l-4 4H8z",
-  "M4 18l3 2L20 7l-3-3z M7 14l4 4",
-  "M3 7h17v5h-8l-2 7H6l2-7H3z",
-  "M2 8h20v4H11l-2 6H5l1-6H2z M12 12v4h4",
-  "M2 8h20v3H13l-3 7H6l1-7H2z M4 6h10",
-  "M2 8h20v3h-5l-2 5h-4l1-5H2z M8 5h8 M11 5v3",
-  "M7 9a5 5 0 1 0 10 0l-2-4H9z M10 5V2h5",
-  "M3 12h18 M12 3v18 M7 7h10v10H7z",
+  "M35 9Q35 5 40 5H44V19H46V3H54V19H56V5H63V19H65V9H70Q74 9 74 14V26L64 37V44H39V36L29 27V16Q29 12 34 14L43 21H57V24H42L35 20Z",
+  "M4 25L9 20H36V14H40V19H96Q89 29 72 30H41V35H36V30H9Z M11 24V26H14V24ZM29 24V26H32V24Z",
+  "M9 32L47 20Q57 16 85 11Q91 10 93 16Q95 22 88 23L51 27L11 36L12 39L7 40L4 32Z",
+  "M21 8H26V5H30V8H74V5H78V8H83V18H78V21H54L51 28H39L35 41H21L26 24L21 21H17V17H20ZM41 21L40 26H49L51 21H46L45 25L43 21ZM25 11V16H27V11ZM29 11V16H31V11Z",
+  "M4 14H27V10H34V6H41V10H68V7H72V11H80V14H94V18H81V22H65V26L68 39H58L55 24H50L48 29H39L36 38H26L31 22H21L5 29ZM8 17V24L22 18V17ZM40 23L39 27H46L48 23Z",
+  "M3 27L26 17H32V14H91V11H94V18H75V23H69V26H49V23H43L39 29H31L27 26L6 37ZM32 23V27H38L40 23Z",
+  "M1 18L24 14H31L34 10H38V6H51V11H55V14H73V11H76V16H93V14H99V20H75V23H57L53 25Q53 31 60 36L53 41Q46 36 45 26H42L40 30H34L30 39L23 37L27 25L23 22L2 29ZM33 24V28H39L41 24ZM38 12V14H48V12Z",
+  "M45 3H55V7H54V14Q54 18 60 22V41Q60 44 56 44H44Q40 44 40 41V22Q46 18 46 14V7H45ZM43 25V36H57V25Z",
 ];
 const svgNS = "http://www.w3.org/2000/svg";
 const dollars = new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0});
@@ -59,9 +60,16 @@ export function makeWheel(host:HTMLElement, choose:(slot:number)=>void) {
     const mark=document.createElementNS(svgNS,"path");
     mark.setAttribute("class","wheel-icon");
     const [x,y]=point(angle,124).split(" ").map(Number);
-    mark.setAttribute("transform",`translate(${x-16} ${y-16}) scale(1.33)`);
+    mark.setAttribute("transform",`translate(${x-31} ${y-14.25}) scale(.62)`);
     mark.setAttribute("d",iconPaths[i]);
-    group.append(slice,mark);chart.append(group);parts.push(group);
+    const accent=document.createElementNS(svgNS,"path");
+    accent.setAttribute("class","wheel-rim");
+    accent.setAttribute("d",`M${point(a,162)}A162 162 0 0 1 ${point(b,162)}`);
+    const label=document.createElementNS(svgNS,"text");
+    label.setAttribute("class","wheel-key");
+    label.setAttribute("x",String(x));label.setAttribute("y",String(y+22));
+    label.textContent=String(i+1);
+    group.append(slice,accent,mark,label);chart.append(group);parts.push(group);
     group.addEventListener("pointerenter",()=>select(i));
     group.addEventListener("click",()=>select(i));
   }
@@ -71,7 +79,7 @@ export function makeWheel(host:HTMLElement, choose:(slot:number)=>void) {
     if(active>=0)parts[active].classList.add("is-active");
     const item=items[active];
     title.textContent=item?.name??"Empty slot";
-    ammo.textContent=item?.ammunition===undefined?"":`${item.ammunition} / ${item.reserve??0}`;
+    ammo.textContent=!item?.available?"Not acquired":item.ammunition===undefined?"":`${item.ammunition} / ${item.reserve??0}`;
   }
   return {
     element:wheel,

@@ -44,6 +44,7 @@ export class Player {
   /** A point beside the car in its own measures: side to the left, along to the front. */
   beside(c, side, along, out = this.look) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return out.set(c.pos.x + k * side + s * along, 0, c.pos.z - s * side + k * along); }
   enter(c) {
+    c.doorSide = 1;
     const taken = !!c.ai; this.onTake?.(c); c.ai = null; c.driven = false; c.gas = c.turn = 0; this.target = c; const w = c.width / 2, door = [w + .42, .12], x = this.at.x - c.pos.x, z = this.at.z - c.pos.z, s = Math.sin(c.yaw), k = Math.cos(c.yaw), side = x * k - z * s, along = x * s + z * k, way = []; let part = 0; const once = (n, f) => { if (part < n) { part = n; f(); } };
     if (side < w) { const end = (along >= 0 ? 1 : -1) * (c.length / 2 + .55); if (side < -w * .6) way.push([-w - .55, end]); way.push([w + .55, end]); } way.push(door);
     const steps = way.map(([a, b]) => (dt, t) => { const q = this.beside(c, a, b), dx = q.x - this.at.x, dz = q.z - this.at.z, l = Math.hypot(dx, dz) || 1, v = Math.min(l, 2.1 * dt); this.at.x += dx / l * v; this.at.z += dz / l * v; if (l > .15) this.face = turnTo(this.face, Math.atan2(dx, dz), dt * 9); this.at.y += (this.under(this.at.x, this.at.z) - this.at.y) * Math.min(1, dt * 10); this.vel.set(dx / l * 2.1, 0, dz / l * 2.1); return l < .08 || t > 4; });
@@ -54,7 +55,8 @@ export class Player {
     this.play(steps, () => { this.shape.setEnabled(false); this.car = c; c.driven = true; c.stop = 0; c.door = 0; c.body.wakeUp(); this.inside = null; this.aim.copy(this.camera.position); this.swing = this.lift = 0; if (this.garage.night.value > .3) c.head = 1; }); }
   leave(quick = false) {
     const c = this.car; c.driven = false; c.gas = c.turn = 0; c.hand = false; c.head = 0; this.car = null; this.target = c; let side = c.width / 2 + .5; const dx = Math.cos(c.yaw), dz = -Math.sin(c.yaw); if (this.physics.ray(c.pos.x, c.pos.y + .9, c.pos.z, dx, 0, dz, side + .4, c.body) < side + .38) side = -side;
-    const out = () => { const q = this.beside(c, side, .1); this.at.y = c.pos.y; this.put(q.x, this.under(q.x, q.z) + .02, q.z); this.shape.setEnabled(true); }; if (quick) { out(); return; }
+    c.doorSide = Math.sign(side);
+    const out = () => { c.door = 0; const q = this.beside(c, side, .1); this.at.y = c.pos.y; this.put(q.x, this.under(q.x, q.z) + .02, q.z); this.shape.setEnabled(true); }; if (quick) { out(); return; }
     this.yaw = c.yaw + Math.PI; this.pitch = -.1; const q = this.beside(c, side * .3, -.05); this.at.set(q.x, c.pos.y - .3, q.z); this.face = c.yaw; this.act("car_get_out", .9); this.snd?.bump(.45);
     this.play([[.3, (k) => { c.door = ease(k); }], [.75, (k, dt) => { const e = ease(k), p = this.beside(c, side * (.3 + .7 * e), .1); this.at.set(p.x, c.pos.y - .3 + .3 * e, p.z); this.face = turnTo(this.face, c.yaw + Math.sign(side) * 1.2, dt * 6); }], [.25, (k) => { c.door = 1 - ease(k); }]], () => { out(); this.snd?.bump(.5); }); }
   /** Height of the ground here, seen from hip height. */
