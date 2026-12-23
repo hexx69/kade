@@ -1,5 +1,4 @@
 import { HERO_OUTFITS, heroOutfit, type HeroOutfit } from "./looks.ts";
-import { gaitRate } from "./gait.ts";
 import { Ponytail } from "./ponytail.ts";
 import {
   Group, Quaternion, Vector3, Mesh, MeshStandardMaterial, TorusGeometry,
@@ -22,6 +21,7 @@ export interface HeroActionState {
   name: HeroActionName;
   elapsed: number;
   target?: { x: number; y: number; z: number };
+  landing?: number;
   steering?: number;
 }
 
@@ -116,6 +116,8 @@ export interface HeroFrame {
   grounded: boolean;
   wantYaw: number;
   armed?: boolean;
+  aimPitch?: number;
+  aimSupport?: number;
   injury?: number;
   studio?: boolean;
   look: { x: number; y: number; z: number } | null;
@@ -167,12 +169,9 @@ export class Stride {
   blend = 0;
   motion = 0;
 
-  update(speed: number, dt: number, lowSeconds: number, highSeconds: number, turn: number) {
-    const nominal = mix(HERO_SPEEDS[this.low], HERO_SPEEDS[this.high], this.blend);
-    const rate = gaitRate(speed, nominal, .15, 1.2);
+  update(speed: number, dt: number, metresPerCycle: number, turn: number) {
     this.motion = smooth(speed / .8);
-    this.phase = unit(this.phase + (rate * dt + Math.abs(turn) * .53) /
-      mix(lowSeconds, highSeconds, this.blend));
+    this.phase = unit(this.phase + speed * dt / metresPerCycle + Math.abs(turn) * .48);
   }
 
   select(speed: number) {
@@ -291,6 +290,9 @@ export class Hero {
   private pelvisDrop = 0;
   private startSide = .5;
   private wasMoving = false;
+  private aimWeight = 0;
+  private aimPitch = 0;
+  private aimSupport = .04;
 
   static async load({ gl, base, scene, ground, vera = true }: HeroOptions): Promise<Hero> {
     const path = base.replace(/\/?$/, "/") + "hero/";
@@ -451,12 +453,14 @@ export class Hero {
       this.action = this.prevAction = null;
       this.actionTime = 0;
       this.pelvisDrop = 0;
+      this.aimWeight = 0;
       for (const foot of this.feet) { foot.active = false; foot.release = 0; }
     }
     this.speed = mix(this.speed, speed, 1 - Math.exp(-dt * 12));
     const turning = angle((speed > .24 ? yaw : wantYaw) - this.facing);
     const striking = state?.name === "kick" || state?.name.startsWith("punch_");
-    const turnRate = striking ? 13 : 4.9;
+    const climbing = state?.name === "vault_low" || state?.name === "climb_high" || state?.name === "climb_out_of_water";
+    const turnRate = striking || climbing ? 13 : 4.9;
     const turn = clamp(turning, -dt * turnRate, dt * turnRate);
     this.facing += turn;
     this.root.position.set(x, y, z);
@@ -470,12 +474,14 @@ export class Hero {
       this.startSide = unit(this.startSide + .5);
     }
     this.wasMoving = moving;
-    this.stride.update(speed, dt, lo.seconds, hi.seconds, turn * stepTurn);
     const s = Math.sin(this.facing), c = Math.cos(this.facing);
     const across = vx * c - vz * s, forward = vx * s + vz * c;
     const backward = forward < -Math.abs(across) * .65;
     const direction = backward ? takes.back : across < 0 ? takes.sideLeft : takes.sideRight;
     const side = speed < .08 ? 0 : smooth((backward ? -forward : Math.abs(across)) / speed) * (1 - smooth((speed - 2) / 2));
+    const metresPerCycle = mix(mix(lo.speed * lo.seconds, hi.speed * hi.seconds, this.stride.blend),
+      direction.speed * direction.seconds, side);
+    this.stride.update(speed, dt, metresPerCycle, turn * stepTurn);
     const turnStep = stepTurn * smooth(Math.abs(turning) / .45);
     const phase = this.stride.phase;
     this.pose(takes.idle, lo, hi, direction, side, clip ? 0 : Math.max(this.stride.motion, turnStep * .88), phase);
@@ -584,9 +590,8 @@ export class Hero {
     }
 
     let drop = 0;
-    const seconds = mix(lo.seconds, hi.seconds, this.stride.blend);
-    const cadence = gaitRate(speed, mix(HERO_SPEEDS[this.stride.low], HERO_SPEEDS[this.stride.high], this.stride.blend), .15, 1.2) || 1;
-    const plantEnabled = grounded && !clip?.offGround;
+    const touchdown = state?.landing !== undefined && y - state.landing < .065;
+    const plantEnabled = grounded && (!clip?.offGround || touchdown);
     // Keep the supporting leg planted while the striking leg follows the kick arc.
     const kicking = state?.name === "kick" && clipTime > .08 && clipTime < .81;
     for (let i = 0; i < this.feet.length; i++) {
@@ -605,9 +610,11 @@ export class Hero {
       }
       const p = foot.ankle.getWorldPosition(foot.position);
       if (planting && !foot.active) {
-        const stepTime = seconds / cadence * foot.duty * .51;
-        const leadX = moving ? x + clamp(p.x - x, -.22, .22) * .36 + vx * stepTime : p.x;
-        const leadZ = moving ? z + clamp(p.z - z, -.22, .22) * .12 + vz * stepTime : p.z;
+        const lateral = clamp((p.x - x) * c - (p.z - z) * s, -.22, .22);
+        const lead = metresPerCycle * foot.duty * .5;
+        // Place the ankle in body space so turning the same route does not change stance width.
+        const leadX = moving ? x + c * lateral + vx / speed * lead : p.x;
+        const leadZ = moving ? z - s * lateral + vz / speed * lead : p.z;
         const floor = this.ground?.(leadX, leadZ, y) ?? y;
         foot.anchor.set(leadX, floor + foot.offset, leadZ);
         foot.ankle.getWorldQuaternion(foot.anchorQ);
@@ -658,6 +665,27 @@ export class Hero {
       foot.ankle.getWorldPosition(foot.last);
     }
     if (state && clip?.hands) this.placeHands(state, clip, clipTime, s, c);
+    const aim = frame.aimPitch;
+    if (aim !== undefined) {
+      this.aimPitch = aim;
+      this.aimSupport = frame.aimSupport ?? .04;
+    }
+    this.aimWeight = mix(this.aimWeight, aim !== undefined && !clip ? 1 : 0, 1 - Math.exp(-dt * 19));
+    if (this.aimWeight > .005 && !clip) {
+      const support = this.aimSupport, extension = .39 - support * .36;
+      const up = Math.sin(this.aimPitch), reach = Math.cos(this.aimPitch);
+      const right = this.arms[1], left = this.arms[0];
+      this.handTarget.set(x - c * .18 + s * reach * extension, y + 1.35 + up * extension,
+        z + s * .18 + c * reach * extension);
+      right.ankle.getWorldPosition(this.target).lerp(this.handTarget, this.aimWeight);
+      this.solve(right, this.target);
+      right.ankle.getWorldPosition(this.handTarget);
+      this.handTarget.x += c * .065 + s * reach * support;
+      this.handTarget.y += up * support - .045;
+      this.handTarget.z += -s * .065 + c * reach * support;
+      left.ankle.getWorldPosition(this.target).lerp(this.handTarget, this.aimWeight);
+      this.solve(left, this.target);
+    }
     if (striking && state?.target && clip) {
       // Preserve the windup and recovery. Guide only the attacking limb
       // toward the near surface of the opponent during the contact window.

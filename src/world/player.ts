@@ -21,22 +21,42 @@ export class Player {
     const c = this.walk = physics.world.createCharacterController(.02); c.enableAutostep(.32, .15, true); c.enableSnapToGround(.3); c.setMaxSlopeClimbAngle(.9); c.setApplyImpulsesToDynamicBodies(true); c.setCharacterMass(80); this.track = physics.track(this.body);
     this.aimAt(at, to); camera.position.set(at[0], at[1] + EYE, at[2]);
     renderer.domElement.addEventListener("mousedown", () => { if (!this.frozen && !document.pointerLockElement) this.lock(); });
-    addEventListener("mousemove", (e) => { if (!document.pointerLockElement || this.frozen) return; const s = this.opt.sense / (this.zoom || 1), y = this.opt.invert; if (this.car) { this.swing -= e.movementX * .0025 * s; this.lift = Math.max(-.35, Math.min(.8, this.lift + e.movementY * .0015 * s * y)); this.rest = 1.4; } else { this.yaw -= e.movementX * .002 * s; this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch - e.movementY * .002 * s * y)); } });
+    addEventListener("mousemove", (e) => {
+      if (document.pointerLockElement && !this.frozen) {
+        this.lookBy(e.movementX * (this.car ? .0025 : .002), e.movementY * (this.car ? .0015 : .002));
+      }
+    });
     physics.before.push((dt) => this.step(dt)); }
   lock() { this.snd ??= sound(); const p = this.renderer.domElement.requestPointerLock?.(); p?.catch?.(() => {}); }
   on(action) { return +this.keys.bind(action); }
+  lookBy(x, y) {
+    if (!x && !y) return;
+    const scale = this.opt.sense / (this.zoom || 1);
+    const pitch = y * scale * this.opt.invert;
+    if (this.car) {
+      this.swing -= x * scale;
+      this.lift = Math.max(-.35, Math.min(.8, this.lift + pitch));
+      this.rest = 1.4;
+    } else {
+      this.yaw -= x * scale;
+      this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch - pitch));
+    }
+  }
   aimAt(at, to) { this.yaw = Math.atan2(-(to[0] - at[0]), -(to[2] - at[2])); this.pitch = Math.atan2(to[1] - at[1] - EYE, Math.hypot(to[0] - at[0], to[2] - at[2])); this.face = this.yaw + Math.PI; }
   view(at, to) { this.put(...at); this.aimAt(at, to); if (this.me) this.me.yaw = this.face; }
   put(x, y, z) { const t = { x, y: y + TALL / 2, z }; this.body.setTranslation(t, true); this.body.setNextKinematicTranslation(t); this.track.a.p = { ...t }; this.track.b.p = { ...t }; this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; this.at.set(x, y, z); this.up = undefined; }
   lens(f, k) { if (Math.abs(this.camera.fov - f) > .05) { this.camera.fov += (f - this.camera.fov) * k; this.camera.updateProjectionMatrix(); } }
   upright() { const p = this.car.pos; this.car.move(p.x, p.y + .6, p.z, this.car.yaw); }
-  restart() { this.fatalHit = null; if (this.target) this.target.door = 0; this.script = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
+  restart() { this.fatalHit = null; if (this.target) this.target.door = 0; this.script = this.action = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
 
   // ---- scripts: steps of [seconds, run(k from 0 to 1, dt)], or a function that returns true when done
-  play(steps, done) { this.script = { steps, i: 0, t: 0, done }; this.shape.setEnabled(false); this.vel.set(0, 0, 0); this.fall = 0; }
+  play(steps, done) { this.script = { steps, i: 0, t: 0, done }; this.shape.setEnabled(false); this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; }
   scripted(dt) {
     const s = this.script, now = s.steps[s.i]; if (!now) { this.script = null; this.shape.setEnabled(true); s.done?.(); return; }
+    const x = this.at.x, z = this.at.z;
     s.t += dt; let over; if (typeof now === "function") over = now(dt, s.t); else { now[1](Math.min(1, s.t / now[0]), dt); over = s.t >= now[0]; } if (over) { s.i++; s.t = 0; }
+    this.travelX = (this.at.x - x) / dt;
+    this.travelZ = (this.at.z - z) / dt;
     if (this.script === s) this.body.setNextKinematicTranslation({ x: this.at.x, y: this.at.y + TALL / 2, z: this.at.z }); }
   act(name, secs, target) { this.action = { name, t: 0, secs, target }; }
 
@@ -56,42 +76,83 @@ export class Player {
     steps.push([.3, (t) => { once(4, () => { this.act("car_close_door", .3); this.inside = c; this.snd?.bump(.6); }); c.door = 1 - ease(t); }]);
     this.play(steps, () => { this.shape.setEnabled(false); this.car = c; c.driven = true; c.stop = 0; c.door = 0; c.body.wakeUp(); this.inside = null; this.swing = this.lift = this.rest = 0; this.was = undefined; if (this.garage.night.value > .3) c.head = 1; }); }
   leave(quick = false) {
-    const c = this.car; c.driven = false; c.gas = c.turn = 0; c.hand = false; c.head = 0; this.car = null; this.target = c; let side = c.width / 2 + .5; const dx = Math.cos(c.yaw), dz = -Math.sin(c.yaw); if (this.physics.ray(c.pos.x, c.pos.y + .9, c.pos.z, dx, 0, dz, side + .4, c.body) < side + .38) side = -side;
+    const c = this.car, reach = c.width / 2 + .5;
+    const dx = Math.cos(c.yaw), dz = -Math.sin(c.yaw);
+    const clear = sign => this.physics.ray(c.pos.x, c.pos.y + .9, c.pos.z, dx * sign, 0, dz * sign, reach + .4, c.body) >= reach + .38 &&
+      this.physics.ray(c.pos.x, c.pos.y + 1.55, c.pos.z, dx * sign, 0, dz * sign, reach + .4, c.body) >= reach + .38;
+    const side = clear(1) ? reach : -reach;
+    if (side < 0 && !quick && !clear(-1)) {
+      this.exitBlockedUntil = this.clock + 1.4;
+      return;
+    }
+    this.exitBlockedUntil = 0;
+    c.driven = false; c.gas = c.turn = 0; c.hand = false; c.head = 0; this.car = null; this.target = c;
     c.doorSide = Math.sign(side);
     const out = () => { c.door = 0; const q = this.beside(c, side, .1); this.at.y = c.pos.y; this.put(q.x, this.under(q.x, q.z) + .02, q.z); this.shape.setEnabled(true); }; if (quick) { out(); return; }
-    this.yaw = c.yaw + Math.PI; this.pitch = -.1; const q = this.beside(c, side * .3, -.05); this.at.set(q.x, c.pos.y - .3, q.z); this.face = c.yaw; this.act("car_get_out", .9); this.snd?.bump(.45);
+    this.yaw = c.yaw + Math.PI + this.swing; this.pitch = -.1;
+    this.dist = Math.min(this.dist ?? 3.3 * this.opt.far, 3.3 * this.opt.far);
+    const q = this.beside(c, side * .3, -.05); this.at.set(q.x, c.pos.y - .3, q.z); this.face = c.yaw; this.act("car_get_out", 1.05); this.snd?.bump(.45);
     this.play([[.3, (k) => { c.door = ease(k); }], [.75, (k, dt) => { const e = ease(k), p = this.beside(c, side * (.3 + .7 * e), .1); this.at.set(p.x, c.pos.y - .3 + .3 * e, p.z); this.face = turnTo(this.face, c.yaw + Math.sign(side) * 1.2, dt * 6); }], [.25, (k) => { c.door = 1 - ease(k); }]], () => { out(); this.snd?.bump(.5); }); }
   /** Height of the ground here, seen from hip height. */
   under(x, z) { const from = this.at.y + 1; return from - this.physics.ray(x, from, z, 0, -1, 0, 4, this.target?.body ?? this.body); }
 
   // ---- jumping, climbing
   leap() { if (this.script || this.car || this.climb()) return; if (!this.air && !this.swims && this.sink < .4) { this.jump = true; this.act("jump", .7); } }
-  vaultClear(x,z,dx,dz,near,land,high,ground) {
+  vaultClear(x, z, dx, dz, y, hang, contact, land, crest, ground) {
     const world = this.physics.world;
     const capsule = this.vaultShape ??= new RAPIER.Capsule(TALL / 2 - WIDE, WIDE);
     const pos = this.vaultPos ??= new THREE.Vector3();
     const rotation = this.vaultRot ??= new THREE.Quaternion();
-    const start = Math.max(0, near - WIDE - .03);
-    const steps = Math.ceil((land - start) / .18);
-    for (let i=0; i<=steps; i++) {
-      const d = start + (land - start) * i / steps;
-      pos.set(x + dx*d, high + TALL/2 + .15, z + dz*d);
-      if (world.intersectionWithShape(pos, rotation, capsule, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-        undefined, undefined, this.body)) return false;
-    }
-    pos.y = ground + TALL/2 + .03;
-    return !world.intersectionWithShape(pos, rotation, capsule, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
-      undefined, undefined, this.body);
+    const clear = (from, base, to, top) => {
+      const steps = Math.max(1, Math.ceil(Math.hypot(to - from, top - base) / .12));
+      for (let i = 0; i <= steps; i++) {
+        const k = i / steps, d = from + (to - from) * k;
+        pos.set(x + dx * d, base + (top - base) * k + TALL / 2, z + dz * d);
+        if (world.intersectionWithShape(pos, rotation, capsule, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+          undefined, undefined, this.body)) return false;
+      }
+      return true;
+    };
+    return clear(0, y, hang, contact) && clear(hang, contact, hang, crest) &&
+      clear(hang, crest, land, crest) && clear(land, crest, land, ground);
   }
   climb() {
     const inWater = this.swims, y = this.at.y - this.sink, f = this.on("forward") ? this.yaw + Math.PI : this.face, dx = Math.sin(f), dz = Math.cos(f), P = this.physics, limit = inWater ? 3.7 : 2.75, x = this.at.x, z = this.at.z; let near = 9; for (const h of [.4, .95, 1.6, 2.2, 3]) if (h < limit) near = Math.min(near, P.ray(x, y + h, z, dx, 0, dz, 1.1, this.body)); if (near > .95) return false;
     const top = (d) => { const from = y + limit + .35; return from - P.ray(x + dx * d, from, z + dz * d, 0, -1, 0, limit + 3, this.body); }, edge = near + .05, high = top(edge), h = high - y; if (h < .32 || h > limit) return false;
     let land = edge + .25, ground = high; for (const d of [.35, .6, .9, 1.25, 1.7]) { const g = top(edge + d); if (g > high + .3) break; land = edge + d; ground = g; if (g < high - .4 && d >= .6) break; }
-    // A single centre ray can land on a fence tip or miss a low ceiling.
-    if (ground < y - 2.5 || !this.vaultClear(x,z,dx,dz,near,land,high,ground)) return false;
-    const over = ground < high - .4, up = h > 1.35, a = this.at.clone(), t1 = up ? .35 + h * .3 : .16 + h * .16, t2 = up ? .5 : .3, pull = up ? .55 : .1; a.y = y; this.act(inWater ? "climb_out_of_water" : up ? "climb_high" : "vault_low", t1 + t2 + .2, [x + dx * edge, high, z + dz * edge]);
-    const go = (d, height) => this.at.set(a.x + dx * d, height, a.z + dz * d), hang = Math.max(0, near - .32); this.sink = 0; this.swims = false; this.face = f;
-    this.play([[t1, (k) => { const e = ease(k); go(hang * e, a.y + (high - a.y - pull) * e); }], [t2, (k) => { const e = ease(k); go(hang + (land - hang) * e, high - pull * (1 - e) * (1 - e) + (over ? Math.sin(k * 3.14) * .12 : 0)); }]], () => { this.put(this.at.x, this.at.y + .02, this.at.z); this.vel.set(dx * 1.2, 0, dz * 1.2); this.drop = this.at.y; }); return true; }
+    const up = h > 1.35;
+    const name = inWater ? "climb_out_of_water" : up ? "climb_high" : "vault_low";
+    const clip = HERO_ACTIONS[name], contact = Math.max(y, high - (up ? 1.45 : .94));
+    const hang = Math.max(0, near - WIDE - .04), crest = high + .12, landing = ground + .025;
+    if (ground < y - 2.5 || !this.vaultClear(x, z, dx, dz, y + .025, hang, contact + .025, land, crest, landing)) return false;
+    const approach = .16 + hang * .26 + (contact - y) * .2;
+    const pull = (crest - contact) * (up ? .38 : .25);
+    const cross = Math.max(.23, (land - hang) * .29);
+    const settle = Math.max(.15, Math.sqrt(2 * (crest - landing) / 14.7));
+    const above = clip.duration * .55, across = clip.duration * .8;
+    this.act(name, approach + pull + cross + settle + .12, [x + dx * edge, high, z + dz * edge]);
+    const action = this.action;
+    const go = (d, height, elapsed) => {
+      this.at.set(x + dx * d, height, z + dz * d);
+      action.elapsed = elapsed;
+    };
+    this.sink = 0; this.swims = false; this.face = f;
+    this.play([
+      [approach, (k) => go(hang * ease(k), y + (contact - y) * ease(k), clip.contact * k)],
+      [pull, (k) => go(hang, contact + (crest - contact) * ease(k), clip.contact + (above - clip.contact) * k)],
+      [cross, (k) => go(hang + (land - hang) * ease(k), crest, above + (across - above) * k)],
+      [settle, (k) => {
+        action.landing = landing;
+        go(land, crest + (landing - crest) * k * k, across + (clip.duration - across) * k);
+      }],
+    ], () => {
+      this.put(x + dx * land, landing, z + dz * land);
+      if (this.action === action) this.action = null;
+      this.air = false;
+      this.drop = undefined;
+    });
+    return true;
+  }
 
   // ---- fighting
   punch(visualOnly = false, kick = false) {
@@ -176,13 +237,11 @@ export class Player {
       if (keys.pressed("rightCar")) this.upright();
       if (keys.pressed("lamps")) this.car.head = this.car.head ? 0 : 1;
       if (keys.pressed("horn")) this.onHorn?.();
-      this.swing -= axis.lookX * dt * 2 * this.opt.sense; this.lift = Math.max(-.35, Math.min(.8, this.lift + axis.lookY * dt * this.opt.invert));
-      if (axis.lookX || axis.lookY) this.rest = 1.4;
     } else {
       if (keys.pressed("jump") && !this.blow) this.leap();
       if (keys.pressed("interact")) this.onInteract?.();
-      this.yaw -= axis.lookX * dt * 2 * this.opt.sense; this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch - axis.lookY * dt * this.opt.invert));
     }
+    this.lookBy(axis.lookX * dt * 2, axis.lookY * dt);
     this.clock += dt; if (this.action && (this.action.t += dt) > this.action.secs) this.action = null; if (this.health > 0 && this.health < 100 && this.clock - this.hurtAt > 7) this.health = Math.min(100, this.health + dt * 9);
     this.advanceStrike(dt);
     if (this.script) { this.scripted(dt); return; }
@@ -191,7 +250,7 @@ export class Player {
     const feet = p.y - TALL / 2, w = waterAt(p.x, p.z), moving = f || s, run = this.on("run") && moving, deep = w.river ? (feet < w.level + .1 ? 9 : 0) : feet < w.level + .4 ? w.depth : 0; this.running = run ? this.running + dt : 0; this.swims = deep > 1.15;
     let speed = this.on("sneak") ? .8 : run ? RUN + (SPRINT - RUN) * Math.max(0, Math.min(1, (this.running - 1.6) / 1.5)) : WALK; if (this.blow > 0) speed *= .25; if (deep) speed = this.swims ? (run ? 1.7 : 1) : speed * Math.max(.4, 1 - deep * .5);
     if (!deep && !this.air) speed *= 1 - .36 * this.injury();
-    const l = Math.hypot(f, s) || 1, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), tx = moving ? (-sy * f + cy * s) / l * speed : 0, tz = moving ? (-cy * f - sy * s) / l * speed : 0, k = Math.min(1, dt * (this.air ? 1.2 : this.swims ? 2.2 : moving ? (run ? 4.5 : 7) : 9)); this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
+    const l = Math.max(1, Math.hypot(f, s)), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), tx = (-sy * f + cy * s) / l * speed, tz = (-cy * f - sy * s) / l * speed, k = Math.min(1, dt * (this.air ? 1.2 : this.swims ? 2.2 : moving ? (run ? 4.5 : 7) : 9)); this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
     // A short planted step closes the last gap through the normal collision
     // controller. Never drag the player after a fleeing target or against input.
     if (this.strikeTarget && this.strikeIn > 0 && !moving && !deep && !this.air && this.stepBudget > 0) {
@@ -209,7 +268,10 @@ export class Player {
     this.air = !down && !deep; next.x = this.vel.x * dt; next.y = this.fall * dt; next.z = this.vel.z * dt;
     // Crowd sensors report contact without becoming physical blocks in the doorway.
     this.walk.computeColliderMovement(this.shape, next, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS); const m = this.walk.computedMovement(); if (this.fall > 0 && m.y < this.fall * dt * .5 && !deep) this.fall = 0; this.travelX = m.x / dt; this.travelZ = m.z / dt; this.vel.x += (this.travelX - this.vel.x) * .3; this.vel.z += (this.travelZ - this.vel.z) * .3; if (p.y < -12) { this.put(...this.home); return; }
-    next.x = p.x + m.x; next.y = p.y + m.y; next.z = p.z + m.z; this.at.set(next.x, next.y - TALL / 2, next.z); this.body.setNextKinematicTranslation(next); if (moving && !(this.blow > 0)) this.face = turnTo(this.face, Math.atan2(tx, tz), dt * (run ? 7 : 8.5)); }
+    next.x = p.x + m.x; next.y = p.y + m.y; next.z = p.z + m.z; this.at.set(next.x, next.y - TALL / 2, next.z); this.body.setNextKinematicTranslation(next);
+    if (this.weaponAim) this.face = this.yaw + Math.PI;
+    else if (Math.hypot(m.x, m.z) > .17 * dt && !(this.blow > 0)) this.face = turnTo(this.face, Math.atan2(m.x, m.z), dt * (run ? 7 : 8.5));
+  }
 
   injury() {
     const severity = Math.max(0, Math.min(1, (86 - this.health) / 60));
@@ -259,9 +321,9 @@ export class Player {
 
   /** What the body shows. Hero (hero.ts) knows actions by name; the simple figure makes do with the nearest clip. */
   pose(dt, p, go) { const m = this.me; if (!m) return; if (this.hero) { const h = this.hero, F = this.shown ??= { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: { x: 0, y: 0, z: 0 }, action: null }, A = this.acts ??= { name: "swim_idle", elapsed: 0, target: undefined, steering: 0 }, a = this.action, cam = this.camera, e = cam.matrixWorld.elements; m.off = true; m.x = p.x; m.y = p.y; m.z = p.z; h.hidden = this.zoom > 1 || (!!this.eyes && !this.pinned) || !!this.car || !!this.inside; if (h.hidden) return; h.setMid(cam.position.distanceToSquared(p) > 144);
-      F.x = p.x; F.y = p.y - TALL / 2 - this.sink; F.z = p.z; F.yaw = F.wantYaw = this.face; F.vx = this.car || this.script || this.pinned ? 0 : this.travelX ?? 0; F.vz = this.car || this.script || this.pinned ? 0 : this.travelZ ?? 0; F.grounded = !this.air || !!this.script; F.look.x = cam.position.x - e[8] * 30; F.look.y = cam.position.y - e[9] * 30; F.look.z = cam.position.z - e[10] * 30; F.action = null; const clip = a && HERO_ACTIONS[a.name];
-      if (clip) { A.name = a.name; A.elapsed = Math.min(1, a.t / a.secs) * clip.duration; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = undefined; F.action = A; }
-      F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
+      F.x = p.x; F.y = p.y - TALL / 2 - this.sink; F.z = p.z; F.yaw = F.wantYaw = this.face; F.vx = this.car || this.pinned || (this.script && a) ? 0 : this.travelX ?? 0; F.vz = this.car || this.pinned || (this.script && a) ? 0 : this.travelZ ?? 0; F.grounded = !this.air || !!this.script; F.look.x = cam.position.x - e[8] * 30; F.look.y = cam.position.y - e[9] * 30; F.look.z = cam.position.z - e[10] * 30; F.action = null; const clip = a && HERO_ACTIONS[a.name];
+      if (clip) { A.name = a.name; A.elapsed = a.elapsed ?? Math.min(1, a.t / a.secs) * clip.duration; A.landing = a.landing; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = A.landing = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = A.landing = undefined; F.action = A; }
+      F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.aimPitch = this.weaponAim ? this.pitch : undefined; F.aimSupport = this.aimSupport; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
 
   driveView(dt, back) {
     const c = this.car, cam = this.camera, speed = Math.abs(c.v);
@@ -300,7 +362,7 @@ export class Player {
     cam.lookAt(this.look);
     this.lens(this.opt.fov - 2 + Math.min(18, speed * .4) * this.opt.sway, 1 - Math.exp(-dt * 4));
     this.pose(dt, c.pos, 0);
-    this.say(c.roadSpeed < CAR_EXIT_SPEED ? "Get out" : "", "vehicle");
+    this.say(this.exitBlockedUntil > this.clock ? "Exit blocked" : c.roadSpeed < CAR_EXIT_SPEED ? "Get out" : "", "vehicle");
   }
 
   frame(dt, now) { // every drawn frame
@@ -324,7 +386,7 @@ export class Player {
     }
     if (this.eyes && !this.pinned) { const amp = Math.min(1, go / 2) * (go > 4 ? .042 : .018) * this.opt.sway; cam.position.set(p.x + Math.cos(this.bob) * amp * .5 * Math.cos(yaw), low + EYE + Math.sin(this.bob * 2) * amp, p.z - Math.cos(this.bob) * amp * .5 * Math.sin(yaw)); cam.rotation.set(this.pitch, yaw, 0, "YXZ"); this.lens(this.opt.fov + 4, Math.min(1, dt * 6)); return; }
     // straight behind him and a little above, never inside a wall
-    const pitch = this.pitch + (this.weaponRecoil ?? 0), shoulder = this.weaponAim ? .43 : SHOULDER; const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = -Math.sin(pitch), dz = Math.cos(yaw) * cp, rx = Math.cos(yaw) * shoulder, rz = -Math.sin(yaw) * shoulder, hy = low + 1.62, want = this.weaponAim ? 1.36 : (3.3 + Math.max(0, go - 4) * .15) * this.opt.far, free = this.physics.ray(p.x + rx, hy, p.z + rz, dx, dy, dz, want + .25, this.script && this.target ? this.target.body : this.body) - .25; this.dist = free < (this.dist ?? want) ? free : (this.dist ?? want) + (Math.min(want, free) - (this.dist ?? want)) * Math.min(1, dt * 4); const t = Math.max(.35, this.dist), floor = this.swims || this.sink > .2 ? low + FLOAT + .25 : low + .25; this.up = (this.up ?? hy) + (hy - (this.up ?? hy)) * Math.min(1, dt * 14); cam.position.set(p.x + rx + dx * t, Math.max(floor, this.up + .12 + dy * t), p.z + rz + dz * t); cam.rotation.set(pitch, yaw, 0, "YXZ"); this.lens(this.weaponAim ? 46 : this.opt.fov + Math.max(0, go - 3.5) * 1.8 * this.opt.sway, Math.min(1, dt * 5)); }
+    const pitch = this.pitch + (this.weaponRecoil ?? 0), shoulder = this.weaponAim ? .43 : SHOULDER; const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = -Math.sin(pitch), dz = Math.cos(yaw) * cp, rx = Math.cos(yaw) * shoulder, rz = -Math.sin(yaw) * shoulder, hy = low + 1.62, want = this.weaponAim ? 1.36 : (3.3 + Math.max(0, go - 4) * .15) * this.opt.far, free = this.physics.ray(p.x + rx, hy, p.z + rz, dx, dy, dz, want + .25, this.script && this.target ? this.target.body : this.body) - .25; this.dist = free < (this.dist ?? want) ? free : (this.dist ?? want) + (Math.min(want, free) - (this.dist ?? want)) * Math.min(1, dt * 4); const t = Math.max(0, this.dist), floor = this.swims || this.sink > .2 ? low + FLOAT + .25 : low + .25; this.up = (this.up ?? hy) + (hy - (this.up ?? hy)) * Math.min(1, dt * 14); cam.position.set(p.x + rx + dx * t, Math.max(floor, this.up + .12 + dy * t), p.z + rz + dz * t); cam.rotation.set(pitch, yaw, 0, "YXZ"); this.lens(this.weaponAim ? 46 : this.opt.fov + Math.max(0, go - 3.5) * 1.8 * this.opt.sway, Math.min(1, dt * 5)); }
 
   /** For saving. A car is saved by kind and place. */
   save() { const c = this.car; return { at: this.at.toArray().map((v) => +v.toFixed(2)), yaw: this.yaw, health: this.health, car: c ? { kind: c.name, at: [c.pos.x, c.pos.y, c.pos.z], yaw: c.yaw } : null }; }

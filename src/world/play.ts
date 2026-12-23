@@ -833,6 +833,7 @@ export class Play {
     }
     this.arms.step(dt, input);
     player.weaponAim = s.aim;
+    player.aimSupport = s.selected === "pistol" ? .035 : s.selected === "smg" ? .22 : .29;
     player.zoom = s.aim && !s.reload ? magnification(s.selected) : 1;
     player.weaponRecoil = s.recoil;
     if (enabled) this.arms.collect(a.x, a.y, a.z);

@@ -3,7 +3,7 @@
 // texels per bone); the graphics chip then poses hundreds of them at almost no cost. Crowd decides what each one does.
 import { HERO_MODELS, WARDROBE_UV_OFFSET, personLook } from "./looks.ts";
 import { wardrobeGeometry } from "./wardrobe-geometry.ts";
-import { gaitRate } from "./gait.ts";
+import { gaitRate, travelSpeed } from "./gait.ts";
 import * as THREE from "three/webgpu";
 import { Fn, attribute, positionGeometry, normalGeometry, normalLocal, positionPrevious, textureLoad, ivec2, int, vec3, vec4, float, mix, dot, sin, cos, texture } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -247,9 +247,20 @@ export class People {
 }
 class Person {
   constructor(kind, appearance) { this.kind = kind; this.appearance = appearance; this.x = this.y = this.z = this.yaw = this.tilt = 0; this.rate = 1; this.lookX = this.lookY = 0; this.gaze = null; this.hidden = false; this.woman = /^woman/.test(kind.name); this.walk = this.woman ? "walk_f" : "walk_m"; this.clip = this.old = kind.clips.idle_1; this.t = Math.random() * 9; this.t0 = 0; this.fade = 1; this.r0 = this.r1 = this.mix = 0; }
-  play(name, rate = 1, keepStep = false) { const c = this.kind.clips[name]; this.rate = rate; if (c === this.clip) return; this.old = this.clip; this.t0 = this.t; this.t = keepStep && this.old.speed && c.speed ? (this.t / this.old.long % 1) * c.long : c.whole && !c.speed ? Math.random() * c.long : 0; this.clip = c; this.fade = 0; }
+  play(name, rate = 1, keepStep = false) {
+    const c = this.kind.clips[name];
+    if (c !== this.clip) {
+      this.old = this.clip;
+      this.oldRate = this.old.speed && !c.speed ? 0 : this.rate;
+      this.t0 = this.t;
+      this.t = keepStep && this.old.speed && c.speed ? (this.t / this.old.long % 1) * c.long : c.whole && !c.speed ? Math.random() * c.long : 0;
+      this.clip = c;
+      this.fade = 0;
+    }
+    this.rate = rate;
+  }
   /** gaze: a point [x, y, z] to look at, or null */
-  advance(dt) { let gx = 0, gy = 0; const z = this.gaze; if (z) { let d = Math.atan2(z.x - this.x, z.z - this.z) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.9) { gx = Math.max(-1.15, Math.min(1.15, d)); gy = Math.max(-.35, Math.min(.35, -Math.atan2(z.y - this.y - 1.6, Math.hypot(z.x - this.x, z.z - this.z)))); } } const kk = Math.min(1, dt * 5); this.lookX += (gx - this.lookX) * kk; this.lookY += (gy - this.lookY) * kk; const c = this.clip; this.t += dt * this.rate; let f; if (c.whole) f = (this.t / c.long % 1) * c.n; else { const u = this.t % (2 * c.long); f = (u < c.long ? u : 2 * c.long - u) / c.long * (c.n - 1); } /* clips cut short run back and forth */ this.fade = Math.min(1, this.fade + dt * 5.5); if (this.fade < 1) { const o = this.old; this.t0 += dt; this.r0 = o.row + Math.floor((this.t0 / o.long % 1) * o.n) % o.n; this.r1 = c.row + Math.floor(f) % c.n; this.mix = this.fade * this.fade * (3 - 2 * this.fade); } else { const i = Math.floor(f); this.r0 = c.row + i % c.n; this.r1 = c.row + (c.whole ? (i + 1) % c.n : Math.min(c.n - 1, i + 1)); this.mix = f - i; } }
+  advance(dt) { let gx = 0, gy = 0; const z = this.gaze; if (z) { let d = Math.atan2(z.x - this.x, z.z - this.z) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.9) { gx = Math.max(-1.15, Math.min(1.15, d)); gy = Math.max(-.35, Math.min(.35, -Math.atan2(z.y - this.y - 1.6, Math.hypot(z.x - this.x, z.z - this.z)))); } } const kk = Math.min(1, dt * 5); this.lookX += (gx - this.lookX) * kk; this.lookY += (gy - this.lookY) * kk; const c = this.clip; this.t += dt * this.rate; let f; if (c.whole) f = (this.t / c.long % 1) * c.n; else { const u = this.t % (2 * c.long); f = (u < c.long ? u : 2 * c.long - u) / c.long * (c.n - 1); } /* clips cut short run back and forth */ this.fade = Math.min(1, this.fade + dt * 5.5); if (this.fade < 1) { const o = this.old; this.t0 += dt * this.oldRate; this.r0 = o.row + Math.floor((this.t0 / o.long % 1) * o.n) % o.n; this.r1 = c.row + Math.floor(f) % c.n; this.mix = this.fade * this.fade * (3 - 2 * this.fade); } else { const i = Math.floor(f); this.r0 = c.row + i % c.n; this.r1 = c.row + (c.whole ? (i + 1) % c.n : Math.min(c.n - 1, i + 1)); this.mix = f - i; } }
 }
 
 /** Who is in the street and what they are up to. Everybody walks to somewhere: a shop, a window, a bench, the corner, across the road.
@@ -397,16 +408,36 @@ export class Crowd {
       const a = w.act; if (a) { lane = a.lane; if (Math.abs(w.inset - lane) < .12) { if (a.do === "enter") { p.hidden = true; w.next_ = 99; this.push(w); continue; } if (a.do === "back") { w.dir *= -1; w.lane = 2.5 + w.dir * .6 + this.ran(-.25, .25); w.act = null; w.next_ = this.ran(10, 30); continue; } a.t -= dt; const wall = Math.atan2(-dz, dx) + Math.PI; p.play(this.has(p, "", a.do === "phone" ? ["phone"] : a.do === "window" ? ["idle_hands_on_hips", "idle_2"] : [a.clip, "idle_2"])); if (a.do === "window") p.yaw = this.toward(p.yaw, Math.atan2(-dz, dx), dt * 4); else if (a.do === "phone") p.yaw = this.toward(p.yaw, Math.atan2(dz, -dx), dt * 3); if (w.mate) this.beside(w, dt, true); if (a.t <= 0) { w.act = null; w.next_ = this.ran(9, 32); } this.push(w); continue; } }
       // make room for whoever comes the other way
       if (ambient) { let give = 0; w.brake = 1; for (const o of this.list) { if (o === w || o.p.hidden || o.p.off) continue; const rx = o.p.x - p.x, rz = o.p.z - p.z; if (rx * rx + rz * rz > 9) continue; const f = rx * hx + rz * hz, s = rx * dz - rz * dx; if (f > .2 && f < 2.8 && Math.abs(s) < .6) give += s > 0 ? -.55 : .55; } if (foot) { const rx = my.x - p.x, rz = my.z - p.z, f = rx * hx + rz * hz, s = rx * dz - rz * dx; if (f > 0 && f < 2.6 && Math.abs(s) < .75) { give += s > 0 ? -.8 : .8; w.brake = f < .8 ? .1 : .8; } else w.brake = 1; } w.give = give; }
-      const goal = Math.max(1.5, Math.min(a ? 4.4 : 3.9, lane + (w.give ?? 0) * (dx + dz > 0 ? 1 : 1))), side = Math.max(-1, Math.min(1, (goal - w.inset) * 1.6)) * .75; w.inset += side * dt; v *= w.brake ?? 1; if (back) { w.ox -= w.ox * back; w.oz -= w.oz * back; }
+      const ox = p.x, oz = p.z;
+      const goal = Math.max(1.5, Math.min(a ? 4.4 : 3.9, lane + (w.give ?? 0)));
+      const side = Math.max(-.75, Math.min(.75, (goal - w.inset) * 1.2));
+      w.laneSpeed = (w.laneSpeed ?? 0) + (side - (w.laneSpeed ?? 0)) * Math.min(1, dt * 5);
+      w.inset += w.laneSpeed * dt;
+      v *= w.brake ?? 1;
+      if (back) { w.ox -= w.ox * back; w.oz -= w.oz * back; }
       w.u += w.dir * v * dt; const end = w.dir > 0 ? w.u >= L : w.u <= 0; if (end && !w.turned) { const di = w.e === 0 ? w.dir : w.e === 2 ? -w.dir : 0, dj = w.e === 1 ? w.dir : w.e === 3 ? -w.dir : 0, to = this.block(w.b.i + di, w.b.j + dj); const graph = this.traffic.roads;
         const i = w.b.i + (w.e === 1 || di<0 ? 1 : 0), j = w.b.j + (w.e === 2 || dj<0 ? 1 : 0);
         if (to && graph.links(graph.index(i,j),graph.index(i+di,j+dj)) && this.rnd() < .5) w.turned = to; else { w.e = (w.e + w.dir + 4) % 4; w.u = w.dir > 0 ? 0 : this.side(w.b, w.e, w.inset)[4]; } }
       if (w.turned && (w.dir > 0 ? w.u >= L + w.inset - .5 : w.u <= -w.inset + .5)) { this.set(w); w.cross = { to: w.turned, x: p.x + hx * .5, z: p.z + hz * .5, d: -.5, go: false }; w.turned = null; w.act = null; w.ox = w.oz = 0; continue; }
-      this.set(w); const nx = dz, nz = -dx; /* towards the kerb */ p.yaw = this.toward(p.yaw, Math.atan2(hx * v - (-dz) * side * -1 * 1, hz * v - dx * side * -1), dt * 5); if (v < .3) p.play("idle_1"); else p.play(p.walk, gaitRate(v, p.kind.clips[p.walk].speed), true); if (w.mate) this.beside(w, dt); this.push(w); } }
+      this.set(w);
+      const mx = p.x - ox, mz = p.z - oz, pace = travelSpeed(mx, mz, dt, v);
+      if (pace > .08) {
+        const heading = mx * mx + mz * mz > (6 * dt) ** 2 ? w.want : Math.atan2(mx, mz);
+        p.yaw = this.toward(p.yaw, heading, dt * 5);
+      }
+      this.walkPose(p, pace);
+      if (w.mate) this.beside(w, dt);
+      this.push(w);
+    }
+  }
+  walkPose(p, speed, max = 2.5) {
+    if (speed < .15) p.play("idle_1");
+    else p.play(p.walk, gaitRate(speed, p.kind.clips[p.walk].speed, 0, max), true);
+  }
   /** The friend who walks along. */
-  beside(w, dt, standing = false) { const m = w.mate, p = w.p, c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = p.x + c * .72 - s * .12, z = p.z - s * .72 - c * .12, k = Math.min(1, dt * 6), ox = m.x, oz = m.z; if (Math.hypot(x - ox, z - oz) > 6) { m.x = x; m.z = z; } else { m.x += (x - ox) * k; m.z += (z - oz) * k; } m.y = p.y; const v = Math.hypot(m.x - ox, m.z - oz) / dt; m.yaw = this.toward(m.yaw, standing ? Math.atan2(p.x - m.x, p.z - m.z) : p.yaw, dt * 5); w.talk = (w.talk ?? this.rnd() * 6) - dt; if (w.talk <= 0) { w.talk = this.ran(3, 9); w.who = !w.who; if (this.rnd() < .5) this.voices?.say("CHAT", w.who ? p : m, p.x, p.z, .7); } if (w.who) m.gaze = p; else { m.gaze = null; if (!p.gaze) p.gaze = m; } if (p.gaze === m && w.who) p.gaze = null; if (standing) m.play("talk_2"); else if (v < .3) m.play("idle_1"); else m.play(m.walk, gaitRate(v, m.kind.clips[m.walk].speed, .1, 1.7), true); }
+  beside(w, dt, standing = false) { const m = w.mate, p = w.p, c = Math.cos(p.yaw), s = Math.sin(p.yaw), x = p.x + c * .72 - s * .12, z = p.z - s * .72 - c * .12, k = Math.min(1, dt * 6), ox = m.x, oz = m.z; if (Math.hypot(x - ox, z - oz) > 6) { m.x = x; m.z = z; } else { m.x += (x - ox) * k; m.z += (z - oz) * k; } m.y = p.y; const v = travelSpeed(m.x - ox, m.z - oz, dt, 0); m.yaw = this.toward(m.yaw, standing ? Math.atan2(p.x - m.x, p.z - m.z) : p.yaw, dt * 5); w.talk = (w.talk ?? this.rnd() * 6) - dt; if (w.talk <= 0) { w.talk = this.ran(3, 9); w.who = !w.who; if (this.rnd() < .5) this.voices?.say("CHAT", w.who ? p : m, p.x, p.z, .7); } if (w.who) m.gaze = p; else { m.gaze = null; if (!p.gaze) p.gaze = m; } if (p.gaze === m && w.who) p.gaze = null; if (standing) m.play("talk_2"); else this.walkPose(m, v, 1.7); }
   /** Over the road, straight on to the next block, when it is green for walkers. */
-  crossing(w, dt, T) { const c = w.cross, p = w.p, hx = w.hx, hz = w.hz; if (!c.go) { const t = T % CYCLE, from = hz !== 0 ? CYCLE / 2 : 0; if (t > from && t < from + 2.6) c.go = true; else { p.play(w.idle ??= this.rnd() < .3 ? "phone" : "idle_1"); p.yaw = this.toward(p.yaw, Math.atan2(hx, hz), dt * 5); this.push(w); return; } } const v = Math.max(1.35, w.v * 1.15); c.d += v * dt; p.x = c.x + hx * c.d; p.z = c.z + hz * c.d; p.y = c.d > .1 && c.d < plan.road - .1 ? 0 : plan.kerb; p.yaw = this.toward(p.yaw, Math.atan2(hx, hz), dt * 8); p.play(p.walk, gaitRate(v, p.kind.clips[p.walk].speed), true); if (c.d >= plan.road + .15) { w.b = c.to; w.u = w.dir > 0 ? -w.inset + .15 : this.side(w.b, w.e, w.inset)[4] + w.inset - .15; w.cross = null; w.idle = null; w.next_ = this.ran(6, 25); } this.push(w); }
+  crossing(w, dt, T) { const c = w.cross, p = w.p, hx = w.hx, hz = w.hz; if (!c.go) { const t = T % CYCLE, from = hz !== 0 ? CYCLE / 2 : 0; if (t > from && t < from + 2.6) c.go = true; else { p.play(w.idle ??= this.rnd() < .3 ? "phone" : "idle_1"); p.yaw = this.toward(p.yaw, Math.atan2(hx, hz), dt * 5); this.push(w); return; } } const v = Math.max(1.35, w.v * 1.15); c.d += v * dt; p.x = c.x + hx * c.d; p.z = c.z + hz * c.d; p.y = c.d > .1 && c.d < plan.road - .1 ? 0 : plan.kerb; p.yaw = this.toward(p.yaw, Math.atan2(hx, hz), dt * 8); this.walkPose(p, v); if (c.d >= plan.road + .15) { w.b = c.to; w.u = w.dir > 0 ? -w.inset + .15 : this.side(w.b, w.e, w.inset)[4] + w.inset - .15; w.cross = null; w.idle = null; w.next_ = this.ran(6, 25); } this.push(w); }
   /** After running off a crossing: take up the nearest pavement again. */
   home(w) { let best = 1e9; const p = w.p; for (const b of lay.blocks) for (let e = 0; e < 4; e++) { const [x, z, dx, dz, L] = this.side(b, e, w.lane), u = Math.max(0, Math.min(L, (p.x - x) * dx + (p.z - z) * dz)), d = Math.hypot(x + dx * u - p.x, z + dz * u - p.z); if (d < best) { best = d; w.b = b; w.e = e; w.u = u; } } w.inset = w.lane; const [x, z, dx, dz] = this.side(w.b, w.e, w.inset); w.ox = p.x - x - dx * w.u; w.oz = p.z - z - dz * w.u; this.set(w); }
   // Check the same cone and obstacles at windup and again at contact.
