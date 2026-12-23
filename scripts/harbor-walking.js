@@ -65,10 +65,10 @@
     x = deli.x + fx * 1.4; z = deli.z + fz * 1.4;
     player.view([x,.22,z],[x-fx,1.6,z-fz]);
     await wait(750);
-    await hold("KeyW",1450);
+    await hold("KeyW",2200);
     sample("grocery threshold",x,z);
     trials.at(-1).indoors = city.interiorAt?.(...player.at.toArray());
-    await hold("KeyS",1550);
+    await hold("KeyS",2300);
     trials.at(-1).returnedOutside = !city.interiorAt?.(...player.at.toArray());
   }
   const quay = lay.D/2 + 13.2;

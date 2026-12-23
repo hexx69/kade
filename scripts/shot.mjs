@@ -57,9 +57,18 @@ try {
   const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
   await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }, sessionId);
   if (opt("hero") === "kade") {
-    await send("Page.addScriptToEvaluateOnNewDocument", {
-      source: 'try { localStorage.setItem("kade.hero","kade") } catch {}',
-    }, sessionId);
+    const origin = new URL(url).origin;
+    await send("Page.navigate", { url: new URL("/version.json", origin).href }, sessionId);
+    let selected = false;
+    for (let attempt = 0; attempt < 30 && !selected; attempt++) {
+      const result = await send("Runtime.evaluate", {
+        expression: `location.origin === ${JSON.stringify(origin)} && (localStorage.setItem("kade.hero", "kade"), true)`,
+        returnByValue: true,
+      }, sessionId);
+      selected = result.result?.value === true;
+      if (!selected) await sleep(100);
+    }
+    if (!selected) throw Error("Could not set the saved hero");
   }
   await send("Page.navigate", { url }, sessionId);
   await sleep(Number(opt("wait", "8000")));
