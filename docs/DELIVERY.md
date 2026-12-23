@@ -18,3 +18,9 @@ Start with the [playability findings](PLAYABILITY-AUDIT.md), [Water Street study
 ## Record for each pass
 
 Append the date, scope, build and affected area. Include the failing route, observable change, production caller, real input used, blocked case, repeat after interruption, test or capture paths, runtime cost, score with evidence, and open items. Distinguish local changes, remote verification and live deployment. If a check cannot run, explain the gap and leave it open. If another session owns the same file, merge the records without dropping either.
+
+## 23 December · Driving · b8237fe live on 0.7.4
+
+[Driving evidence and reproduction](DRIVING-AUDIT.md). Player.driveView and Car.step now share the interpolated pose and drivetrain feedback with the view and instruments. The facade went from 23 cm penetration to 40 cm clearance. Open-road boom remained 5.46 m. Remote keyboard entry, turn, brake, reverse, look-back and exit ran. Orbit was seeded. TypeScript and 94 tests passed.
+
+Provisional driving review **7/10**. Readability 2, execution 1 (seated head clips roof), connections 2, resilience 1 (blocked entry and physical controller unresolved), cost 1 (300-frame stationary p99 increased from 33.4 to 50 ms, cause unknown). Keep open. Vehicle modelling owns seat fit. District review owns repeated frame measurements. M4, physical controls, shift hunting and audible mix remain unverified.
