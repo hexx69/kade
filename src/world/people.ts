@@ -15,6 +15,8 @@ import {keep} from "./pose-library.ts";
 const speaking = ["talk_1", "talk_2", "talk_excited", "talk_arguing", "talk_laugh"];
 const listening = ["talk_listen", "idle_shift_weight", "idle_hands_on_hips"];
 const resting = ["idle_1", "idle_2", "idle_watch", "idle_look_around", "idle_shift_weight"];
+const strikeWind = .24, strikeContact = .38, strikeReturn = .46, strikeEnd = .77;
+const guardHands = [[-.21, 1.45, .25], [.15, 1.48, .32]];
 export const CAST = ["woman_1", "man_2", "woman_8", "man_7", "woman_3", "man_3", "woman_9", "man_8", "man_4", "woman_10", "man_9", "woman_5", "man_5", "woman_11", "man_10", "woman_6", "man_6", "woman_7"];
 
 export class People {
@@ -49,7 +51,7 @@ export class People {
     const woman = /^woman/.test(name); for (const [c, info] of Object.entries(this.info)) { const kept = keep(c, info), tags = info.tags ?? []; if (!kept || (name !== "player" && (woman ? tags.includes("man") : tags.includes("woman")))) continue; const [secs, rate] = kept, a = this.motion.animations.find((x) => x.name === c), long = Math.min(secs, a.duration), n = Math.max(2, Math.round(long * rate)); clips[c] = { a, row: rows, n, rate: n / long, long, speed: this.info[c].speed ?? 0, whole: long >= a.duration - .01 }; rows += n; }
     // Two identical rows allow the normal interpolator to hold a two-handed aim.
     const aimRow = rows;
-    rows += 4;
+    rows += 8;
     const data = new Uint16Array(B * 3 * rows * 4), m = new THREE.Matrix4(), H = THREE.DataUtils.toHalfFloat, nodes = [], seen = new Map(), visit = (o) => { if (seen.has(o)) return seen.get(o); const up = o.parent && o.parent !== root.parent ? visit(o.parent) : -1, i = nodes.length; seen.set(o, i); nodes.push({ name: o.name, up, p: o.position.toArray(), q: o.quaternion.toArray(), s: o.scale.x, bone: -1 }); return i; }; skeleton.bones.forEach((x, i) => { nodes[visit(x)].bone = i; });
     const W = new Float64Array(nodes.length * 12), inv = skeleton.boneInverses.map((x) => x.elements);
     for (const [c, k] of Object.entries(clips)) { const s = this.sample(c, k); for (let i = 0; i < k.n; i++) for (let n = 0; n < nodes.length; n++) { const N = nodes[n], q = s.q.get(N.name), Q = q ?? N.q, o = q ? i * 4 : 0, x = Q[o], y = Q[o + 1], z = Q[o + 2], w = Q[o + 3], pp = s.p.get(N.name), P = pp ?? N.p, po = pp ? i * 3 : 0, S = N.s, a = (1 - 2 * (y * y + z * z)) * S, b = 2 * (x * y - z * w) * S, d = 2 * (x * z + y * w) * S, e = 2 * (x * y + z * w) * S, f = (1 - 2 * (x * x + z * z)) * S, g = 2 * (y * z - x * w) * S, h = 2 * (x * z - y * w) * S, j = 2 * (y * z + x * w) * S, l = (1 - 2 * (x * x + y * y)) * S, tx = P[po], ty = P[po + 1], tz = P[po + 2], t = n * 12;
@@ -59,9 +61,17 @@ export class People {
     clips.aim = { row:aimRow,n:2,long:1,rate:2,speed:0,whole:true,grip };
     const closeGrip = this.aimPose(root,skeleton,this.sample("idle_1",clips.idle_1),data,aimRow+2,true);
     clips.sidearm = {...clips.aim, row:aimRow+2, grip:closeGrip};
+    const idle = this.sample("idle_1", clips.idle_1);
+    const fightRow = aimRow + 4;
+    this.aimPose(root, skeleton, idle, data, fightRow, false, guardHands);
+    this.aimPose(root, skeleton, idle, data, fightRow + 1, false, [[-.26, 1.37, .10], guardHands[1]]);
+    const fist = this.aimPose(root, skeleton, idle, data, fightRow + 2, false, [[-.08, 1.37, .71], guardHands[1]]);
+    this.aimPose(root, skeleton, idle, data, fightRow + 3, false, [[-.33, 1.39, .08], [.28, 1.24, .18]]);
+    clips.brawl = {row: fightRow, n: 3, long: 3, rate: 1, speed: 0, posed: true, fist};
+    clips.brawl_flinch = {row: fightRow + 3, n: 1, long: 1, rate: 1, speed: 0, posed: true};
     const neck = skeleton.bones.findIndex((b) => /neck/i.test(b.name)), under = new Set(); skeleton.bones[neck]?.traverse((b) => under.add(skeleton.bones.indexOf(b))); const pin = new THREE.Vector3().setFromMatrixPosition(m.copy(skeleton.boneInverses[Math.max(0, neck)]).invert());
     return { name, index, B, rows, data, clips, neck, pin, under, root, bones: skeleton.bones }; }
-  aimPose(root, skeleton, idle, data, row, pistol=false) {
+  aimPose(root, skeleton, idle, data, row, pistol=false, hands=null) {
     const rest = [];
     root.traverse(b => {
       const q = idle.q.get(b.name), p = idle.p.get(b.name);
@@ -91,10 +101,11 @@ export class People {
       const elbow=fore.getWorldPosition(new THREE.Vector3());
       const wrist=hand.getWorldPosition(new THREE.Vector3());
       const upper=shoulder.distanceTo(elbow), lower=elbow.distanceTo(wrist);
-      const target=right ? new THREE.Vector3(-.08,1.39,pistol ? .46 : .26)
+      const target=hands ? new THREE.Vector3(...hands[right ? 0 : 1])
+        : right ? new THREE.Vector3(-.08,1.39,pistol ? .46 : .26)
         : new THREE.Vector3(-.02,1.37,pistol ? .47 : .53);
       const axis=target.sub(shoulder);
-      const reach=Math.min(axis.length(),upper+lower-.002);
+      const reach=Math.max(Math.abs(upper-lower)+.002,Math.min(axis.length(),upper+lower-.002));
       axis.normalize();
       const along=(upper*upper-lower*lower+reach*reach)/(2*reach);
       const pole=new THREE.Vector3(right ? -.55 : .55,-1,0);
@@ -107,10 +118,16 @@ export class People {
         const finger=/_Finger([0-4])([12]?)$/.exec(b.name);
         if (!finger) return;
         rest.push([b,b.position.clone(),b.quaternion.clone()]);
-        b.rotateZ(finger[1]==="0" ? .18 : finger[2] ? .78 : .52);
+        b.rotateZ(finger[1]==="0" ? (hands ? .38 : .18) : finger[2] ? .78 : .52);
       });
       hand.updateWorldMatrix(true,true);
-      if (right) hand.getWorldPosition(grip);
+      if (right) {
+        hand.getWorldPosition(grip);
+        if (hands) {
+          const knuckle = root.getObjectByName("Bip01_R_Finger2");
+          if (knuckle) knuckle.getWorldPosition(grip);
+        }
+      }
     }
     const m = new THREE.Matrix4(), width=skeleton.bones.length*12;
     let cursor=row*width;
@@ -118,8 +135,12 @@ export class People {
       m.multiplyMatrices(bone.matrixWorld,skeleton.boneInverses[i]);
       for (let r=0;r<3;r++) for(let c=0;c<4;c++) data[cursor++]=THREE.DataUtils.toHalfFloat(m.elements[c*4+r]);
     });
-    data.copyWithin(cursor,cursor-width,cursor);
-    for(const [bone,p,q] of rest){bone.position.copy(p);bone.quaternion.copy(q)}
+    if (!hands) data.copyWithin(cursor,cursor-width,cursor);
+    for (let i = rest.length - 1; i >= 0; i--) {
+      const [bone, p, q] = rest[i];
+      bone.position.copy(p);
+      bone.quaternion.copy(q);
+    }
     root.updateMatrixWorld(true);
     return grip;
   }
@@ -260,7 +281,40 @@ class Person {
     this.rate = rate;
   }
   /** gaze: a point [x, y, z] to look at, or null */
-  advance(dt) { let gx = 0, gy = 0; const z = this.gaze; if (z) { let d = Math.atan2(z.x - this.x, z.z - this.z) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.9) { gx = Math.max(-1.15, Math.min(1.15, d)); gy = Math.max(-.35, Math.min(.35, -Math.atan2(z.y - this.y - 1.6, Math.hypot(z.x - this.x, z.z - this.z)))); } } const kk = Math.min(1, dt * 5); this.lookX += (gx - this.lookX) * kk; this.lookY += (gy - this.lookY) * kk; const c = this.clip; this.t += dt * this.rate; let f; if (c.whole) f = (this.t / c.long % 1) * c.n; else { const u = this.t % (2 * c.long); f = (u < c.long ? u : 2 * c.long - u) / c.long * (c.n - 1); } /* clips cut short run back and forth */ this.fade = Math.min(1, this.fade + dt * 5.5); if (this.fade < 1) { const o = this.old; this.t0 += dt * this.oldRate; this.r0 = o.row + Math.floor((this.t0 / o.long % 1) * o.n) % o.n; this.r1 = c.row + Math.floor(f) % c.n; this.mix = this.fade * this.fade * (3 - 2 * this.fade); } else { const i = Math.floor(f); this.r0 = c.row + i % c.n; this.r1 = c.row + (c.whole ? (i + 1) % c.n : Math.min(c.n - 1, i + 1)); this.mix = f - i; } }
+  advance(dt) {
+    let gx = 0, gy = 0;
+    const z = this.gaze;
+    if (z) {
+      const angle = Math.atan2(z.x - this.x, z.z - this.z) - this.yaw;
+      const d = Math.atan2(Math.sin(angle), Math.cos(angle));
+      if (Math.abs(d) < 1.9) {
+        gx = Math.max(-1.15, Math.min(1.15, d));
+        gy = Math.max(-.35, Math.min(.35, -Math.atan2(z.y - this.y - 1.6, Math.hypot(z.x - this.x, z.z - this.z))));
+      }
+    }
+    const k = Math.min(1, dt * 5), c = this.clip;
+    this.lookX += (gx - this.lookX) * k;
+    this.lookY += (gy - this.lookY) * k;
+    this.t += dt * this.rate;
+    const f = this.frame(c, this.t), i = Math.floor(f);
+    this.fade = Math.min(1, this.fade + dt * 5.5);
+    if (this.fade < 1) {
+      this.t0 += dt * this.oldRate;
+      this.r0 = this.old.row + Math.floor(this.frame(this.old, this.t0));
+      this.r1 = c.row + i;
+      this.mix = this.fade * this.fade * (3 - 2 * this.fade);
+    } else {
+      this.r0 = c.row + i;
+      this.r1 = c.row + (c.whole ? (i + 1) % c.n : Math.min(c.n - 1, i + 1));
+      this.mix = f - i;
+    }
+  }
+  frame(c, t) {
+    if (c.posed) return Math.min(c.n - 1, t);
+    if (c.whole) return (t / c.long % 1) * c.n;
+    const u = t % (2 * c.long);
+    return (u < c.long ? u : 2 * c.long - u) / c.long * (c.n - 1);
+  }
 }
 
 /** Who is in the street and what they are up to. Everybody walks to somewhere: a shop, a window, a bench, the corner, across the road.
@@ -287,7 +341,7 @@ export class Crowd {
   push(w) { const n = w.next; n.x = w.p.x; n.y = w.p.y + .85; n.z = w.p.z; w.body.setNextKinematicTranslation(n); }
   /** Something frightening happened here: everybody close runs. */
   scare(x, z, r = 22) { this.alarm = { x, z }; for (const w of this.list) { const d = Math.hypot(w.p.x - x, w.p.z - z); if (d > r || w.down > 0 || w.p.hidden) continue; this.flee(w, w.p.x - x || .1, w.p.z - z, this.ran(3, 7) * (1 - d / r * .5)); } }
-  flee(w, dx, dz, time) { const l = Math.hypot(dx, dz) || 1, p = w.p; if (w.scared <= 0) this.voices?.say("SCARED", p, p.x, p.z); w.scared = Math.max(w.scared, time); w.act = null; w.vx = dx / l * 4.4; w.vz = dz / l * 4.4; p.gaze = null; p.play("sprint", this.ran(.95, 1.2)); }
+  flee(w, dx, dz, time) { const l = Math.hypot(dx, dz) || 1, p = w.p; if (w.scared <= 0) this.voices?.say("SCARED", p, p.x, p.z); w.scared = Math.max(w.scared, time); w.act = null; w.fight = 0; w.strikeTime = 0; w.vx = dx / l * 4.4; w.vz = dz / l * 4.4; p.gaze = null; p.play("sprint", this.ran(.95, 1.2)); }
 
   vary(p, choices) {
     const i = Math.floor(this.rnd() * choices.length);
@@ -351,6 +405,9 @@ export class Crowd {
         const stride = Math.max(0, Math.sin(p.t * 6.283 / p.clip.long));
         p.tilt = -w.pain * (.055 + .055 * stride);
       }
+      // Traffic can interrupt a windup or a phone call.
+      for (const c of hazards) { const rx = p.x - c.pos.x, rz = p.z - c.pos.z; if (rx * rx + rz * rz > 900) continue; const s = Math.sign(c.v), f = (rx * c.fwd.x + rz * c.fwd.z) * s, side = rx * c.fwd.z - rz * c.fwd.x, v = Math.abs(c.v); if (f < -1 || f > c.length / 2 + 1.5 + v * .95) continue; const half = c.width / 2; if (Math.abs(side) < half + .15 && Math.abs(f) < c.length / 2 + .25) { this.hit(w, c, v); break; } if (w.scared <= 0 && Math.abs(side) < half + .75 && (!c.ai || p.y < .1)) { const k = side >= 0 ? 1 : -1; this.flee(w, c.fwd.z * k, -c.fwd.x * k, this.ran(.9, 1.5)); break; } }
+      if (w.down > 0) continue;
       if (w.reaction > 0) {
         w.reaction -= dt;
         if (w.reply === "phone" && !(w.flinch > 0)) p.play("phone");
@@ -361,15 +418,14 @@ export class Crowd {
         p.yaw = this.toward(p.yaw, Math.atan2(my.x - p.x, my.z - p.z), dt * 10);
         p.gaze = my;
         if (w.reaction <= 0) {
-          if (w.reply === "fight" && !(this.fighter?.fight > 0)) { this.fighter = w; w.fight = 8; w.swing = .6; }
+          if (w.reply === "fight" && !(this.fighter?.fight > 0)) {
+            this.fighter = w; w.fight = 8; w.strikeTime = 0; w.guardTime = .33;
+          }
           else this.flee(w, p.x - my.x || .1, p.z - my.z, w.reply === "phone" ? 6 : 15);
         }
         this.push(w); continue;
       }
       if (w.fight > 0) { this.brawl(w, dt); continue; }
-      // a car that comes this way: jump aside; too late: be hit
-      for (const c of hazards) { const rx = p.x - c.pos.x, rz = p.z - c.pos.z; if (rx * rx + rz * rz > 900) continue; const s = Math.sign(c.v), f = (rx * c.fwd.x + rz * c.fwd.z) * s, side = rx * c.fwd.z - rz * c.fwd.x, v = Math.abs(c.v); if (f < -1 || f > c.length / 2 + 1.5 + v * .95) continue; const half = c.width / 2; if (Math.abs(side) < half + .15 && Math.abs(f) < c.length / 2 + .25) { this.hit(w, c, v); break; } if (w.scared <= 0 && Math.abs(side) < half + .75 && (!c.ai || p.y < .1)) { const k = side >= 0 ? 1 : -1; this.flee(w, c.fwd.z * k, -c.fwd.x * k, this.ran(.9, 1.5)); break; } }
-      if (w.down > 0) continue;
       if (w.scared > 0) {
         w.scared -= dt;
         const pace = 1 - w.pain * .48;
@@ -441,7 +497,7 @@ export class Crowd {
   /** After running off a crossing: take up the nearest pavement again. */
   home(w) { let best = 1e9; const p = w.p; for (const b of lay.blocks) for (let e = 0; e < 4; e++) { const [x, z, dx, dz, L] = this.side(b, e, w.lane), u = Math.max(0, Math.min(L, (p.x - x) * dx + (p.z - z) * dz)), d = Math.hypot(x + dx * u - p.x, z + dz * u - p.z); if (d < best) { best = d; w.b = b; w.e = e; w.u = u; } } w.inset = w.lane; const [x, z, dx, dz] = this.side(w.b, w.e, w.inset); w.ox = p.x - x - dx * w.u; w.oz = p.z - z - dz * w.u; this.set(w); }
   // Check the same cone and obstacles at windup and again at contact.
-  targetInReach(me, reach, locked = null) {
+  targetInReach(me, reach, locked = null, contact = false) {
     const { x, y, z } = me.at, dx = Math.sin(me.face), dz = Math.cos(me.face);
     let victim = null;
     const count = this.list.length;
@@ -454,7 +510,7 @@ export class Crowd {
       const rx = p.x - x, rz = p.z - z, distance = Math.hypot(rx, rz);
       // At arm's length include people alongside the shoulder. Keep
       // the narrower forward arc at the outer edge of kick range.
-      const cone = distance < 1.2 ? -.12 : .34;
+      const cone = contact ? .74 : distance < 1.2 ? -.12 : .34;
       if (distance > reach || rx * dx + rz * dz < distance * cone) continue;
       if (this.physics.ray(x, y + 1, z, rx / (distance || 1), 0, rz / (distance || 1), distance, me.body) < distance - .05) continue;
       victim = w; reach = distance;
@@ -462,14 +518,17 @@ export class Crowd {
     return victim;
   }
   strike(me, power, reach = 1.4, locked = null) {
-    const victim = this.targetInReach(me, reach, locked);
+    const victim = this.targetInReach(me, reach, locked, true);
     if (!victim) return;
     const dx = Math.sin(me.face), dz = Math.cos(me.face);
     me.snd?.bump(.8);
-    if (victim.officer) return this.onOfficerHit(victim, power);
-    const chance = this.rnd();
-    this.injure(victim, power, dx, dz, chance < .12 ? "fight" : chance < .32 ? "surrender" : "flee");
-    this.onAssault?.(victim);
+    if (victim.officer) this.onOfficerHit(victim, power);
+    else {
+      const chance = this.rnd();
+      this.injure(victim, power, dx, dz, victim.fight > 0 || chance < .12 ? "fight" : chance < .32 ? "surrender" : "flee");
+      this.onAssault?.(victim);
+    }
+    return victim;
   }
   injure(w, power, dx, dz, reply = "flee", lethal = false) {
     if (w.down > 0) {
@@ -481,7 +540,7 @@ export class Crowd {
     }
     const p = w.p;
     w.hp = (w.hp ?? 100) - power;
-    w.act = null; w.fight = w.scared = 0; w.cross = null;
+    w.act = null; w.fight = w.scared = w.strikeTime = 0; w.cross = null;
     if (w.hp <= 0) {
       w.hp = lethal ? 0 : 65;
       w.down = lethal ? Infinity : this.ran(12, 20);
@@ -496,7 +555,7 @@ export class Crowd {
       w.flinch = .32;
       w.reaction = reply === "surrender" ? 2.5 : .48;
       w.reply = reply;
-      p.play(reply === "surrender" ? "react_shrug" : "react_angry");
+      p.play(reply === "surrender" ? "react_shrug" : p.kind.clips.brawl_flinch ? "brawl_flinch" : "react_angry");
     }
     if (!w.fixed) this.home(w);
     this.voices?.say("HURT", p, p.x, p.z);
@@ -510,9 +569,82 @@ export class Crowd {
       } else this.flee(w, dx || .1, dz, this.ran(5, 11));
     }
   }
-  /** Somebody who fights back: close in, keep the distance of an arm, hit. */
-  brawl(w, dt) { const p = w.p, me = this.player, x = me.at.x, z = me.at.z, dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1; w.fight -= dt; if (me.car || l > 22 || me.health <= 0) w.fight = 0; p.gaze = me.me; p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 9); w.swing -= dt; if (l > 1.05) { const v = l > 4 ? 4.4 : 1.9; if (this.physics.ray(p.x, p.y + .85, p.z, dx / l, 0, dz / l, .55, me.body) >= .55) { w.ox += dx / l * v * dt; w.oz += dz / l * v * dt; } p.play(v > 3 ? "run" : p.walk, v > 3 ? 1.3 : 1.2); } else { p.play(p.kind.clips.fight_idle ? "fight_idle" : "talk_arguing", 1.2); if (w.swing <= 0) { w.swing = this.ran(.9, 1.7); me.hurt(this.ran(7, 13), dx / l, dz / l, "Melee attack", w); } } if (w.fixed) { p.x = w.fixed[0] + w.ox; p.z = w.fixed[2] + w.oz; } else this.set(w); this.push(w); if (w.fight <= 0) { w.wait = 1.5; p.gaze = null; } }
-  hit(w, c, v) { const p = w.p; w.down = this.ran(7, 11); w.t = 0; w.act = null; const k = Math.min(9, v * .7); w.vx = c.fwd.x * Math.sign(c.v) * k; w.vz = c.fwd.z * Math.sign(c.v) * k; w.vy = Math.min(4, v * .22); w.h = 0; p.gaze = null; p.yaw = Math.atan2(w.vx, w.vz); p.play("idle_1", .2); this.voices?.say("HURT", p, p.x, p.z); if (c === this.player.car) this.onInjury?.(w); else this.scare(p.x, p.z, 18); }
+  brawl(w, dt) {
+    const p = w.p, me = this.player, at = me.at;
+    const dx = at.x - p.x, dz = at.z - p.z, distance = Math.hypot(dx, dz) || .001;
+    const fist = p.kind.clips.brawl?.fist;
+    w.fight -= dt;
+    if (!fist || w.fight <= 0 || me.car || me.swims || me.health <= 0 || distance > 22) {
+      w.fight = w.strikeTime = 0;
+      p.gaze = null;
+      p.play("idle_1");
+      if (!w.fixed) this.home(w);
+      this.push(w);
+      return;
+    }
+    const look = w.fightLook ??= {x: 0, y: 0, z: 0};
+    look.x = at.x; look.y = at.y + 1.55; look.z = at.z;
+    p.gaze = look;
+    const x = dx / distance, z = dz / distance;
+    if (me.script || me.pinned) {
+      w.strikeTime = 0;
+      w.guardTime = .33;
+      p.play("brawl", 0);
+      p.t = 0;
+      return;
+    }
+    if (w.strikeTime > 0) {
+      const before = w.strikeTime, time = w.strikeTime += dt;
+      // Once the shoulders commit, the player can step out of the punch.
+      p.t = time < strikeWind ? time / strikeWind
+        : time < strikeContact ? 1 + (time - strikeWind) / (strikeContact - strikeWind)
+        : 2 * Math.max(0, 1 - (time - strikeReturn) / (strikeEnd - strikeReturn));
+      p.t = Math.min(2, p.t);
+      if (before < strikeContact && time >= strikeContact) this.brawlContact(w, fist, x, z, distance);
+      if (time >= strikeEnd) { w.strikeTime = 0; w.guardTime = this.ran(.3, .65); }
+      return;
+    }
+    p.yaw = this.toward(p.yaw, Math.atan2(dx, dz), dt * 12);
+    const reach = fist.z + .19;
+    if (distance > reach) {
+      const step = Math.min(distance - reach, (distance > 4 ? 3.6 : 1.6) * dt);
+      const probe = step + .34, nx = p.x + x * step, nz = p.z + z * step;
+      if (this.physics.ray(p.x, p.y + .85, p.z, x, 0, z, probe, me.body) >= probe) {
+        const ground = this.physics.ray(nx, p.y + .35, nz, 0, -1, 0, .65, me.body);
+        if (ground < .65) {
+          p.x = nx; p.z = nz; p.y += .35 - ground;
+          w.ox += x * step; w.oz += z * step;
+          if (distance > 4) p.play("run", gaitRate(step / dt, p.kind.clips.run.speed), true);
+          else this.walkPose(p, step / dt);
+          this.push(w);
+          return;
+        }
+      }
+    }
+    p.play("brawl", 0);
+    p.t = 0;
+    w.guardTime -= dt;
+    const facing = x * Math.sin(p.yaw) + z * Math.cos(p.yaw);
+    if (w.guardTime <= 0 && distance <= reach && facing > .96 &&
+        Math.abs(at.y - p.y) < .45 && this.physics.ray(p.x, p.y + fist.y, p.z, x, 0, z, distance, me.body) >= distance) {
+      w.strikeTime = dt;
+    }
+  }
+
+  brawlContact(w, fist, x, z, distance) {
+    const p = w.p, me = this.player, at = me.at;
+    const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
+    const fx = p.x + c * fist.x + s * fist.z, fy = p.y + fist.y, fz = p.z - s * fist.x + c * fist.z;
+    if (me.script || me.pinned || fy < at.y + .64 || fy > at.y + 1.62 ||
+        Math.hypot(fx - at.x, fz - at.z) > .30 ||
+        this.physics.ray(p.x, fy, p.z, x, 0, z, distance, me.body) < distance) return;
+    if (me.guarding && -(x * Math.sin(me.face) + z * Math.cos(me.face)) > .65) {
+      me.snd?.bump(.26);
+      return;
+    }
+    me.hurt(this.ran(7, 13), x, z, "Civilian punch", w);
+  }
+  hit(w, c, v) { const p = w.p; w.down = this.ran(7, 11); w.t = w.fight = w.strikeTime = w.reaction = w.flinch = 0; w.act = null; const k = Math.min(9, v * .7); w.vx = c.fwd.x * Math.sign(c.v) * k; w.vz = c.fwd.z * Math.sign(c.v) * k; w.vy = Math.min(4, v * .22); w.h = 0; p.gaze = null; p.yaw = Math.atan2(w.vx, w.vz); p.play("idle_1", .2); this.voices?.say("HURT", p, p.x, p.z); if (c === this.player.car) this.onInjury?.(w); else this.scare(p.x, p.z, 18); }
   lie(w, dt) { const p = w.p; w.down -= dt; w.t += dt; w.vy -= 9.81 * dt; w.h = Math.max(0, w.h + w.vy * dt); if (!w.h) { w.vx *= Math.exp(-dt * 5); w.vz *= Math.exp(-dt * 5); w.vy = 0; } const s = Math.hypot(w.vx, w.vz); if (s > .05 && this.physics.ray(p.x, .6, p.z, w.vx / s, 0, w.vz / s, .5, w.body) > .45) { w.ox += w.vx * dt; w.oz += w.vz * dt; p.x += w.vx * dt; p.z += w.vz * dt; } const fall = Math.min(1, w.t * 2.6), up = fall * fall * (3 - 2 * fall), rise = Math.max(0, 1 - Math.max(0, w.down - .1) / 1.3); p.rate = w.h > 0 ? .3 : w.down < 1.4 ? .8 : 0;
     p.tilt = -1.56 * up * (1 - rise * rise); p.y = plan.kerb + w.h + .13 * Math.sin(Math.min(1, up) * 1.57) * (1 - rise); if (w.down <= 0) { w.pain = .9; p.rate = 1; p.tilt = 0; p.y = plan.kerb; w.wait = 1.5; w.turned = null; if (!w.fixed) { w.cross = null; this.home(w); }  } }
 }

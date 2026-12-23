@@ -42,3 +42,22 @@ test("hip-fire points from the shoulder to the screen center, only the rifle sco
   player.car={};
   assert.equal(step(),"");
 });
+
+test("the HUD gives pistol, SMG and shotgun distinct spread and contracts on aim", () => {
+  const arms = new Arms(null, {});
+  const camera = new PerspectiveCamera(62);
+  const game = Object.assign(Object.create(Play.prototype), {
+    player: {health: 100, zoom: 1}, arms, camera, police: {state: {}}, economy: {state: {}},
+  });
+  function gap(weapon, aim) {
+    arms.give(weapon, 12);
+    arms.equip(weapon);
+    arms.state.aim = aim;
+    const frame = {};
+    game.hud(frame);
+    return frame.sightGap;
+  }
+  const pistol = gap("pistol", false), smg = gap("smg", false), shotgun = gap("shotgun", false);
+  assert.ok(pistol < smg && smg < shotgun);
+  for (const key of ["pistol", "smg", "shotgun"]) assert.ok(gap(key, true) < gap(key, false));
+});

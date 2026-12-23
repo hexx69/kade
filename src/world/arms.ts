@@ -20,6 +20,7 @@ export const ARMS = {
 } as const;
 
 export type Weapon = keyof typeof ARMS.weapons;
+export const firearmGrip = { y: -.028, z: -.018 };
 export function shotSpread(key: Weapon, aimed: boolean) {
   return ARMS.weapons[key][5] * (aimed ? ARMS.spreadAim / magnification(key) : 1);
 }
@@ -241,7 +242,7 @@ export function weaponModels() {
       const barrel = key === "pistol" ? .03 : key === "smg" ? .14 : .33;
       box(g, .041, .054, receiver, .047, receiver * .22);
       box(g, .044, .019, receiver * .92, .078, receiver * .23, key === "shotgun" ? wood : grip);
-      box(g, .033, .11, .061, -.028, -.018, grip).rotation.x = -.21;
+      box(g, .033, .11, .061, firearmGrip.y, firearmGrip.z, grip).rotation.x = -.21;
       tube(g, .012, .013, barrel, .054, receiver * .72 + barrel * .5);
       box(g, .012, .012, .014, .081, receiver * .65);
       box(g, .019, .009, .019, .084, -receiver * .22);

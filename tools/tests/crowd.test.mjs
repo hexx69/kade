@@ -40,7 +40,7 @@ test("conversation changes speakers and skips a downed participant", () => {
 test("kick reaches a nearby officer once at contact and cannot go through walls", async () => {
   const { Player } = await import("../../src/world/player.ts");
   const {crowd} = scene();
-  const officer = { officer:true, active:true, inCar:false, p:{x:0,y:0,z:1.62} };
+  const officer = { officer:true, active:true, inCar:false, p:{x:0,y:0,z:1.53} };
   crowd.officers = [officer];
   let hits = 0;
   crowd.onOfficerHit = (who,power) => {
@@ -120,4 +120,101 @@ test("melee turns to the closer side target and never transfers a miss to a byst
   front.p.x=.6;front.p.z=.4;
   p.advanceStrike(.46);
   assert.equal(hits.length,1);
+});
+
+function brawlScene() {
+  const {crowd, person} = scene(), w = person(), hits = [];
+  w.p.kind.clips.brawl = {fist: {x: -.08, y: 1.37, z: .65}};
+  w.p.yaw = Math.PI / 2;
+  Object.assign(w, {fight: 8, guardTime: .3, strikeTime: 0});
+  crowd.push = () => {};
+  crowd.physics.ray = (_x, _y, _z, _dx, _dy, _dz, far) => far;
+  crowd.player = {at: {x: 0, y: .15, z: .83}, face: Math.PI, health: 100,
+    hurt(...hit) { hits.push(hit); }};
+  const tick = n => { for (let i = 0; i < n; i++) if (w.fight > 0) crowd.brawl(w, 1 / 60); };
+  return {crowd, w, hits, tick};
+}
+
+test("civilian guard faces the player and commits a single hit at full extension", () => {
+  const {w, hits, tick} = brawlScene();
+  tick(15);
+  assert.equal(w.p.name, "brawl");
+  assert.ok(Math.abs(w.p.yaw) < .07);
+  assert.equal(w.p.t, 0);
+  tick(20);
+  assert.ok(w.p.t >= 1 && w.p.t < 2);
+  assert.equal(hits.length, 0);
+  tick(10);
+  assert.equal(w.p.t, 2);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][3], "Civilian punch");
+  assert.equal(hits[0][4], w);
+  tick(20);
+  assert.equal(hits.length, 1);
+  assert.ok(w.p.t < 2);
+});
+
+test("civilian approach stops at a wall and closes to guarded reach on clear ground", () => {
+  const {crowd, w, hits, tick} = brawlScene();
+  crowd.player.at.z = 2;
+  w.p.walk = "walk_f";
+  w.p.kind.clips.walk_f = {speed: 1.5};
+  let wall = true;
+  crowd.physics.ray = (_x, _y, _z, _dx, dy, _dz, far) => dy < 0 ? .35 : wall ? .12 : far;
+  tick(5);
+  assert.equal(w.p.z, 0);
+  assert.equal(w.p.name, "brawl");
+  wall = false;
+  tick(45);
+  assert.ok(Math.abs(w.p.z - (2 - .84)) < .01);
+  assert.equal(w.p.name, "brawl");
+  assert.equal(hits.length, 0);
+});
+
+test("civilian contact misses a sidestep, a frontal guard, a vehicle transition and a solid wall", async () => {
+  const {Physics} = await import("../../src/world/physics.ts");
+  const physics = await Physics.make();
+  physics.box(0, 1, .4, 1, 1, .05);
+  physics.world.step();
+  for (const avoid of [
+    ({crowd}) => { crowd.player.at.x = .46; },
+    ({crowd}) => { crowd.player.guarding = true; },
+    ({crowd}) => { crowd.player.car = {}; },
+    ({crowd}) => { crowd.physics = physics; },
+  ]) {
+    const setup = brawlScene();
+    setup.tick(33);
+    assert.ok(setup.w.strikeTime > 0);
+    avoid(setup);
+    setup.tick(15);
+    assert.equal(setup.hits.length, 0);
+  }
+});
+
+test("injury cancels civilian contact, shows flinch and emits the reaction once", () => {
+  const {crowd, w, hits, tick} = brawlScene();
+  const lines = [];
+  crowd.voices = {say: (kind, p) => lines.push([kind, p])};
+  w.p.kind.clips.brawl_flinch = {};
+  tick(33);
+  crowd.injure(w, 24, 0, -1, "fight");
+  tick(30);
+  assert.equal(w.strikeTime, 0);
+  assert.equal(w.p.name, "brawl_flinch");
+  assert.deepEqual(lines, [["HURT", w.p]]);
+  assert.equal(hits.length, 0);
+});
+
+test("lethal melee records the contact position as the damage direction and death source", async () => {
+  const {Player} = await import("../../src/world/player.ts");
+  const {crowd, w, tick} = brawlScene();
+  const p = Object.assign(Object.create(Player.prototype), crowd.player, {
+    health: 6, clock: 2, vel: {x: 0, z: 0}, hurt: Player.prototype.hurt,
+  });
+  crowd.player = p;
+  tick(44);
+  assert.equal(p.health, 0);
+  assert.equal(p.fatalHit.cause, "Civilian punch");
+  assert.equal(p.fatalHit.source, w);
+  assert.deepEqual(p.damageFrom, {x: 0, z: 0, until: 2.8});
 });

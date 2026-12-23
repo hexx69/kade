@@ -116,6 +116,7 @@ export interface HeroFrame {
   grounded: boolean;
   wantYaw: number;
   armed?: boolean;
+  weaponGrip?: boolean;
   aimPitch?: number;
   aimSupport?: number;
   injury?: number;
@@ -235,7 +236,12 @@ export class Hero {
   private eyes: Object3D[];
   private hips: Object3D;
   private arms: Foot[];
-  rightHand(out: Vector3) { return this.arms[1].ankle.getWorldPosition(out); }
+  private gripKnuckle?: Object3D;
+  rightHand(out: Vector3, firearm = false) {
+    this.arms[1].ankle.getWorldPosition(out);
+    if (firearm && this.gripKnuckle) out.lerp(this.gripKnuckle.getWorldPosition(this.handTarget), .6);
+    return out;
+  }
   private poseKeys: readonly (keyof ActionPose)[] = [
     "lift", "pitch", "yaw", "lean", "left", "right", "leftElbow", "rightElbow", "leftHip", "rightHip", "leftKnee", "rightKnee",
   ];
@@ -244,7 +250,7 @@ export class Hero {
   private eyeRest: Quaternion[];
   private cuffs: Mesh[] = [];
   private bones: Object3D[];
-  private fingers: { joint: Object3D, rest: Quaternion, closed: Quaternion }[] = [];
+  private fingers: { joint: Object3D, rest: Quaternion, closed: Quaternion, right: boolean }[] = [];
   private library: Library;
   private ground?: HeroOptions["ground"];
   private q0 = new Quaternion();
@@ -351,13 +357,15 @@ export class Hero {
     this.feet = [new Foot(model, "L"), new Foot(model, "R")];
     this.hips = joint(model, "Pelvis");
     this.arms = [new Foot(model, "L", true), new Foot(model, "R", true)];
+    this.gripKnuckle = model.getObjectByName("Bip01_R_Finger2");
     // Both hands on this rig curl around local Z. Keep the thumb outside.
     model.traverse(joint => {
       const digit = /_Finger([0-4])([12]?)$/.exec(joint.name);
       if (!digit) return;
       const rest = joint.quaternion.clone();
       const angle = digit[1] === "0" ? .36 : digit[2] === "1" ? 1.34 : digit[2] ? .93 : .98;
-      this.fingers.push({joint, rest, closed: rest.clone().multiply(new Quaternion().setFromAxisAngle(this.axisZ, angle))});
+      this.fingers.push({joint, rest, closed: rest.clone().multiply(new Quaternion().setFromAxisAngle(this.axisZ, angle)),
+        right: joint.name.includes("_R_")});
     });
     const band = new TorusGeometry(.036, .008, 6, 20);
     const steel = new MeshStandardMaterial({color:0xbcc8d5,metalness:.58,roughness:.26});
@@ -435,9 +443,12 @@ export class Hero {
     const action = typeof frame.action === "string" ? frame.action : null;
     const clip = state ? HERO_ACTIONS[state.name] : undefined;
     const clipTime = state && clip ? Math.max(0, state.elapsed) : 0;
-    const grip = clip && (state?.name.startsWith("punch_") || state?.name === "kick" || state?.name === "block")
+    const grip = state?.name === "block" ? 1 : clip && (state?.name.startsWith("punch_") || state?.name === "kick")
       ? smooth(clipTime / .11) * smooth((clip.duration - clipTime) / .14) : 0;
-    for (const f of this.fingers) f.joint.quaternion.copy(f.rest).slerp(f.closed, grip);
+    for (const f of this.fingers) {
+      const weaponGrip = !clip && frame.weaponGrip ? (f.right ? .77 : this.aimWeight * .65) : 0;
+      f.joint.quaternion.copy(f.rest).slerp(f.closed, Math.max(grip, weaponGrip));
+    }
     const reset = !(Math.hypot(x - this.lastX, y - this.lastY, z - this.lastZ) < 1.25);
     this.lastX = x;
     this.lastY = y;

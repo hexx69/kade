@@ -2,7 +2,7 @@
 import lines from "../../story/barks.json" with { type: "json" };
 const NATURES = ["weary", "wary", "hothead", "wisecrack"];
 export class Voices {
-  constructor(camera, base = "/audio/") { this.camera = camera; this.base = base; this.last = new WeakMap(); this.busy = 0; this.until = 0; this.text = ""; }
+  constructor(camera, base = "/audio/") { this.camera = camera; this.base = base; this.last = new WeakMap(); this.lastHurt = new WeakMap(); this.busy = 0; this.until = 0; this.text = ""; }
   /** After the first click, when the browser allows sound. */
   async start() { if (this.ctx) { if (this.ctx.state === "suspended") await this.ctx.resume(); return; } this.ctx = new AudioContext(); const codec = document.createElement("audio").canPlayType('audio/webm; codecs="opus"') ? "webm" : "aac"; this.codec = codec; try { [this.index, this.bank] = await Promise.all([fetch(this.base + "voice-index.json").then((r) => r.json()), fetch(`${this.base}voice-${codec}.bin`).then((r) => r.arrayBuffer())]); } catch (e) { console.warn("no voices", e); } }
   get subtitle() {
@@ -12,7 +12,7 @@ export class Voices {
   caption(text, kind, distance, seconds) {
     // A distant conversation should not cut off a nearby reaction.
     const now = performance.now();
-    const priority = (kind === "CHAT" ? 0 : 1) - distance / 24;
+    const priority = (kind === "HURT" ? 2 : kind === "CHAT" ? 0 : 1) - distance / 24;
     if (now < this.until && priority <= this.priority) return;
     this.priority = priority;
     this.text = text;
@@ -23,11 +23,13 @@ export class Voices {
     const e = this.camera.position, d = Math.hypot(x - e.x, z - e.z);
     if (d > 24 || this.busy >= 4) return;
     const now = performance.now();
-    if ((this.last.get(who) ?? -Infinity) > now - 4000) return;
+    const recent = kind === "HURT" ? this.lastHurt : this.last;
+    if ((recent.get(who) ?? -Infinity) > now - (kind === "HURT" ? 850 : 4000)) return;
     who.nature ??= NATURES[Math.floor(Math.random() * NATURES.length)];
     const phrases = lines[kind]?.[who.nature];
     if (!phrases?.length) return;
     this.last.set(who, now);
+    if (kind === "HURT") recent.set(who, now);
     // One roll selects both the recording and its transcript.
     const number = Math.floor(Math.random() * phrases.length);
     const text = phrases[number];

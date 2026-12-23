@@ -14,6 +14,10 @@ Vercel reported build e4c873b. The remote report recorded a road approach, foot 
 
 The grocery and Harbor Arms each passed a walk-in and walk-out on the remote graphics host. The grocery checkout closes at 23:00 and buying coffee adds a checkpointed receipt for express pickup. Harbor Arms blocked E at the counter during a level-one search and processed one ammo sale after the search cleared and the player returned. The harness staged the two initial sidewalks and injected the incident. The continuous route between the shops and the waterfront payout remain open. [Dated shop evidence](DELIVERY.md#23-december--grocery-and-harbor-arms--075-baseline-c60a17a)
 
+## 24 December combat follow-up
+
+The remote baseline reproduced two civilian hits during `talk_arguing`. The combat candidate uses the baked fist position for one contact check. A keyboard sidestep and a stationary right-mouse guard each kept full health through contact. A player punch started a witness call and a road response. The responding officer pursued on foot after leaving the cruiser. A kick interrupted the initial grab. The street camera showed the officer beside the car after dismount. Door and body movement through the exit still need a visual pass. [Dated combat evidence](DELIVERY.md#24-december-2026--street-combat--baseline-7c24782)
+
 ## One continuous playthrough
 
 Start a fresh Story save as Vera. Keep the camera at player height and record the build, graphics settings and elapsed game time. Repeat the movement and fight sections with Kade.

@@ -47,7 +47,7 @@ export class Player {
   put(x, y, z) { const t = { x, y: y + TALL / 2, z }; this.body.setTranslation(t, true); this.body.setNextKinematicTranslation(t); this.track.a.p = { ...t }; this.track.b.p = { ...t }; this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; this.at.set(x, y, z); this.up = undefined; }
   lens(f, k) { if (Math.abs(this.camera.fov - f) > .05) { this.camera.fov += (f - this.camera.fov) * k; this.camera.updateProjectionMatrix(); } }
   upright() { const p = this.car.pos; this.car.move(p.x, p.y + .6, p.z, this.car.yaw); }
-  restart() { this.fatalHit = null; if (this.target) this.target.door = 0; this.script = this.action = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
+  restart() { this.fatalHit = this.damageFrom = null; this.guarding = this.guardInput = false; this.blow = this.queuedStrike = this.strikeIn = 0; this.strikeTarget = null; if (this.target) this.target.door = 0; this.script = this.action = null; this.inside = null; if (this.car) this.leave(true); this.shape.setEnabled(true); this.health = 100; this.hurtAt = -99; this.glance = null; this.sink = 0; this.swims = false; this.view(this.home, this.homeTo); }
 
   // ---- scripts: steps of [seconds, run(k from 0 to 1, dt)], or a function that returns true when done
   play(steps, done) { this.script = { steps, i: 0, t: 0, done }; this.shape.setEnabled(false); this.vel.set(0, 0, 0); this.travelX = this.travelZ = 0; this.fall = 0; }
@@ -156,12 +156,14 @@ export class Player {
 
   // ---- fighting
   punch(visualOnly = false, kick = false) {
-    if (this.script || this.car || this.swims || this.air || this.health <= 0 || this.frozen) return;
+    if (this.script || this.car || this.swims || this.air || this.pinned || this.health <= 0 || this.frozen ||
+        this.action?.name === "hit_front" || this.action?.name === "hit_back") return;
     if (this.blow > 0) {
       if (!visualOnly && this.blow < .2) this.queuedStrike = kick ? 2 : 1;
       return;
     }
     this.queuedStrike = 0;
+    this.guarding = false;
     this.face = this.yaw + Math.PI;
     const target = visualOnly ? null : this.crowd?.targetInReach?.(this, 1.78);
     this.strikeTarget = target;
@@ -172,7 +174,7 @@ export class Player {
     const roll = Math.random();
     const rushing = Math.hypot(this.vel?.x ?? 0, this.vel?.z ?? 0) > 3;
     // A short jab cannot reach the outer edge. Avoid big windups when hurt.
-    if (distance >= 1.4 || (distance > 1.02 && this.health > 35 && roll < (rushing ? .58 : .19))) kick = true;
+    if (distance >= 1.29 || (distance > 1.02 && this.health > 35 && roll < (rushing ? .58 : .19))) kick = true;
     const heavy = !kick && target && this.health > 35 && this.previousStrike !== "punch_heavy"
       && roll > (target.flinch > 0 || target.stagger > 0 || follow ? .56 : .83);
     let left = Math.random() < .5;
@@ -209,19 +211,29 @@ export class Player {
       const turn = Math.abs(Math.atan2(Math.sin(yaw-this.face),Math.cos(yaw-this.face)));
       if (turn < .85 && Math.hypot(p.x-this.at.x,p.z-this.at.z) <= this.strikeReach) this.trackStrike(p);
     }
-    if (this.strikeIn > 0 && (this.strikeIn -= dt) <= 0 && !this.script && !this.car && !this.swims) {
-      this.crowd?.strike(this, this.strikePower, this.strikeReach, this.strikeTarget);
+    if (this.strikeIn > 0 && (this.strikeIn -= dt) <= 0 && !this.script && !this.car && !this.swims && !this.air) {
+      const reach = this.action?.name === "kick" ? 1.58 : 1.02;
+      const hit = this.crowd?.strike(this, this.strikePower, reach, this.strikeTarget);
+      if (!hit && this.action) this.action.target = undefined;
     }
     if (!this.blow && this.queuedStrike) this.punch(false, this.queuedStrike === 2);
   }
 
   hurt(n, dx = 0, dz = 0, cause = "Injury", source = null) { if (this.health <= 0) return; const absorbed = Math.min(this.armour ?? 0, n); this.armour = (this.armour ?? 0) - absorbed; this.health = Math.max(0, this.health - n + absorbed);
+    const p = source?.p ?? source;
+    if (p) {
+      const from = this.damageFrom ??= {};
+      from.x = p.x; from.z = p.z; from.until = this.clock + .8;
+    }
     if (this.health === 0) {
-      const p = source?.p ?? source;
       const distance = p ? Math.round(Math.hypot(p.x-this.at.x,p.z-this.at.z)) : 0;
       this.fatalHit = { cause, source, x:p?.x, y:p?.y, z:p?.z, distance };
     }
-    this.blow = this.queuedStrike = this.strikeIn = 0; this.hurtAt = this.clock; this.vel.x += dx * 2; this.vel.z += dz * 2; this.snd?.bump(.5); this.act("hit_front", .4);  }
+    this.blow = this.queuedStrike = this.strikeIn = 0; this.guarding = false; this.hurtAt = this.clock;
+    this.vel.x += dx * 2; this.vel.z += dz * 2; this.snd?.bump(.5);
+    const fromBehind = p && (p.x - this.at.x) * Math.sin(this.face) + (p.z - this.at.z) * Math.cos(this.face) < 0;
+    this.act(fromBehind ? "hit_back" : "hit_front", .44);
+  }
 
   step(dt) { // fixed rate
     if (this.room) return this.room.step(dt);
@@ -231,6 +243,10 @@ export class Player {
       return;
     }
     const keys = this.keys, axis = keys.axis();
+    this.guarding = !!this.guardInput && !this.blow && !this.action && !this.car && !this.script &&
+      !this.air && !this.swims && this.health > 0 && Math.hypot(axis.x, axis.y) < .15 &&
+      Math.hypot(this.vel.x, this.vel.z) < .6;
+    if (this.guarding) this.face = this.yaw + Math.PI;
     if (keys.pressed("vehicle") && !this.blow) this.use();
     if (keys.pressed("camera")) this.eyes = !this.eyes;
     if (this.car) {
@@ -322,8 +338,8 @@ export class Player {
   /** What the body shows. Hero (hero.ts) knows actions by name; the simple figure makes do with the nearest clip. */
   pose(dt, p, go) { const m = this.me; if (!m) return; if (this.hero) { const h = this.hero, F = this.shown ??= { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, grounded: true, wantYaw: 0, look: { x: 0, y: 0, z: 0 }, action: null }, A = this.acts ??= { name: "swim_idle", elapsed: 0, target: undefined, steering: 0 }, a = this.action, cam = this.camera, e = cam.matrixWorld.elements; m.off = true; m.x = p.x; m.y = p.y; m.z = p.z; h.hidden = this.zoom > 1 || (!!this.eyes && !this.pinned) || !!this.car || !!this.inside; if (h.hidden) return; h.setMid(cam.position.distanceToSquared(p) > 144);
       F.x = p.x; F.y = p.y - TALL / 2 - this.sink; F.z = p.z; F.yaw = F.wantYaw = this.face; F.vx = this.car || this.pinned || (this.script && a) ? 0 : this.travelX ?? 0; F.vz = this.car || this.pinned || (this.script && a) ? 0 : this.travelZ ?? 0; F.grounded = !this.air || !!this.script; F.look.x = cam.position.x - e[8] * 30; F.look.y = cam.position.y - e[9] * 30; F.look.z = cam.position.z - e[10] * 30; F.action = null; const clip = a && HERO_ACTIONS[a.name];
-      if (clip) { A.name = a.name; A.elapsed = a.elapsed ?? Math.min(1, a.t / a.secs) * clip.duration; A.landing = a.landing; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = A.landing = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = A.landing = undefined; F.action = A; }
-      F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.aimPitch = this.weaponAim ? this.pitch : undefined; F.aimSupport = this.aimSupport; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
+      if (clip) { A.name = a.name; A.elapsed = a.elapsed ?? Math.min(1, a.t / a.secs) * clip.duration; A.landing = a.landing; A.target = a.target ? (this.hand ??= { x: 0, y: 0, z: 0 }, this.hand.x = a.target[0], this.hand.y = a.target[1], this.hand.z = a.target[2], this.hand) : undefined; F.action = A; } else if (this.swims) { const run = this.on("run"); A.name = go < .3 ? "swim_idle" : run ? "swim_fast" : "swim_forward"; this.stroke = ((this.stroke ?? 0) + dt) % 60; A.elapsed = this.stroke % HERO_ACTIONS[A.name].duration; A.target = A.landing = undefined; F.action = A; } else if (this.air && this.drop - (p.y - TALL / 2) > 1.2) { A.name = "fall"; A.elapsed = this.clock % 1.15; A.target = A.landing = undefined; F.action = A; } else if (this.guarding) { A.name = "block"; A.elapsed = this.clock; A.target = A.landing = undefined; F.action = A; }
+      F.weaponGrip = this.weaponGrip; F.armed = !!this.weaponAim || this.weaponRecoil > .002; F.aimPitch = this.weaponAim ? this.pitch : undefined; F.aimSupport = this.aimSupport; F.injury = this.injury(); this.notice(F, go); h.update(dt, F); return; } m.hidden = !!this.eyes || !!this.car || !!this.inside; m.x = p.x; m.y = p.y - TALL / 2 - this.sink; m.z = p.z; m.yaw = turnTo(m.yaw, this.face, dt * 16); const c = m.kind.clips; if (this.swims) m.play(go > .3 ? "walk_slow_m" : "idle_2", .7); else if (this.air && this.fall > .5) m.play("sprint", .15, true); else if (go < .2) m.play("idle_1"); else { const w = go < 2.4 ? "walk_hurried_m" : go < 3.9 ? "run" : "sprint"; m.play(w, gaitRate(go, c[w].speed, .35, 1.4), true); } }
 
   driveView(dt, back) {
     const c = this.car, cam = this.camera, speed = Math.abs(c.v);

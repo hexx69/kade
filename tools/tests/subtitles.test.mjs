@@ -42,3 +42,14 @@ test('captions work silently, respect distance and keep nearby reactions readabl
   await v.say('CHAT',{nature:'wary'},9,0);
   assert.equal(v.subtitle,greeting);
 });
+
+test('an impact reaction can replace the same speaker’s greeting immediately',async()=>{
+  const v=new Voices(camera), who={nature:'weary'};
+  v.volume=0;
+  await v.say('GREET',who,1,0);
+  await v.say('HURT',who,1,0);
+  assert.ok(lines.HURT.weary.includes(v.subtitle));
+  const until=v.until;
+  await v.say('HURT',who,1,0);
+  assert.equal(v.until,until);
+});

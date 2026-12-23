@@ -2,7 +2,7 @@
 import { AirUnit } from "./air-unit.ts";
 import { followingSpeed } from "./spacing.ts";
 import * as THREE from "three/webgpu";
-import { ARMS, Arms, ArmsSound, magnification, shotSpread, weaponModels } from "./arms.ts";
+import { ARMS, Arms, ArmsSound, firearmGrip, magnification, shotSpread, weaponModels } from "./arms.ts";
 import { BREAK, StreetBreaks, streetKind } from "./break.ts";
 import { lay, plan, station } from "./city.ts";
 import { Damage, DamageInstances, damageMaterial } from "./damage.ts";
@@ -810,6 +810,8 @@ export class Play {
     const enabled = input.enabled = !player.car && !player.swims && !player.script && !player.frozen && !player.pinned && !this.selecting;
     const press = keys.pressed("attack") && enabled;
     const reload = keys.pressed("reload") && enabled, fists = s.selected === "fists";
+    player.guardInput = enabled && fists && keys.bind("aim");
+    if (!player.guardInput) player.guarding = false;
     const kick = keys.pressed("kick") && enabled;
     if (kick || (fists && reload)) player.punch(false, true);
     else if (fists && (press || (enabled && keys.bind("attack") && player.blow <= 0))) player.punch();
@@ -833,6 +835,7 @@ export class Play {
     }
     this.arms.step(dt, input);
     player.weaponAim = s.aim;
+    player.weaponGrip = ARMS.weapons[s.selected][1] > 0;
     player.aimSupport = s.selected === "pistol" ? .035 : s.selected === "smg" ? .22 : .29;
     player.zoom = s.aim && !s.reload ? magnification(s.selected) : 1;
     player.weaponRecoil = s.recoil;
@@ -945,10 +948,15 @@ export class Play {
       const model = this.models[key];
       model.visible = !player.car && !player.script && !(player.zoom > 1) && key !== "fists" && key === arms.state.selected;
       if (!model.visible) continue;
-      if (player.hero && !player.hero.hidden) player.hero.rightHand(this.hand);
+      const held = player.hero && !player.hero.hidden, firearm = ARMS.weapons[key][1] > 0;
+      if (held) player.hero.rightHand(this.hand, firearm);
       else this.hand.set(this.input.x, this.input.y, this.input.z);
       model.position.copy(this.hand);
       model.rotation.set(-player.pitch, player.yaw + Math.PI, 0, "YXZ");
+      if (held && firearm) {
+        model.translateY(-firearmGrip.y);
+        model.translateZ(-firearmGrip.z);
+      }
     }
     for (let i = 0; i < this.bottles.length; i++) {
       const mesh = this.bottles[i], bottle = arms.thrown[i];
@@ -980,8 +988,10 @@ export class Play {
   hud(frame) {
     const p = this.player, s = this.arms.state, ammo = s.inventory[s.selected];
     frame.threat = undefined;
-    if (this.threat && this.threatUntil>this.police.state.time) {
-      const dx=this.threat.x-p.at.x, dz=this.threat.z-p.at.z, m=this.camera.matrixWorld.elements;
+    const threat = p.damageFrom?.until > p.clock ? p.damageFrom
+      : this.threatUntil > this.police.state.time ? this.threat : null;
+    if (threat) {
+      const dx=threat.x-p.at.x, dz=threat.z-p.at.z, m=this.camera.matrixWorld.elements;
       frame.threat=Math.round(Math.atan2(dx*m[0]+dz*m[2],-dx*m[8]-dz*m[10])*180/Math.PI);
     }
     frame.health = p.health;
@@ -1003,9 +1013,11 @@ export class Play {
     frame.weapon = s.selected;
     frame.sight = !this.selecting && !p.car && !p.swims && !p.script && !p.blow && p.health > 0 && ARMS.weapons[s.selected][1]
       ? p.zoom > 1 ? "scope" : s.aim ? "aim" : "dot" : "";
-    frame.sightGap = frame.sight && frame.sight !== "scope"
-      ? Math.round(clamp((shotSpread(s.selected, s.aim) + s.recoil * .4) * 50 / Math.tan(this.camera.fov * Math.PI / 360), .5, 3.8) * 10) / 10
-      : undefined;
+    frame.sightGap = undefined;
+    if (frame.sight && frame.sight !== "scope") {
+      const projected = (shotSpread(s.selected, s.aim) + s.recoil * .4) * 50 / Math.tan(this.camera.fov * Math.PI / 360);
+      frame.sightGap = Math.round((.5 + 5 * projected / (projected + 4.5)) * 10) / 10;
+    }
     frame.reloading = s.reload > 0;
     frame.ammunition = !p.car && ARMS.weapons[s.selected][1] ? ammo.magazine : undefined;
     frame.reserve = !p.car && (ARMS.weapons[s.selected][1] || s.selected === "bottle") ? ammo.reserve : undefined;

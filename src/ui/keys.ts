@@ -18,7 +18,7 @@ export const actions = {
   horn: ["Horn", "KeyE", "Pad15", "drive"],
   kick: ["Kick", "KeyK", "", "foot"],
   attack: ["Punch / attack", "Mouse0", "Pad7", "foot"],
-  aim: ["Aim", "Mouse2", "Pad6", "foot"],
+  aim: ["Aim / unarmed guard", "Mouse2", "Pad6", "foot"],
   reload: ["Reload / unarmed kick", "KeyR", "Pad1", "foot"],
   cover: ["Cover", "KeyQ", "Pad5", "foot"],
   wheel: ["Holster / draw · hold for wheel", "Tab", "Pad4", "foot"],
