@@ -71,6 +71,7 @@ export class Play {
     this.fx = new InteractionFx(scene);
     this.street = new StreetBreaks(physics.world, this.fx.street);
     this.damage = new Damage({
+      blast: (car, x, y, z) => this.vehicleBlast(car, x, y, z),
       effect: this.fx.car,
       driver: (car, action) => {
         if (car === player.car) return;
@@ -639,14 +640,64 @@ export class Play {
     const driver = this.driverPool?.find((w) => w.p.off);
     if (!driver) return;
     const side = car.width / 2 + .8, p = driver.p;
+    driver.fixed = true; driver.hp = 100; driver.down = driver.flinch = driver.reaction = driver.pain = 0;
+    p.tilt = 0; p.rate = 1;
     p.off = false; driver.body.setEnabled(true);
     p.x = car.pos.x + car.fwd.z * side; p.z = car.pos.z - car.fwd.x * side; p.y = plan.kerb;
     p.yaw = car.yaw; driver.ox = driver.oz = 0;
     this.crowd.flee(driver, car.fwd.z, -car.fwd.x, 10);
   }
 
-  hitOfficer(o, power, x, y, z) {
-    this.report("officerHit", x, y, z);
+  clearBlast = collider => !this.blastTarget || collider.parent() !== this.blastTarget;
+
+  // Ignore the wreck and the recipient, but keep walls and intervening vehicles.
+  blastPower(car, x, y, z, p, body, cabin) {
+    if (cabin === car) return 210;
+    const dx = p.x - x, dy = p.y + .85 - y, dz = p.z - z;
+    const distance = Math.hypot(dx, dy, dz);
+    if (distance >= 9) return 0;
+    if (distance > .05) {
+      const r = this.ray;
+      r.origin.x = x; r.origin.y = y; r.origin.z = z;
+      r.dir.x = dx / distance; r.dir.y = dy / distance; r.dir.z = dz / distance;
+      this.blastTarget = cabin?.body ?? body;
+      if (this.physics.world.castRay(r, distance - .05, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+        undefined, undefined, car.body, this.clearBlast)) return 0;
+    }
+    return Math.ceil((cabin ? 80 : 160) * (1 - distance / 9));
+  }
+
+  vehicleBlast(car, x, y, z) {
+    const {player, crowd} = this, at = player.at;
+    const damage = this.blastPower(car, x, y, z, at, player.body, player.car);
+    if (damage) {
+      const d = Math.hypot(at.x - x, at.z - z) || 1;
+      player.hurt(damage, (at.x - x) / d, (at.z - z) / d, "Vehicle explosion", player.car === car ? null : car.pos);
+    }
+    crowd.scare(x, z, 22);
+    this.blastWalkers(car, x, y, z, crowd.list);
+    this.blastWalkers(car, x, y, z, this.driverPool);
+    for (const o of this.officers) {
+      if (!o.active) continue;
+      const power = this.blastPower(car, x, y, z, o, o.walker.body, o.inCar ? o.patrol.car : null);
+      if (power) this.hitOfficer(o, power, x, y, z, false);
+    }
+  }
+
+  blastWalkers(car, x, y, z, walkers) {
+    for (const w of walkers) {
+      const p = w.p;
+      if (p.off || p.hidden || w.down === Infinity) continue;
+      const power = this.blastPower(car, x, y, z, p, w.body);
+      if (!power) continue;
+      const d = Math.hypot(p.x - x, p.z - z) || 1;
+      this.crowd.injure(w, power, (p.x - x) / d, (p.z - z) / d, "flee", true);
+      if (walkers === this.driverPool && !w.down) this.crowd.flee(w, p.x - x, p.z - z, 8);
+    }
+  }
+
+  hitOfficer(o, power, x, y, z, report = true) {
+    if (report) this.report("officerHit", x, y, z);
     o.hp = (o.hp ?? 100) - power;
     if (o.hp <= 0) this.release(o);
     else o.stagger = .38;
@@ -752,6 +803,7 @@ export class Play {
       if (w.scared <= 0 && Math.hypot(player.at.x - p.x, player.at.z - p.z) > 20) {
         p.off = true; w.body.setEnabled(false); continue;
       }
+      if (w.down > 0) { this.crowd.lie(w, dt); this.crowd.push(w); continue; }
       if (this.physics.ray(p.x, p.y + .8, p.z, dx, 0, dz, .65, w.body) > .6) {
         p.x += w.vx * dt; p.z += w.vz * dt; this.crowd.push(w);
       } else { w.vx = -w.vz; w.vz = dx * 4.4; }

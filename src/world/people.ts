@@ -146,7 +146,12 @@ export class People {
   seatRiders(eye) {
     for (const {p, car, side, row} of this.riders) {
       const c = car ?? this.motorist.car;
-      p.off = !c || c.off || !c.driven || c.damage?.exploded || (car && c === this.motorist.car && !row)
+      // Passengers stay aboard if the driver flees. The wreck owns their fate
+      // so restoring an exploded bus cannot bring the passengers back to life.
+      const aboard = c && (c.driven || (row && c.damage?.driver === "flee"));
+      p.tilt = c?.damage?.exploded ? -.68 : 0;
+      p.rate = c?.damage?.exploded ? 0 : .76;
+      p.off = !aboard || c.off || (car && c === this.motorist.car && !row)
         || Math.abs(c.pos.x - eye.x) > 50 || Math.abs(c.pos.z - eye.z) > 50 || c.matrix.elements[5] < .8;
       if (p.off) continue;
       const bus = c.name === "bus", school = c.name === "schoolbus";
@@ -343,7 +348,13 @@ export class Crowd {
     this.onAssault?.(victim);
   }
   injure(w, power, dx, dz, reply = "flee", lethal = false) {
-    if (w.down > 0) return;
+    if (w.down > 0) {
+      if (lethal && w.down !== Infinity) {
+        w.hp = Math.max(0, (w.hp ?? 100) - power);
+        if (!w.hp) w.down = Infinity;
+      }
+      return;
+    }
     const p = w.p;
     w.hp = (w.hp ?? 100) - power;
     w.act = null; w.fight = w.scared = 0; w.cross = null;

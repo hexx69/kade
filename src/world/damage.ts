@@ -30,6 +30,7 @@ export interface CarDamageState {
   dents: Float32Array;
 }
 export interface DamagePorts<C> {
+  blast?: (car: C, x: number, y: number, z: number) => void;
   effect?: (kind: "smoke" | "fire" | "explosion" | "glass", car: C, x: number, y: number, z: number) => void;
   driver?: (car: C, action: "stop" | "flee") => void;
 }
@@ -164,6 +165,7 @@ export class Damage<C extends DamageCar> {
         s.lamps = 15;
         s.windows = 3;
         const p = e.car.body.translation();
+        this.ports.blast?.(e.car, p.x, p.y + .55, p.z);
         this.ports.effect?.("explosion", e.car, p.x, p.y + .55, p.z);
       } else if (!s.exploded && s.integrityLost >= DAMAGE.smokeAt && this.time >= e.nextFx) {
         e.nextFx = this.time + DAMAGE.effectSeconds;
