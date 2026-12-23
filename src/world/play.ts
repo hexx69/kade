@@ -9,6 +9,7 @@ import { ECONOMY, Economy } from "./economy.ts";
 import { InteractionFx } from "./interaction-fx.ts";
 import { RAPIER } from "./physics.ts";
 import { launcherKit } from "./launcher.ts";
+import { NightPickup } from "./night-pickup.ts";
 import { Police, POLICE } from "./police.ts";
 
 const weapons = Object.keys(ARMS.weapons);
@@ -22,7 +23,7 @@ export function playControls(game) {
     weapons: {
       items: () => game.play?.wheel ?? [],
       active: () => weapons.indexOf(game.play?.arms.state.selected),
-      equip: (slot) => game.play?.equip(weapons[slot]),
+      equip: (slot) => game.mode==="story" && game.play?.equip(weapons[slot]),
       timeScale: (scale) => {
         if (!game.play) return;
         game.play.selecting = scale < 1;
@@ -156,6 +157,7 @@ export class Play {
     player.onInteract = () => this.interact();
     player.interactHint = () => !player.car && this.shopDoor() ? "Shop" : this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
     this.prepareStreet();
+    this.job = new NightPickup(this.economy.doors,{x:lay.X[2]+28,z:lay.Z[2]+3.8});
     this.prepareItems();
   }
 
@@ -261,7 +263,7 @@ export class Play {
       this.patrols.push({ car, lights, owner: null, lane: null, bend: null, k: 0, stuck: 0 });
     }
     for (let j = 0; j < lay.Z.length; j++) for (let i = 0; i < lay.X.length; i++) for (const d of directions) {
-      if (!traffic.open(i + d[0], j + d[1])) continue;
+      if (!traffic.roads.links(traffic.roads.index(i,j),traffic.roads.index(i+d[0],j+d[1]))) continue;
       const lane = traffic.lane([i, j], d);
       const path = [];
       traffic.put(path, lane);
@@ -537,13 +539,18 @@ export class Play {
       if (patrol.bend) { patrol.lane = patrol.bend.next; patrol.bend = null; }
       else {
         let best = Infinity;
+        const graph = this.traffic.roads, target = graph.nearest(o.tx,o.tz);
         for (const turn of lane.turns) {
+          const from = graph.index(turn.next.a[0],turn.next.a[1]), end = graph.index(turn.next.b[0],turn.next.b[1]);
+          if (!graph.links(from,end)) continue;
           const next = turn.next, dx = o.tx - next.from[0], dz = o.tz - next.from[1];
           const along = clamp(dx * next.d[0] + dz * next.d[1], 0, Math.hypot(next.to[0] - next.from[0], next.to[1] - next.from[1]));
-          const cost = Math.hypot(dx - along * next.d[0], dz - along * next.d[1]);
+          const miss = Math.hypot(dx - along * next.d[0], dz - along * next.d[1]);
+          const cost = miss < plan.road ? miss : graph.distance(end,target) + miss*.25 + plan.road;
           if (cost < best) { patrol.bend = turn; best = cost; }
         }
       }
+      if (path === lane.path && !patrol.bend) { c.gas = 0; c.stop = 1; return; }
       patrol.k = 0;
     } else patrol.k = k;
     let point = path[k];
@@ -612,7 +619,9 @@ export class Play {
 
   shop(action, id) {
     const door = this.shopDoor(), at = this.player.at;
-    if (action === "buy") this.economy.purchase(id, this.sky.hour, at.x, at.y, at.z, this.grant);
+    if (action === "buy" && this.economy.purchase(id, this.sky.hour, at.x, at.y, at.z, this.grant)==="purchased") {
+      this.job.purchase(id,door);
+    }
     if (action === "equip" && door && ECONOMY.shops[door.shop][2].includes(id)) this.equip(id);
     return {
       name: door ? door.shop[0].toUpperCase() + door.shop.slice(1) : "Shop",
@@ -733,6 +742,7 @@ export class Play {
 
   before = (dt) => {
     const { player, suspect } = this;
+    if (player.room) return;
     if (this.ui.keys.pressed("time")) this.sky.next();
     this.attack(dt);
     for (const w of this.driverPool) {
@@ -759,9 +769,11 @@ export class Play {
     if (this.rocket?.visible) this.advanceRocket(dt);
     suspect.killer = player.fatalHit?.source?.officer ? player.fatalHit.source : null;
     suspect.health = player.health; suspect.inCar = !!player.car;
-    const searching = this.police.state.phase === "search";
     this.police.step(dt, suspect);
-    if (searching && !this.police.state.result && !this.police.state.level) this.missionComplete();
+    if (this.job.step(dt,player.car,this.police.state.level,!!this.police.state.result || !!player.script)) {
+      this.economy.state.cash+=75;
+      this.missionComplete();
+    }
     for (const car of this.garage.cars) {
       if (car.off || car.body.isSleeping()) continue;
       if (this.street.vehicle(car.body, car.length / 2, car.width / 2, car.fwd.x, car.fwd.z, dt) && car === player.car) {
@@ -838,6 +850,8 @@ export class Play {
     frame.health = p.health < 100 ? p.health : undefined;
     frame.armour = p.armour || undefined;
     frame.wanted = this.police.state.level || undefined;
+    frame.objective=p.room?.message ?? this.job?.objective;
+    frame.destination=p.room ? undefined : this.job?.target;
     frame.money = this.economy.state.cash;
     frame.weapon = s.selected;
     frame.sight = !this.selecting && !p.car && !p.swims && !p.script && !p.blow && p.health > 0 && ARMS.weapons[s.selected][1]
@@ -848,7 +862,7 @@ export class Play {
   }
 
   save() {
-    return { version: 1, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
+    return { version: 1, pickup:this.job.stage, police: this.police.save(), arms: this.arms.save(), economy: this.economy.save(), street: this.street.save(), damage: this.damage.save() };
   }
 
   restore(value) {
@@ -860,6 +874,7 @@ export class Play {
       this.street.restore(value.street);
       this.damage.restore(value.damage);
       this.police.restore(value.police);
+      this.job.restore(value.pickup);
       this.refreshWheel();
     } catch { /* Ignore incompatible gameplay data. */ }
   }

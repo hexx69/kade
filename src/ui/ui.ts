@@ -49,6 +49,8 @@ export interface UIFrame extends MapFrame {
   readonly gear?: string | number;
   readonly street?: string;
   readonly fps?: number;
+  readonly objective?:string;
+  readonly destination?:{x:number;z:number};
   readonly subtitle?: string;
   readonly health?: number; readonly armour?: number; readonly stamina?: number;
   readonly wanted?: number; readonly money?: number;
@@ -129,6 +131,7 @@ export function createUI(game: GameUIOptions): GameUI {
       <div class="kade-nav"><canvas aria-label="Nearby streets"></canvas></div>
       <div class="kade-speed" hidden><div><b>0</b><small>KM/H</small></div><span aria-label="Gear"></span></div>
       <div class="kade-context" role="status"></div>
+      <div class="kade-objective" role="status" hidden></div>
       <div class="kade-subtitle" hidden></div>
       <div class="kade-fps" hidden></div>
       <div class="kade-vitals" hidden><label>Health <meter min="0" max="100"></meter></label><label>Armour <meter min="0" max="100"></meter></label><label>Stamina <meter min="0" max="100"></meter></label></div>
@@ -174,6 +177,8 @@ export function createUI(game: GameUIOptions): GameUI {
   const speedNumber = speed.querySelector("b")!;
   const gear = speed.querySelector("span")!;
   const context = hud.querySelector<HTMLElement>(".kade-context")!;
+  const objective=hud.querySelector<HTMLElement>(".kade-objective")!;
+  let destination:UIFrame["destination"];
   const subtitles = hud.querySelector<HTMLElement>(".kade-subtitle")!;
   const fps = hud.querySelector<HTMLElement>(".kade-fps")!;
   const dialog = document.querySelector<HTMLDialogElement>(".kade-menu")!;
@@ -877,6 +882,11 @@ export function createUI(game: GameUIOptions): GameUI {
     },
     frame(state) {
       if (!started) return;
+      if(destination!==state.destination) {
+        destination=state.destination;
+        district.mission(destination);
+        mapUntil=performance.now()+4500;
+      }
       district.refresh(state);
       if (paused || clean) return;
       if(wheelOpen&&wheelInput==="pad"){const axis=keys.axis();wheel?.stick(axis.lookX,-axis.lookY);}
@@ -943,6 +953,9 @@ export function createUI(game: GameUIOptions): GameUI {
         }
         speed.classList.toggle("is-idle", next === 0 && now >= mapUntil);
       }
+      const task=state.objective??"";
+      if (objective.textContent!==task) objective.textContent=task;
+      objective.hidden=!settings.hudHints||!task;
       const subtitle = state.subtitle ?? "";
       if (subtitle !== lastSubtitle) { lastSubtitle = subtitle; subtitles.textContent = subtitle; }
       subtitles.hidden = !settings.subtitles || !subtitle;

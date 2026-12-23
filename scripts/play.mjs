@@ -7,7 +7,9 @@ import { extname, join, normalize, sep } from "node:path";
 const root = process.argv[2] ?? join(homedir(), "Games/the-late-kade"), port = Number(process.argv[3] ?? 5200);
 const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".wasm": "application/wasm", ".svg": "image/svg+xml",
   ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".webm": "audio/webm", ".ogg": "audio/ogg", ".m4a": "audio/mp4", ".mp3": "audio/mpeg" };
+const session=process.env.KADE_ROOM==="1" ? (await import("../src/network/session.mjs")).session() : null;
 createServer((req, res) => {
+  if(session && req.url==="/session")return session(req,res);
   let path; try { path = normalize(join(root, decodeURIComponent(new URL(req.url, "http://x").pathname))); } catch { res.writeHead(400).end(); return; }
   if (path !== root && !path.startsWith(root + sep)) { res.writeHead(403).end(); return; }
   if (path === root || path.endsWith(sep)) path = join(path, "index.html");

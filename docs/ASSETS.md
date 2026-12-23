@@ -852,3 +852,7 @@ The Long Acre optic uses original procedural geometry with the existing weapon m
 ## Police encounters and character choice
 
 The selector reuses the original Rocketbox-based Kade and Vera assets and their existing motion libraries. The police aiming poses are computed for each rig at load time. Pistol and shotgun props reuse the KADE weapons. The launcher and projectile in src/world/launcher.ts are original KADE meshes. The short final exhale in src/world/last-breath.ts is synthesized with Web Audio using filtered noise, without voice samples.
+
+### Crowd motion sample library
+
+The generated poses binary reuses the existing KADE crowd motion GLB and motion metadata with the same underlying sources and licenses. The build samples position and quaternion tracks with Three.js. No new external recordings or models were added.

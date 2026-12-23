@@ -4,7 +4,8 @@ import { attribute, float, mix, normalView, positionViewDirection, texture, vec3
 
 const near = 25;
 const reach = 58;
-const loadRange = 34;
+const loadRange = 44;
+const retireRange = 86;
 
 export function yardMaterials(S) {
   const shared = new Map();
@@ -40,7 +41,7 @@ export class ShopRooms {
     this.gl = gl;
     this.base = base;
     this.skin = skin;
-    this.types = new Map(entries.map((entry) => [entry.house, { entry, places: [], state: "idle", retry: 0 }]));
+    this.types = new Map(entries.map((entry) => [entry.house, { entry, places: [], state: "idle", retry: 0, users:0, geometry:new Set() }]));
     this.places = [];
     this.loading = false;
     for (const place of places) {
@@ -60,22 +61,10 @@ export class ShopRooms {
       const close = model.getObjectByName("near"), far = model.getObjectByName("mid");
       if (!close || !far) throw new Error("Missing shop room levels");
       model.traverse((node) => {
-        if (node.isMesh) node.material = this.skin(node.material, true);
+        if (node.isMesh) { type.geometry.add(node.geometry); node.material = this.skin(node.material, true); }
       });
-      for (const room of type.places) {
-        const group = new Group();
-        group.name = "shop-room:" + room.house;
-        group.position.set(room.x, room.y, room.z);
-        group.rotation.y = room.angle;
-        group.matrixAutoUpdate = false;
-        group.updateMatrix();
-        room.close = close.clone();
-        room.far = far.clone();
-        room.close.visible = room.distance < near;
-        room.far.visible = room.distance >= near && room.distance < reach;
-        group.add(room.close, room.far);
-        this.scene.add(group);
-      }
+      type.close = close;
+      type.far = far;
       type.state = "ready";
     } catch (error) {
       type.state = "idle";
@@ -86,6 +75,21 @@ export class ShopRooms {
     }
   }
 
+  enter(room) {
+    const group = new Group(), type = room.type;
+    group.name = "shop-room:" + room.house;
+    group.position.set(room.x,room.y,room.z);
+    group.rotation.y=room.angle;
+    group.matrixAutoUpdate=false;
+    group.updateMatrix();
+    room.group=group;
+    room.close=type.close.clone();
+    room.far=type.far.clone();
+    group.add(room.close,room.far);
+    this.scene.add(group);
+    type.users++;
+  }
+
   look(at) {
     let closest = loadRange;
     let candidate;
@@ -93,6 +97,12 @@ export class ShopRooms {
       const dx = at.x - room.x, dz = at.z - room.z;
       const distance = Math.sqrt(dx * dx + dz * dz);
       room.distance = distance;
+      if (room.group && distance>retireRange) {
+        this.scene.remove(room.group);
+        room.group=room.close=room.far=null;
+        room.type.users--;
+      }
+      if (!room.group && room.type.state==="ready" && distance<reach) this.enter(room);
       if (room.close) {
         room.close.visible = distance < near;
         room.far.visible = distance >= near && distance < reach;
@@ -100,6 +110,14 @@ export class ShopRooms {
         closest = distance;
         candidate = room.type;
       }
+    }
+    // Defer disposal until every room has processed this move. Two stores
+    // on opposite sides of a block may share all their geometry.
+    for (const type of this.types.values()) if (type.state==="ready" && !type.users) {
+      for (const geometry of type.geometry) geometry.dispose();
+      type.geometry.clear();
+      type.close=type.far=null;
+      type.state="idle";
     }
     if (candidate) void this.load(candidate);
   }

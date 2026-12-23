@@ -1,9 +1,10 @@
 {
   "name": "kade",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
+    "room": "KADE_ROOM=1 node --experimental-strip-types scripts/play.mjs dist",
     "dev": "vite",
     "check": "tsc --noEmit",
     "build": "vite build",

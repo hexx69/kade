@@ -24,7 +24,7 @@ An original open-world city game that runs in a browser tab: three.js (WebGPU, T
 
 Units are metres, seconds, radians. Y is up, x runs east, z runs south. Comments explain why, not what.
 
-Use the [KADE cinematics skill](.agents/skills/kade-cinematics/SKILL.md) for character, motion, street asset and visual design work.
+Use the [KADE cinematics skill](.agents/skills/kade-cinematics/SKILL.md) for engine integration, world state, character, motion, street asset and visual design work. Check its connected gameplay requirements when implementing or reviewing delegated work.
 
 ## Coordination and interface work
 

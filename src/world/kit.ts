@@ -55,6 +55,7 @@ export class Kit {
 
   /** Turn all notes into instanced meshes. Still things are split into squares so that only what is in view is drawn. */
   bake(scene, cell = 60) {
+    this.scene=scene;
     const o = new THREE.Object3D(), pigment = new THREE.Color();
     for (const [name, list] of this.placed) { const piece = this.ready.get(name), loose = typeof piece.body === "number", groups = new Map();
       for (const h of list) { const k = loose ? "all" : piece.levels && !piece.small ? h.i : piece.small ? Math.floor(h.x / 30) + "," + Math.floor(h.z / 30) : Math.floor(h.x / cell) + "," + Math.floor(h.z / cell); (groups.get(k) ?? groups.set(k, []).get(k)).push(h); }
@@ -65,6 +66,33 @@ export class Kit {
         }
         (h.meshes ??= []).push([im, i]); }); im.computeBoundingSphere(); if (loose) { im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } im.userData.reach = piece.reach ?? 0; im.name = name; scene.add(im); this.meshes.push(im); } }
   }
-  /** Choose what is worth drawing from here. */
-  look(eye, reach = 1) { for (const im of this.meshes) { const u = im.userData; if (u.which?.startsWith("shade") || (!u.lod && !u.reach && !u.levels)) continue; const b = im.boundingSphere, d = Math.max(0, b.center.distanceTo(eye) - b.radius); if (u.levels) { if (u.reach && d > u.reach * reach) { im.visible = false; continue; } im.visible = u.which === "near" ? d < 26 * reach : u.which === "mid" ? d >= 26 * reach && d < 100 * reach : d >= 100 * reach; continue; } im.visible = u.lod ? (u.which === "far" ? d >= 26 : d < 26) && d < 420 : d < u.reach * reach; } }
+  /** Keep CPU transforms and collision alive for damage while retiring distant
+   * instance buffers. Shared geometry and materials belong to the kit. */
+  look(eye, reach = 1) {
+    for (const im of this.meshes) {
+      const u = im.userData;
+      if (u.which?.startsWith("shade") || (!u.lod && !u.reach && !u.levels)) continue;
+      const b = im.boundingSphere, d = Math.max(0,b.center.distanceTo(eye)-b.radius);
+      const range = u.levels ? (u.which==="near" ? 26 : u.which==="mid" ? 100 : Infinity)*reach
+        : u.lod ? (u.which==="far" ? 420 : 26) : u.reach*reach;
+      const limit = u.levels && u.reach ? Math.min(range,u.reach*reach) : range;
+      if (im.instanceMatrix.usage !== THREE.DynamicDrawUsage) {
+        if (u.retired) {
+          if (d>limit+16) continue;
+          this.scene.add(im);
+          im.instanceMatrix.needsUpdate=true;
+          if (im.instanceColor) im.instanceColor.needsUpdate=true;
+          u.retired=false;
+        } else if (d>limit+52) {
+          im.visible=false;
+          this.scene.remove(im);
+          im.dispose();
+          u.retired=true;
+          continue;
+        }
+      }
+      const start=u.levels ? (u.which==="near"?0:u.which==="mid"?26:100)*reach : u.which==="far"?26:0;
+      im.visible=d>=start && d<limit;
+    }
+  }
 }

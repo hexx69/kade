@@ -142,6 +142,7 @@ export class Player {
     this.blow = this.queuedStrike = this.strikeIn = 0; this.hurtAt = this.clock; this.vel.x += dx * 2; this.vel.z += dz * 2; this.snd?.bump(.5); this.act("hit_front", .4);  }
 
   step(dt) { // fixed rate
+    if (this.room) return this.room.step(dt);
     if (this.frozen) return;
     if (this.pinned) {
       if (this.action) this.action.t = Math.min(this.action.secs,this.action.t+dt);
@@ -245,7 +246,7 @@ export class Player {
       const hx = c.pos.x, hy = c.pos.y + up * .8, hz = c.pos.z, dx = -Math.sin(a), dz = -Math.cos(a), dy = .16 + this.lift, far = Math.max(1.6, this.physics.ray(hx, hy, hz, dx, dy, dz, back + .4, c.body) - .4), t = Math.min(back, far); this.aim.set(hx + dx * t, Math.max(c.pos.y + .5, hy + dy * t), hz + dz * t); if (back_ !== this.was || cam.position.distanceTo(this.aim) > 14) cam.position.copy(this.aim); else cam.position.lerp(this.aim, 1 - Math.exp(-dt * 9)); this.was = back_;
       this.look.set(hx + Math.sin(a) * 2.5, c.pos.y + up * .72 - this.lift * .8, hz + Math.cos(a) * 2.5); cam.lookAt(this.look); this.lens(this.opt.fov - 2 + Math.min(18, v * .4) * this.opt.sway, Math.min(1, dt * 4)); this.pose(dt, c.pos, 0); this.say(v < 1 ? "Get out" : "", "vehicle"); return; }
     const p = this.seen ??= new THREE.Vector3(); this.physics.pose(this.track, p, this.q); const go = Math.hypot(this.vel.x, this.vel.z), yaw = this.yaw + back_; this.bob += dt * (3.4 + go * 1.25) * (this.air ? 0 : 1); this.pose(dt, p, go);
-    const c = this.script || this.swims ? null : this.nearest(); if (this.script) this.say("");
+    const c = this.script || this.swims ? null : this.nearest(); if (this.room || this.script) this.say("");
     else if (this.swims) this.say("Climb out", "jump");
     else if (this.interactHint?.()) this.say(this.interactHint(), "interact");
     else if (c && Math.abs(c.v) < 5) this.say(c.ai ? "Take the car" : "Get in", "vehicle");

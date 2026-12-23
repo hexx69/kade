@@ -1,11 +1,21 @@
 ---
 name: kade-cinematics
-description: Use when adding or changing KADE behavior triggers, witness calls, police pursuit, traffic, injury, death, character styling, idle and combat animation, crowds, street assets, cinematics, camera staging, and visual review of the browser game.
+description: Use when adding or changing KADE engine integration, persistent world state, navigation, streaming, multiplayer, HUD, behavior triggers, witness calls, police pursuit, traffic, injury, death, character styling, idle and combat animation, crowds, street assets, cinematics, camera staging, and visual review of the browser game.
 ---
 
 # KADE cinematic direction
 
 Start with the shot a player will actually see. Pick a mood, a subject, and one story clue. Use original or licensed work. Use fashion editorial and street photographs as references for silhouette, posture, lens height, weathering and light. Record source and license for anything imported.
+
+## Connected gameplay and persistent state
+
+Apply this to engine changes, assets with behavior, settings, missions and delegated tasks. Review the [engine audit](../../../docs/ENGINE-AUDIT.md) before expanding a system.
+
+1. Name the owner of each fact and trace what writes it and what reads it. Use one source for road connectivity, an incident, a dialogue take or a mission stage. Pass the same identifiers and coordinates to simulation, audio, HUD and saves. Avoid independent rolls for what the player hears and reads.
+2. Trace a playable chain through affected systems. For example, a collision can injure a walker, interrupt a witness, change dispatch, redirect traffic and alter a mission. Identify which consequences apply, how they end and how duplicates are prevented. Verify both success and interruption.
+3. Decide what survives leaving a district, pause, reload, death, arrest and reconnect. Persist stable facts. Release temporary actors and GPU resources only after the last consumer leaves. Reconstruct actors from saved facts. Keep offline saves separate from authoritative room state.
+4. Exercise the real integration with one live trigger, one blocked case and one transition such as reload. Verify the player's visible or audible feedback, including muted audio and subtitles. Check memory and frame cost for repeated transitions. Test production functions directly.
+5. Give delegates the owning module, consumer contract and acceptance cases. Inspect the actual files, wire consumers and run remote checks before declaring a feature playable. Report unfinished connections, mocks and untested cases explicitly.
 
 ## Character and motion
 

@@ -5,6 +5,8 @@ description: Design or review KADE's loading, menus, settings, HUD and overlays 
 
 # KADE interface
 
+For HUD and settings wiring, apply [Connected gameplay and persistent state](../kade-cinematics/SKILL.md#connected-gameplay-and-persistent-state). Trace the live producer through the frame or event to rendered feedback and test the off state, reload and fallback path.
+
 Use [the standalone demo](../../../public/ui/index.html) as the visual reference, [the stylesheet](../../../public/ui/style.css) for tokens and [the wiring notes](../../../docs/UI-WIRING.md) for runtime contracts.
 
 - Use near-black `#090a0c`, raised `#111419`, off-white `#f3f5f6` and secondary text `#a6aeb7`. Ice blue `#8ce7ff` identifies the active choice, primary action and navigation. Red `#ff777b` signals danger or destructive action. Pair color with text, a shape or an icon.

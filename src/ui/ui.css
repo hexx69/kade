@@ -245,3 +245,5 @@
 @media(prefers-reduced-motion:reduce){.kade-menu-body>nav button{transition:none}}
 .kade-bearing{position:absolute;inset:0;margin:auto;width:clamp(150px,33vmin,440px);aspect-ratio:1;pointer-events:none}
 .kade-bearing svg{display:block;width:100%;fill:#ff3149;filter:drop-shadow(0 1px 3px #350000)}
+.kade-objective{position:absolute;top:calc(var(--hud-gap) + 46px);left:var(--hud-gap);max-width:min(47vw,34em);color:#fff;text-shadow:0 1px 3px #000,0 0 9px #000;font:550 clamp(13px,1.02vw,19px)/1.4 Geist,system-ui,sans-serif}
+.kade-objective::before{content:"";display:inline-block;width:.52em;height:.52em;margin:0 .72em .1em .1em;transform:rotate(45deg);background:#8ce7ff;box-shadow:0 1px 5px #0008}

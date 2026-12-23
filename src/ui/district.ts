@@ -1,3 +1,4 @@
+import {roadsFor} from "../world/roads.ts";
 import type { CityLayout, MapFrame, MapPoint } from "./map.ts";
 
 export interface DistrictPoint extends MapPoint {
@@ -15,7 +16,7 @@ type Segment = { point: MapPoint; endpoints: readonly MapPoint[]; alongX: boolea
 const delta = (a:MapPoint,b:MapPoint) => Math.abs(a.x-b.x)+Math.abs(a.z-b.z);
 const clamp = (v:number,a:number,b:number) => Math.max(a,Math.min(b,v));
 
-// All intersections in lay are connected. Snap to the closest road segment on each axis.
+// Snap to the closest traversable segment on each axis.
 function roads(lay:CityLayout, p:MapPoint): Segment[] {
   const result: Segment[] = [];
   for (const alongX of [true,false]) {
@@ -26,6 +27,8 @@ function roads(lay:CityLayout, p:MapPoint): Segment[] {
     const along = clamp(alongX?p.x:p.z,bends[0],bends[bends.length-1]);
     const i = Math.max(1,bends.findIndex(v=>v>=along));
     const pointAt = (v:number) => alongX ? {x:v,z:track} : {x:track,z:v};
+    const graph=roadsFor(lay), first=pointAt(bends[i-1]), last=pointAt(bends[i]);
+    if (!graph.links(graph.nearest(first.x,first.z),graph.nearest(last.x,last.z))) continue;
     result.push({alongX,point:pointAt(along),endpoints:[pointAt(bends[i-1]),pointAt(bends[i])]});
   }
   return result;
@@ -43,11 +46,13 @@ export function streetRoute(lay:CityLayout, start:MapPoint, end:MapPoint): reado
   }
   const a=closest(lay,start), b=closest(lay,end);
   if(a && b) {
-    if (a.alongX === b.alongX && (a.alongX ? a.point.z===b.point.z : a.point.x===b.point.x)) {
+    if (delta(a.endpoints[0],b.endpoints[0])===0 && delta(a.endpoints[1],b.endpoints[1])===0) {
       tryPath([start,a.point,b.point,end]);
     }
     for (const p of a.endpoints) for (const q of b.endpoints) {
-      tryPath([start,a.point,p,{x:q.x,z:p.z},q,b.point,end]);
+      const graph=roadsFor(lay);
+      const ids=graph.route(graph.nearest(p.x,p.z),graph.nearest(q.x,q.z));
+      if (ids.length) tryPath([start,a.point,...ids.map(id=>graph.point(id)),b.point,end]);
     }
   }
   return best.slice(1,-1);
@@ -142,9 +147,10 @@ export function createDistrict(host:HTMLElement, lay:CityLayout, close:()=>void)
       if (name) svg("text",{x,y:z,transform:`rotate(-90 ${x} ${z})`},base).textContent=name;
     }
   }
+  let mission:DistrictPoint|undefined;
   function drawPoints() {
     markers.replaceChildren();
-    for (const entry of [...(data.points ?? []), ...(data.ownCar ? [data.ownCar] : [])]) {
+    for (const entry of [...(mission?[mission]:[]), ...(data.points ?? []), ...(data.ownCar ? [data.ownCar] : [])]) {
       if (hidden.has(entry.kind)) continue;
       const group=svg("g",{transform:`translate(${entry.x} ${entry.z})`},markers);
       svg("path",{d:shapes[entry.kind]},group);
@@ -162,9 +168,11 @@ export function createDistrict(host:HTMLElement, lay:CityLayout, close:()=>void)
     status.textContent=next?"Marker set":"Marker cleared";
     refresh();
   }
-  let lastDraw=-Infinity;
+  const network=roadsFor(lay);
+  let lastDraw=-Infinity, revision=-1;
   function refresh(state?:MapFrame) {
     if (state) frame=state;
+    if (revision!==network.revision) {revision=network.revision;routeDirty=true;}
     if (!frame) return;
     const now=performance.now();
     if (now-lastDraw<100 && !routeDirty) return;
@@ -210,6 +218,16 @@ export function createDistrict(host:HTMLElement, lay:CityLayout, close:()=>void)
   drawBase();view();
   return {
     element:sheet,
+    mission(target?:MapPoint) {
+      const follow=!point || point===mission;
+      mission=target?{id:"pickup",kind:"mission",label:"Night pickup",x:target.x,z:target.z}:undefined;
+      drawPoints();
+      if (follow) {
+        point=mission;
+        routeDirty=true;
+        pin.setAttribute("visibility","hidden");
+      }
+    },
     open(){sheet.hidden=false; routeDirty=true; refresh(); map.focus();},
     close(){sheet.hidden=true;},
     data(value:DistrictData){data=value;drawBase();drawPoints();},

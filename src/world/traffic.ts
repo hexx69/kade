@@ -1,19 +1,21 @@
 // @ts-nocheck
 // Traffic: drivers who keep right, follow the lane, stop at red, wait for whoever is in front, and turn at crossings.
 // They steer the same physical cars the player drives.
+import { roadsFor } from "./roads.ts";
 import { crossingGap } from "./crossing.ts";
 import { followingSpeed } from "./spacing.ts";
 import { lay, plan, signal } from "./city.ts";
 const H = plan.road / 2, LANE = 1.72, NEAR = H + 4.9;
 
 export class Traffic {
+  roads = roadsFor(lay);
   constructor(garage, physics, seed = 3) { this.garage = garage; this.physics = physics; this.drivers = []; this.t = 0; let s = seed; this.rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; physics.before.push((dt) => this.step(dt)); }
   at(i, j) { return [lay.X[i], lay.Z[j]]; }
-  open(i, j) { return lay.X[i] !== undefined && lay.Z[j] !== undefined; }
+  open(i, j) { return this.roads.open(i,j); }
   /** the lane from crossing a to its neighbour in direction d */
   lane(a, d) { const [x, z] = this.at(...a), b = [a[0] + d[0], a[1] + d[1]], [u, w] = this.at(...b), rx = -d[1] * LANE, rz = d[0] * LANE; return { a, b, d, from: [x + d[0] * NEAR + rx, z + d[1] * NEAR + rz], to: [u - d[0] * NEAR + rx, w - d[1] * NEAR + rz] }; }
   /** Straight on or right. Left only where the road leaves no other way: a left turn across oncoming cars locks a crossing. */
-  next(l) { const [i, j] = l.b, [dx, dz] = l.d, ok = ([x, z]) => this.open(i + x, j + z), ahead = [dx, dz], right = [-dz, dx], left = [dz, -dx], c = [ahead, right].filter(ok); return this.lane(l.b, c.length ? c[c.length > 1 && this.rnd() < .38 ? 1 : 0] : left); }
+  next(l) { const [i, j] = l.b, [dx, dz] = l.d, ok = ([x, z]) => this.roads.links(this.roads.index(i,j),this.roads.index(i+x,j+z)), ahead = [dx, dz], right = [-dz, dx], left = [dz, -dx], c = [ahead, right].filter(ok); return this.lane(l.b, c.length ? c[c.length > 1 && this.rnd() < .38 ? 1 : 0] : ok(left) ? left : [-dx,-dz]); }
   put(p, l) { for (let i = 0, L = Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]), n = Math.ceil(L / 2.5); i <= n; i++) p.push([l.from[0] + (l.to[0] - l.from[0]) * i / n, l.from[1] + (l.to[1] - l.from[1]) * i / n, 0, i === n ? l : null]); }
   bend(p, l, m) { const same = l.d[0] === m.d[0] && l.d[1] === m.d[1], A = l.to, C = m.from, B = same ? [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2] : l.d[0] ? [C[0], A[1]] : [A[0], C[1]]; for (let k = 1; k < 9; k++) { const t = k / 9, u = 1 - t; p.push([A[0] * u * u + B[0] * 2 * u * t + C[0] * t * t, A[1] * u * u + B[1] * 2 * u * t + C[1] * t * t, same ? 0 : 5.2, null]); } }
 

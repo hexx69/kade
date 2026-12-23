@@ -64,14 +64,14 @@ export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>
     const cast = document.querySelector<HTMLElement>("#cast")!;
     const buttons = cast.querySelectorAll<HTMLButtonElement>("button");
     const label = cast.querySelector("span")!;
-    let switching = false;
+    let switching = false, room=false;
     const models = new Map([[hero.vera, hero]]);
     function paint() {
       for (const button of buttons) {
         button.setAttribute("aria-pressed", String(hero.vera === (button.dataset.hero === "vera")));
         button.disabled = switching;
       }
-      play.disabled = switching || mode === "online";
+      play.disabled = switching || (mode === "online" && !room);
     }
     for (const button of buttons) button.onclick = async () => {
       const vera = button.dataset.hero === "vera";
@@ -101,11 +101,22 @@ export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>
       story.setAttribute("aria-pressed", String(!network));
       online.setAttribute("aria-pressed", String(network));
       notice.hidden = !network;
-      play.disabled = network || switching;
-      play.textContent = network ? "Unavailable" : "Play";
+      play.disabled = (network && !room) || switching;
+      play.textContent = network ? (room ? "Join" : "Unavailable") : "Play";
     }
     story.onclick = () => select(false);
-    online.onclick = () => select(true);
+    online.onclick = async () => {
+      select(true);
+      if(room)return;
+      try {
+        const r=await fetch("/session",{cache:"no-store",signal:AbortSignal.timeout(3000)});
+        if(r.ok && (await r.json()).mode==="walk-v1"){
+          room=true;
+          notice.textContent="Waterfront walk · 8 players · Movement only";
+          if(online.getAttribute("aria-pressed")==="true")select(true);
+        }
+      } catch { /* Static hosts have no room server. */ }
+    };
     play.focus({preventScroll:true});
     await new Promise<void>(resolve => play.onclick = () => { startVoices?.(); startFull(); resolve(); });
     cast.hidden = true;
