@@ -1,3 +1,4 @@
+import { heroWardrobe } from "../ui/hero-wardrobe.ts";
 import { startFull } from "../ui/immerse.ts";
 import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGPURenderer, NeutralToneMapping } from "three/webgpu";
 import type { Hero } from "./hero.ts";
@@ -66,11 +67,13 @@ export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>
     const label = cast.querySelector("span")!;
     let switching = false, room=false;
     const models = new Map([[hero.vera, hero]]);
+    const wardrobe = heroWardrobe(cast, () => hero);
     function paint() {
       for (const button of buttons) {
         button.setAttribute("aria-pressed", String(hero.vera === (button.dataset.hero === "vera")));
         button.disabled = switching;
       }
+      wardrobe.paint(switching);
       play.disabled = switching || (mode === "online" && !room);
     }
     for (const button of buttons) button.onclick = async () => {
@@ -120,6 +123,7 @@ export async function studio(hero: Hero, loadHero: (vera:boolean)=>Promise<Hero>
     play.focus({preventScroll:true});
     await new Promise<void>(resolve => play.onclick = () => { startVoices?.(); startFull(); resolve(); });
     cast.hidden = true;
+    wardrobe.dispose();
     for (const button of buttons) button.onclick = null;
     models.clear();
     cover.dataset.played = "true";

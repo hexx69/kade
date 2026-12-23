@@ -1,7 +1,9 @@
+import { tintCloth } from "./outfit-shading.ts";
+import type { Tint } from "./looks.ts";
 import type { Ponytail } from "./ponytail.ts";
 import { DoubleSide, Float32BufferAttribute, MeshPhysicalNodeMaterial, Vector3 } from "three/webgpu";
 import type { MeshStandardMaterial, Node, Object3D, SkinnedMesh } from "three/webgpu";
-import { Fn, If, attribute, float, normalLocal, normalView, positionLocal, positionViewDirection, texture,
+import { Fn, If, attribute, float, materialColor, normalLocal, normalView, positionLocal, positionViewDirection, texture,
   uniform, uv, vec3 } from "three/tsl";
 
 class Spring {
@@ -61,6 +63,11 @@ class Capsule {
 
 export class HeroSurface {
   private active = uniform(1);
+  private outfit = uniform(new Vector3(1, 1, 1));
+
+  setOutfit(tint: Tint) {
+    this.outfit.value.set(...tint);
+  }
   private hair = uniform(new Vector3());
   private cloth = uniform(new Vector3());
   private leftBend = uniform(new Vector3());
@@ -198,6 +205,7 @@ export class HeroSurface {
     } else {
       // Deep indigo cloth with a cooler grazing sheen under the studio lights.
       m.color.setRGB(source.color.r * .72, source.color.g * .69, source.color.b * .86);
+      m.colorNode = tintCloth(materialColor.rgb, this.outfit);
       m.roughness = .79;
       m.sheen = .19;
       m.sheenColor.setRGB(.19, .20, .21);

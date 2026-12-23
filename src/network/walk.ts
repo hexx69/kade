@@ -16,6 +16,7 @@ export async function walkRoom(player:Actor, peers:Peer[], shore:number) {
     body:JSON.stringify(body),signal:AbortSignal.timeout(2500)});
   let id="", token="",seq=0,busy=false, message="Joining waterfront…";
   let rows:SnapshotEntry[]=[];
+  const ids=peers.map(()=>"");
   const next={x:0,y:1.05,z:shore};
   async function poll() {
     if (busy) return;
@@ -32,6 +33,20 @@ export async function walkRoom(player:Actor, peers:Peer[], shore:number) {
         z:player.frozen?0:-c*axis.y-s*axis.x,sprint:player.on("run")});
       if(!response.ok){if(response.status===401)token="";throw Error();}
       rows=(await response.json()).players;
+      // Keep the same stand-in for a participant when someone else leaves.
+      for (let i=0;i<ids.length;i++) {
+        if (!ids[i] || rows.some(row=>row.id===ids[i])) continue;
+        ids[i]="";
+        peers[i].off=true;
+      }
+      for (const row of rows) {
+        if (row.id===id || ids.includes(row.id)) continue;
+        const slot=ids.indexOf("");
+        if (slot<0) break;
+        ids[slot]=row.id;
+        peers[slot].x=row.x;
+        peers[slot].z=shore+row.z;
+      }
       message="Waterfront · "+rows.length+" / 8";
     } catch {message="Connection lost · Retrying";}
     finally {busy=false;}
@@ -44,11 +59,9 @@ export async function walkRoom(player:Actor, peers:Peer[], shore:number) {
     if(token)void fetch("/session",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},
       body:JSON.stringify({token,leave:true})}).catch(()=>{});
   },{once:true});
-  const ids=peers.map(()=>"");
   return {
     get message(){return message;},
     step(dt:number) {
-      let count=0;
       const k=1-Math.exp(-16*dt);
       for(const row of rows){
         if(row.id===id){
@@ -58,18 +71,17 @@ export async function walkRoom(player:Actor, peers:Peer[], shore:number) {
           player.body.setNextKinematicTranslation(next);
           player.vel.set(dx/dt,0,dz/dt);
           if(Math.hypot(dx,dz)>.001)player.face=Math.atan2(dx,dz);
-        } else if(count<peers.length) {
-          const p=peers[count];
-          if(ids[count]!==row.id){p.x=row.x;p.z=shore+row.z;ids[count]=row.id;}
+        } else {
+          const slot=ids.indexOf(row.id);
+          if(slot<0)continue;
+          const p=peers[slot];
           const dx=(row.x-p.x)*k,dz=(shore+row.z-p.z)*k;
           p.off=false;p.x+=dx;p.y=.15;p.z+=dz;
           const speed=Math.hypot(dx,dz)/dt;
           if(speed>.1)p.yaw=Math.atan2(dx,dz);
           p.play(speed>.1?(speed>3?"run":p.walk):"idle_1");
-          count++;
         }
       }
-      while(count<peers.length)peers[count++].off=true;
     }
   };
 }

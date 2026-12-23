@@ -1,3 +1,4 @@
+import { HERO_OUTFITS, heroOutfit, type HeroOutfit } from "./looks.ts";
 import { gaitRate } from "./gait.ts";
 import { Ponytail } from "./ponytail.ts";
 import {
@@ -321,10 +322,19 @@ export class Hero {
   }
 
   readonly vera: boolean;
+  outfit: HeroOutfit = "original";
+
+  setOutfit(outfit: HeroOutfit) {
+    this.outfit = outfit;
+    this.surface.setOutfit(HERO_OUTFITS[outfit].tint);
+  }
+
   private constructor(model: Object3D, library: Library, surface: HeroSurface, ground: HeroOptions["ground"], vera: boolean) {
     this.vera = vera;
     this.library = library;
     this.surface = surface;
+    try { this.setOutfit(heroOutfit(localStorage.getItem(vera ? "kade.outfit.vera" : "kade.outfit.kade"))); }
+    catch { /* Storage can be disabled. */ }
     this.ground = ground;
     this.root.add(model);
     this.root.updateMatrixWorld(true);

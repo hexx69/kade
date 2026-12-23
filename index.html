@@ -59,12 +59,15 @@
 #update button:first-of-type{background:white;color:#090e18;padding:0 18px}
 #load .kade-mast a+a{margin-left:0}
 @media(max-width:480px){.kade-mast img{width:28px;height:28px}.kade-mast{inset:4% 3% auto;letter-spacing:0}.kade-mast nav{gap:5px}.kade-mast nav button{padding:8px 2px}}
-#load .kade-copy #cast{display:flex;align-items:center;gap:1.35em;margin:-1em 0 1.3em}
+#load .kade-copy #cast:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:1.35em;margin:-1em 0 1.3em}
 #load .kade-copy #cast button{background:transparent;color:#b8bfcc;border:0;border-bottom:3px solid transparent;padding:.65em .12em;width:auto;height:auto;min-height:40px;font:700 clamp(13px,1.15vw,21px) Arial;text-transform:uppercase;letter-spacing:.065em}
 #load .kade-copy #cast button:after{content:none}
 #load .kade-copy #cast button[aria-pressed=true]{color:white;border-color:#ff294c}
+#cast label{display:flex;align-items:center;gap:.5em;color:#f3f5f6;font-size:15px}
+#cast select{font:inherit;color:#f3f5f6;background:#111419;border:1px solid #636a73;border-radius:3px;padding:.45em .5em}
+#cast select:focus-visible{outline:2px solid #8ce7ff;outline-offset:2px}
 #cast span{font-size:13px}
-@media(max-height:530px){#load .kade-copy{bottom:7%}#load .kade-place{margin:1em 0 1.5em}#load .kade-copy #cast{margin:0 0 .5em}}
+@media(max-height:530px){#load .kade-copy{bottom:7%}#load .kade-place{margin:1em 0 1.5em}#load .kade-copy #cast:not([hidden]){margin:0 0 .5em}}
 </style></head><body>
 <aside id="update" hidden role="status"><strong></strong><p>Save your progress before reloading.</p><button type="button" data-reload>Reload</button><button type="button" data-later>Later</button><a href="/changelog.html" target="_blank" rel="noopener">Changes</a></aside>
 <main id="load" data-phase="loading" aria-labelledby="kade-title">
@@ -72,7 +75,7 @@
 <div id="portrait" aria-hidden="true"></div>
 <header class="kade-mast"><img src="/favicon.svg?v=2" width="42" height="42" alt="KADE"><nav aria-label="Mode"><button aria-pressed="true" id="story">Story</button><button aria-pressed="false" id="online">Online</button><a href="?mode=waterfront" class="kade-waterfront-entry">Water Street exploration</a></nav><a href="/changelog.html" target="_blank" rel="noopener">Changelog</a><a href="/credits.html">Credits</a></header>
 <section class="kade-copy"><h1 id="kade-title">Kade</h1><p class="kade-place">New York Harbor &nbsp; / &nbsp; 2026</p>
-<div id="cast" role="group" aria-label="Character" hidden><button data-hero="vera" aria-pressed="true">Vera</button><button data-hero="kade" aria-pressed="false">Kade</button><span role="status"></span></div>
+<div id="cast" role="group" aria-label="Character" hidden><button data-hero="vera" aria-pressed="true">Vera</button><button data-hero="kade" aria-pressed="false">Kade</button><label>Outfit <select id="hero-outfit"></select></label><span role="status"></span></div>
 <p id="offline" role="status" hidden>Online multiplayer is unavailable.</p>
 <button id="play" hidden>Play</button>
 <div class="kade-progress" id="kade-progress"><div class="kade-stage"><span id="doing" role="status">Checking graphics support</span><span id="kade-percent" aria-hidden="true">0%</span></div><div id="line" role="progressbar" aria-label="Loading district" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="p"></div></div></div>

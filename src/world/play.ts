@@ -249,7 +249,8 @@ export class Play {
     this.flight = new THREE.Vector3();
     const beaconShape = new THREE.BoxGeometry(.31, .09, .17);
     for (let i = 0; i < 6; i++) {
-      const p = await people.add(people.kinds.has("man_" + (i + 5)) ? "man_" + (i + 5) : "player");
+      const variant = "man_" + (i + 5);
+      const p = await people.add(people.kinds.has(variant) ? variant : "man_3", "officer", "officer/" + i);
       p.off = true;
       const walker = { p };
       this.crowd.body(walker); walker.body.setEnabled(false);
@@ -265,9 +266,8 @@ export class Play {
     }
     this.driverPool = [];
     for (let i = 0; i < 4; i++) {
-      const p = await people.add(people.kinds.has("man_" + (i + 1)) ? "man_" + (i + 1) : "player");
-      p.off = true;
-      const w = this.crowd.base(p);
+      // Reserve the physics body. The seated driver supplies the visible actor.
+      const w = this.crowd.base({ x: 0, y: 0, z: 0, t: 0, off: true });
       this.crowd.body(w); w.body.setEnabled(false);
       this.driverPool.push(w);
       const car = await garage.add("cop", 0, -30, 0);
@@ -717,7 +717,10 @@ export class Play {
   eject(car) {
     const driver = this.driverPool?.find((w) => w.p.off);
     if (!driver) return;
-    const side = car.width / 2 + .8, p = driver.p;
+    const p = this.people.releaseDriver(car);
+    if (!p) return;
+    driver.p = p;
+    const side = car.width / 2 + .8;
     driver.fixed = true; driver.hp = 100; driver.down = driver.flinch = driver.reaction = driver.pain = 0;
     p.tilt = 0; p.rate = 1;
     p.off = false; driver.body.setEnabled(true);

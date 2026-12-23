@@ -1,6 +1,8 @@
 // @ts-nocheck
 // People. Every motion of every person is worked out once while loading and kept in a picture (one row per moment, three
 // texels per bone); the graphics chip then poses hundreds of them at almost no cost. Crowd decides what each one does.
+import { HERO_MODELS, WARDROBE_UV_OFFSET, personLook } from "./looks.ts";
+import { wardrobeGeometry } from "./wardrobe-geometry.ts";
 import { gaitRate } from "./gait.ts";
 import * as THREE from "three/webgpu";
 import { Fn, attribute, positionGeometry, normalGeometry, normalLocal, positionPrevious, textureLoad, ivec2, int, vec3, vec4, float, mix, dot, sin, cos, texture } from "three/tsl";
@@ -13,7 +15,7 @@ import {keep} from "./pose-library.ts";
 const speaking = ["talk_1", "talk_2", "talk_excited", "talk_arguing", "talk_laugh"];
 const listening = ["talk_listen", "idle_shift_weight", "idle_hands_on_hips"];
 const resting = ["idle_1", "idle_2", "idle_watch", "idle_look_around", "idle_shift_weight"];
-export const CAST = ["woman_1", "man_1", "woman_2", "man_2", "woman_8", "man_7", "woman_3", "man_3", "woman_9", "man_8", "woman_4", "man_4", "woman_10", "man_9", "woman_5", "man_5", "woman_11", "man_10", "woman_6", "man_6", "woman_7"];
+export const CAST = ["woman_1", "man_2", "woman_8", "man_7", "woman_3", "man_3", "woman_9", "man_8", "man_4", "woman_10", "man_9", "woman_5", "man_5", "woman_11", "man_10", "woman_6", "man_6", "woman_7"];
 
 export class People {
   constructor(gl, base, scene, max = 12) { this.gl = gl; this.base = base + "people/"; this.scene = scene; this.max = max; this.kinds = new Map(); this.all = []; }
@@ -42,7 +44,6 @@ export class People {
     ]);
     const ready = []; for (let i = 0; i < names.length; i++) { ready.push(this.bake(names[i], files[i], i)); if (i % 3 === 2) await new Promise((r) => setTimeout(r, 0)); }
     const B = ready[0].B, rows = Math.max(...ready.map((r) => r.rows)), W = B * 3, all = new Uint16Array(W * rows * 4 * ready.length); ready.forEach((r, i) => all.set(r.data, i * W * rows * 4)); const T = new THREE.DataArrayTexture(all, W, rows, ready.length); T.format = THREE.RGBAFormat; T.type = THREE.HalfFloatType; T.minFilter = T.magFilter = THREE.NearestFilter; T.needsUpdate = true; this.mat = this.melt.person(this.pose(T), textures); for (const r of ready) this.kinds.set(r.name, this.shape(r)); this.samples = null; this.motion = null; }
-  kind(name) { return this.kinds.get(name) ?? this.kinds.get("man_1"); }
   bake(name, g, index) {
     const root = g.scene, clips = {}, skinned = []; let rows = 0; root.updateMatrixWorld(true); root.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); }); const skeleton = skinned[0].skeleton, B = skeleton.bones.length;
     const woman = /^woman/.test(name); for (const [c, info] of Object.entries(this.info)) { const kept = keep(c, info), tags = info.tags ?? []; if (!kept || (name !== "player" && (woman ? tags.includes("man") : tags.includes("woman")))) continue; const [secs, rate] = kept, a = this.motion.animations.find((x) => x.name === c), long = Math.min(secs, a.duration), n = Math.max(2, Math.round(long * rate)); clips[c] = { a, row: rows, n, rate: n / long, long, speed: this.info[c].speed ?? 0, whole: long >= a.duration - .01 }; rows += n; }
@@ -59,7 +60,7 @@ export class People {
     const closeGrip = this.aimPose(root,skeleton,this.sample("idle_1",clips.idle_1),data,aimRow+2,true);
     clips.sidearm = {...clips.aim, row:aimRow+2, grip:closeGrip};
     const neck = skeleton.bones.findIndex((b) => /neck/i.test(b.name)), under = new Set(); skeleton.bones[neck]?.traverse((b) => under.add(skeleton.bones.indexOf(b))); const pin = new THREE.Vector3().setFromMatrixPosition(m.copy(skeleton.boneInverses[Math.max(0, neck)]).invert());
-    return { name, index, B, rows, data, clips, neck, pin, under, root }; }
+    return { name, index, B, rows, data, clips, neck, pin, under, root, bones: skeleton.bones }; }
   aimPose(root, skeleton, idle, data, row, pistol=false) {
     const rest = [];
     root.traverse(b => {
@@ -125,38 +126,101 @@ export class People {
   pose(T) { return Fn(() => { const J = attribute("skinIndex", "uvec4"), W = attribute("skinWeight", "vec4"), who = attribute("who", "vec4"), at = attribute("pose", "vec4"), look = attribute("look", "vec4"), who_ = int(look.z), neck = int(look.w), top = attribute("top", "float"), rowsOf = (row) => { const y = int(row), sum = [vec4(0).toVar(), vec4(0).toVar(), vec4(0).toVar()]; for (const k of ["x", "y", "z", "w"]) { const x = int(J[k]).mul(3); for (let r = 0; r < 3; r++) sum[r].addAssign(textureLoad(T, ivec2(x.add(r), y)).depth(who_).mul(W[k])); } return sum; }, a = rowsOf(at.x), b = rowsOf(at.y), M = a.map((v, i) => mix(v, b[i], at.z)), p4 = vec4(positionGeometry, 1), n = normalGeometry, hub = vec4(0, 1.5, 0, 1), p = vec3(dot(M[0], p4), dot(M[1], p4), dot(M[2], p4)).toVar(), q = vec3(dot(M[0].xyz, n), dot(M[1].xyz, n), dot(M[2].xyz, n)).toVar();
       // the head and neck turn to what the person looks at; the row for the hub is the neck's own
       { const N3 = [0, 1, 2].map((r) => mix(textureLoad(T, ivec2(neck.mul(3).add(r), int(at.x))).depth(who_), textureLoad(T, ivec2(neck.mul(3).add(r), int(at.y))).depth(who_), at.z)), c = vec3(dot(N3[0], hub), dot(N3[1], hub), dot(N3[2], hub)), a = look.x.mul(top), b = look.y.mul(top), ca = cos(a), sa = sin(a), cb = cos(b), sb = sin(b), spin = (v) => { const w = vec3(v.x, v.y.mul(cb).sub(v.z.mul(sb)), v.z.mul(cb).add(v.y.mul(sb))); return vec3(w.x.mul(ca).add(w.z.mul(sa)), w.y, w.z.mul(ca).sub(w.x.mul(sa))); }; p.assign(spin(p.sub(c)).add(c)); q.assign(spin(q)); }
-      const ct = cos(at.w), st = sin(at.w), tip = (v) => vec3(v.x, v.y.mul(ct).add(v.z.mul(st)), v.z.mul(ct).sub(v.y.mul(st))), cy = cos(who.w), sy = sin(who.w), turn = (v) => vec3(v.x.mul(cy).add(v.z.mul(sy)), v.y, v.z.mul(cy).sub(v.x.mul(sy))), out = turn(tip(p)).add(who.xyz).toVar(); normalLocal.assign(turn(tip(q)).normalize()); positionPrevious.assign(out); return out; })(); }
-  shape({ name, index, clips, neck, under, root }) { const out = { name, index, neck, clips, list: [], near: [], far: [] };
-    for (const which of ["near", "far"]) { const node = root.getObjectByName(which), by = new Map([[this.mat, []]]); node.traverse((o) => { if (o.isSkinnedMesh) by.get(this.mat).push(o.geometry); }); const all = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max * 12), 12).setUsage(THREE.DynamicDrawUsage), who = new THREE.InterleavedBufferAttribute(all, 4, 0), at = new THREE.InterleavedBufferAttribute(all, 4, 4), look = new THREE.InterleavedBufferAttribute(all, 4, 8); out[which + "At"] = [who, at, look, all]; // one stream for everything that differs from person to person
-      for (const [mat, geos] of by) { const one = mergeGeometries(geos.map((q) => { const c = q.clone(); for (const k of Object.keys(c.attributes)) if (!["position", "normal", "uv", "uv1", "skinIndex", "skinWeight"].includes(k)) c.deleteAttribute(k); return c; })), ig = new THREE.InstancedBufferGeometry(); ig.setIndex(one.index); for (const k in one.attributes) ig.setAttribute(k, one.attributes[k]); ig.setAttribute("who", who); ig.setAttribute("pose", at); ig.setAttribute("look", look); { const J = one.attributes.skinIndex, W = one.attributes.skinWeight, t = new Float32Array(J.count); for (let i = 0; i < J.count; i++) for (let k = 0; k < 4; k++) if (under.has(J.getComponent(i, k))) t[i] += W.getComponent(i, k); ig.setAttribute("top", new THREE.BufferAttribute(t, 1)); } ig.instanceCount = 0; const me = new THREE.Mesh(ig, mat); me.frustumCulled = false; me.receiveShadow = true; me.name = "people"; me.castShadow = true; this.scene.add(me); out[which].push(me); } }
-    return out; }
+      // An absent piece collapses before world placement, including in shadow passes.
+      const tag = attribute("uv1", "vec2").x.negate().sub(WARDROBE_UV_OFFSET);
+      const gear = attribute("wardrobe", "vec4").w;
+      const selected = tag.lessThan(4).select(gear.mod(4), gear.div(4).floor().mul(4)).equal(tag);
+      const visible = tag.lessThan(1).or(selected);
+      const ct = cos(at.w), st = sin(at.w), tip = (v) => vec3(v.x, v.y.mul(ct).add(v.z.mul(st)), v.z.mul(ct).sub(v.y.mul(st))), cy = cos(who.w), sy = sin(who.w), turn = (v) => vec3(v.x.mul(cy).add(v.z.mul(sy)), v.y, v.z.mul(cy).sub(v.x.mul(sy))), out = turn(visible.select(tip(p), vec3(0))).add(who.xyz).toVar(); normalLocal.assign(turn(tip(q)).normalize()); positionPrevious.assign(out); return out; })(); }
+  shape({ name, index, clips, neck, under, root, bones }) {
+    const out = { name, index, neck, clips, list: [], near: [], far: [] };
+    let wardrobe;
+    for (const which of ["near", "far"]) {
+      const node = root.getObjectByName(which), parts = [];
+      node.traverse(o => {
+        if (!o.isSkinnedMesh) return;
+        const geometry = o.geometry.clone();
+        for (const key of Object.keys(geometry.attributes)) {
+          if (!["position", "normal", "uv", "uv1", "skinIndex", "skinWeight"].includes(key)) geometry.deleteAttribute(key);
+        }
+        parts.push(geometry);
+      });
+      let body = mergeGeometries(parts);
+      wardrobe ??= wardrobeGeometry(name, body, bones, this.mat);
+      if (wardrobe.length) body = mergeGeometries([body, ...wardrobe]);
+      const stream = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max * 16), 16)
+        .setUsage(THREE.DynamicDrawUsage);
+      const who = new THREE.InterleavedBufferAttribute(stream, 4, 0);
+      const pose = new THREE.InterleavedBufferAttribute(stream, 4, 4);
+      const look = new THREE.InterleavedBufferAttribute(stream, 4, 8);
+      const outfit = new THREE.InterleavedBufferAttribute(stream, 4, 12);
+      out[which + "At"] = [who, pose, look, stream, outfit];
+
+      const geometry = new THREE.InstancedBufferGeometry();
+      geometry.setIndex(body.index);
+      for (const key in body.attributes) geometry.setAttribute(key, body.attributes[key]);
+      geometry.setAttribute("who", who);
+      geometry.setAttribute("pose", pose);
+      geometry.setAttribute("look", look);
+      geometry.setAttribute("wardrobe", outfit);
+      const joints = body.attributes.skinIndex, weights = body.attributes.skinWeight, top = new Float32Array(joints.count);
+      for (let i = 0; i < joints.count; i++) {
+        for (let k = 0; k < 4; k++) {
+          if (under.has(joints.getComponent(i, k))) top[i] += weights.getComponent(i, k);
+        }
+      }
+      geometry.setAttribute("top", new THREE.BufferAttribute(top, 1));
+      geometry.instanceCount = 0;
+      const mesh = new THREE.Mesh(geometry, this.mat);
+      mesh.name = "people";
+      mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.scene.add(mesh);
+      out[which].push(mesh);
+    }
+    return out;
+  }
   /** Turns of every joint at every kept moment of a clip; the same for everybody, so worked out once. */
   sample(name, k) { this.samples ??= new Map(); if (this.samples.has(name)) return this.samples.get(name); const q = new Map(), p = new Map(); for (const t of k.a.tracks) { const cut = t.name.lastIndexOf("."), node = t.name.slice(0, cut), kind = t.name.slice(cut + 1); if (kind !== "quaternion" && kind !== "position") continue; const w = kind === "position" ? 3 : 4, out = new Float32Array(k.n * w), f = t.createInterpolant(); for (let i = 0; i < k.n; i++) out.set(f.evaluate(i / k.n * k.long).slice(0, w), i * w); (w === 4 ? q : p).set(node, out); } const r = { q, p }; this.samples.set(name, r); return r; }
-  async add(name) { const k = this.kind(name); if (k.list.length >= this.max) return null; const p = new Person(k); k.list.push(p); this.all.push(p); return p; }
+  async add(name, role, id, outfit) {
+    const kind = this.kinds.get(name);
+    if (!kind || kind.list.length >= this.max) return null;
+    const p = new Person(kind, personLook(name, role, id, outfit));
+    kind.list.push(p);
+    this.all.push(p);
+    return p;
+  }
   // Reuse the crowd batch and seated clips. Only occupied vehicles get a
   // driver, and passengers disappear with a disabled or destroyed bus.
   async cabins(traffic, patrols, player) {
     this.riders = [];
-    const seat = async (car, name, side = 0, row = 0) => {
-      const p = await this.add(name);
+    const seat = async (car, name, id, side = 0, row = 0) => {
+      const p = await this.add(name, car ? "rider" : "hero", id, player.hero?.outfit);
       if (!p) return;
       p.play(row ? (side > 0 ? "sit_relaxed" : "sit_look_around") : "sit", .76);
       p.fade = 1;
-      this.riders.push({ p, car, side, row });
+      this.riders.push({ p, car, side, row, detached: false });
     };
     this.motorist = player;
-    await seat(null, player.hero?.vera && this.kinds.has("woman_4") ? "woman_4" : "player");
+    await seat(null, player.hero?.vera ? HERO_MODELS.vera : HERO_MODELS.kade, "driver");
     let i = 0;
     for (const {car} of traffic.drivers) {
-      await seat(car, CAST[i++ % CAST.length]);
+      await seat(car, CAST[i % CAST.length], "seat/" + i++);
       if (car.name === "bus" || car.name === "schoolbus") {
-        for (let j = 1; j <= 5; j++) await seat(car, CAST[i++ % CAST.length], j % 2 ? 1 : -1, j);
+        for (let j = 1; j <= 5; j++) await seat(car, CAST[i % CAST.length], "seat/" + i++, j % 2 ? 1 : -1, j);
       }
     }
-    for (const {car} of patrols) await seat(car, "man_1");
+    for (const {car} of patrols) await seat(car, "man_3", "patrol/" + i++);
+  }
+  releaseDriver(car) {
+    const rider = this.riders.find(r => r.car === car && r.row === 0 && !r.detached);
+    if (!rider) return null;
+    rider.detached = true;
+    return rider.p;
   }
   seatRiders(eye) {
-    for (const {p, car, side, row} of this.riders) {
+    for (const {p, car, side, row, detached} of this.riders) {
+      if (detached) continue;
       const c = car ?? this.motorist.car;
       // Passengers stay aboard if the driver flees. The wreck owns their fate
       // so restoring an exploded bus cannot bring the passengers back to life.
@@ -178,11 +242,11 @@ export class People {
     }
   }
   draw(dt, camera) { if (this.riders) this.seatRiders(camera.position); const e = camera.position; this.f ??= new THREE.Frustum(); this.m ??= new THREE.Matrix4(); this.b ??= new THREE.Sphere(new THREE.Vector3(), 1.6); this.f.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0; for (const p of k.list) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (p.hidden || p.off || d > 150) continue; this.b.center.set(p.x, p.y + .9, p.z); if (d > 12 && !this.f.intersectsSphere(this.b)) continue; p.advance(dt); const near = d < 17, i = near ? n++ : f++, [w, a, l] = near ? k.nearAt : k.farAt; l.setXYZW(i, p.lookX, p.lookY, k.index, k.neck); w.setXYZW(i, p.x, p.y, p.z, p.yaw); a.setXYZW(i, p.r0, p.r1, p.mix, p.tilt); }
+    for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0; for (const p of k.list) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (p.hidden || p.off || d > 150) continue; this.b.center.set(p.x, p.y + .9, p.z); if (d > 12 && !this.f.intersectsSphere(this.b)) continue; p.advance(dt); const near = d < 17, i = near ? n++ : f++, [w, a, l, , style] = near ? k.nearAt : k.farAt; const { tint, gear } = p.appearance; style.setXYZW(i, tint[0], tint[1], tint[2], gear); l.setXYZW(i, p.lookX, p.lookY, k.index, k.neck); w.setXYZW(i, p.x, p.y, p.z, p.yaw); a.setXYZW(i, p.r0, p.r1, p.mix, p.tilt); }
       for (const [l, c, at] of [[k.near, n, k.nearAt], [k.far, f, k.farAt]]) { for (const m of l) { m.geometry.instanceCount = c; m.visible = c > 0; } if (c) at[3].needsUpdate = true; } } }
 }
 class Person {
-  constructor(kind) { this.kind = kind; this.x = this.y = this.z = this.yaw = this.tilt = 0; this.rate = 1; this.lookX = this.lookY = 0; this.gaze = null; this.hidden = false; this.woman = /^woman/.test(kind.name); this.walk = this.woman ? "walk_f" : "walk_m"; this.clip = this.old = kind.clips.idle_1; this.t = Math.random() * 9; this.t0 = 0; this.fade = 1; this.r0 = this.r1 = this.mix = 0; }
+  constructor(kind, appearance) { this.kind = kind; this.appearance = appearance; this.x = this.y = this.z = this.yaw = this.tilt = 0; this.rate = 1; this.lookX = this.lookY = 0; this.gaze = null; this.hidden = false; this.woman = /^woman/.test(kind.name); this.walk = this.woman ? "walk_f" : "walk_m"; this.clip = this.old = kind.clips.idle_1; this.t = Math.random() * 9; this.t0 = 0; this.fade = 1; this.r0 = this.r1 = this.mix = 0; }
   play(name, rate = 1, keepStep = false) { const c = this.kind.clips[name]; this.rate = rate; if (c === this.clip) return; this.old = this.clip; this.t0 = this.t; this.t = keepStep && this.old.speed && c.speed ? (this.t / this.old.long % 1) * c.long : c.whole && !c.speed ? Math.random() * c.long : 0; this.clip = c; this.fade = 0; }
   /** gaze: a point [x, y, z] to look at, or null */
   advance(dt) { let gx = 0, gy = 0; const z = this.gaze; if (z) { let d = Math.atan2(z.x - this.x, z.z - this.z) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 1.9) { gx = Math.max(-1.15, Math.min(1.15, d)); gy = Math.max(-.35, Math.min(.35, -Math.atan2(z.y - this.y - 1.6, Math.hypot(z.x - this.x, z.z - this.z)))); } } const kk = Math.min(1, dt * 5); this.lookX += (gx - this.lookX) * kk; this.lookY += (gy - this.lookY) * kk; const c = this.clip; this.t += dt * this.rate; let f; if (c.whole) f = (this.t / c.long % 1) * c.n; else { const u = this.t % (2 * c.long); f = (u < c.long ? u : 2 * c.long - u) / c.long * (c.n - 1); } /* clips cut short run back and forth */ this.fade = Math.min(1, this.fade + dt * 5.5); if (this.fade < 1) { const o = this.old; this.t0 += dt; this.r0 = o.row + Math.floor((this.t0 / o.long % 1) * o.n) % o.n; this.r1 = c.row + Math.floor(f) % c.n; this.mix = this.fade * this.fade * (3 - 2 * this.fade); } else { const i = Math.floor(f); this.r0 = c.row + i % c.n; this.r1 = c.row + (c.whole ? (i + 1) % c.n : Math.min(c.n - 1, i + 1)); this.mix = f - i; } }
@@ -200,10 +264,13 @@ export class Crowd {
   body(w) { w.body = this.physics.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(w.p.x, .95, w.p.z)); this.physics.world.createCollider(RAPIER.ColliderDesc.capsule(.55, .28).setSensor(true), w.body); w.next = { x: 0, y: .95, z: 0 }; }
   base(p) { return { p, flinch: 0, pain: 0, restAt: 3 + p.t, ox: 0, oz: 0, vx: 0, vz: 0, scared: 0, down: 0, wait: 0, seen: 0 }; }
   gait(p) { const mine = Object.entries(p.kind.clips).filter(([n, c]) => c.speed > .5 && c.speed < 2 && n.startsWith("walk")).map(([n]) => n); return mine[Math.floor(this.rnd() * mine.length)] ?? p.walk; }
-  async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length]); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
+  async walkers(n) { for (let k = 0; k < n; k++) { const p = await this.people.add(CAST[k % CAST.length], "civilian", "walker/" + k); if (!p) continue; const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], dir = this.rnd() < .5 ? 1 : -1; p.walk = this.gait(p); const home = p.kind.clips[p.walk].speed, w = Object.assign(this.base(p), { b, e: Math.floor(this.rnd() * 4), dir, lane: 2.5 + dir * .6 + this.ran(-.25, .25), u: 0, v: Math.max(.85, Math.min(1.75, home * this.ran(.95, 1.18))), cross: null, act: null, next_: this.ran(2, 22) }); w.inset = w.lane; w.u = this.rnd() * this.side(b, w.e, w.inset)[4]; this.set(w); this.body(w); this.list.push(w);
     } }
-  async still(x, y, z, yaw, clip, kind, group = null) { const p = await this.people.add(kind); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p), { fixed: [x, y, z, yaw, clip], group }); this.body(w); this.list.push(w); return w; }
-  async groups(n) { for (let k = 0; k < n; k++) { const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], e = Math.floor(this.rnd() * 4), [x, z, dx, dz, L] = this.side(b, e, 3.35), u = 6 + this.rnd() * (L - 12), a = this.rnd() * 6.283, m = this.rnd() < .35 ? 3 : 2, group = { turn: 0, t: 0, all: [] }, cx = x + dx * u, cz = z + dz * u; for (let i = 0; i < m; i++) { const q = a + i / m * 6.283, r = .5 + (m - 2) * .12; const w = await this.still(cx + Math.sin(q) * r, plan.kerb, cz + Math.cos(q) * r, q + Math.PI, "idle_1", CAST[Math.floor(this.rnd() * CAST.length)], group); if (w) group.all.push(w); } } }
+  async still(x, y, z, yaw, clip, kind, group = null, id = x + "/" + z) { const p = await this.people.add(kind, "civilian", id); if (!p) return null; p.x = x; p.y = y; p.z = z; p.yaw = yaw; p.play(clip, this.ran(.9, 1.1)); const w = Object.assign(this.base(p), { fixed: [x, y, z, yaw, clip], group }); this.body(w); this.list.push(w); return w; }
+  async groups(n) { for (let k = 0; k < n; k++) { const b = lay.blocks[Math.floor(this.rnd() * lay.blocks.length)], e = Math.floor(this.rnd() * 4), [x, z, dx, dz, L] = this.side(b, e, 3.35), u = 6 + this.rnd() * (L - 12), a = this.rnd() * 6.283, m = this.rnd() < .35 ? 3 : 2, group = { turn: 0, t: 0, all: [] }, cx = x + dx * u, cz = z + dz * u; for (let i = 0; i < m; i++) { const q = a + i / m * 6.283, r = .5 + (m - 2) * .12;
+      let kind = Math.floor(this.rnd() * CAST.length);
+      while (group.all.some(member => member.p.kind.name === CAST[kind])) kind = (kind + 1) % CAST.length;
+      const w = await this.still(cx + Math.sin(q) * r, plan.kerb, cz + Math.cos(q) * r, q + Math.PI, "idle_1", CAST[kind], group, "group/" + k + "/" + i); if (w) group.all.push(w); } } }
   set(w) { const [x, z, dx, dz] = this.side(w.b, w.e, w.inset), p = w.p; p.x = x + dx * w.u + w.ox; p.z = z + dz * w.u + w.oz; p.y = plan.kerb; w.hx = dx * w.dir; w.hz = dz * w.dir; w.want = Math.atan2(w.hx, w.hz); }
   toward(a, b, k) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * Math.min(1, k); }
   push(w) { const n = w.next; n.x = w.p.x; n.y = w.p.y + .85; n.z = w.p.z; w.body.setNextKinematicTranslation(n); }

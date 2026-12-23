@@ -1,3 +1,4 @@
+import { CLERK_MODELS } from "./looks.ts";
 import type { Door, Economy } from "./economy.ts";
 type Point = { x: number; y: number; z: number };
 type ClerkPose = Point & {
@@ -23,12 +24,13 @@ export class ShopClerks {
 
   constructor(target: Point) { this.target = target; }
 
-  static async create(people: { add(name: string): Promise<ClerkPose | null> }, economy: Economy, target: Point) {
+  static async create(people: { add(name: string, role: keyof typeof CLERK_MODELS, id: string): Promise<ClerkPose | null> }, economy: Economy, target: Point) {
     const clerks = new ShopClerks(target);
     let index = 0;
     for (const door of economy.doors) {
       if (!door.counter || !door.clerk || (door.shop !== "deli" && door.shop !== "hardware")) continue;
-      const p = await people.add(door.shop === "deli" ? "woman_4" : "man_1");
+      const role = door.shop === "deli" ? "grocery" : "arms";
+      const p = await people.add(CLERK_MODELS[role], role, door.id);
       if (!p) continue;
       const c = door.counter;
       ({x:p.x,y:p.y,z:p.z} = door.clerk);

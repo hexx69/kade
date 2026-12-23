@@ -1,6 +1,8 @@
 // @ts-nocheck
 // One material for all cars, one for all people, one for all props, one for all trees. Their pictures lie in stacks of equal layers;
 // each vertex knows its layer, tint, roughness, metalness and kind (see tools/assets/melt.mjs).
+import { ACCESSORY, HEADWEAR, WARDROBE_UV_OFFSET } from "./looks.ts";
+import { tintCloth } from "./outfit-shading.ts";
 import * as THREE from "three/webgpu";
 import { attribute, uv, texture, vec2, vec3, float, mix, step, smoothstep, fract, floor, max, normalMap, normalView, positionViewDirection, positionGeometry, positionLocal, positionWorld, normalLocal, transformNormalToView, normalize, mx_noise_float, sin, time, hash, instanceIndex, dot, normalWorldGeometry, vec4, mrt, positionView } from "three/tsl";
 
@@ -33,5 +35,30 @@ export class Melt {
     return Promise.all([this.stack("people"), this.crowdNormals ? this.stack("people", true) : null]);
   }
   /** pose: node that places the vertex and turns its normal. */
-  person(pose, textures) { const [tex, nor] = textures, m1 = attribute("uv1", "vec2"), layer = max(m1.x.add(.5).floor(), 0).toInt(), t = texture(tex, uv()).depth(layer), kind = floor(m1.y.add(.004)), hair = step(5.5, kind), skin = step(4.5, kind).mul(float(1).sub(hair)), m = new THREE.MeshStandardNodeMaterial({ metalness: 0, alphaTest: .4, side: THREE.DoubleSide }); m.colorNode = t.rgb; m.opacityNode = mix(float(1), t.a, hair); m.roughnessNode = mix(mix(float(.86), float(.56), skin), float(.7), hair); if (nor) m.normalNode = normalMap(texture(nor, uv()).depth(layer), vec2(.8)); m.positionNode = pose; return m; }
+  person(pose, textures) {
+    const [tex, nor] = textures;
+    const surface = attribute("uv1", "vec2"), wardrobe = attribute("wardrobe", "vec4");
+    const layer = max(surface.x.add(.5).floor(), 0).toInt(), kind = floor(surface.y.add(.004));
+    const pic = texture(tex, uv()).depth(layer), tag = surface.x.negate().sub(WARDROBE_UV_OFFSET), piece = tag.greaterThanEqual(1);
+    const hair = step(5.5, kind).mul(float(1).sub(float(piece)));
+    const skin = step(4.5, kind).mul(float(1).sub(hair));
+    const cloth = mix(tintCloth(pic.rgb, wardrobe.rgb), pic.rgb, max(hair, skin));
+    const seam = surface.y.greaterThan(.5), label = surface.y.greaterThan(1.5);
+    const knit = seam.select(vec3(.055, .05, .065), vec3(.092, .079, .094));
+    const canvas = seam.select(vec3(.028, .029, .034), vec3(.049, .055, .064));
+    const apron = seam.select(vec3(.125, .176, .077), vec3(.110, .147, .063));
+    const wrap = seam.select(vec3(.076, .026, .019), vec3(.168, .052, .033));
+    const satchel = seam.select(vec3(.079, .046, .032), vec3(.127, .076, .045));
+    const kit = tag.equal(HEADWEAR.beanie).select(knit,
+      tag.equal(HEADWEAR.cap).select(canvas, tag.equal(HEADWEAR.headwrap).select(wrap,
+        tag.equal(ACCESSORY.apron).select(apron, satchel))));
+    const pigment = label.select(vec3(.55, .47, .29), kit.mul(wardrobe.rgb));
+    const material = new THREE.MeshStandardNodeMaterial({ metalness: 0, alphaTest: .4, side: THREE.DoubleSide });
+    material.colorNode = piece.select(pigment, cloth);
+    material.opacityNode = mix(float(1), pic.a, hair);
+    material.roughnessNode = mix(mix(float(.86), float(.56), skin), float(.7), hair);
+    if (nor) material.normalNode = piece.select(transformNormalToView(normalLocal), normalMap(texture(nor, uv()).depth(layer), vec2(.8)));
+    material.positionNode = pose;
+    return material;
+  }
 }
