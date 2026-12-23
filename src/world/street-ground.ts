@@ -93,7 +93,7 @@ export function roadSurface(S, X, Z, half) {
 
   // Water gathers at the edge of the crown and in low spots. A film survives longest before sunrise.
   const pockets = noise(grid.axis.mul(vec2(.24, .70)), 1).add(broad.mul(.43)).add(broken.mul(.10));
-  const standing = smoothstep(float(.32).sub(S.morningDamp), float(.46).sub(S.morningDamp), pockets.add(kerb.mul(.29))).toVar();
+  const standing = smoothstep(float(.64).sub(S.morningDamp), float(.74).sub(S.morningDamp), pockets.add(kerb.mul(.30))).toVar();
   const damp = max(standing, smoothstep(.03, .36, pockets.add(kerb.mul(.36))).mul(.78)).toVar();
   const leaf = smoothstep(.34, .49, noise(metre.mul(vec2(12, 8)), 1))
     .mul(kerb).mul(smoothstep(.04, .24, broken)).mul(near);
@@ -105,8 +105,8 @@ export function roadSurface(S, X, Z, half) {
     .mul(tar.mul(-.58).add(1)).mul(kerb.mul(-.19).add(1));
   const gutter = mix(base, vec3(.092, .058, .024), leaf.mul(.82));
   const marked = mix(mix(gutter, vec3(.63, .39, .045), paint.yellow), vec3(.50, .49, .45), paint.white);
-  m.colorNode = marked.mul(mix(vec3(1), vec3(.45, .48, .50), damp));
-  m.roughnessNode = mix(float(.92).sub(wheels.mul(.22)), float(.44), damp).mul(standing.mul(-.76).add(1));
+  m.colorNode = marked.mul(mix(vec3(1), vec3(.42, .43, .44), damp));
+  m.roughnessNode = mix(float(.92).sub(wheels.mul(.22)), float(.44), damp).mul(standing.mul(-.55).add(1));
   const n = Fn(() => {
     const basis = texture(normal, uv).xyz.mul(2).sub(1).toVar();
     const dx = dFdx(turned).toVar(), dy = dFdy(turned).toVar();
@@ -117,10 +117,10 @@ export function roadSurface(S, X, Z, half) {
     });
     return basis;
   })().toVar();
-  const bump = near.mul(.82).add(.27).mul(standing.mul(-.92).add(1));
+  const bump = near.mul(.82).add(.27).mul(standing.mul(-.78).add(1));
   m.normalNode = transformNormalToView(normalize(vec3(n.x.mul(bump), n.z.max(.12), n.y.mul(bump))));
   const fresnel = float(1).sub(normalView.dot(positionViewDirection).abs().clamp(0, 1)).pow(3);
-  m.mrtNode = mrt({ normal: vec4(normalView, standing.mul(fresnel.mul(.62).add(.26)).mul(fadeOut(30, 65, distance))) });
+  m.mrtNode = mrt({ normal: vec4(normalView, standing.mul(fresnel.mul(.80).add(.06)).mul(fadeOut(30, 65, distance))) });
   return m;
 }
 
