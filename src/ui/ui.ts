@@ -35,6 +35,8 @@ export interface GameUIOptions {
   sound?: { start(): void | Promise<void> };
   /** Return the world canvas, or render and return it for a WebGPU capture. */
   capture?(): HTMLCanvasElement | void;
+  toggleFraming?(): void;
+  isFraming?(): boolean;
   supportedSettings?: readonly (keyof Settings)[];
   timeOfDay?(): number;
   /** Run a short representative world render at the baseline settings. */
@@ -65,6 +67,7 @@ export interface UIFrame extends MapFrame {
   readonly sightGap?: number;
   readonly weapon?: string; readonly reloading?: boolean;
   readonly ammunition?: number; readonly reserve?: number;
+  readonly cameraMode?: "drive" | "frame";
 }
 
 export interface GameUI {
@@ -133,6 +136,7 @@ export function createUI(game: GameUIOptions): GameUI {
   document.body.classList.add("kade-ui");
   document.body.insertAdjacentHTML("beforeend", `
     <div class="kade-hud" hidden>
+      <div class="kade-camera-guide" role="status" hidden></div>
       <div class="kade-location" aria-live="polite"></div>
       <div class="kade-bearing" aria-hidden="true" hidden><svg viewBox="0 0 100 100"><path d="M34 7 Q50 -3 66 7 Q50 3 34 7"/></svg></div>
       <div class="kade-sight" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -175,6 +179,8 @@ export function createUI(game: GameUIOptions): GameUI {
       </div>
     </dialog><p class="kade-save-sign" role="status" hidden></p>`);
   const hud = document.querySelector<HTMLElement>(".kade-hud")!;
+  const cameraGuide = hud.querySelector<HTMLElement>(".kade-camera-guide")!;
+  let cameraMode: UIFrame["cameraMode"];
   const mapCanvas = hud.querySelector("canvas")!;
   const map = game.explore ? createExploreMinimap(mapCanvas, game.explore.surface) : createMap(mapCanvas, game.plan, game.lay);
   const bearing = hud.querySelector<HTMLElement>(".kade-bearing")!;
@@ -535,7 +541,7 @@ export function createUI(game: GameUIOptions): GameUI {
     wheelTimer = 0;
   }
   function startTap(code:string) {
-    if (!game.weapons || wheelTimer || wheelOpen || paused || game.inputContext?.() === "drive") return;
+    if (!game.weapons || wheelTimer || wheelOpen || paused || game.isFraming?.() || game.inputContext?.() === "drive") return;
     wheelCode = code;
     wheelTimer = window.setTimeout(() => {
       wheelTimer = 0;
@@ -543,7 +549,7 @@ export function createUI(game: GameUIOptions): GameUI {
     }, HOLD_MS);
   }
   function openWheel(device:"key"|"pad",code:string){
-    if(!wheel||!game.weapons||wheelOpen||paused)return;
+    if(!wheel||!game.weapons||wheelOpen||paused||game.isFraming?.())return;
     wheelOpen=true;wheelInput=device;wheelCode=code;
     sight.dataset.mode="";
     wheel.open(game.weapons.items(),game.weapons.active());
@@ -702,13 +708,13 @@ export function createUI(game: GameUIOptions): GameUI {
     }
     if(event.ctrlKey&&event.code!=="ControlLeft"&&event.code!=="ControlRight"||event.altKey&&event.code!=="AltLeft"&&event.code!=="AltRight")return;
     const code=event.code;
-    const action=(["clean","photo","map","phone","wheel"] as const).find(action=>keys.matches(action,code));
+    const action=(["clean","photo","framing","map","phone","wheel"] as const).find(action=>keys.matches(action,code));
     if(wheelOpen && code==="KeyG" && game.weapons?.routeShop){
       event.preventDefault();event.stopImmediatePropagation();
       closeWheel(false);game.weapons.routeShop();return;
     }
     if(!action){
-      if(game.weapons&&!event.repeat && game.inputContext?.()!=="drive"){
+      if(game.weapons&&!event.repeat && !game.isFraming?.() && game.inputContext?.()!=="drive"){
         for(let i=0;i<8;i++){
           const binding=("weapon"+(i+1)) as Action;
           if(keys.matches(binding,code) || (code==="Numpad"+(i+1) && keys.matches(binding,"Digit"+(i+1)))){
@@ -744,7 +750,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(captureBinding?.device==="key"&&!(event.target instanceof Element&&event.target.closest("[data-action=cancel-binding]"))){event.preventDefault();event.stopImmediatePropagation();assignBinding("Mouse"+event.button);}
     else if(started&&!paused&&!wheelOpen&&(event.target instanceof HTMLCanvasElement||document.pointerLockElement)){
       const code="Mouse"+event.button;
-      const action=(["clean","photo","map","phone","wheel","pause"] as const).find(action=>keys.matches(action,code));
+      const action=(["clean","photo","framing","map","phone","wheel","pause"] as const).find(action=>keys.matches(action,code));
       if(action){event.preventDefault();event.stopImmediatePropagation();runAction(action,"key",code);}
     }
   },{capture:true,signal});
@@ -755,9 +761,9 @@ export function createUI(game: GameUIOptions): GameUI {
     const code=event.deltaY>0?"WheelDown":"WheelUp";
     if(captureBinding?.device==="key"){event.preventDefault();assignBinding(code);return;}
     if(!started||paused||wheelOpen)return;
-    const action=(["clean","photo","map","phone","pause"] as const).find(action=>keys.matches(action,code));
+    const action=(["clean","photo","framing","map","phone","pause"] as const).find(action=>keys.matches(action,code));
     if(action){event.preventDefault();runAction(action,"key",code);return;}
-    if(game.weapons&&(keys.matches("nextWeapon",code)||keys.matches("previousWeapon",code))){
+    if(game.weapons&&!game.isFraming?.()&&(keys.matches("nextWeapon",code)||keys.matches("previousWeapon",code))){
       const direction=keys.matches("nextWeapon",code)?1:-1;
       const inventory=game.weapons.items(), index=game.weapons.active();
       for(let i=1;i<=8;i++){
@@ -767,9 +773,10 @@ export function createUI(game: GameUIOptions): GameUI {
     }
   },{passive:false,signal});
 
-  function runAction(action:"clean"|"photo"|"map"|"phone"|"wheel"|"pause",device:"key"|"pad",code=""){
+  function runAction(action:"clean"|"photo"|"framing"|"map"|"phone"|"wheel"|"pause",device:"key"|"pad",code=""){
     if(action==="clean"){clean=!clean;hud.hidden=clean;}
     if(action==="photo")screenshot();
+    if(action==="framing"&&!wheelOpen){cancelTap();game.toggleFraming?.();}
     if(action==="map")openExtra("district");
     if(action==="phone"&&phone)openExtra("phone");
     if(action==="wheel"&&(device==="key"||game.inputContext?.()!=="drive"))openWheel(device,code);
@@ -820,7 +827,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if (!started) return;
     if(keys.pressed("pause","pad")){runAction("pause","pad");return;}
     if(!paused){
-      for(const action of ["map","phone","photo","clean","wheel"] as const){
+      for(const action of ["map","phone","photo","framing","clean","wheel"] as const){
         if(keys.pressed(action,"pad")){runAction(action,"pad");return;}
       }
       return;
@@ -928,6 +935,23 @@ export function createUI(game: GameUIOptions): GameUI {
     },
     frame(state) {
       if (!started) return;
+      if (cameraMode !== state.cameraMode) {
+        cameraMode = state.cameraMode;
+        hud.dataset.camera = cameraMode ?? "";
+        cameraGuide.hidden = !cameraMode;
+        const label = (action: Action) => {
+          const key = keys.label(action), pad = keys.label(action,"pad");
+          if (key === "Unbound") return pad === "Unbound" ? "" : "Pad " + pad;
+          return pad === "Unbound" ? key : key + " / Pad " + pad;
+        };
+        cameraGuide.textContent = cameraMode === "drive" ? label("driveCinema") + "  Return to driving view" :
+          cameraMode === "frame" ? [
+            [label("framing"), "Exit framing"],
+            [(["forward","left","backward","right"] as const).map(action => keys.label(action)).join(" ") + " / left stick", "Move"],
+            ["Mouse / right stick", "Look"],
+            [label("photo"), "Screenshot"],
+          ].filter(([key]) => key).map(([key, action]) => key + "  " + action).join(" · ") : "";
+      }
       if(destination!==state.destination) {
         destination=state.destination;
         district.mission(destination,destination?.shop==="hardware");

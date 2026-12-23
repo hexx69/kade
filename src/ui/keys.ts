@@ -41,8 +41,10 @@ export const actions = {
   photo: ["Take screenshot", "KeyP", ""],
   time: ["Change time of day", "KeyT", ""],
   clean: ["Hide display", "F8", ""],
+  framing: ["Free framing (Story)", "F7", ""],
   pause: ["Pause", "Escape", "Pad9"],
   rightCar: ["Right vehicle", "KeyR", "", "drive"],
+  driveCinema: ["Driving cinematic", "KeyR", "Pad2", "drive"],
 } as const satisfies Record<string, Entry>;
 export type Action = keyof typeof actions;
 export const actionNames = Object.keys(actions) as Action[];
@@ -60,6 +62,12 @@ export function inputLabel(code: string): string {
   return code.replace(/^(Key|Digit)/, "").replace(/^Arrow/, "Arrow ").replace(/(Left|Right)$/, " $1").replace(/^Wheel/, "Wheel ");
 }
 const contextOf = (action: Action): Context => (actions[action] as Entry)[3] ?? "all";
+const scopeOf = (action: Action, device: Device) => action === "wheel" && device === "key" ? "all" : contextOf(action);
+function overlapping(a: Action, b: Action, device: Device) {
+  if (a === b || (a === "rightCar" && b === "driveCinema") || (b === "rightCar" && a === "driveCinema")) return false;
+  const first = scopeOf(a,device), second = scopeOf(b,device);
+  return first === "all" || second === "all" || first === second;
+}
 function defaults(): Bindings {
   return Object.fromEntries(actionNames.map(action => [action, {key:actions[action][1],pad:actions[action][2]}])) as Bindings;
 }
@@ -71,10 +79,16 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
       const code = stored?.[action]?.[device];
       if (typeof code === "string" && (!code || (device === "key" ? codePattern : padPattern).test(code))) bindings[action][device] = code;
     }
+    // Existing custom inputs take precedence over actions introduced after that save.
+    for (const action of ["driveCinema", "framing"] as const) for (const device of ["key", "pad"] as const) {
+      const code = bindings[action][device];
+      if (code && stored?.[action]?.[device] === undefined &&
+          actionNames.some(other => bindings[other][device] === code && overlapping(action,other,device))) bindings[action][device] = "";
+    }
   } catch { /* Storage is optional. */ }
   const down = new Set<string>(), edges = new Set<string>();
   const stick: Axis = {x:0,y:0,lookX:0,lookY:0,gas:0,brake:0};
-  let padBits = 0, padIndex = -1, wheelCode = "", wheelUntil = 0;
+  let padBits = 0, padIndex = -1, padBlocked = false, wheelCode = "", wheelUntil = 0;
   const allowed = (action: Action) => contextOf(action) === "all" || contextOf(action) === context();
   const held = (code: string) => {
     if (!code) return false;
@@ -98,10 +112,18 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
     const binding = bindings[action];
     return allowed(action) && (held(binding.key) || held(binding.pad));
   }
-  function clear(): void { down.clear(); edges.clear(); wheelUntil = 0; }
+  function clear(neutralPad = false): void {
+    down.clear(); edges.clear(); wheelUntil = 0;
+    if (neutralPad) {
+      padBlocked = true;
+      padBits = 0;
+      stick.x = stick.y = stick.lookX = stick.lookY = stick.gas = stick.brake = 0;
+    }
+  }
   const save = () => { try { localStorage.setItem(store, JSON.stringify(bindings)); } catch { /* Keep session bindings. */ } };
   window.addEventListener("keydown", e => {
     if (!gameplay() || e.metaKey || e.isComposing) return;
+    if (e.repeat && !down.has(e.code)) return;
     if (!down.has(e.code)) edges.add(e.code);
     down.add(e.code);
   }, {capture:true,signal});
@@ -118,9 +140,13 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
     wheelUntil = performance.now() + 60;
     edges.delete("WheelDown"); edges.delete("WheelUp"); edges.add(wheelCode);
   }, {signal,passive:true});
-  window.addEventListener("blur", clear, {signal});
+  window.addEventListener("blur", () => clear(), {signal});
 
   function pollPad(pad: Gamepad | null): void {
+    if (padBlocked) {
+      if (pad?.buttons.some(button => button.pressed || button.value > .16) || pad?.axes.some(axis => Math.abs(axis) > .16)) return;
+      padBlocked = false;
+    }
     if (pad?.index !== padIndex) { padBits = 0; padIndex = pad?.index ?? -1; }
     let bits = 0;
     for (let i=0; pad && i<pad.buttons.length; i++) {
@@ -152,8 +178,8 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
 
   return {
     bind, pressed, clear, pollPad,
-    axis(): Readonly<Axis> {
-      const driving = context() === "drive";
+    axis(mode = context()): Readonly<Axis> {
+      const driving = mode === "drive";
       axes.x = pair(driving ? "steerRight" : "right", driving ? "steerLeft" : "left", stick.x, "PadRight", "PadLeft");
       axes.gas = bindings.accelerate.pad === "Pad7" ? Math.max(Number(held(bindings.accelerate.key)), stick.gas) : Number(bind("accelerate"));
       axes.brake = bindings.brake.pad === "Pad6" ? Math.max(Number(held(bindings.brake.key)), stick.brake) : Number(bind("brake"));
@@ -164,11 +190,7 @@ export function createKeys(signal: AbortSignal, gameplay: () => boolean, context
     matches(action: Action, code: string) { return !!code && (bindings[action].key === code || bindings[action].pad === code); },
     label(action: Action, device: Device = "key") { return inputLabel(bindings[action][device]); },
     conflicts(action: Action, device: Device, code: string) {
-      // Tab works in both contexts. The controller bumper remains the handbrake while driving.
-      const scope = (a: Action) => a === "wheel" && device === "key" ? "all" : contextOf(a);
-      const mode = scope(action);
-      return code ? actionNames.filter(other => other !== action && bindings[other][device] === code &&
-        (mode === "all" || scope(other) === "all" || mode === scope(other))) : [];
+      return code ? actionNames.filter(other => bindings[other][device] === code && overlapping(action,other,device)) : [];
     },
     assign(action: Action, device: Device, code: string) {
       if (code && !(device === "key" ? codePattern : padPattern).test(code)) return false;

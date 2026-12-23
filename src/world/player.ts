@@ -13,6 +13,7 @@ import { ROADSTER_DOOR_STAND, ROADSTER_DOOR_NEEDED, ROOF_SPEED_LIMIT, steeringRo
 const EYE = 1.66, TALL = 1.8, WIDE = .3, WALK = 1.5, RUN = 4.9, SPRINT = 6.3, FLOAT = 1.28, SHOULDER = .16;
 const CAR_EXIT_SPEED = 4, CAMERA_CLEARANCE = .4;
 const ease = (k) => k * k * (3 - 2 * k), turnTo = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
+export const needsRighting = ({ x, z }) => 1 - 2 * (x * x + z * z) < .25;
 
 export class Player {
   constructor({ renderer, camera, physics, garage, say, at, to, keys }) {
@@ -33,6 +34,7 @@ export class Player {
   on(action) { return +this.keys.bind(action); }
   lookBy(x, y) {
     if (!x && !y) return;
+    if (this.onCameraLook?.(x, y)) return;
     const scale = this.opt.sense / (this.zoom || 1);
     const pitch = y * scale * this.opt.invert;
     if (this.car) {
@@ -63,7 +65,7 @@ export class Player {
   act(name, secs, target) { this.action = { name, t: 0, secs, target }; }
 
   // ---- cars
-  nearest() { const p = this.at; let best = null, d = 1e9; for (const c of this.garage.cars) { if (c.off) continue; const x = p.x - c.pos.x, z = p.z - c.pos.z, q = Math.hypot(x, z); if (q > d || q > 9) continue; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); if (Math.abs(x * k - z * s) < c.width / 2 + 1.7 && Math.abs(x * s + z * k) < c.length / 2 + 1.2) { d = q; best = c; } } return best; }
+  nearest() { const p = this.at; let best = null, d = 1e9; for (const c of this.garage.cars) { if (c.off || c.damage?.exploded) continue; const x = p.x - c.pos.x, z = p.z - c.pos.z, q = Math.hypot(x, z); if (q > d || q > 9) continue; const s = Math.sin(c.yaw), k = Math.cos(c.yaw); if (Math.abs(x * k - z * s) < c.width / 2 + 1.7 && Math.abs(x * s + z * k) < c.length / 2 + 1.2) { d = q; best = c; } } return best; }
   use() { if (this.script) return; if (this.car) { if (this.car.roadSpeed < CAR_EXIT_SPEED) this.leave(); return; } if (this.swims) return; const c = this.nearest(); if (c && Math.abs(c.v) < 5 && !c.wet && !c.damage?.exploded) this.enter(c); }
   /** A point beside the car in its own measures: side to the left, along to the front. */
   beside(c, side, along, out = this.look) { const s = Math.sin(c.yaw), k = Math.cos(c.yaw); return out.set(c.pos.x + k * side + s * along, 0, c.pos.z - s * side + k * along); }
@@ -131,8 +133,11 @@ export class Player {
     this.doorMessageUntil = this.clock + 1.7;
   }
 
-  cancelRoadsterEntry(c) {
-    this.blockRoadsterDoor(c, c.door);
+  cancelRoadsterEntry(c, reason) {
+    if (reason) {
+      this.doorMessage = reason;
+      this.doorMessageUntil = this.clock + 1.7;
+    } else this.blockRoadsterDoor(c, c.door);
     c.door = c.doorWindow = 0;
     this.script = this.action = this.inside = null;
     this.put(this.at.x, this.under(this.at.x, this.at.z) + .02, this.at.z);
@@ -354,9 +359,9 @@ export class Player {
       Math.hypot(this.vel.x, this.vel.z) < .6;
     if (this.guarding) this.face = this.yaw + Math.PI;
     if (keys.pressed("vehicle") && !this.blow) this.use();
-    if (keys.pressed("camera")) this.eyes = !this.eyes;
+    if (keys.pressed("camera")) { this.eyes = !this.eyes; this.onChangeCamera?.(); }
     if (this.car) {
-      if (keys.pressed("rightCar")) this.upright();
+      this.driveCameraInput();
       if (keys.pressed("lamps")) this.car.head = this.car.head ? 0 : 1;
       if (keys.pressed("horn")) this.onHorn?.();
       if (this.car.roadster && !this.script && keys.pressed("roof") && !this.car.damage?.exploded) {
@@ -407,6 +412,19 @@ export class Player {
     next.x = p.x + m.x; next.y = p.y + m.y; next.z = p.z + m.z; this.at.set(next.x, next.y - TALL / 2, next.z); this.body.setNextKinematicTranslation(next);
     if (this.weaponAim) this.face = this.yaw + Math.PI;
     else if (Math.hypot(m.x, m.z) > .17 * dt && !(this.blow > 0)) this.face = turnTo(this.face, Math.atan2(m.x, m.z), dt * (run ? 7 : 8.5));
+  }
+
+  driveCameraInput() {
+    const keys = this.keys, car = this.car;
+    const overturned = needsRighting(car.track.b.q);
+    // On the shared binding, the car's orientation decides which edge is consumed.
+    const recover = overturned && keys.pressed("rightCar");
+    const cinematic = keys.pressed("driveCinema");
+    const right = recover || keys.pressed("rightCar");
+    if (right && !this.script && !car.damage?.exploded) {
+      this.upright();
+      this.onRightCar?.();
+    } else if (cinematic && !overturned) this.onDriveCinema?.();
   }
 
   injury() {

@@ -13,18 +13,19 @@ import { ao } from "three/addons/tsl/display/GTAONode.js";
 import { ssr } from "three/addons/tsl/display/SSRNode.js";
 import { traa } from "three/addons/tsl/display/TRAANode.js";
 import { bloom } from "three/addons/tsl/display/BloomNode.js";
-import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics, STEP } from "./physics.ts"; import { build, signals, lay, plan } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, Lamps, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
+import { Kit } from "./kit.ts"; import "./catalog.ts"; import { Surfaces } from "./surfaces.ts"; import { Physics, STEP } from "./physics.ts"; import { build, signals, lay, plan } from "./city.ts"; import { Garage } from "./cars.ts"; import { Traffic, park } from "./traffic.ts"; import { Player, needsRighting } from "./player.ts"; import { People, Crowd, CAST } from "./people.ts"; import { shed } from "./shed.ts"; import { Melt } from "./melt.ts"; import { Voices } from "./voices.ts"; import { Sky, Lamps, signs, fascias, still } from "./sky.ts"; import { Hero } from "./hero.ts"; import { dirt } from "./dirt.ts"; import { createUI } from "../ui/ui.ts"; import { immerse, startFull } from "../ui/immerse.ts";
 
 import { ShopRooms, yardMaterials } from "./shop-rooms.ts";
 import { lastBreath } from "./last-breath.ts";
 import { Cinema } from "./cinema.ts";
+import { DrivingCinema, FreeFraming } from "./player-cinema.ts";
 import { studio } from "./studio.ts";
 import { Play, playControls } from "./play.ts";
 
 const Q = new URLSearchParams(location.search), num = (k, d) => (Q.get(k) ?? d).toString().split(",").map(Number), base = "/city/", clock = performance.now();
 // ---- title, menus, settings. They exist before the world does, so what they ask for is kept until there is something to apply it to.
 const G = { mode: "story", ready: false, set: null }; // what the menu may reach
-const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); }, onPause() { if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.(), timeOfDay: () => sky.hour });
+const ui = createUI({ plan, lay, ...playControls(G), onResume() { G.player?.lock(); if (G.player) G.player.frozen = false; applyAudio(G.set); G.player?.snd?.resume(); }, onPause() { G.stopPlayerCameras?.(); if (G.player) { G.player.frozen = true; G.player.keys.clear(); } if (!G.player?.fatalHit) G.player?.snd?.pause(); save(); }, onRestart() { G.play.restart(); }, apply(s, changed) { G.set = s; if (G.ready) apply(s, changed); }, sound: { start() { G.voices?.start(); G.player?.lock(); applyAudio(G.set); startFull(); } }, capture: () => G.capture?.(), timeOfDay: () => sky.hour, toggleFraming: () => G.toggleFraming?.(), isFraming: () => G.framing?.active });
 immerse();
 const manager = new THREE.LoadingManager(); let part = 0, from = 0, to = .025, doing = "Unpacking"; const show_ = () => ui.progress(from + (to - from) * part, doing); manager.onProgress = (_u, a, b) => { part = Math.max(part, a / b * .95); show_(); };
 /** Says what is happening and lets the browser draw it before the next heavy step. */
@@ -88,9 +89,40 @@ await stage("Opening the garage", .84);
 if (!few) await loadGarage();
 const shedLot = lay.blocks.find((b) => b.yard).yard, shedded = few ? null : await shed({ melt, packedTextures, world: scene, gl, manager, base, physics, at: [shedLot.x0 + 13.5, plan.kerb + .01, shedLot.z1 - 11], night: S.night });
 const cinema = new Cinema();
+const drivingCinema = new DrivingCinema(physics), framing = G.framing = new FreeFraming();
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const motion = () => ui.settings.motion && !reduced.matches;
+const playableCamera = () => G.mode === "story" && ui.started && !ui.paused && !Q.has("free") &&
+  !player.script && !player.pinned && player.health > 0;
+function stopFraming() {
+  if (!framing.active) return;
+  framing.stop(camera);
+  player.keys.clear(true);
+}
+G.stopPlayerCameras = () => { stopFraming(); drivingCinema.stop(camera); };
+addEventListener("blur", G.stopPlayerCameras);
+G.toggleFraming = () => {
+  if (framing.active) { stopFraming(); return; }
+  if (!playableCamera()) return;
+  drivingCinema.stop(camera);
+  cinema.stop(camera);
+  framing.start(camera, player.car?.pos ?? player.at);
+  player.keys.clear();
+};
+player.onCameraLook = (x, y) => {
+  if (!framing.active) return false;
+  framing.aim(x * player.opt.sense, y * player.opt.sense * player.opt.invert);
+  return true;
+};
+player.onDriveCinema = () => {
+  if (!playableCamera() || !motion() || player.car.wet || player.car.damage?.exploded) return;
+  cinema.stop(camera);
+  drivingCinema.toggle(player.car);
+};
+player.onRightCar = player.onChangeCamera = () => drivingCinema.stop(camera);
 function startShot(kind) {
-  if (reduced.matches || !ui.settings.motion || Q.has("free")) return;
+  if (!motion() || Q.has("free")) return;
+  G.stopPlayerCameras();
   cinema.start(kind, player);
 }
 function missionComplete() {
@@ -174,7 +206,7 @@ function profile(scenario = Q.get("profile") || "story", device = Q.get("device"
 // Resolution follows the machine: never more than the window has, less when frames come late
 let ratio = Q.has("res") ? num("res")[0] : 1; const fit = () => { profiler?.reset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setPixelRatio(ratio); renderer.setSize(innerWidth, innerHeight); }; fit(); addEventListener("resize", fit);
 
-const api = globalThis.world = { profile, resetProfile: () => profiler?.reset(), missionComplete, cinema, shed: shedded, lay, sky, people, crowd, scene, camera, renderer, physics, garage, traffic, player, city, kit, sun, play, ui, keys: player.keys, fps: 0, slow: 0, get ratio() { return ratio; }, info: renderer.info, loaded: 0, cpu: 0 }; const o = new THREE.Object3D(), snap = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), qq = new THREE.Quaternion(); const api_ = globalThis.loading = { marks };
+const api = globalThis.world = { profile, resetProfile: () => profiler?.reset(), missionComplete, cinema, drivingCinema, framing, shed: shedded, lay, sky, people, crowd, scene, camera, renderer, physics, garage, traffic, player, city, kit, sun, play, ui, keys: player.keys, fps: 0, slow: 0, get ratio() { return ratio; }, info: renderer.info, loaded: 0, cpu: 0 }; const o = new THREE.Object3D(), snap = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), qq = new THREE.Quaternion(); const api_ = globalThis.loading = { marks };
 async function warmOpeningStreet() {
   await stage("Catching the light", .97);
   if (!Q.has("free")) player.frame(.016, 0);
@@ -273,9 +305,9 @@ G.ready = true; apply(G.set ?? ui.settings); if (G.fits && auto) { ratio = Math.
 const cars_ = traffic.drivers.map((d) => d.car.pos), state = { x: 0, z: 0, heading: 0, officers: play.officers, traffic: cars_, speedKmh: 0, gear: undefined, street: "", fps: 0 }, avenues = ["Dock Avenue", "Mercy Avenue", "Orchard Avenue", "Foundry Avenue"], streets = ["Pike Street", "Tallow Street", "Waterfront Drive"];
 /** Which street is this? The nearest one, if we stand on it. */
 function where(x, z) { const H = plan.road / 2 + 4; for (let j = 0; j < lay.Z.length; j++) if (Math.abs(z - lay.Z[j]) < H) return streets[j]; for (let i = 0; i < lay.X.length; i++) if (Math.abs(x - lay.X[i]) < H) return avenues[i]; return z > lay.D / 2 ? "Waterfront Promenade" : state.street; }
-function hud() { const c = player.car, p = c ? c.pos : player.at; state.x = p.x; state.z = p.z; state.heading = c ? Math.atan2(c.fwd.x, -c.fwd.z) : -player.yaw; state.speedKmh = c ? c.roadSpeed * 3.6 : undefined; state.gear = c?.gear; state.street = where(p.x, p.z); state.fps = api.fps; state.subtitle = voices.subtitle; play.hud(state); ui.frame(state); }
+function hud() { const c = player.car, p = c ? c.pos : player.at; state.x = p.x; state.z = p.z; state.heading = c ? Math.atan2(c.fwd.x, -c.fwd.z) : -player.yaw; state.speedKmh = c ? c.roadSpeed * 3.6 : undefined; state.gear = c?.gear; state.street = where(p.x, p.z); state.fps = api.fps; state.subtitle = voices.subtitle; state.cameraMode = framing.active ? "frame" : drivingCinema.shot ? "drive" : undefined; play.hud(state); ui.frame(state); }
 let last = performance.now(), n = 0, stamp = last, worst = 0, cpu = 0, bad = 0, good = 0; camera.layers.enable(0);
-const movers = [player.at], approach = { x: 0, z: 0 }; let faults = 0; renderer.setAnimationLoop((now) => { try { turn(now); faults = Math.max(0, faults - .02); } catch (e) { faults++; if (faults < 3) console.error("[frame]", e?.stack ?? e); if (faults > 20) again(String(e?.message ?? e)); } });
+const movers = [player.at], approach = { x: 0, z: 0 }; let framingFrame = 0, faults = 0; renderer.setAnimationLoop((now) => { try { turn(now); faults = Math.max(0, faults - .02); } catch (e) { faults++; if (faults < 3) console.error("[frame]", e?.stack ?? e); if (faults > 20) again(String(e?.message ?? e)); } });
 function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now; if (ui.paused && api.loaded) {
     profiler?.pause();
     if (cinema.shot === "arrested" || cinema.shot === "down") {
@@ -292,7 +324,26 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
       pipe.render();
       return;
     }
-    G.still = (G.still ?? 0) + 1; if (G.still < 4) pipe.render(); return; } G.still = 0; worst = Math.max(worst, dt); cinema.restore(camera);
+    G.still = (G.still ?? 0) + 1; if (G.still < 4) pipe.render(); return; } G.still = 0;
+  if (framing.active) {
+    const axis = player.keys.axis("foot"), origin = player.car?.pos ?? player.at;
+    player.onCameraLook(axis.lookX * dt * 2,axis.lookY * dt);
+    framing.frame(camera,dt,axis.x,axis.y,physics,player.car?.body ?? player.body);
+    garage.draw(camera, player.car);
+    people.draw(0,camera);
+    sky.update(0);
+    lamps.update(camera.position);
+    if (framingFrame++ % 8 === 0) {
+      kit.look(camera.position, distance, origin);
+      shopRooms.look(camera.position, origin);
+    }
+    hud(now);
+    pipe.render();
+    profiler?.pause();
+    stamp = now; n = cpu = worst = 0;
+    return;
+  }
+  worst = Math.max(worst, dt); cinema.restore(camera); drivingCinema.restore(camera);
   const sim = dt * play.scale;
   physics.step(sim);
   player.car?.pose();
@@ -300,7 +351,14 @@ function turn(now) { const t0 = performance.now(), dt = Math.min(.1, (now - last
   if (cinema.shot) {
     if (!ui.paused && (player.weaponAim || player.eyes || player.script || !ui.settings.motion || reduced.matches)) cinema.stop(camera);
     else cinema.frame(camera,player,sim);
-  } beam(); show(traffic.t);
+  }
+  if (drivingCinema.car) {
+    const car = player.car;
+    if (car !== drivingCinema.car || !playableCamera() || !motion() || player.on("lookBack") ||
+        car.damage?.exploded || car.wet || needsRighting(car.quat)) drivingCinema.stop(camera);
+    else drivingCinema.frame(camera,dt);
+  }
+  beam(); show(traffic.t);
   for (const h of city.moving) { if (!h.body.isEnabled() || (h.body.isSleeping() && h.rest)) continue; h.rest = h.body.isSleeping(); physics.pose(h.track, o.position, o.quaternion); up.set(0, -h.piece.size.y * h.scale / 2, 0).applyQuaternion(o.quaternion); o.position.add(up); o.scale.setScalar(h.scale); o.updateMatrix(); for (const [im, i] of h.meshes) { im.setMatrixAt(i, o.matrix); im.instanceMatrix.needsUpdate = true; } }
   camera.updateMatrixWorld(); garage.draw(camera, player.car); shopClerks.step(sim, sky.hour, play.economy, play.police.state.level); people.draw(sim, camera); sky.update(ui.started ? sim : 0); lamps.update(camera.position); grime.update(sim, camera.position, movers); if (shedded) {
     shedded.blocked = !shedded.want && shedded.open > 0 && shutterBlocked(shedded.at, player.at, garage.cars);

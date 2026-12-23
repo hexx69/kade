@@ -276,3 +276,12 @@
 .kade-vitals label:nth-child(2) meter::-webkit-meter-optimum-value{background:#8ce7ff}
 .kade-vitals label:nth-child(2) meter::-moz-meter-bar{background:#8ce7ff}
 .kade-shop{scrollbar-width:thin;scrollbar-color:#515961 transparent}
+
+.kade-hud[data-camera="drive"] :is(.kade-nav,.kade-speed,.kade-context,.kade-location,.kade-objective,.kade-sight,.kade-vitals,.kade-fps,[data-ammo],[data-cash]),
+.kade-hud[data-camera="frame"] > :not(.kade-camera-guide) { display:none }
+.kade-camera-guide {
+  position:absolute; right:var(--hud-gap); bottom:var(--hud-gap);
+  max-width:calc(100% - var(--hud-gap) * 2); padding:8px 12px;
+  background:#090a0cd9; color:#f3f5f6;
+  font:500 clamp(12px,1vw,15px)/1.4 var(--display); text-align:right;
+}
