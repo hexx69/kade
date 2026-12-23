@@ -54,8 +54,10 @@ export interface UIFrame extends MapFrame {
   readonly subtitle?: string;
   readonly health?: number; readonly armour?: number; readonly stamina?: number;
   readonly wanted?: number; readonly pursuitMode?:string; readonly money?: number;
+  readonly escaped?: boolean; readonly searchSeconds?: number;
   readonly threat?:number;
   readonly sight?: ""|"dot"|"aim"|"scope";
+  readonly sightGap?: number;
   readonly weapon?: string; readonly reloading?: boolean;
   readonly ammunition?: number; readonly reserve?: number;
 }
@@ -127,7 +129,7 @@ export function createUI(game: GameUIOptions): GameUI {
     <div class="kade-hud" hidden>
       <div class="kade-location" aria-live="polite"></div>
       <div class="kade-bearing" aria-hidden="true" hidden><svg viewBox="0 0 100 100"><path d="M34 7 Q50 -3 66 7 Q50 3 34 7"/></svg></div>
-      <div class="kade-sight" aria-hidden="true"></div>
+      <div class="kade-sight" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="kade-nav"><canvas aria-label="Nearby streets"></canvas></div>
       <div class="kade-speed" hidden><div><b>0</b><small>KM/H</small></div><span aria-label="Gear"></span></div>
       <div class="kade-context" role="status"></div>
@@ -135,7 +137,7 @@ export function createUI(game: GameUIOptions): GameUI {
       <div class="kade-subtitle" hidden></div>
       <div class="kade-fps" hidden></div>
       <div class="kade-vitals" hidden><label>Health <meter min="0" max="100"></meter></label><label>Armour <meter min="0" max="100"></meter></label><label>Stamina <meter min="0" max="100"></meter></label></div>
-      <div class="kade-ledger" hidden><span data-cash></span><span data-pursuit><b></b><i></i><i></i><i></i><i></i><i></i></span></div>
+      <div class="kade-ledger" hidden><span data-cash></span><span data-pursuit><b></b><i></i><i></i><i></i><i></i><i></i><time></time></span></div>
       <div data-ammo hidden>
         <b></b><small></small>
         <svg viewBox="0 0 60 84" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
@@ -250,7 +252,7 @@ export function createUI(game: GameUIOptions): GameUI {
   let readyPromise: Promise<void> | undefined, finishReady: (() => void) | undefined;
   let lastProgress = 0;
   let lastHint = "", lastStreet = "", streetUntil = 0, lastMap = -Infinity;
-  let lastX = Infinity, lastZ = Infinity, lastHeading = Infinity, mapUntil = 0;
+  let lastX = Infinity, lastZ = Infinity, lastHeading = Infinity, mapUntil = 0, lastSightGap: number | undefined;
   let lastSpeed = -1, lastGear: UIFrame["gear"], lastFps = -1, lastSubtitle = "";
   function setPage(next: Page, focus = true): void {
     captureBinding=undefined;
@@ -913,6 +915,10 @@ export function createUI(game: GameUIOptions): GameUI {
       }
       const mode=wheelOpen?"":state.sight??"";
       if(sight.dataset.mode!==mode)sight.dataset.mode=mode;
+      if (lastSightGap !== state.sightGap) {
+        lastSightGap = state.sightGap;
+        sight.style.setProperty("--gap", (lastSightGap ?? .5) + "vh");
+      }
       const hp=state.health, ar=state.armour, stamina=state.stamina;
       vitals.hidden=!settings.hudVitals||(hp===undefined&&ar===undefined&&stamina===undefined);
       if(!vitals.hidden){
@@ -925,7 +931,7 @@ export function createUI(game: GameUIOptions): GameUI {
       if(state.money!==lastCash)cashUntil=performance.now()+3100;
       cash.hidden=!settings.hudMoney||state.money===undefined||performance.now()>cashUntil;
       ammo.hidden=!settings.hudAmmo||state.ammunition===undefined;
-      pursuit.hidden=!settings.hudWanted||!state.wanted;
+      pursuit.hidden=!settings.hudWanted||(!state.wanted && !state.escaped);
       ledger.hidden=cash.hidden&&pursuit.hidden;
       if(state.money!==lastCash){lastCash=state.money;if(lastCash!==undefined)cash.textContent=moneyLabel(lastCash);}
       if(state.ammunition!==lastAmmo||state.reserve!==lastReserve){
@@ -940,17 +946,21 @@ export function createUI(game: GameUIOptions): GameUI {
         const label=state.reloading?"Reloading":state.ammunition===0?(state.reserve?"Reload":"Empty"):"";
         if(status.textContent!==label)status.textContent=label;
       }
-      if(state.wanted!==lastWanted || pursuit.dataset.mode!==(state.pursuitMode??"")){
+      const pursuitMode = state.escaped ? "Escaped" : state.pursuitMode ?? "Pursuit";
+      if(state.wanted!==lastWanted || pursuit.dataset.mode!==pursuitMode){
         lastWanted=state.wanted;
-        pursuit.dataset.mode=state.pursuitMode??"";
+        pursuit.dataset.mode=pursuitMode;
+        pursuit.firstElementChild!.textContent=pursuitMode;
         if(lastWanted){
-          pursuit.firstElementChild!.textContent=state.pursuitMode??"Pursuit";
-          pursuit.setAttribute("aria-label", (state.pursuitMode??"Pursuit")+" level "+lastWanted+" of 5");
+          pursuit.setAttribute("aria-label", pursuitMode+" level "+lastWanted+" of 5");
           for(let i=1;i<=5;i++){
             pursuit.children[i].classList.toggle("lit",i<=lastWanted);
           }
         }
+        else pursuit.setAttribute("aria-label", pursuitMode);
       }
+      const searchClock = state.searchSeconds === undefined ? "" : state.searchSeconds + " s";
+      if (pursuit.lastElementChild!.textContent !== searchClock) pursuit.lastElementChild!.textContent = searchClock;
       const now = performance.now();
       if (state.street !== undefined && state.street !== lastStreet) {
         lastStreet = state.street;
@@ -964,9 +974,8 @@ export function createUI(game: GameUIOptions): GameUI {
           lastX = state.x; lastZ = state.z; lastHeading = state.heading;
           mapUntil = now + 4500;
         }
-        nav.classList.toggle("is-idle", now >= mapUntil);
         const activeRoute=district.route;
-        if (activeRoute.length || state.wanted) nav.classList.remove("is-idle");
+        nav.classList.toggle("is-idle", !state.wanted && now >= mapUntil && !activeRoute.length);
         if (settings.hudMap&&(now<mapUntil||activeRoute.length||state.wanted)) map(state,activeRoute,routeColours[settings.routeColour]);
       }
       speed.hidden = !settings.hudSpeed || state.speedKmh === undefined || Math.abs(state.speedKmh) < .5;

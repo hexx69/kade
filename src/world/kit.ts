@@ -4,6 +4,18 @@
 import * as THREE from "three/webgpu";
 import { MeshoptSimplifier as Thin } from "meshoptimizer";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { shopLayout } from "./shop-layout.ts";
+
+function clearShopPane(geometry, room) {
+  const p = geometry.attributes.position, index = geometry.index, keep = [];
+  const inDoor = i => Math.abs(p.getX(i) - room.entryX) < .54 &&
+    Math.abs(p.getZ(i) - room.entryZ - .005) < .007 && p.getY(i) < room.height + .2;
+  for (let i = 0; i < (index?.count ?? p.count); i += 3) {
+    const a = index ? index.getX(i) : i, b = index ? index.getX(i + 1) : i + 1, c = index ? index.getX(i + 2) : i + 2;
+    if (!(inDoor(a) && inDoor(b) && inDoor(c))) keep.push(a, b, c);
+  }
+  geometry.setIndex(keep);
+}
 /** One shape per material: every separate shape costs the processor a draw. */
 export function join(parts) { const by = new Map(), out = []; for (const [g, m] of parts) (by.get(m) ?? by.set(m, []).get(m)).push(g); for (const [m, l] of by) { if (l.length === 1) { out.push([l[0], m]); continue; } const keep = ["position", "normal", "uv", "uv1", "color"].filter((k) => l.every((g) => g.attributes[k])), one = mergeGeometries(l.map((g) => { const o = new THREE.BufferGeometry(); for (const k of keep) { const a = g.attributes[k], f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) f[i * a.itemSize + c] = a.getComponent(i, c); o.setAttribute(k, new THREE.BufferAttribute(f, a.itemSize)); } o.setIndex(g.index ? Array.from(g.index.array) : Array.from({ length: g.attributes.position.count }, (_, i) => i)); return o; })); one.computeBoundingBox(); one.computeBoundingSphere(); out.push([one, m]); } return out; }
 
@@ -43,7 +55,22 @@ export class Kit {
     { const one = join(parts); parts.length = 0; parts.push(...one); }
     let face = 0; if (p.stand === "wall") { // where the wall itself is: most of the area that looks at the street; stairs and fire escapes stand in front of it
       const hist = new Map(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), N = new THREE.Vector3(); for (const [g] of parts) { const q = g.attributes.position, I = g.index?.array; for (let i = 0; i < (I?.length ?? q.count); i += 3) { A.fromBufferAttribute(q, I ? I[i] : i); B.fromBufferAttribute(q, I ? I[i + 1] : i + 1); C.fromBufferAttribute(q, I ? I[i + 2] : i + 2); N.copy(B).sub(A).cross(C.clone().sub(A)); const l = N.length(); if (N.z < l * .9 || A.z < box.max.z - 5) continue; const k = Math.round((A.z + B.z + C.z) / 3 * 5); hist.set(k, (hist.get(k) ?? 0) + l); } } let best = 0; for (const [k, v] of hist) if (v > best) { best = v; face = k / 5; } if (!p.steps) { for (const [g] of parts) { g.translate(0, 0, -face); g.computeBoundingBox(); g.computeBoundingSphere(); } box.translate(new THREE.Vector3(0, 0, -face)); face = 0; } }
-    if (p.levels) { const level = (n) => { const l = []; file.scene.getObjectByName(n).traverse((o) => { if (o.isMesh) l.push([o.geometry.clone().applyMatrix4(turn.clone().multiply(o.matrixWorld)), o.material]); }); return join(l).map(([g, m]) => { g.computeBoundingSphere(); return [g, this.skin(m, p)]; }); }; const piece = { name, ...p, face: 0, near: level("near"), mid: level("mid"), least: level("far"), parts: [], box, size: box.getSize(new THREE.Vector3()) }; this.ready.set(name, piece); return piece; }
+    if (p.levels) {
+      const house = this.houses?.[name], store = house?.shop ? shopLayout(house) : undefined;
+      const level = (n) => {
+        const l = [];
+        file.scene.getObjectByName(n).traverse((o) => {
+          if (!o.isMesh) return;
+          const g = o.geometry.clone().applyMatrix4(turn.clone().multiply(o.matrixWorld));
+          if (store && o.material.name === "nyc_glass") clearShopPane(g, store);
+          l.push([g, o.material]);
+        });
+        return join(l).map(([g, m]) => { g.computeBoundingSphere(); return [g, this.skin(m, p)]; });
+      };
+      const piece = { name, ...p, store, face: 0, near: level("near"), mid: level("mid"), least: level("far"), parts: [], box, size: box.getSize(new THREE.Vector3()) };
+      this.ready.set(name, piece);
+      return piece;
+    }
     const lod = thinner ?? (p.lod ? parts.map(([g, m]) => m.transparent || m.alphaTest > 0 || /branch|leaf|leaves/i.test(m.name) ? prune(g, p.lod) : thin(g, (g.index?.count ?? 0) / 3 * .16)) : null);
     const piece = { name, ...p, face, lod, parts: parts.map(([g, m]) => [g, this.skin(m, p)]), box, size: box.getSize(new THREE.Vector3()) };
     this.ready.set(name, piece); return piece;

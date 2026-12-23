@@ -139,7 +139,7 @@ test("police require witnesses, shrink the search, arrest and charge once", () =
   let sight = false, approach = false;
   const p = new Police({
     witnesses: [w], lineOfSight: () => sight,
-    spawn: (_, inCar) => ({ ...w, x: approach ? 1 : 20, inCar }), release() {}, move() {}, exit() {}, shoot() {},
+    spawn: () => ({ ...w, x: approach ? 1 : 20, inCar: false }), release() {}, move() {}, exit() {}, shoot() {},
     charge: cost => costs.push(cost), respawn: (...at) => respawns.push(at),
   });
   assert.equal(p.crime("vandalism", 0, 1, 0), false);
@@ -200,7 +200,7 @@ test("witnessed offenses escalate to police fire and recruiting a roadblock car"
   const moves = [], shots = [];
   const p = new Police({
     witnesses: [witness], lineOfSight: () => true,
-    spawn: (slot, inCar) => ({ ...witness, x: 11 + slot, inCar: inCar || slot === 2 }),
+    spawn: (slot, inCar) => ({ ...witness, x: 11 + slot, inCar: slot === 2 }),
     move: (_o, mode) => moves.push(mode), shoot: (_o, _x, _y, _z, damage) => shots.push(damage),
     exit() {}, release() {}, charge() {}, respawn() {},
   });

@@ -14,21 +14,31 @@ export interface BuildingShop {
   shop: string;
   doors: readonly { kind: string; position: readonly [number, number, number] }[];
 }
-export interface Door { id: string; shop: Shop; x: number; y: number; z: number }
+export interface Door {
+  id: string; shop: Shop; x: number; y: number; z: number;
+  counter?: { x: number; y: number; z: number; fx: number; fz: number };
+}
 const activeDrops = () => Array.from({ length: ECONOMY.drops }, () => ({ amount: 0, time: 0, x: 0, y: 0, z: 0 }));
 
 export class Economy {
   readonly state = { cash: ECONOMY.startingCash as number, time: 0, drops: activeDrops() };
   readonly doors: Door[] = [];
 
-  building(id: string, metadata: BuildingShop, x: number, y: number, z: number, yaw: number, scale = 1) {
+  building(id: string, metadata: BuildingShop, x: number, y: number, z: number, yaw: number, scale = 1,
+    layout?: { door: number; service: readonly [number, number, number] }) {
     if (!Object.hasOwn(ECONOMY.shops, metadata.shop)) return;
     const shop = metadata.shop as Shop, c = Math.cos(yaw), s = Math.sin(yaw);
     for (let i = 0; i < metadata.doors.length; i++) {
       const door = metadata.doors[i];
       if (door.kind !== "shop") continue;
       const [u, h, v] = door.position;
-      this.doors.push({ id: id + "/" + i, shop, x: x + scale * (u * c + v * s), y: y + scale * h, z: z + scale * (v * c - u * s) });
+      if (layout && i !== layout.door) continue;
+      const row: Door = { id: id + "/" + i, shop, x: x + scale * (u * c + v * s), y: y + scale * h, z: z + scale * (v * c - u * s) };
+      if (layout) {
+        const [a, b, d] = layout.service;
+        row.counter = {x:x + scale*(a*c+d*s), y:y + scale*b, z:z + scale*(d*c-a*s), fx:s, fz:c};
+      }
+      this.doors.push(row);
     }
   }
 
@@ -44,8 +54,20 @@ export class Economy {
     }
     return found;
   }
+  nearestCounter(x: number, y: number, z: number) {
+    let found: Door | undefined, closest = .76;
+    for (const door of this.doors) {
+      const c = door.counter;
+      if (!c || (door.x-x)*c.fx + (door.z-z)*c.fz < .48 || Math.abs(c.y-y) > .45) continue;
+      const distance = Math.hypot(c.x - x, c.z - z);
+      if (distance < closest) { closest = distance; found = door; }
+    }
+    return found;
+  }
   purchase(item: Item, hour: number, x: number, y: number, z: number, grant: (item: Item) => boolean) {
-    const door = this.nearest(x, y, z);
+    return this.purchaseAt(this.nearest(x, y, z), item, hour, grant);
+  }
+  purchaseAt(door: Door | undefined, item: Item, hour: number, grant: (item: Item) => boolean) {
     if (!door) return "out of reach";
     if (!this.open(door.shop, hour)) return "closed";
     const stock: readonly Item[] = ECONOMY.shops[door.shop][2];

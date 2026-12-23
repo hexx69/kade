@@ -20,6 +20,7 @@ export interface MapPoint { readonly x: number; readonly z: number }
 export interface MapFrame extends MapPoint {
   readonly destination?:MapPoint;
   readonly aircraft?:MapPoint;
+  readonly searchArea?: { readonly lastX: number; readonly lastZ: number; readonly radius: number };
   /** Heading in radians clockwise from north. North is −Z. */
   readonly heading: number;
   readonly speedKmh?: number;
@@ -87,6 +88,12 @@ export function createMap(canvas: HTMLCanvasElement, plan: CityPlan, lay: CityLa
     ctx.strokeStyle = "#475361";
     ctx.lineWidth = .72;
     ctx.stroke(details);
+    if (state.searchArea) {
+      const {lastX, lastZ, radius} = state.searchArea;
+      ctx.beginPath(); ctx.arc(lastX, lastZ, radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffb25c22"; ctx.fill();
+      ctx.strokeStyle = "#ffc477"; ctx.lineWidth = 1 / scale; ctx.stroke();
+    }
     if (state.officers) {
       ctx.fillStyle = "#ff4159";
       for (const unit of state.officers) if (unit.active) {

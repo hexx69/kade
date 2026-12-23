@@ -2,11 +2,12 @@
 import { AirUnit } from "./air-unit.ts";
 import { followingSpeed } from "./spacing.ts";
 import * as THREE from "three/webgpu";
-import { ARMS, Arms, ArmsSound, magnification, weaponModels } from "./arms.ts";
+import { ARMS, Arms, ArmsSound, magnification, shotSpread, weaponModels } from "./arms.ts";
 import { BREAK, StreetBreaks, streetKind } from "./break.ts";
 import { lay, plan, station } from "./city.ts";
 import { Damage, DamageInstances, damageMaterial } from "./damage.ts";
 import { ECONOMY, Economy } from "./economy.ts";
+import { gaitRate } from "./gait.ts";
 import { InteractionFx } from "./interaction-fx.ts";
 import { RAPIER } from "./physics.ts";
 import { launcherKit } from "./launcher.ts";
@@ -111,10 +112,7 @@ export class Play {
       spawn: this.spawn,
       release: this.release,
       move: (officer, mode, x, z, speed) => {
-        const car = player.car;
-        const lead = mode === "block" && car ? 18 : 0;
-        officer.mode = mode; officer.tx = x + (car?.fwd.x ?? 0) * lead;
-        officer.tz = z + (car?.fwd.z ?? 0) * lead; officer.speed = speed;
+        officer.mode = mode; officer.tx = x; officer.tz = z; officer.speed = speed;
       },
       exit: this.exit,
       aim: (o, gun) => {
@@ -166,7 +164,11 @@ export class Play {
       for (const w of crowd.list) if (Math.hypot(w.p.x - p.x, w.p.z - p.z) < 14 && w.scared <= 0) { w.p.gaze = p; w.seen = 1; }
     };
     player.onInteract = () => this.interact();
-    player.interactHint = () => !player.car && this.shopDoor() ? (this.shopDoor().shop==="hardware"?"Harbor Arms":"Shop") : this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
+    player.interactHint = () => {
+      const counter = this.shopCounter();
+      if (counter) return this.economy.open(counter.shop, this.sky.hour) ? "Shop at counter" : "Counter closed";
+      return this.shed && player.at.distanceTo(this.shed.at) < 6 ? (this.shed.want ? "Close the shutter" : "Open the shutter") : "";
+    };
     this.prepareStreet();
     this.job = new NightPickup(this.economy.doors,{x:lay.X[2]+28,z:lay.Z[2]+3.8});
     this.prepareItems();
@@ -180,7 +182,7 @@ export class Play {
       const kind = streetKind(name);
       for (const h of list) {
         const id = name + "/" + h.i;
-        if (metadata?.doors) this.economy.building(id, metadata, h.x, h.y, h.z, h.ry, h.scale);
+        if (h.store) this.economy.building(id, metadata, h.x, h.y, h.z, h.ry, h.scale, h.store);
         if (!kind || !h.meshes || (!h.body && !h.collider)) continue;
         size.copy(h.piece.size).multiplyScalar(h.scale).multiplyScalar(.5);
         if (h.piece.body === "pole") {
@@ -320,15 +322,16 @@ export class Play {
   }
 
   clearSight = (collider) => {
-    const body = collider.parent();
-    return body !== this.player.body && body !== this.player.car?.body && body !== this.sightBody && body !== this.crimeBody;
+    const handle = collider.parent()?.handle;
+    return handle === undefined || (handle !== this.player.body.handle && handle !== this.player.car?.body.handle &&
+      handle !== this.sightBody?.handle && handle !== this.crimeBody?.handle);
   };
 
   sight = (ox, oy, oz, x, y, z, officer) => {
     const r = this.ray, dx = x - ox, dy = y - oy, dz = z - oz, distance = Math.hypot(dx, dy, dz) || 1;
     r.origin.x = ox; r.origin.y = oy; r.origin.z = oz;
     r.dir.x = dx / distance; r.dir.y = dy / distance; r.dir.z = dz / distance;
-    this.sightBody = officer?.patrol?.car.body ?? officer?.car?.body;
+    this.sightBody = officer?.inCar ? officer.patrol?.car.body : officer?.car?.body ?? officer?.walker?.body;
     return !this.physics.world.castRay(r, Math.max(0, distance - .35), true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       undefined, undefined, undefined, this.clearSight);
   };
@@ -378,9 +381,11 @@ export class Play {
         for (const point of this.departures) {
           const dx = x - point.x, dz = z - point.z, distance = Math.hypot(dx, dz);
           const lane = point.lane, forward = dx * lane.d[0] + dz * lane.d[1];
-          if (distance < 45 || forward < 25) continue;
+          if (distance < 42 || distance > 135) continue;
           const lateral = Math.abs(dx * lane.d[1] - dz * lane.d[0]);
-          const cost = Math.abs(distance - 60) + lateral * 2 + (slot % 2 ? Math.max(0, dx) * .03 : Math.max(0, -dx) * .03);
+          this.bounds.center.set(point.x, 1, point.z);
+          const inView = this.frustum.intersectsSphere(this.bounds);
+          const cost = Math.abs(distance - 58) + lateral * 1.5 + Math.max(0, 22 - forward) * 2 + (inView ? 55 : 0);
           if (cost >= score) continue;
           let clear = true;
           for (const car of this.garage.cars) if (!car.off && Math.hypot(car.pos.x - point.x, car.pos.z - point.z) < 7) { clear = false; break; }
@@ -399,12 +404,14 @@ export class Play {
           return o;
         }
       }
+      return null;
     }
     const a = this.player.yaw + slot * 2.4;
     for (let j = 0; j < 12; j++) {
       const angle = a + j * Math.PI / 6, radius = 17 + slot * 2;
       const px = x + Math.sin(angle) * radius, pz = z + Math.cos(angle) * radius, y = this.ground(px, pz);
-      if (y === null || y > .35 || !this.sight(px, y + 1.4, pz, x, this.suspect.y + .85, z)) continue;
+      this.bounds.center.set(px, 1, pz);
+      if (y === null || y > .35 || this.frustum.intersectsSphere(this.bounds)) continue;
       o.active = true; o.tx = x; o.tz = z; o.speed = 0;
       this.placeOfficer(o, px, y, pz, Math.atan2(x - px, z - pz));
       return o;
@@ -437,7 +444,8 @@ export class Play {
     const car = o.patrol.car;
     if (Math.abs(car.v) > 3) { o.speed = 0; return; }
     const clear = car.width * .5 + .52;
-    for (let side = -1; side <= 1; side += 2) {
+    const near = (o.tx - o.x) * o.fz - (o.tz - o.z) * o.fx >= 0 ? 1 : -1;
+    for (let side = near, i = 0; i < 2; i++, side = -side) {
       const x = o.x + o.fz * clear * side, z = o.z - o.fx * clear * side;
       if (this.physics.ray(o.x, o.y + .85, o.z, o.fz * side, 0, -o.fx * side, clear + .32, car.body) < clear + .3) continue;
       const ground = this.ground(x, z);
@@ -520,7 +528,7 @@ export class Play {
     let moved = false;
     if (step > .001) for (const angle of footAngles) {
       const sx = Math.sin(yaw + angle), sz = Math.cos(yaw + angle);
-      if (this.physics.ray(o.x, o.y + .8, o.z, sx, 0, sz, .7, this.player.body) < .68) continue;
+      if (this.physics.ray(o.x, o.y + .8, o.z, sx, 0, sz, .7, o.walker.body) < .68) continue;
       const x = o.x + sx * step, z = o.z + sz * step, y = this.ground(x, z);
       if (y === null || Math.abs(y - o.y) > .3) continue;
       p.x = o.x = x; p.y = o.y = y; p.z = o.z = z;
@@ -528,7 +536,9 @@ export class Play {
       o.fx = sx; o.fz = sz; moved = true; break;
     }
     p.yaw = this.crowd.toward(p.yaw, moved ? Math.atan2(o.fx, o.fz) : yaw, dt * 12);
-    p.play(moved ? (o.speed > 3 ? "run" : p.walk) : "idle_1", moved ? Math.min(1.4, o.speed / 3.8) : 1, true);
+    o.fx = Math.sin(p.yaw); o.fz = Math.cos(p.yaw);
+    const clip = moved ? (o.speed > 3 ? "run" : p.walk) : "idle_1";
+    p.play(clip, moved ? gaitRate(step / dt, p.kind.clips[clip].speed) : 1, true);
   }
 
   drive(o, dt) {
@@ -604,9 +614,10 @@ export class Play {
     }
   }
 
-  shopDoor() {
-    const p = this.player.at;
-    return this.economy.nearest(p.x, p.y, p.z);
+  shopCounter() {
+    const p = this.player;
+    if (p.car || p.script || p.pinned || p.swims || p.health <= 0) return;
+    return this.economy.nearestCounter(p.at.x, p.at.y, p.at.z);
   }
 
   routeShop() {
@@ -619,27 +630,14 @@ export class Play {
     }
   }
 
-  walkIn() {
-    const p=this.player;
-    if(p.car || p.room || p.script || p.swims || p.air || p.health<=0 || p.pinned || this.selecting || this.ui.paused)return;
-    const door=this.shopDoor();
-    if(!door){this.entered=this.closedDoor=null;return;}
-    if(this.entered===door || !p.on("forward"))return;
-    const dx=door.x-p.at.x,dz=door.z-p.at.z;
-    if(Math.hypot(dx,dz)>1.18 || dx*Math.sin(p.face)+dz*Math.cos(p.face)<-.05)return;
-    this.interact();
-  }
-
   interact() {
     if (this.player.script || this.player.swims) return;
-    const door = this.shopDoor();
+    const door = this.shopCounter();
     if (door) {
-      this.closedDoor=null;this.entered=door;
       if (this.economy.open(door.shop, this.sky.hour)) {
         if(door.shop==="hardware")this.storeTarget=undefined;
         this.ui.shop(this.shop());
       }
-      else this.closedDoor=door;
     } else if (this.shed && this.player.at.distanceTo(this.shed.at) < 6) this.shed.want = this.shed.want ? 0 : 1;
   }
 
@@ -670,8 +668,8 @@ export class Play {
   };
 
   shop(action, id) {
-    const door = this.shopDoor(), at = this.player.at;
-    if (action === "buy" && this.economy.purchase(id, this.sky.hour, at.x, at.y, at.z, this.grant)==="purchased") {
+    const door = this.shopCounter();
+    if (action === "buy" && this.economy.purchaseAt(door, id, this.sky.hour, this.grant)==="purchased") {
       this.job.purchase(id,door);
     }
     if (action === "equip" && this.arms.state.inventory[id]?.owned && door && ECONOMY.shops[door.shop][2].includes(id)) this.equip(id);
@@ -880,7 +878,6 @@ export class Play {
     const dispatch=this.police.state;
     this.air.step(dt,dispatch.result?0:dispatch.level,dispatch.lastX,dispatch.lastZ);
     this.police.step(dt, suspect);
-    this.walkIn();
     if (this.job.step(dt,player.car,this.police.state.level,!!this.police.state.result || !!player.script)) {
       this.economy.state.cash+=75;
       this.missionComplete();
@@ -958,17 +955,28 @@ export class Play {
       const dx=this.threat.x-p.at.x, dz=this.threat.z-p.at.z, m=this.camera.matrixWorld.elements;
       frame.threat=Math.round(Math.atan2(dx*m[0]+dz*m[2],-dx*m[8]-dz*m[10])*180/Math.PI);
     }
-    frame.health = p.health < 100 ? p.health : undefined;
+    frame.health = p.health;
     frame.armour = (p.armour || this.police.state.level) ? (p.armour??0) : undefined;
     frame.aircraft=this.air?.active?this.air.root.position:undefined;
-    frame.wanted = this.police.state.level || undefined;
-    frame.pursuitMode=this.police.state.phase==="search"?"Searching":this.air?.active?"Air pursuit":"Pursuit";
-    frame.objective=p.room?.message ?? (this.closedDoor?"Shop closed":this.storeTarget?"Harbor Arms · Follow the diamond":!p.car && ARMS.weapons[s.selected][1] && !ammo.magazine && !ammo.reserve?"Out of ammo · Hold Tab + G for Harbor Arms":this.job?.objective);
+    const dispatch = this.police.state;
+    frame.wanted = dispatch.level || undefined;
+    frame.escaped = dispatch.escapedUntil > dispatch.time;
+    frame.pursuitMode = dispatch.phase === "dispatch" ? (dispatch.arrived ? "Police on scene" : "Police en route")
+      : dispatch.phase === "search" ? "Searching" : dispatch.unseen > 0 ? "Breaking sight"
+        : this.air?.active ? "Air pursuit" : "Spotted";
+    frame.searchSeconds = dispatch.phase === "search"
+      ? Math.max(0, Math.ceil(POLICE.searchSeconds + dispatch.level * POLICE.extraSearch + POLICE.lostAfter - dispatch.unseen))
+      : undefined;
+    frame.searchArea = dispatch.phase === "search" ? dispatch : undefined;
+    frame.objective=p.room?.message ?? (this.storeTarget?"Harbor Arms · Follow the diamond":!p.car && ARMS.weapons[s.selected][1] && !ammo.magazine && !ammo.reserve?"Out of ammo · Hold Tab + G for Harbor Arms":this.job?.objective);
     frame.destination=p.room ? undefined : this.storeTarget??this.job?.target;
     frame.money = this.economy.state.cash;
     frame.weapon = s.selected;
     frame.sight = !this.selecting && !p.car && !p.swims && !p.script && !p.blow && p.health > 0 && ARMS.weapons[s.selected][1]
       ? p.zoom > 1 ? "scope" : s.aim ? "aim" : "dot" : "";
+    frame.sightGap = frame.sight && frame.sight !== "scope"
+      ? Math.round(clamp((shotSpread(s.selected, s.aim) + s.recoil * .4) * 50 / Math.tan(this.camera.fov * Math.PI / 360), .5, 3.8) * 10) / 10
+      : undefined;
     frame.reloading = s.reload > 0;
     frame.ammunition = !p.car && ARMS.weapons[s.selected][1] ? ammo.magazine : undefined;
     frame.reserve = !p.car && (ARMS.weapons[s.selected][1] || s.selected === "bottle") ? ammo.reserve : undefined;
@@ -1007,7 +1015,7 @@ export class Play {
     if (this.rocket) this.rocket.visible=false;
     this.player.pinned = false;
     this.police.clear(); this.police.resume();
-    this.closedDoor=this.entered=this.storeTarget=undefined;
+    this.storeTarget=undefined;
     this.player.armour = 0; this.player.blow = 0; this.player.action = null;
     this.player.restart();
     if (place === "station") {

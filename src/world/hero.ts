@@ -1,3 +1,4 @@
+import { gaitRate } from "./gait.ts";
 import { Ponytail } from "./ponytail.ts";
 import {
   Group, Quaternion, Vector3, Mesh, MeshStandardMaterial, TorusGeometry,
@@ -167,9 +168,9 @@ export class Stride {
 
   update(speed: number, dt: number, lowSeconds: number, highSeconds: number, turn: number) {
     const nominal = mix(HERO_SPEEDS[this.low], HERO_SPEEDS[this.high], this.blend);
-    const rate = clamp(speed / nominal, .9, 1.12);
+    const rate = gaitRate(speed, nominal, .15, 1.2);
     this.motion = smooth(speed / .8);
-    this.phase = unit(this.phase + (rate * this.motion * dt + Math.abs(turn) * .53) /
+    this.phase = unit(this.phase + (rate * dt + Math.abs(turn) * .53) /
       mix(lowSeconds, highSeconds, this.blend));
   }
 
@@ -574,7 +575,7 @@ export class Hero {
 
     let drop = 0;
     const seconds = mix(lo.seconds, hi.seconds, this.stride.blend);
-    const cadence = clamp(speed / mix(HERO_SPEEDS[this.stride.low], HERO_SPEEDS[this.stride.high], this.stride.blend), .9, 1.12);
+    const cadence = gaitRate(speed, mix(HERO_SPEEDS[this.stride.low], HERO_SPEEDS[this.stride.high], this.stride.blend), .15, 1.2) || 1;
     const plantEnabled = grounded && !clip?.offGround;
     // Keep the supporting leg planted while the striking leg follows the kick arc.
     const kicking = state?.name === "kick" && clipTime > .08 && clipTime < .81;

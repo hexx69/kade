@@ -9,7 +9,7 @@ import {Police} from "../../src/world/police.ts";
 
 function setup(){
   const arms=new Arms(null,{}),economy=new Economy(),player={at:{x:0,y:0,z:0},on:()=>true,face:0,health:100};
-  economy.building("test",{shop:"hardware",doors:[{kind:"shop",position:[0,0,.8]}]},0,0,0,0);
+  economy.building("test",{shop:"hardware",doors:[{kind:"shop",position:[0,0,1.2]}]},0,0,0,0,1,{door:0,service:[0,0,0]});
   const play=Object.assign(Object.create(Play.prototype),{economy,player,arms,sky:{hour:3},job:{purchase(){}},wheel:Object.keys(ARMS.weapons).map(()=>({})),refreshWheel:Play.prototype.refreshWheel});
   play.grant=play.grant.bind(play);
   arms.give("pistol",12);arms.give("rifle",20);play.refreshWheel();
@@ -24,12 +24,13 @@ test("weapon slot input selects owned equipment and routes missing items to Harb
   assert.equal(play.arms.state.selected,"rifle");
 });
 
-test("walking through a shop threshold opens once until departure",()=>{
+test("the doorway and pavement are outside sale reach and only interaction opens the counter",()=>{
   const play=setup();let visits=0;
   play.ui={shop:()=>visits++};
-  play.player.car={};play.walkIn();assert.equal(visits,0);
-  play.player.car=null;play.walkIn();play.walkIn();assert.equal(visits,1);
-  play.player.at.z=5;play.walkIn();play.player.at.z=0;play.walkIn();assert.equal(visits,2);
+  play.player.at.z=1.2;play.interact();assert.equal(visits,0);
+  play.player.at.z=.65;assert.equal(visits,0);
+  play.player.car={};play.interact();assert.equal(visits,0);
+  play.player.car=null;play.interact();assert.equal(visits,1);
 });
 
 test("counter sells armour, weapons and correct ammo with no charge for rejected orders",()=>{
@@ -51,7 +52,7 @@ test("counter sells armour, weapons and correct ammo with no charge for rejected
 
 test("level two warns before pistol fire and cover interrupts the aim",()=>{
   let visible=true;const shots=[];
-  const p=new Police({lineOfSight:()=>visible,spawn:(i,inCar)=>({inCar,active:true,x:6,y:0,z:0}),move(){},exit(){},shoot:(...a)=>shots.push(a.at(-1))});
+  const p=new Police({lineOfSight:()=>visible,spawn:i=>({inCar:false,active:true,x:i ? 32 : 6,y:0,z:0,fx:-1,fz:0}),move(){},exit(){},shoot:(...a)=>shots.push(a.at(-1))});
   const target={x:0,y:0,z:0,health:100,speed:0,inCar:false};
   Object.assign(p.state,{level:2,phase:"chase",heat:3});
   p.step(1,target);assert.equal(shots.length,0);

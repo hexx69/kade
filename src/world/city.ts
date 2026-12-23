@@ -127,24 +127,50 @@ export async function build({ scene, kit, S, physics }) {
   { const u = used.find(([n, , , dir]) => dir === "s" && kit.houses?.[n]?.kind === "brick_loft" && !kit.houses[n].shop) ?? used.find(([n, , , dir]) => dir === "s" && kit.houses?.[n]); if (u) { const [n, at, line] = u, w = kit.houses[n].width, k = Math.max(2, Math.floor(w / 3)); for (let i = 0; i < k; i++) { const x = at + (i - (k - 1) / 2) * 3; P("shed_bay", x, line + 1.75, 0); for (const s of [-.95, .95]) physics.box(x - 1.45, 1.6, line + 1.75 + s, .05, 1.5, .05); } } }
   await Promise.all(jobs);
   // ---- bodies for everything placed
-  const moving = []; for (const [asset, list] of kit.placed) for (const h of list) { const p = h.piece, s = h.scale, b = p.body, c = Math.cos(h.ry), q = Math.sin(h.ry); if (b === "none" || Math.abs(h.x) > W / 2 + 40 || h.z < z0 - 45 || h.z > z1 + 30) continue;
+  const moving = [], counters = [];
+  for (const list of kit.placed.values()) for (const h of list) { const p = h.piece, s = h.scale, b = p.body, c = Math.cos(h.ry), q = Math.sin(h.ry); if (b === "none" || Math.abs(h.x) > W / 2 + 40 || h.z < z0 - 45 || h.z > z1 + 30) continue;
     if (b === "pole") h.collider = physics.box(h.x, h.y + 1.5, h.z, .13 * Math.max(1, s), 1.5, .13 * Math.max(1, s)); else if (typeof b === "number") { h.body = physics.loose(h.x, h.y + .01, h.z, h.ry, p.size.x * s / 2 * .96, p.size.y * s / 2, p.size.z * s / 2 * .96, b, p.round); h.track = physics.track(h.body); h.track.still = true; moving.push(h); }
-    else { const front = p.stand === "wall" && !p.steps ? Math.min(p.box.max.z, p.face + .12) : p.box.max.z, m = p.box.getCenter(new THREE.Vector3()); m.z = (front + p.box.min.z) / 2; m.multiplyScalar(s); if (p.hollow) { for (const [dx, dz, hx, hz] of [[-p.size.x / 2 + .08, 0, .08, p.size.z / 2], [0, p.size.z / 2 - .08, p.size.x / 2, .08], [0, -p.size.z / 2 + .08, p.size.x / 2, .08]]) physics.box(h.x + dx * c + dz * q, h.y + 1.2, h.z + dz * c - dx * q, hx, 1.2, hz, h.ry); continue; } const entrance=kit.houses?.[asset]?.doors?.find(d=>d.kind==="shop");
-    if(entrance){
-      // Leave a person-wide vestibule through the facade, retaining the solid
-      // building behind it and both sides of the opening for traffic.
-      const center=entrance.position[0], back=entrance.position[2]-1.12;
-      const wall=(left,right,min,max)=>{
-        if(right<=left||max<=min)return;
-        const u=(left+right)*s/2,v=(min+max)*s/2;
-        physics.box(h.x+u*c+v*q,h.y+m.y,h.z+v*c-u*q,(right-left)*s/2,p.size.y*s/2,(max-min)*s/2,h.ry);
+    else { const front = p.stand === "wall" && !p.steps ? Math.min(p.box.max.z, p.face + .12) : p.box.max.z, m = p.box.getCenter(new THREE.Vector3()); m.z = (front + p.box.min.z) / 2; m.multiplyScalar(s); if (p.hollow) { for (const [dx, dz, hx, hz] of [[-p.size.x / 2 + .08, 0, .08, p.size.z / 2], [0, p.size.z / 2 - .08, p.size.x / 2, .08], [0, -p.size.z / 2 + .08, p.size.x / 2, .08]]) physics.box(h.x + dx * c + dz * q, h.y + 1.2, h.z + dz * c - dx * q, hx, 1.2, hz, h.ry); continue; }
+    if (p.store) {
+      const room = h.store = p.store;
+      const back = -room.depth, base = p.box.min.y, top = p.box.max.y;
+      const box = (left, right, min, max, floor, ceiling) => {
+        if (right <= left || max <= min || ceiling <= floor) return;
+        const u = (left + right) * s / 2, v = (min + max) * s / 2;
+        physics.box(h.x + u*c + v*q, h.y + (floor + ceiling)*s/2, h.z + v*c - u*q,
+          (right-left)*s/2, (ceiling-floor)*s/2, (max-min)*s/2, h.ry);
       };
-      wall(p.box.min.x,p.box.max.x,p.box.min.z,back);
-      wall(p.box.min.x,center-.76,back,front);
-      wall(center+.76,p.box.max.x,back,front);
+      box(p.box.min.x, p.box.max.x, p.box.min.z, back, base, top);
+      box(p.box.min.x, room.left, back, front, base, top);
+      box(room.right, p.box.max.x, back, front, base, top);
+      box(room.left, room.right, back, front, room.height, top);
+      box(room.left, room.entryX - .53, room.entryZ - .08, front, base, room.height);
+      box(room.entryX + .53, room.right, room.entryZ - .08, front, base, room.height);
+      // The sidewalk slab already reaches under the shop. A second raised
+      // collider at the lip makes the character controller catch on entry.
+      for (const [x, z, w, d, y] of room.fixtures) box(x-w/2, x+w/2, z-d/2, z+d/2, .066, y);
+      if (room.buildCounter) {
+        const [x,z,w,d,y] = room.counter;
+        counters.push([h.x+s*(x*c+z*q), h.y, h.z+s*(z*c-x*q), h.ry,w*s,d*s,y*s]);
+      }
       continue;
     }
     h.collider = physics.box(h.x + m.x * c + m.z * q, h.y + m.y, h.z + m.z * c - m.x * q, p.size.x * s / 2, p.size.y * s / 2, Math.max(.05, (front - p.box.min.z) * s / 2), h.ry); } }
+  if (counters.length) {
+    const shape = new THREE.BoxGeometry(1, 1, 1), at = new THREE.Object3D();
+    for (const top of [false, true]) {
+      const material = new THREE.MeshStandardNodeMaterial({color:top ? 0x977d64 : 0x514c45, roughness:.74, emissive:0x19120d});
+      const mesh = new THREE.InstancedMesh(shape, material, counters.length);
+      counters.forEach(([x,y,z,yaw,w,d,h], i) => {
+        at.rotation.y = yaw;
+        at.position.set(x, y + (top ? h - .035 : h / 2), z);
+        at.scale.set(w - (top ? 0 : .08), top ? .07 : h - .07, d - (top ? 0 : .07));
+        at.updateMatrix(); mesh.setMatrixAt(i, at.matrix);
+      });
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+    }
+  }
   const fascia = [[station.x, 3.45, station.z+.28, 0, 7, .86, "station"]]; for (const [n, at, line, dir] of used) { const info = kit.houses?.[n]; if (!info) continue; for (const s of info.signs) { if (s.normal[2] < .5) continue; const r = face[dir], c = Math.cos(r), q = Math.sin(r), [x, y, z] = s.position, X_ = dir === "s" || dir === "n" ? at : line, Z_ = dir === "s" || dir === "n" ? line : at; fascia.push([X_ + x * c + (z + .02) * q, kerb + y, Z_ - x * q + (z + .02) * c, r, s.size[0], s.size[1], info.shop]); } }
   // ---- where dirt and paint go: side walls that look into a gap, doorsteps, open ground for pigeons
   const walls = []; for (const [n, at, line, dir] of used) { const h = kit.houses?.[n]; if (!h) continue; const r = face[dir], along = dir === "s" || dir === "n", put = (t, d) => { const x = along ? at : line, z = along ? line : at; return [x + Math.cos(r) * t - Math.sin(r) * d, z - Math.sin(r) * t - Math.cos(r) * d]; };

@@ -2,7 +2,8 @@ export const POLICE = {
   threshold: [0, 1, 3, 6, 10, 15],
   severity: { vandalism: 1, theft: 2, assault: 2, discharge: 2, injury: 4, officerHit: 6 },
   witnessReach: 28, officerReach: 48, sample: .14, reportGap: .9,
-  chaseUnits: [0, 1, 2, 3, 4, 6], lostAfter: 5, searchSeconds: 23, extraSearch: 7,
+  chaseUnits: [0, 1, 2, 3, 4, 6], lostAfter: 3.5, searchSeconds: 12, extraSearch: 4,
+  arrivalRange: 24, dismountRange: 20, responseLimit: 14, callGrace: 2,
   startRadius: 52, endRadius: 7, arrestDistance: 1.23, grabSeconds: .55, cuffSeconds: 1.25, arrestSeconds: 2.15, arrestSpeed: .75,
   shootingLevel: 2, shotRange: 25, shotGap: 1.15, shotDamage: 15,
   footSpeed: 4.6, carSpeed: 14.5, fine: 85, hospitalCost: 130, spawnRetry: .8,
@@ -43,24 +44,30 @@ export interface PolicePorts {
   respawn: (at: "station" | "hospital", result: "busted" | "wasted") => void;
 }
 const fresh = () => ({
-  time: 0, heat: 0, level: 0, phase: "clear" as "clear" | "chase" | "search",
+  time: 0, heat: 0, level: 0, phase: "clear" as "clear" | "dispatch" | "chase" | "search",
   lastX: 0, lastY: 0, lastZ: 0, unseen: 0, radius: 0, arrest: 0, lastReport: -10,
+  arrived: false, escapedUntil: 0,
   result: null as null | "busted" | "wasted",
 });
 
 export class Police {
   readonly state = fresh();
   private readonly units = Array.from({ length: 6 }, () => ({ actor: null as Officer | null, shotAt: 0, spawnAt: 0, aiming: 0, gun: "" }));
-  private readonly calls = Array.from({length:4}, () => ({ witness: undefined as PoliceWitness | undefined, at: 0, kind: "assault" as Crime, x: 0, y: 0, z: 0 }));
+  private readonly calls = Array.from({length:4}, () => ({ witness: undefined as PoliceWitness | undefined, at: 0, observedAt: 0, kind: "assault" as Crime, x: 0, y: 0, z: 0 }));
   private detainedBy: Officer | null = null;
   private captor: Officer | null = null;
   private nextSense = 0;
   private visible = false;
+  private sightAt = -Infinity;
+  private leadAt = -Infinity;
+  private dispatchAt = 0;
+  private lastInCar = false;
+  private restoreRoster = false;
   private readonly port: PolicePorts;
   constructor(port: PolicePorts) { this.port = port; }
 
   private sees(w: PoliceWitness, x: number, y: number, z: number, reach: number, requireFacing: boolean, officer?: Officer) {
-    if (!w.active || this.port.canReport?.(w) === false) return false;
+    if (!w.active || (officer?.stagger ?? 0) > 0 || this.port.canReport?.(w) === false) return false;
     const dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz);
     return d <= reach && (!requireFacing || d < 2 || dx * w.fx + dz * w.fz >= d * .22) &&
       this.port.lineOfSight(w.x, w.y + 1.5, w.z, x, y, z, officer ?? w);
@@ -97,19 +104,28 @@ export class Police {
     this.port.report?.(witness, kind);
     if (!immediate && slot) {
       slot.witness = witness;
+      slot.observedAt = s.time;
       slot.at = s.time + delay; slot.kind = kind; slot.x = x; slot.y = y; slot.z = z;
-    } else this.confirm(kind, x, y, z);
+    } else this.confirm(kind, x, y, z, s.time);
     return true;
   }
 
-  private confirm(kind: Crime, x: number, y: number, z: number) {
+  private confirm(kind: Crime, x: number, y: number, z: number, observedAt: number) {
     const s = this.state;
+    if (!s.level) {
+      this.dispatchAt = s.time;
+      s.phase = "dispatch";
+      s.escapedUntil = 0;
+    }
     s.heat = Math.min(POLICE.threshold[5], s.heat + POLICE.severity[kind]);
     while (s.level < 5 && s.heat >= POLICE.threshold[s.level + 1]) s.level++;
     s.lastReport = s.time;
-    s.lastX = x; s.lastY = y; s.lastZ = z;
-    s.phase = "chase";
-    s.unseen = s.radius = 0;
+    if (observedAt >= Math.max(this.sightAt, this.leadAt)) {
+      this.leadAt = observedAt;
+      s.lastX = x; s.lastY = y; s.lastZ = z;
+      if (s.phase !== "dispatch") s.phase = "chase";
+      s.unseen = s.radius = 0;
+    }
   }
 
   step(dt: number, player: Suspect) {
@@ -120,14 +136,16 @@ export class Police {
     let next;
     for (const call of this.calls) {
       if (!call.at) continue;
-      if (!call.witness || this.port.canReport?.(call.witness) === false) call.at = 0;
+      if (!call.witness?.active || this.port.canReport?.(call.witness) === false || s.time > call.at + POLICE.callGrace) call.at = 0;
       else if (s.time >= call.at && (!next || call.at < next.at)) next = call;
     }
     if (next && s.time - s.lastReport >= POLICE.reportGap) {
       next.at = 0;
-      this.confirm(next.kind, next.x, next.y, next.z);
+      this.confirm(next.kind, next.x, next.y, next.z, next.observedAt);
     }
     if (!s.level) return;
+    const restoreRoster = this.restoreRoster;
+    this.restoreRoster = false;
     const sense = s.time >= this.nextSense;
     if (sense) {
       this.nextSense = s.time + POLICE.sample;
@@ -141,26 +159,33 @@ export class Police {
         this.port.release(unit.actor);
         unit.actor = null;
       }
-      if (!unit.actor && s.time >= unit.spawnAt) {
-        unit.actor = this.port.spawn(i, i % 2 === 1 || (player.inCar && i !== 4), s.lastX, s.lastZ);
+      if (!unit.actor && (s.phase !== "search" || restoreRoster) && s.time >= unit.spawnAt) {
+        unit.actor = this.port.spawn(i, i < 4, s.lastX, s.lastZ);
         unit.spawnAt = s.time + POLICE.spawnRetry;
       }
       const o = unit.actor;
       if (!o) continue;
       const distance = Math.hypot(o.x - player.x, o.z - player.z);
-      if (sense && this.sees(o, player.x, player.y + .85, player.z, POLICE.officerReach, false, o)) this.visible = true;
-      if (s.phase === "search") {
+      const leadDistance = Math.hypot(o.x - s.lastX, o.z - s.lastZ);
+      const contact = sense && this.sees(o, player.x, player.y + .85, player.z, o.inCar ? 36 : 30, true, o);
+      if (contact) this.visible = true;
+      if (!o.inCar || leadDistance <= POLICE.arrivalRange) s.arrived = true;
+      if (o.inCar && (i < 2 || s.phase === "search") && !this.lastInCar && leadDistance < POLICE.dismountRange) {
+        this.port.move(o, s.phase === "search" ? "search" : "chase", s.lastX, s.lastZ, 0);
+        this.port.exit(o);
+        continue;
+      }
+      if (s.phase === "search" && !contact) {
         unit.aiming = 0;
         const angle = i * 2.4 + s.unseen * .21;
-        const sweep = Math.min(s.radius, Math.max(0, (s.unseen - POLICE.lostAfter - 4) * 1.65));
+        const sweep = Math.min(s.radius, Math.max(0, (s.unseen - POLICE.lostAfter - 2) * 1.65));
         this.port.move(o, "search", s.lastX + sweep * Math.cos(angle), s.lastZ + sweep * Math.sin(angle), o.inCar ? 6 : 2);
         continue;
       }
       const close = distance <= POLICE.arrestDistance;
       const engage = s.level >= POLICE.shootingLevel && !o.inCar && !(o.stagger && o.stagger > 0) &&
-        this.sees(o, player.x, player.y + .85, player.z, POLICE.shotRange, false, o);
+        this.sees(o, player.x, player.y + .85, player.z, POLICE.shotRange, true, o);
       if (!engage) unit.aiming = 0;
-      if (o.inCar && !player.inCar && distance < 9) this.port.exit(o);
       if (!arrestNear && (!this.captor || this.captor === o) && !player.resisting && !(o.stagger && o.stagger > 0) &&
           s.level < POLICE.shootingLevel && close && !o.inCar && !player.inCar &&
           Math.abs(player.speed) <= POLICE.arrestSpeed && this.sees(o, player.x, player.y + .85, player.z, POLICE.arrestDistance, false, o)) {
@@ -183,11 +208,13 @@ export class Police {
         this.port.move(o, "chase", s.lastX, s.lastZ, o.inCar ? POLICE.carSpeed : POLICE.footSpeed);
       }
     }
-    if (this.visible) {
+    if (sense && this.visible) {
+      this.sightAt = s.time;
+      this.lastInCar = player.inCar;
       s.lastX = player.x; s.lastY = player.y; s.lastZ = player.z;
       s.phase = "chase";
       s.unseen = s.radius = 0;
-    } else s.unseen += dt;
+    } else if (!this.visible && (s.phase !== "dispatch" || s.arrived || s.time >= this.dispatchAt + POLICE.responseLimit)) s.unseen += dt;
     if (!arrestNear && this.captor) {
       this.captor = null;
       this.port.restraint?.(null,0);
@@ -201,18 +228,26 @@ export class Police {
     s.phase = "search";
     const duration = POLICE.searchSeconds + s.level * POLICE.extraSearch, fraction = Math.min(1, (s.unseen - POLICE.lostAfter) / duration);
     s.radius = POLICE.startRadius + (POLICE.endRadius - POLICE.startRadius) * fraction;
-    if (fraction === 1) this.clear();
+    if (fraction === 1) {
+      this.clear();
+      s.escapedUntil = s.time + 3;
+    }
   }
 
   clear() {
     const s = this.state;
     s.heat = s.level = s.radius = s.unseen = s.arrest = 0;
     s.phase = "clear";
+    s.arrived = false;
+    s.escapedUntil = 0;
     if (this.captor && !s.result) this.port.restraint?.(null,0);
     this.captor = null;
     this.visible = false;
     for (const call of this.calls) { call.at = 0; call.witness = undefined; }
     this.nextSense = 0;
+    this.sightAt = this.leadAt = -Infinity;
+    this.lastInCar = false;
+    this.restoreRoster = false;
     for (const unit of this.units) {
       if (unit.actor && unit.actor !== this.detainedBy) this.port.release(unit.actor);
       unit.actor = null;
@@ -246,5 +281,6 @@ export class Police {
     Object.assign(s, fresh(), {heat,lastX,lastY,lastZ,unseen});
     while (s.level < 5 && heat >= POLICE.threshold[s.level+1]) s.level++;
     s.phase = unseen >= POLICE.lostAfter ? "search" : "chase";
+    this.restoreRoster = true;
   }
 }

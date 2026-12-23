@@ -20,6 +20,9 @@ export const ARMS = {
 } as const;
 
 export type Weapon = keyof typeof ARMS.weapons;
+export function shotSpread(key: Weapon, aimed: boolean) {
+  return ARMS.weapons[key][5] * (aimed ? ARMS.spreadAim / magnification(key) : 1);
+}
 export type Surface = "person" | "car" | "glass" | "metal" | "wood" | "stone" | "soil" | "water";
 export type ArmsEffect = "muzzle" | "case" | "tracer" | "impact" | "throw" | "shatter" | "dry" | "reload" | "swing";
 export interface ArmsInput {
@@ -155,7 +158,7 @@ export class Arms {
         this.port.effect?.("muzzle", key, x, y, z, dx / n, dy / n, dz / n);
         this.port.effect?.("case", key, x, y, z, dz / n, .6, -dx / n);
       } else this.port.effect?.("swing", key, x, y, z, dx / n, dy / n, dz / n);
-      const spread = spec[5] * (s.aim ? ARMS.spreadAim / magnification(key) : 1);
+      const spread = shotSpread(key, s.aim);
       const h = Math.hypot(dx, dz), rx = h > .001 ? dz / h : 1, rz = h > .001 ? -dx / h : 0;
       for (let i = 0; i < spec[7]; i++) {
         const side = this.random() * spread * 2, up = this.random() * spread * 2 + s.recoil;
@@ -237,9 +240,20 @@ export function weaponModels() {
       const receiver = key === "pistol" ? .18 : key === "smg" ? .29 : .41;
       const barrel = key === "pistol" ? .03 : key === "smg" ? .14 : .33;
       box(g, .041, .054, receiver, .047, receiver * .22);
+      box(g, .044, .019, receiver * .92, .078, receiver * .23, key === "shotgun" ? wood : grip);
       box(g, .033, .11, .061, -.028, -.018, grip).rotation.x = -.21;
       tube(g, .012, .013, barrel, .054, receiver * .72 + barrel * .5);
       box(g, .012, .012, .014, .081, receiver * .65);
+      box(g, .019, .009, .019, .084, -receiver * .22);
+      // Keep the negative space of the guard readable in the shoulder camera.
+      box(g, .024, .008, .065, -.028, .042);
+      box(g, .024, .041, .009, -.008, .073).rotation.x = -.24;
+      box(g, .009, .021, .009, -.002, .035, grip).rotation.x = .26;
+      for (let i = 0; i < 4; i++) box(g, .044, .018, .004, .056, -receiver * .17 + i * .011, grip).rotation.x = -.18;
+      if (key === "pistol") {
+        box(g, .038, .012, .068, -.084, -.03);
+        box(g, .037, .024, receiver * .55, .013, receiver * .46, grip);
+      }
       if (magnification(key) > 1) {
         box(g, .028, .026, .115, .085, .04);
         tube(g, .023, .023, .18, .115, .04);
@@ -251,6 +265,13 @@ export function weaponModels() {
         box(g, .046, .047, .2, .028, -receiver * .28 - .11, key === "shotgun" ? wood : grip);
         box(g, .039, .05, .114, .023, receiver * .65 + .06, key === "shotgun" ? wood : grip);
         if (key !== "shotgun") box(g, .031, .133, .049, -.028, receiver * .26).rotation.x = .09;
+        if (key === "shotgun") {
+          const fore = receiver * .65 + .06;
+          for (let i = 0; i < 5; i++) box(g, .043, .039, .007, .023, fore - .04 + i * .02, wood);
+        } else {
+          box(g, .056, .073, .028, .023, -receiver * .28 - .204, grip);
+          box(g, .051, .026, .137, .059, receiver * .58 + .072, grip);
+        }
       }
     }
   }
