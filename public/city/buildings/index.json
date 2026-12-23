@@ -150,7 +150,27 @@
       "mid": 8680,
       "far": 508
     },
-    "bytes": 4130112
+    "bytes": 4130112,
+    "room": {
+      "file": "yard/shops/pike-laundry.glb",
+      "bounds": [
+        -4.4,
+        2.79,
+        0.3,
+        3.42,
+        2.36
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        6.842,
+        2.36,
+        2.89
+      ]
+    }
   },
   {
     "name": "reed-barber",

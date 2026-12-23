@@ -47,5 +47,54 @@
     "score": 7.0,
     "source": "room-deli",
     "round": "1-fit"
+  },
+  {
+    "name": "pike-laundry",
+    "file": "yard/shops/pike-laundry.glb",
+    "bounds": [
+      [
+        -4.31,
+        0.07,
+        -3.36
+      ],
+      [
+        2.532,
+        2.43,
+        -0.47
+      ]
+    ],
+    "size": [
+      6.842,
+      2.36,
+      2.89
+    ],
+    "collisionBox": {
+      "min": [
+        -4.31,
+        0.07,
+        -3.36
+      ],
+      "max": [
+        2.532,
+        2.43,
+        -0.47
+      ]
+    },
+    "triangles": {
+      "near": 26847,
+      "mid": 1799,
+      "far": 564
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far",
+      "glow_lights",
+      "glow_lights.001"
+    ],
+    "weightKg": "fixed",
+    "score": 7.0,
+    "source": "room-laundry",
+    "round": "2"
   }
 ]

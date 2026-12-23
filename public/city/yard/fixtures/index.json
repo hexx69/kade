@@ -194,5 +194,148 @@
     "score": 7.5,
     "source": "shop-ceiling-fluorescent",
     "round": "2-mounted"
+  },
+  {
+    "name": "laundry-washer",
+    "file": "yard/fixtures/laundry-washer.glb",
+    "bounds": [
+      [
+        -0.36,
+        0.0,
+        -0.35
+      ],
+      [
+        0.36,
+        1.18,
+        0.403
+      ]
+    ],
+    "size": [
+      0.72,
+      1.18,
+      0.753
+    ],
+    "collisionBox": {
+      "min": [
+        -0.36,
+        0.0,
+        -0.35
+      ],
+      "max": [
+        0.36,
+        1.18,
+        0.403
+      ]
+    },
+    "triangles": {
+      "near": 2446,
+      "mid": 2206,
+      "far": 380
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far",
+      "glow_lights",
+      "glow_lights.001"
+    ],
+    "weightKg": "fixed",
+    "score": 7.5,
+    "source": "laundry-washer",
+    "round": "2"
+  },
+  {
+    "name": "laundry-dryer-stack",
+    "file": "yard/fixtures/laundry-dryer-stack.glb",
+    "bounds": [
+      [
+        -0.395,
+        0.0,
+        -0.402
+      ],
+      [
+        0.403,
+        2.22,
+        0.45
+      ]
+    ],
+    "size": [
+      0.798,
+      2.22,
+      0.852
+    ],
+    "collisionBox": {
+      "min": [
+        -0.395,
+        0.0,
+        -0.402
+      ],
+      "max": [
+        0.403,
+        2.22,
+        0.45
+      ]
+    },
+    "triangles": {
+      "near": 4768,
+      "mid": 2220,
+      "far": 388
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far"
+    ],
+    "weightKg": "fixed",
+    "score": 7.0,
+    "source": "laundry-dryer-stack",
+    "round": "4"
+  },
+  {
+    "name": "laundry-folding-table",
+    "file": "yard/fixtures/laundry-folding-table.glb",
+    "bounds": [
+      [
+        -0.833,
+        0.0,
+        -0.313
+      ],
+      [
+        0.859,
+        1.0521,
+        0.332
+      ]
+    ],
+    "size": [
+      1.692,
+      1.0521,
+      0.645
+    ],
+    "collisionBox": {
+      "min": [
+        -0.833,
+        0.0,
+        -0.313
+      ],
+      "max": [
+        0.859,
+        1.0521,
+        0.332
+      ]
+    },
+    "triangles": {
+      "near": 2173,
+      "mid": 2173,
+      "far": 387
+    },
+    "nodes": [
+      "near",
+      "mid",
+      "far"
+    ],
+    "weightKg": "fixed",
+    "score": 7.5,
+    "source": "laundry-folding-table",
+    "round": "1"
   }
 ]

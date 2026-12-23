@@ -807,8 +807,9 @@ The models are CC BY; the real makes behind some of them are trademarks, so badg
 | Asset | Source | Credits |
 |---|---|---|
 | `yard/shops/orchard-deli.glb` | Original KADE Blender geometry composed from a refrigerated prepared-food case, stocked grocery shelf, drinks cooler, and ceiling strip light | Geometry and room layout by Qwen3.8 Max |
+| `yard/shops/pike-laundry.glb` | Original KADE room with commercial washers, a folding table with towels, a wheeled cart, ceiling strips, and a supply shelf | Geometry and room layout by Qwen3.8 Max |
 | `yard/atlas.png` | Original procedural package patterns, tile and wood for the storefront rooms | KADE |
-| `yard/fixtures/` | Original refrigerated case, two-door drinks fridge, stocked grocery shelving and ceiling strip fixture. See the pack index for dimensions and LOD budgets. | Geometry by Qwen3.8 Max |
+| `yard/fixtures/` | Original refrigerated case, two-door drinks fridge, stocked grocery shelving, commercial washer, stacked dryer, folding table with towels, and ceiling strip fixture. See the pack index for dimensions and LOD budgets. | Geometry by Qwen3.8 Max |
 | Weathered steel used by the room fixtures | KADE’s existing color treatment of [rusty_painted_metal](https://polyhaven.com/a/rusty_painted_metal) | Amal Kumar, CC0 |
 
 The atlas contains abstract colors and shapes drawn for the game. Reference photos served as visual studies. The runtime uses the same atlas across the room’s fixtures and lights them with emissive materials.

@@ -27,7 +27,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(62, innerW
 
 const physics = await Physics.make(), S = new Surfaces(manager, base, packedTextures), kit = new Kit(gl, base); const sky = new Sky({ scene, renderer, camera, night: S.night }), sun = sky.sun; sky.set(Q.get("hour") ?? 17.6); sky.speed = num("speed", 60)[0]; /* one game hour per real minute */ S.windows = await (await fetch(base + "kit/relief/list.json")).json();
 const melt = new Melt(base, loadStack); await melt.start(); kit.melt = melt; const [propM, treeM, bushM] = await Promise.all([melt.prop(), melt.tree(false), melt.tree(true)]);
-kit.dress = (m, p) => { if (melt.has(p.file)) return p.dress === "tree" ? (p.low ? bushM : treeM) : propM; if (p.dress === "nyc") return S.nyc(m); if (p.dress === "street") return S.street(m); if (p.dress === "facade") return S.facade(m, p.sheet + "-" + m.name); return S.plain(m, { glow: p.glow }); };
+kit.dress = (m, p) => { if (melt.has(p.file)) return p.dress === "tree" ? (p.low ? bushM : treeM) : propM; if (p.dress === "nyc") return S.nyc(m, !!kit.houses?.[p.file.slice("buildings/".length, -4)]?.room); if (p.dress === "street") return S.street(m); if (p.dress === "facade") return S.facade(m, p.sheet + "-" + m.name); return S.plain(m, { glow: p.glow }); };
 
 kit.houses = Object.fromEntries((await (await fetch(base + "buildings/index.json")).json()).map((b) => [b.name, b])); S.furniture = await (await fetch(base + "furniture/materials.json")).json(); S.house = await (await fetch(base + "buildings/materials.json")).json(); await stage("Building the streets", .12);
 const city = await build({ scene, kit, S, physics });
