@@ -81,7 +81,10 @@ export class Player {
     }
     this.queuedStrike = 0;
     this.face = this.yaw + Math.PI;
-    const target = !visualOnly && !kick && this.crowd?.targetInReach?.(this, 1.78);
+    const target = visualOnly ? null : this.crowd?.targetInReach?.(this, 1.78);
+    this.strikeTarget = target;
+    this.stepBudget = .38;
+    if (target) this.face = Math.atan2(target.p.x-this.at.x, target.p.z-this.at.z);
     const distance = target ? Math.hypot(target.p.x-this.at.x, target.p.z-this.at.z) : 0;
     const follow = this.clock - (this.lastBlow ?? -9) < 1.15;
     const roll = Math.random();
@@ -102,13 +105,30 @@ export class Player {
     this.strikePower = kick ? 38 : heavy ? 45 : 24;
     this.strikeReach = kick ? 1.78 : 1.4;
     this.act(name, this.blow);
+    if (target) {
+      this.contactPoint ??= [0,0,0];
+      this.trackStrike(target.p);
+    }
+  }
+
+  trackStrike(p) {
+    this.face = Math.atan2(p.x-this.at.x, p.z-this.at.z);
+    const point = this.contactPoint;
+    point[0] = p.x; point[1] = p.y; point[2] = p.z;
+    this.action.target = point;
   }
 
   advanceStrike(dt) {
     if (this.blow <= 0) return;
     this.blow = Math.max(0, this.blow - dt);
+    if (this.strikeIn > 0 && this.strikeTarget && this.action) {
+      const p = this.strikeTarget.p;
+      const yaw = Math.atan2(p.x-this.at.x, p.z-this.at.z);
+      const turn = Math.abs(Math.atan2(Math.sin(yaw-this.face),Math.cos(yaw-this.face)));
+      if (turn < .85 && Math.hypot(p.x-this.at.x,p.z-this.at.z) <= this.strikeReach) this.trackStrike(p);
+    }
     if (this.strikeIn > 0 && (this.strikeIn -= dt) <= 0 && !this.script && !this.car && !this.swims) {
-      this.crowd?.strike(this, this.strikePower, this.strikeReach);
+      this.crowd?.strike(this, this.strikePower, this.strikeReach, this.strikeTarget);
     }
     if (!this.blow && this.queuedStrike) this.punch(false, this.queuedStrike === 2);
   }
@@ -144,6 +164,18 @@ export class Player {
     let speed = this.on("sneak") ? .8 : run ? RUN + (SPRINT - RUN) * Math.max(0, Math.min(1, (this.running - 1.6) / 1.5)) : WALK; if (this.blow > 0) speed *= .25; if (deep) speed = this.swims ? (run ? 1.7 : 1) : speed * Math.max(.4, 1 - deep * .5);
     if (!deep && !this.air) speed *= 1 - .36 * this.injury();
     const l = Math.hypot(f, s) || 1, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), tx = moving ? (-sy * f + cy * s) / l * speed : 0, tz = moving ? (-cy * f - sy * s) / l * speed : 0, k = Math.min(1, dt * (this.air ? 1.2 : this.swims ? 2.2 : moving ? (run ? 4.5 : 7) : 9)); this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
+    // A short planted step closes the last gap through the normal collision
+    // controller. Never drag the player after a fleeing target or against input.
+    if (this.strikeTarget && this.strikeIn > 0 && !moving && !deep && !this.air && this.stepBudget > 0) {
+      const q = this.strikeTarget.p;
+      const gap = Math.hypot(q.x-p.x, q.z-p.z);
+      if (!q.off && !q.hidden && gap <= this.strikeReach) {
+        const step = Math.min(this.stepBudget, dt*1.65, Math.max(0, gap - (this.action?.name === "kick" ? 1.18 : .87)));
+        this.vel.x = Math.sin(this.face)*step/dt;
+        this.vel.z = Math.cos(this.face)*step/dt;
+        this.stepBudget -= step;
+      }
+    }
     const down = this.walk.computedGrounded(); this.sink += ((w.river ? 0 : Math.min(FLOAT, deep)) - this.sink) * Math.min(1, dt * 4);
     if (w.river && deep) { this.fall += ((w.level - FLOAT - feet) * 3 - this.fall) * Math.min(1, dt * 3); this.drop = undefined; } else if (this.jump) { this.fall = 4.7; this.jump = false; } else if (down) { if (this.air) { const drop = (this.drop ?? feet) - feet; if (drop > 3.2) this.hurt((drop - 3) * 22); if (drop > 1.8) { this.act("land_hard", .5); this.vel.multiplyScalar(.2); } } this.drop = undefined; this.fall = -1; } else { this.fall -= 9.81 * 1.5 * dt; this.drop = Math.max(this.drop ?? feet, feet); }
     this.air = !down && !deep; next.x = this.vel.x * dt; next.y = this.fall * dt; next.z = this.vel.z * dt; this.walk.computeColliderMovement(this.shape, next); const m = this.walk.computedMovement(); if (this.fall > 0 && m.y < this.fall * dt * .5 && !deep) this.fall = 0; this.vel.x += (m.x / dt - this.vel.x) * .3; this.vel.z += (m.z / dt - this.vel.z) * .3; if (p.y < -12) { this.put(...this.home); return; }

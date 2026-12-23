@@ -837,3 +837,14 @@ The Long Acre optic uses original procedural geometry with the existing weapon m
 - `hero/vera.glb` uses the Microsoft Rocketbox Female_Adult_11 rig, outfit and textures listed above (MIT), packed from `raw/people/woman_4.glb`. The seated driver uses that same character.
 - `hero/vera.json` combines the existing licensed KADE motion library with Rocketbox walk_confident_f and walk_hurried_f. Generate with `node tools/assets/hero/motion.mjs raw/hero/capture raw/hero/vera.glb raw/people/motions.glb raw/hero --vera` after building the base library.
 - The tapered ponytail, wrist bands, restraint poses and Harbor Police sign are original procedural KADE additions. The station reuses the existing ModernOffice_5_B exterior.
+
+## KADE UI demo
+
+| File | Source | Author | Licence |
+| --- | --- | --- | --- |
+| public/ui/assets/Geist.woff2 | [Geist 1.5.1](https://www.npmjs.com/package/geist/v/1.5.1) | Vercel and basement.studio | [SIL OFL 1.1](../public/ui/assets/OFL.txt) |
+| public/ui/assets/hero.webp | /tmp/hero-city.png, cropped to remove the earlier HUD | KADE | Original |
+| public/ui/assets/{drive,night,street}.webp | /tmp/kade-street-359c/read-after-{2,3,4}.png | KADE | Original |
+| public/ui/assets/{counter,deli}.webp | kade-yard/final/{shops-close,shops-night}.jpg, cropped to the deli | KADE | Original |
+| public/ui/atlas.js | Seeded city plan, catalog and bounds of the shipped KADE building assets | KADE | Derived from the game's licensed assets above |
+| SVG icons in public/ui/demo.js | Drawn for the prototype | KADE | Original |

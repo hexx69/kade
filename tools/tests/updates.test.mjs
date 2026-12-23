@@ -25,6 +25,8 @@ test("an old mobile tab offers a reload, remembers Later and detects the next bu
   await events.timer();
   assert.equal(banner.hidden,true);
   build="three";
+  await events["kade:pause"]();
+  assert.equal(banner.hidden,false);
   await events.pageshow();
   assert.equal(banner.hidden,false);
   assert.equal(reloads,0);

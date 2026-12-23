@@ -97,3 +97,27 @@ test("an ordinary attack uses kick reach, but checks for a moving target again a
   p.advanceStrike(.45);
   assert.equal(hits,0);
 });
+
+test("melee turns to the closer side target and never transfers a miss to a bystander", async () => {
+  const {Player} = await import("../../src/world/player.ts");
+  const {crowd,person} = scene();
+  const side=person(), front=person(), behind=person();
+  side.p.x=.85; side.p.z=.08;
+  front.p.z=1.16; behind.p.z=-.4;
+  crowd.list=[side,front,behind];
+  const hits=[];
+  crowd.injure = w => hits.push(w);
+  const p=Object.assign(Object.create(Player.prototype),{at:{x:0,y:0,z:0},clock:1,yaw:Math.PI,health:100,blow:0,crowd});
+  p.punch();
+  assert.ok(p.face>1.3);
+  side.p.z=.3;
+  p.advanceStrike(.48);
+  assert.deepEqual(hits,[side]);
+  assert.deepEqual(p.action.target,[side.p.x,side.p.y,.3]);
+  p.advanceStrike(1);
+  p.punch(false,true);
+  side.p.x=3;
+  front.p.x=.6;front.p.z=.4;
+  p.advanceStrike(.46);
+  assert.equal(hits.length,1);
+});

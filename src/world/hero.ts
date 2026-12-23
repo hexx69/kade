@@ -644,6 +644,19 @@ export class Hero {
       foot.ankle.getWorldPosition(foot.last);
     }
     if (state && clip?.hands) this.placeHands(state, clip, clipTime, s, c);
+    if (striking && state?.target && clip) {
+      // Preserve the windup and recovery. Guide only the attacking limb
+      // toward the near surface of the opponent during the contact window.
+      const contact = smooth(1 - Math.abs(clipTime - clip.contact) / .16);
+      if (contact > 0) {
+        const limb = kicking ? this.feet[0] : this.arms[state.name === "punch_left" ? 0 : 1];
+        const point = state.target;
+        const inset = kicking ? .33 : .28;
+        this.handTarget.set(point.x - s*inset, point.y + (kicking ? .88 : 1.39), point.z - c*inset);
+        limb.ankle.getWorldPosition(this.target).lerp(this.handTarget, contact);
+        this.solve(limb, this.target);
+      }
+    }
     const holding = state?.name === "restrained";
     for (let i=0;i<2;i++) {
       this.cuffs[i].visible = holding && clipTime >= 1.02+i*.23;

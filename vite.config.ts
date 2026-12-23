@@ -9,7 +9,7 @@ export default defineConfig({
     name: "kade-release",
     apply: "build",
     transformIndexHtml() {
-      return [{tag:"meta",attrs:{name:"kade-build",content:build},injectTo:"head"}];
+      return [{tag:"meta",attrs:{name:"kade-version",content:version},injectTo:"head"},{tag:"meta",attrs:{name:"kade-build",content:build},injectTo:"head"}];
     },
     generateBundle() {
       this.emitFile({type:"asset",fileName:"version.json",source:JSON.stringify({build,version})});

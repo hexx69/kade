@@ -26,6 +26,7 @@ if (current && banner) {
   });
   document.addEventListener("visibilitychange", checkRelease);
   window.addEventListener("online", checkRelease);
+  window.addEventListener("kade:pause", checkRelease);
   window.addEventListener("pageshow", checkRelease);
   window.setInterval(checkRelease, 60000);
   void checkRelease();

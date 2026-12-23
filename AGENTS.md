@@ -25,3 +25,9 @@ An original open-world city game that runs in a browser tab: three.js (WebGPU, T
 Units are metres, seconds, radians. Y is up, x runs east, z runs south. Comments explain why, not what.
 
 Use the [KADE cinematics skill](.agents/skills/kade-cinematics/SKILL.md) for character, motion, street asset and visual design work.
+
+## Coordination and interface work
+
+The lead coordinates implementation through Qwen3.8 Max on the free route, gives each worker a narrow task, reviews the actual diff and integrates and verifies the result. Keep at most two Qwen requests in flight across the account. Report capacity or provider failures and any work the lead had to complete directly. A child completion without the requested files does not count as delivery.
+
+Use the [KADE UI skill](.agents/skills/kade-ui/SKILL.md) for interface changes. The [screen gallery](public/ui/index.html) contains review fixtures. Wire changes into the live game under src/ui and check the player input path separately before calling a screen shipped.

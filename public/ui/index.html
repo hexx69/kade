@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex"><link rel="icon" href="/favicon.svg?v=2"><title>KADE UI demo</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="atlas.js"></script>
+  <script defer src="map.js"></script>
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <aside class="demo-controls" aria-label="Demo controls">
+    <label for="preview">Screen demo</label>
+    <select id="preview" aria-label="Demo screen"></select>
+  </aside>
+  <main id="screen" tabindex="-1"></main>
+  <dialog id="confirm" aria-labelledby="confirm-title"></dialog>
+  <div id="announce" class="sr-only" role="status"></div>
+</body>
+</html>

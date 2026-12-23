@@ -21,7 +21,7 @@ export const actions = {
   aim: ["Aim", "Mouse2", "Pad6", "foot"],
   reload: ["Reload / unarmed kick", "KeyR", "Pad1", "foot"],
   cover: ["Cover", "KeyQ", "Pad5", "foot"],
-  wheel: ["Weapon selection", "Tab", "Pad4", "foot"],
+  wheel: ["Holster / draw · hold for wheel", "Tab", "Pad4", "foot"],
   weapon1: ["Hands / unarmed", "Digit1", ""],
   weapon2: ["Select slot 2", "Digit2", ""],
   weapon3: ["Select slot 3", "Digit3", ""],

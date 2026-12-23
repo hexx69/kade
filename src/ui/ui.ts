@@ -1,3 +1,4 @@
+import { Holster, HOLD_MS } from "./holster.ts";
 import "./ui.css";
 import { setFull } from "./immerse.ts";
 import { cost, fields, format, loadSettings, localSettings, legacyWorldSettings, presets, recommendQuality, resetSettings, saveSettings } from "./settings.ts";
@@ -80,6 +81,21 @@ export interface GameUI {
 }
 
 
+const glyphs = {
+  map: "m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zm6-3v15m6-12v15",
+  save: "M5 4h12l3 3v13H4V4zm3 0v6h8V4M8 20v-6h8v6",
+  settings: "M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4",
+  keys: "M2 5h20v14H2zM6 9h1m3 0h1m3 0h1m3 0h.1M6 12h1m3 0h1m3 0h1m3 0h.1M8 15h8",
+  info: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 8v5m0-8v.1",
+  message: "M4 4h16v12H9l-5 4zm4 5h8m-8 3h5",
+  garage: "M3 20V9l9-5 9 5v11z M7 20V11h10v9M7 15h10",
+  back: "M20 12H5m5-5-5 5 5 5",
+  chevron: "m9 6 6 6-6 6",
+};
+function menuIcon(name: keyof typeof glyphs) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${glyphs[name]}"/></svg>`;
+}
+
 type Page = "pause" | "settings" | "controls" | "credits" | "restart" | "reset";
 const sectionNames = Object.keys(fields) as Section[];
 const speedText = Array.from({ length: 401 }, (_, speed) => String(speed));
@@ -128,17 +144,18 @@ export function createUI(game: GameUIOptions): GameUI {
     </div>
     <dialog class="kade-menu" aria-labelledby="kade-menu-title">
       <div class="kade-menu-sheet">
-        <header class="kade-menu-mast"><span class="kade-menu-game"></span><button type="button" data-action="resume">Resume <kbd>Esc</kbd></button></header>
+        <header class="kade-menu-mast"><span class="kade-menu-game"></span><button type="button" data-page="pause">Back <kbd>Esc</kbd></button></header>
         <div class="kade-menu-body">
           <nav aria-label="Pause menu">
-            <button type="button" data-action="resume">Resume</button>
-            <button type="button" data-page="settings">Settings</button>
-            <button type="button" data-action="district">District map</button>
-            ${game.saving?'<button type="button" data-action="saves">Saved games</button>':""}
-            <button type="button" data-page="controls">Controls</button>
-            <button type="button" data-page="credits">Credits</button>
-            <button type="button" data-action="changelog">Changelog</button>
-            <button type="button" data-page="restart">Restart at the garage</button>
+            <button type="button" data-action="resume">Resume <kbd></kbd></button>
+            <button type="button" data-action="district">${menuIcon("map")}District map${menuIcon("chevron")}</button>
+            ${game.saving?`<button type="button" data-action="saves">${menuIcon("save")}Saved games${menuIcon("chevron")}</button>`:""}
+            <button type="button" data-page="settings">${menuIcon("settings")}Settings${menuIcon("chevron")}</button>
+            <button type="button" data-page="controls">${menuIcon("keys")}Controls${menuIcon("chevron")}</button>
+            <button type="button" data-page="credits">${menuIcon("info")}Credits${menuIcon("chevron")}</button>
+            <button type="button" data-action="changelog">${menuIcon("message")}Changelog${menuIcon("chevron")}</button>
+            <button type="button" data-page="restart">${menuIcon("garage")}Restart at garage${menuIcon("chevron")}</button>
+            <button type="button" data-action="title">${menuIcon("back")}Main menu${menuIcon("chevron")}</button>
           </nav>
           <section class="kade-menu-panel"></section>
         </div>
@@ -156,6 +173,17 @@ export function createUI(game: GameUIOptions): GameUI {
   const subtitles = hud.querySelector<HTMLElement>(".kade-subtitle")!;
   const fps = hud.querySelector<HTMLElement>(".kade-fps")!;
   const dialog = document.querySelector<HTMLDialogElement>(".kade-menu")!;
+  // A modal makes the rest of the page inert, including the update offer.
+  function showMenu() {
+    const update = document.getElementById("update");
+    if (update) dialog.append(update);
+    dialog.showModal();
+    window.dispatchEvent(new Event("kade:pause"));
+  }
+  dialog.addEventListener("close", () => {
+    const update = dialog.querySelector("#update");
+    if (update && !dialog.open) document.body.append(update);
+  }, {signal});
   const menuNav = dialog.querySelector("nav")!;
   const panel = dialog.querySelector<HTMLElement>(".kade-menu-panel")!;
   dialog.querySelector(".kade-menu-game")!.textContent = document.querySelector("#kade-title")?.textContent ?? document.title;
@@ -188,7 +216,7 @@ export function createUI(game: GameUIOptions): GameUI {
   const resultView = document.createElement("section");
   resultView.className = "kade-outcome";
   resultView.hidden = true;
-  resultView.innerHTML = '<h2></h2><button type="button">Continue <span aria-hidden="true">→</span></button>';
+  resultView.innerHTML = '<h2></h2><p></p><button type="button">Continue <span aria-hidden="true">→</span></button>';
   dialog.append(resultView);
   const proceed = resultView.querySelector("button")!;
   proceed.onclick = closeExtra;
@@ -219,6 +247,7 @@ export function createUI(game: GameUIOptions): GameUI {
     captureBinding=undefined;
     page = next;
     resumeKey.textContent=keys.label("pause");
+    menuNav.querySelector("kbd")!.textContent = resumeKey.textContent;
     dialog.dataset.page = page;
     for (const button of menuNav.querySelectorAll<HTMLButtonElement>("button[data-page]")) {
       if (button.dataset.page === page || (page === "reset" && button.dataset.page === "settings")) button.setAttribute("aria-current", "page");
@@ -226,7 +255,8 @@ export function createUI(game: GameUIOptions): GameUI {
     }
     switch (page) {
       case "pause":
-        panel.innerHTML = '<h2 id="kade-menu-title">Paused</h2>';
+        panel.innerHTML = '<h2 id="kade-menu-title">Paused</h2><small class="kade-release"></small>';
+        panel.querySelector("small")!.textContent = "KADE  " + (document.querySelector<HTMLMetaElement>('meta[name="kade-version"]')?.content ?? "dev");
         if (focus) menuNav.querySelector("button")?.focus();
         return;
       case "settings":
@@ -425,10 +455,13 @@ export function createUI(game: GameUIOptions): GameUI {
     dialog.querySelector("#kade-extra-title")?.removeAttribute("id");
     dialog.setAttribute("aria-labelledby","kade-menu-title");
   }
+  let returnToMenu = false;
   function openExtra(next:NonNullable<typeof extra>,state?:ShopState){
     if(!started)return;
+    cancelTap();
     if(wheelOpen)closeWheel(false);
     clearExtra();
+    returnToMenu = paused && !outcomeResume && (next === "district" || next === "saves") && !!hud.hidden;
     extra=next;dialog.dataset.extra=next;
     const title={district:district.element,shop:shop?.element,phone:phone?.element,saves:saves?.element,defeat:resultView}[next]?.querySelector("h2");
     if(title){title.id="kade-extra-title";dialog.setAttribute("aria-labelledby",title.id);}
@@ -436,7 +469,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(!paused){
       paused=true;keys.clear();game.onPause?.();
       if(document.pointerLockElement)document.exitPointerLock();
-      dialog.showModal();
+      showMenu();
     }
     if(next==="district")district.open();
     if(next==="shop"&&state)shop?.open(state);
@@ -448,8 +481,27 @@ export function createUI(game: GameUIOptions): GameUI {
     const continuation=outcomeResume;
     outcomeResume=undefined;
     clearExtra();
+    if (returnToMenu && !continuation) {
+      returnToMenu = false;
+      setPage(page);
+      return;
+    }
     continuation?.();
     if(paused)togglePause();
+  }
+  const holster = new Holster();
+  let wheelTimer = 0;
+  function cancelTap() {
+    clearTimeout(wheelTimer);
+    wheelTimer = 0;
+  }
+  function startTap(code:string) {
+    if (!game.weapons || wheelTimer || wheelOpen || paused || game.inputContext?.() === "drive") return;
+    wheelCode = code;
+    wheelTimer = window.setTimeout(() => {
+      wheelTimer = 0;
+      if (game.inputContext?.() !== "drive") openWheel("key",code);
+    }, HOLD_MS);
   }
   function openWheel(device:"key"|"pad",code:string){
     if(!wheel||!game.weapons||wheelOpen||paused)return;
@@ -474,13 +526,14 @@ export function createUI(game: GameUIOptions): GameUI {
       game.onResume();
       return;
     }
+    cancelTap();
     if(wheelOpen)closeWheel(false,false);
     keys.clear();
     paused = true;
     hud.hidden = true;
     game.onPause?.();
     if (document.pointerLockElement) document.exitPointerLock();
-    dialog.showModal();
+    showMenu();
     setPage("pause");
   }
 
@@ -547,6 +600,12 @@ export function createUI(game: GameUIOptions): GameUI {
     if(button.dataset.action==="cancel-binding"){captureBinding=undefined;button.hidden=true;panel.querySelector(".kade-bind-message")!.textContent="Binding unchanged.";panel.querySelector<HTMLButtonElement>(".kade-bind-list button")?.focus();}
     if(button.dataset.action==="reset-bindings"){keys.reset();captureBinding=undefined;drawBindings();resumeKey.textContent=keys.label("pause");refreshHint();panel.querySelector<HTMLButtonElement>("[data-action=reset-bindings]")?.focus();}
     if (button.dataset.action === "resume") togglePause();
+    if (button.dataset.action === "title") {
+      // Pause already checkpointed the world. Re-enter through the title boot
+      // path so the renderer, input handlers and simulation are released.
+      location.replace("/");
+      return;
+    }
     if (button.dataset.action === "restart") { game.onRestart(); togglePause(); }
     if (button.dataset.action === "reset") {
       resetSettings(settings);
@@ -579,7 +638,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(keys.matches("pause",event.code)||(paused&&event.code==="Escape")){
       if(event.code==="Escape")lastEscape=performance.now();
       event.preventDefault();event.stopImmediatePropagation();
-      if(!event.repeat){if(extra)closeExtra();else togglePause();}
+      if(!event.repeat){if(paused)back();else togglePause();}
       return;
     }
     if(paused){
@@ -611,12 +670,21 @@ export function createUI(game: GameUIOptions): GameUI {
     if((action==="phone"&&!phone)||(action==="wheel"&&!wheel))return;
     event.preventDefault();event.stopImmediatePropagation();
     if(event.repeat)return;
-    runAction(action,"key",code);
+    if (action === "wheel") startTap(code);
+    else runAction(action,"key",code);
   },{capture:true,signal});
   window.addEventListener("keyup",event=>{
+    if (wheelTimer && event.code === wheelCode) {
+      event.preventDefault();
+      cancelTap();
+      const w = game.weapons;
+      if (!paused && w && game.inputContext?.() !== "drive") w.equip(holster.tap(w.active(),w.items()));
+      return;
+    }
     if(wheelOpen&&wheelInput==="key"&&event.code===wheelCode){event.preventDefault();closeWheel(true);}
   },{capture:true,signal});
-  window.addEventListener("blur",()=>closeWheel(false,false),{signal});
+  window.addEventListener("blur",()=>{cancelTap();closeWheel(false,false);},{signal});
+  signal.addEventListener("abort",cancelTap,{once:true});
   window.addEventListener("mousedown",event=>{
     if(captureBinding?.device==="key"&&!(event.target instanceof Element&&event.target.closest("[data-action=cancel-binding]"))){event.preventDefault();event.stopImmediatePropagation();assignBinding("Mouse"+event.button);}
     else if(started&&!paused&&!wheelOpen&&(event.target instanceof HTMLCanvasElement||document.pointerLockElement)){
@@ -650,7 +718,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(action==="map")openExtra("district");
     if(action==="phone"&&phone)openExtra("phone");
     if(action==="wheel"&&(device==="key"||game.inputContext?.()!=="drive"))openWheel(device,code);
-    if(action==="pause"){if(extra)closeExtra();else togglePause();}
+    if(action==="pause"){if(paused)back();else togglePause();}
   }
 
   function adjust(direction: number): void {
@@ -793,7 +861,8 @@ export function createUI(game: GameUIOptions): GameUI {
       if(!started)return;
       outcomeResume=resume;
       resultView.querySelector("h2")!.textContent = kind === "arrested" ? "Arrested" : "Down";
-      proceed.firstChild!.textContent = kind === "arrested" ? "Leave Harbor Police " : "Continue ";
+      resultView.querySelector("p")!.textContent = kind === "arrested" ? "Release point · Harbor Police" : "";
+      proceed.firstChild!.textContent = kind === "arrested" ? "Leave station " : "Continue ";
       openExtra("defeat");
     },
     hint(value,action) {

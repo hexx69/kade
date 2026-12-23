@@ -73,7 +73,7 @@ export function createDistrict(host:HTMLElement, lay:CityLayout, close:()=>void)
   const sheet = document.createElement("section");
   sheet.className = "kade-district kade-extra";
   sheet.hidden = true;
-  sheet.innerHTML = `<header><h2>District survey</h2><button data-close>Close</button></header><div class="kade-map-body"><div class="kade-map-chart"></div>
+  sheet.innerHTML = `<header><h2>District map</h2><button data-close>Close</button></header><div class="kade-map-body"><div class="kade-map-chart"></div>
     <aside><h3>Map legend</h3><div class="kade-map-filters"></div><p>Click to mark the nearest street. Drag or use arrow keys to pan.</p>
     <div class="kade-actions"><button data-zoom="1.3" aria-label="Zoom in">+</button><button data-zoom=".77" aria-label="Zoom out">−</button><button data-center>Centre</button></div><p><button data-clear>Clear marker</button></p><p data-map-status role="status"></p></aside></div>`;
   host.append(sheet);

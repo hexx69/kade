@@ -7,16 +7,26 @@
 <title>Changelog — KADE</title>
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#1c2a43,transparent 60%),#080b12;color:white;font:16px/1.55 Arial,sans-serif;min-height:100vh}
+@font-face{font-family:Geist;src:url(/ui/assets/Geist.woff2);font-weight:100 900}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0,#1c2a43,transparent 60%),#080b12;color:white;font:16px/1.55 Geist,sans-serif;min-height:100vh}
 main{max-width:850px;margin:auto;padding:5vh 6vw 12vh}header,section{display:flex;align-items:center;gap:16px}header a{margin-left:auto;color:white;font-weight:bold;text-decoration:none}header a:hover{text-decoration:underline}
 h1{margin:9vh 0 5vh;font-size:clamp(32px,7vw,74px);line-height:1;letter-spacing:-.055em;text-transform:uppercase}
 article{border-top:1px solid #ffffff30;padding:26px 0}h2{font-size:clamp(22px,4vw,32px);letter-spacing:-.035em;margin:0;line-height:1.15}section{flex-wrap:wrap;gap:8px 14px;margin-bottom:12px;color:#b2bfd5;font-size:12px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase}
-section:before{content:"";width:28px;height:3px;background:#ff3051}p,ul{color:#cdd5e3;margin:14px 0 0}ul{padding-left:18px}li+li{margin-top:7px}strong{color:#fff}li::marker{color:#ff4564}
+section:before{content:"";width:28px;height:3px;background:#8ce7ff}p,ul{color:#cdd5e3;margin:14px 0 0}ul{padding-left:18px}li+li{margin-top:7px}strong{color:#fff}li::marker{color:#8ce7ff}
 </style>
 </head>
 <body><main>
 <header><img width="38" height="38" src="/favicon.svg?v=2" alt="KADE"><a href="/">Play KADE ↗</a></header>
 <h1>Changelog</h1>
+<article><section>v0.4.0 · 23 Dec 2026</section>
+<h2>Pause and return</h2>
+<ul>
+<li>Choose <strong>Main menu</strong> from Pause to return to the title screen. The version number sits beside Paused.</li>
+<li>Settings, Controls, the district map and arrest screen now share the pause menu’s type and colors. Update notices also appear while paused.</li>
+<li>Tap <strong>Tab</strong> to holster a weapon or draw it again. Hold it to select a weapon.</li>
+<li>Unarmed attacks turn toward nearby opponents. If they step away or move behind cover, the strike can miss.</li>
+<li>Explore the <a href="/ui/index.html" style="color:#8ce7ff">29-screen design demo</a>. It uses sample data and includes screens still in development.</li>
+</ul></article>
 <article><section>v0.3.0 · 23 Dec 2026</section>
 <h2>Vera and Harbor Police</h2>
 <ul>

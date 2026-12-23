@@ -230,24 +230,28 @@ export class Crowd {
   /** After running off a crossing: take up the nearest pavement again. */
   home(w) { let best = 1e9; const p = w.p; for (const b of lay.blocks) for (let e = 0; e < 4; e++) { const [x, z, dx, dz, L] = this.side(b, e, w.lane), u = Math.max(0, Math.min(L, (p.x - x) * dx + (p.z - z) * dz)), d = Math.hypot(x + dx * u - p.x, z + dz * u - p.z); if (d < best) { best = d; w.b = b; w.e = e; w.u = u; } } w.inset = w.lane; const [x, z, dx, dz] = this.side(w.b, w.e, w.inset); w.ox = p.x - x - dx * w.u; w.oz = p.z - z - dz * w.u; this.set(w); }
   // Check the same cone and obstacles at windup and again at contact.
-  targetInReach(me, reach) {
+  targetInReach(me, reach, locked = null) {
     const { x, y, z } = me.at, dx = Math.sin(me.face), dz = Math.cos(me.face);
     let victim = null;
     const count = this.list.length;
-    for (let i = 0; i < count + (this.officers?.length ?? 0); i++) {
-      const w = i < count ? this.list[i] : this.officers[i - count];
+    const total = locked ? 1 : count + (this.officers?.length ?? 0);
+    for (let i = 0; i < total; i++) {
+      const w = locked ?? (i < count ? this.list[i] : this.officers[i - count]);
       if (w.officer && (!w.active || w.inCar)) continue;
       const p = w.p;
       if (p.off || p.hidden || w.down > 0 || Math.abs(p.y - y) > .85) continue;
       const rx = p.x - x, rz = p.z - z, distance = Math.hypot(rx, rz);
-      if (distance >= reach || rx * dx + rz * dz < distance * .75) continue;
+      // At arm's length include people alongside the shoulder. Keep
+      // the narrower forward arc at the outer edge of kick range.
+      const cone = distance < 1.2 ? -.12 : .34;
+      if (distance > reach || rx * dx + rz * dz < distance * cone) continue;
       if (this.physics.ray(x, y + 1, z, rx / (distance || 1), 0, rz / (distance || 1), distance, me.body) < distance - .05) continue;
       victim = w; reach = distance;
     }
     return victim;
   }
-  strike(me, power, reach = 1.4) {
-    const victim = this.targetInReach(me, reach);
+  strike(me, power, reach = 1.4, locked = null) {
+    const victim = this.targetInReach(me, reach, locked);
     if (!victim) return;
     const dx = Math.sin(me.face), dz = Math.cos(me.face);
     me.snd?.bump(.8);
