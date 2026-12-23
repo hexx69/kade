@@ -823,3 +823,7 @@ The light bank and floor reflection in `index.html` are original procedural SVG 
 The idle weight transfer, arm and gaze offsets, pedestrian response timing, indigo cloth treatment, street planting variation and asphalt repair variation are original procedural edits to the rigs, materials and vegetation already listed here. No additional textures or motion libraries are required.
 
 The arrival, arrest, death and objective camera paths, surrender keyframes, procedural limping and attention cues are original KADE work. They reuse the existing rigs and camera without additional media.
+
+The white K with red cutout in `public/favicon.svg` is original KADE vector artwork. The melee transitions use the existing player rig and motion library.
+
+Vehicle occupants reuse the existing KADE player and street cast with the seated clips from the shipped people library. The smoke, flame and explosion sprites use an original procedural radial falloff in the interaction renderer. No additional image or model downloads are required.

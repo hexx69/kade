@@ -41,7 +41,46 @@ export class People {
   /** Turns of every joint at every kept moment of a clip; the same for everybody, so worked out once. */
   sample(name, k) { this.samples ??= new Map(); if (this.samples.has(name)) return this.samples.get(name); const q = new Map(), p = new Map(); for (const t of k.a.tracks) { const cut = t.name.lastIndexOf("."), node = t.name.slice(0, cut), kind = t.name.slice(cut + 1); if (kind !== "quaternion" && kind !== "position") continue; const w = kind === "position" ? 3 : 4, out = new Float32Array(k.n * w), f = t.createInterpolant(); for (let i = 0; i < k.n; i++) out.set(f.evaluate(i / k.n * k.long).slice(0, w), i * w); (w === 4 ? q : p).set(node, out); } const r = { q, p }; this.samples.set(name, r); return r; }
   async add(name) { const k = this.kind(name); if (k.list.length >= this.max) return null; const p = new Person(k); k.list.push(p); this.all.push(p); return p; }
-  draw(dt, camera) { const e = camera.position; this.f ??= new THREE.Frustum(); this.m ??= new THREE.Matrix4(); this.b ??= new THREE.Sphere(new THREE.Vector3(), 1.6); this.f.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  // Reuse the crowd batch and seated clips. Only occupied vehicles get a
+  // driver, and passengers disappear with a disabled or destroyed bus.
+  async cabins(traffic, patrols, player) {
+    this.riders = [];
+    const seat = async (car, name, side = 0, row = 0) => {
+      const p = await this.add(name);
+      if (!p) return;
+      p.play(row ? (side > 0 ? "sit_relaxed" : "sit_look_around") : "sit", .76);
+      p.fade = 1;
+      this.riders.push({ p, car, side, row });
+    };
+    this.motorist = player;
+    await seat(null, "player");
+    let i = 0;
+    for (const {car} of traffic.drivers) {
+      await seat(car, CAST[i++ % CAST.length]);
+      if (car.name === "bus" || car.name === "schoolbus") {
+        for (let j = 1; j <= 5; j++) await seat(car, CAST[i++ % CAST.length], j % 2 ? 1 : -1, j);
+      }
+    }
+    for (const {car} of patrols) await seat(car, "man_1");
+  }
+  seatRiders(eye) {
+    for (const {p, car, side, row} of this.riders) {
+      const c = car ?? this.motorist.car;
+      p.off = !c || c.off || !c.driven || c.damage?.exploded || (car && c === this.motorist.car && !row)
+        || Math.abs(c.pos.x - eye.x) > 50 || Math.abs(c.pos.z - eye.z) > 50 || c.matrix.elements[5] < .8;
+      if (p.off) continue;
+      const bus = c.name === "bus", school = c.name === "schoolbus";
+      const x = row ? side * .86 : bus || school ? .72 : c.width * .21;
+      const z = row ? c.length * .32 - row * 1.26 : bus ? 4.52 : school ? 2.28 : c.name === "pickup" ? -.22 : .06;
+      const y = bus ? .96 : school ? 1.18 : c.name === "cop" ? .08 : Math.max(-.08, c.height - 1.36);
+      const m = c.matrix.elements;
+      p.x = m[12] + m[0]*x + m[4]*y + m[8]*z;
+      p.y = m[13] + m[1]*x + m[5]*y + m[9]*z;
+      p.z = m[14] + m[2]*x + m[6]*y + m[10]*z;
+      p.yaw = c.yaw;
+    }
+  }
+  draw(dt, camera) { if (this.riders) this.seatRiders(camera.position); const e = camera.position; this.f ??= new THREE.Frustum(); this.m ??= new THREE.Matrix4(); this.b ??= new THREE.Sphere(new THREE.Vector3(), 1.6); this.f.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const k of this.kinds.values()) { if (!k.list) continue; let n = 0, f = 0; for (const p of k.list) { const d = Math.hypot(p.x - e.x, p.z - e.z); if (p.hidden || p.off || d > 150) continue; this.b.center.set(p.x, p.y + .9, p.z); if (d > 12 && !this.f.intersectsSphere(this.b)) continue; p.advance(dt); const near = d < 17, i = near ? n++ : f++, [w, a, l] = near ? k.nearAt : k.farAt; l.setXYZW(i, p.lookX, p.lookY, k.index, k.neck); w.setXYZW(i, p.x, p.y, p.z, p.yaw); a.setXYZW(i, p.r0, p.r1, p.mix, p.tilt); }
       for (const [l, c, at] of [[k.near, n, k.nearAt], [k.far, f, k.farAt]]) { for (const m of l) { m.geometry.instanceCount = c; m.visible = c > 0; } if (c) at[3].needsUpdate = true; } } }
 }
@@ -125,6 +164,7 @@ export class Crowd {
       }
       if (w.reaction > 0) {
         w.reaction -= dt;
+        if (w.reply === "phone" && !(w.flinch > 0)) p.play("phone");
         if (w.flinch > 0) {
           w.flinch = Math.max(0, w.flinch - dt);
           p.tilt = -.17 * Math.sin(Math.PI * w.flinch / .32);
@@ -191,19 +231,23 @@ export class Crowd {
   home(w) { let best = 1e9; const p = w.p; for (const b of lay.blocks) for (let e = 0; e < 4; e++) { const [x, z, dx, dz, L] = this.side(b, e, w.lane), u = Math.max(0, Math.min(L, (p.x - x) * dx + (p.z - z) * dz)), d = Math.hypot(x + dx * u - p.x, z + dz * u - p.z); if (d < best) { best = d; w.b = b; w.e = e; w.u = u; } } w.inset = w.lane; const [x, z, dx, dz] = this.side(w.b, w.e, w.inset); w.ox = p.x - x - dx * w.u; w.oz = p.z - z - dz * w.u; this.set(w); }
   /** The driver of a car lands on the street; some take it badly. */
   /** A blow by the player: whoever stands right in front of them. */
-  strike(me, power) {
+  strike(me, power, reach = 1.4) {
     const { x, y, z } = me.at, dx = Math.sin(me.face), dz = Math.cos(me.face);
-    let victim = null, reach = 1.4;
-    for (const w of this.list) {
+    let victim = null;
+    const count = this.list.length;
+    for (let i = 0; i < count + (this.officers?.length ?? 0); i++) {
+      const w = i < count ? this.list[i] : this.officers[i - count];
+      if (w.officer && (!w.active || w.inCar)) continue;
       const p = w.p;
       if (p.off || p.hidden || w.down > 0 || Math.abs(p.y - y) > .85) continue;
       const rx = p.x - x, rz = p.z - z, distance = Math.hypot(rx, rz);
-      if (distance >= reach || rx * dx + rz * dz < distance * .866) continue;
+      if (distance >= reach || rx * dx + rz * dz < distance * .75) continue;
       if (this.physics.ray(x, y + 1, z, rx / (distance || 1), 0, rz / (distance || 1), distance, me.body) < distance - .05) continue;
       victim = w; reach = distance;
     }
     if (!victim) return;
     me.snd?.bump(.8);
+    if (victim.officer) return this.onOfficerHit(victim, power);
     const chance = this.rnd();
     this.injure(victim, power, dx, dz, chance < .12 ? "fight" : chance < .32 ? "surrender" : "flee");
     this.onAssault?.(victim);
@@ -235,9 +279,9 @@ export class Crowd {
   react(x, z, victim, caller) {
     for (const w of this.list) {
       const p = w.p, dx = p.x - x, dz = p.z - z, distance = Math.hypot(dx, dz);
-      if (w === victim || p.off || p.hidden || w.down > 0 || w.fight > 0 || distance > 15) continue;
+      if (p.off || p.hidden || w.down > 0 || w.fight > 0 || (w !== caller && (w === victim || distance > 15))) continue;
       if (w === caller) {
-        w.scared = 0; w.act = null; w.reaction = 2.3; w.reply = "phone"; p.play("phone");
+        w.scared = 0; w.act = null; w.reaction = 2.3; w.reply = "phone"; if (!(w.flinch > 0)) p.play("phone");
       } else this.flee(w, dx || .1, dz, this.ran(5, 11));
     }
   }

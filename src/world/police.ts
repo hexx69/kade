@@ -28,6 +28,7 @@ export interface PolicePorts {
   move: (officer: Officer, mode: PoliceMode, x: number, z: number, speed: number) => void;
   exit: (officer: Officer) => void;
   shoot: (officer: Officer, x: number, y: number, z: number, damage: number) => void;
+  canReport?: (witness: PoliceWitness) => boolean;
   report?: (witness: PoliceWitness, crime: Crime) => void;
   charge: (cost: number) => void;
   respawn: (at: "garage" | "hospital", result: "busted" | "wasted") => void;
@@ -41,14 +42,14 @@ const fresh = () => ({
 export class Police {
   readonly state = fresh();
   private readonly units = Array.from({ length: 6 }, () => ({ actor: null as Officer | null, shotAt: 0, spawnAt: 0 }));
-  private readonly call = { at: 0, kind: "assault" as Crime, x: 0, y: 0, z: 0 };
+  private readonly call = { witness: undefined as PoliceWitness | undefined, at: 0, kind: "assault" as Crime, x: 0, y: 0, z: 0 };
   private nextSense = 0;
   private visible = false;
   private readonly port: PolicePorts;
   constructor(port: PolicePorts) { this.port = port; }
 
   private sees(w: PoliceWitness, x: number, y: number, z: number, reach: number, requireFacing: boolean, officer?: Officer) {
-    if (!w.active) return false;
+    if (!w.active || this.port.canReport?.(w) === false) return false;
     const dx = x - w.x, dz = z - w.z, d = Math.hypot(dx, dz);
     return d <= reach && (!requireFacing || d < 2 || dx * w.fx + dz * w.fz >= d * .22) &&
       this.port.lineOfSight(w.x, w.y + 1.5, w.z, x, y, z, officer ?? w);
@@ -69,6 +70,7 @@ export class Police {
     this.port.report?.(witness, kind);
     if (delay > 0 && !witness.officer) {
       const call = this.call;
+      call.witness = witness;
       call.at = s.time + delay; call.kind = kind; call.x = x; call.y = y; call.z = z;
     } else this.confirm(kind, x, y, z);
     return true;
@@ -90,6 +92,7 @@ export class Police {
     if (s.result) return;
     if (player.health <= 0) { this.finish("wasted"); return; }
     const call = this.call;
+    if (call.at && call.witness && this.port.canReport?.(call.witness) === false) call.at = 0;
     if (call.at && s.time >= call.at) { call.at = 0; this.confirm(call.kind, call.x, call.y, call.z); }
     if (!s.level) return;
     const sense = s.time >= this.nextSense;

@@ -213,3 +213,20 @@ test("witnessed offenses escalate to police fire and recruiting a roadblock car"
   assert.equal(p.state.level, 4);
   assert.ok(shots.every(damage => damage === POLICE.shotDamage) && shots.length);
 });
+
+test("a downed witness cannot begin or complete a delayed call", () => {
+  const witness = {active:true, x:1,y:0,z:0,fx:-1,fz:0};
+  let down=true;
+  const police = new Police({witnesses:[witness],canReport:()=>!down,lineOfSight:()=>true,spawn:()=>null});
+  const player = {x:0,y:0,z:0,speed:0,inCar:false,health:100};
+  assert.equal(police.crime("assault",0,0,0,1),false);
+  down=false;
+  assert.equal(police.crime("assault",0,0,0,1),true);
+  down=true;
+  police.step(1.1,player);
+  assert.equal(police.state.level,0);
+  down=false;
+  assert.equal(police.crime("assault",0,0,0,1),true);
+  police.step(1.1,player);
+  assert.equal(police.state.level,1);
+});

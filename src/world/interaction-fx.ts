@@ -1,4 +1,5 @@
-import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, MeshBasicNodeMaterial, Object3D, PointLight, Quaternion, Vector3 } from "three/webgpu";
+import { uv, smoothstep } from "three/tsl";
+import { PlaneGeometry, BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, MeshBasicNodeMaterial, Object3D, PointLight, Quaternion, Vector3 } from "three/webgpu";
 import type { Scene } from "three/webgpu";
 import type { ArmsEffect, Surface, Weapon } from "./arms.ts";
 import type { BreakEffect } from "./break.ts";
@@ -22,6 +23,7 @@ type Particle = ReturnType<typeof particle>;
 
 export class InteractionFx {
   private readonly mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicNodeMaterial(), INTERACTION_FX.slots);
+  private readonly haze = new InstancedMesh(new PlaneGeometry(), new MeshBasicNodeMaterial({transparent:true, depthWrite:false}), INTERACTION_FX.slots);
   private readonly pool = Array.from({ length: INTERACTION_FX.slots }, particle);
   private readonly free = Int16Array.from({ length: INTERACTION_FX.slots }, (_, i) => i);
   private readonly active: Particle[] = [];
@@ -42,7 +44,14 @@ export class InteractionFx {
     this.mesh.instanceColor = null;
     this.mesh.setColorAt(0, this.palette.stone);
     this.mesh.instanceColor!.setUsage(DynamicDrawUsage);
-    scene.add(this.mesh);
+    const delta = uv().sub(.5);
+    this.haze.material.opacityNode = smoothstep(0, .25, delta.dot(delta)).oneMinus().mul(.36);
+    this.haze.count = 0;
+    this.haze.frustumCulled = false;
+    this.haze.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.haze.setColorAt(0, this.palette.smoke);
+    this.haze.instanceColor!.setUsage(DynamicDrawUsage);
+    scene.add(this.mesh, this.haze);
     for (const p of this.lights) scene.add(p.light);
   }
   private noise() {
@@ -108,7 +117,7 @@ export class InteractionFx {
     }
   };
   step(dt: number, eyeX: number, eyeY: number, eyeZ: number) {
-    let n = 0;
+    let n = 0, clouds = 0;
     const o = this.object;
     for (let i = 0; i < this.active.length;) {
       const p = this.active[i];
@@ -126,7 +135,19 @@ export class InteractionFx {
       }
       const dx = p.x - eyeX, dy = p.y - eyeY, dz = p.z - eyeZ;
       if (dx * dx + dy * dy + dz * dz > 85 * 85) continue;
-      const fade = p.rest === -1 ? 1 : p.tint === "smoke" ? 1 + p.age * .25 : Math.min(1, (p.life - p.age) * 5);
+      if (p.tint === "smoke" || p.tint === "fire" || p.tint === "explosion") {
+        const t = p.age / p.life, smoke = p.tint === "smoke";
+        const size = p.w * (smoke ? 3 + 6*t : 3.5) * Math.min(1, (1-t)*3);
+        o.position.set(p.x, p.y, p.z);
+        o.lookAt(eyeX, eyeY, eyeZ);
+        o.rotateZ(p.tilt + t * p.spin * .3);
+        o.scale.set(size, size * (smoke ? .85 : 1.4), 1);
+        o.updateMatrix();
+        this.haze.setMatrixAt(clouds, o.matrix);
+        this.haze.setColorAt(clouds++, this.palette[p.tint]);
+        continue;
+      }
+      const fade = p.rest === -1 ? 1 : Math.min(1, (p.life - p.age) * 5);
       o.position.set(p.x, p.y, p.z);
       o.scale.set(p.w * fade, p.h * fade, p.d);
       if (p.rest === -1) {
@@ -136,6 +157,11 @@ export class InteractionFx {
       o.updateMatrix();
       this.mesh.setMatrixAt(n, o.matrix);
       this.mesh.setColorAt(n++, this.palette[p.tint]);
+    }
+    this.haze.count = clouds;
+    if (clouds) {
+      this.haze.instanceMatrix.needsUpdate = true;
+      this.haze.instanceColor!.needsUpdate = true;
     }
     this.mesh.count = n;
     if (n) {

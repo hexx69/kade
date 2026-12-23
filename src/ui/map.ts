@@ -20,6 +20,8 @@ export interface MapPoint { readonly x: number; readonly z: number }
 export interface MapFrame extends MapPoint {
   /** Heading in radians clockwise from north. North is −Z. */
   readonly heading: number;
+  readonly speedKmh?: number;
+  readonly officers?: readonly (MapPoint & { active: boolean })[];
   readonly traffic?: readonly MapPoint[];
 }
 
@@ -41,14 +43,25 @@ export function createMap(canvas: HTMLCanvasElement, plan: CityPlan, lay: CityLa
   const quay = lay.D / 2 + 13.2;
   details.moveTo(-lay.W / 2, quay);
   details.lineTo(lay.W / 2, quay);
+  const park = new Path2D(), water = new Path2D(), buildings = new Path2D();
+  water.rect(-lay.W / 2, quay, lay.W, 160);
   for (const block of lay.blocks) {
-    const mid = (block.z0 + block.z1) / 2;
+    const w = block.x1 - block.x0, h = block.z1 - block.z0;
+    const x = block.x0 + plan.walk, z = block.z0 + plan.walk;
     if (block.kind === "P") {
-      details.moveTo(block.x0, mid);
-      details.bezierCurveTo(block.x0 + 15, mid - 30, block.x1 - 15, mid - 30, block.x1, mid);
+      park.rect(x, z, w - 2*plan.walk, h - 2*plan.walk);
+      const cx = block.x0 + w/2, cz = block.z0 + h/2;
+      water.moveTo(cx+29,cz+1);
+      water.ellipse(cx+4,cz+1,25,13.5,0,0,Math.PI*2);
+      details.moveTo(cx, z); details.lineTo(cx, cz-15);
+      details.moveTo(cx, cz+17); details.lineTo(cx, block.z1-plan.walk);
+      details.moveTo(cx+34,cz+1);
+      details.ellipse(cx+4,cz+1,30,16.2,0,0,Math.PI*2);
     } else {
-      details.moveTo(block.x0 - plan.road / 2, mid);
-      details.lineTo(block.x1 + plan.road / 2, mid);
+      // Show frontage bands, leaving the entrance to the garage open.
+      const span = w - 2*plan.walk, yard = block.kind === "G" ? 34 : 0;
+      buildings.rect(x, z, span, 19);
+      buildings.rect(x+yard, block.z1-plan.walk-19, span-yard, 19);
     }
   }
   const arrow = new Path2D("M0 -18 L10 11 L0 7 L-10 11 Z");
@@ -60,15 +73,24 @@ export function createMap(canvas: HTMLCanvasElement, plan: CityPlan, lay: CityLa
     ctx.save();
     ctx.translate(width / 2, height * .56);
     ctx.rotate(-state.heading);
-    const scale = 3.05;
+    const scale = state.speedKmh === undefined ? 3.45 : 2.65 - Math.min(.95, state.speedKmh * .012);
     ctx.scale(scale, scale);
     ctx.translate(-state.x, -state.z);
-    ctx.strokeStyle = "#66717d";
-    ctx.lineWidth = 2.3;
+    ctx.fillStyle = "#202933b5"; ctx.fill(buildings);
+    ctx.fillStyle = "#223b35"; ctx.fill(park);
+    ctx.fillStyle = "#234259"; ctx.fill(water);
+    ctx.strokeStyle = "#83919d";
+    ctx.lineWidth = 2.6;
     ctx.stroke(streets);
     ctx.strokeStyle = "#475361";
     ctx.lineWidth = .72;
     ctx.stroke(details);
+    if (state.officers) {
+      ctx.fillStyle = "#ff4159";
+      for (const unit of state.officers) if (unit.active) {
+        ctx.beginPath(); ctx.arc(unit.x, unit.z, 5/scale, 0, Math.PI*2); ctx.fill();
+      }
+    }
     if (route.length > 1) {
       ctx.strokeStyle = routeColour;
       ctx.lineWidth = 1.55;

@@ -36,3 +36,48 @@ test("conversation changes speakers and skips a downed participant", () => {
   assert.equal(group.turn, 0);
   assert.equal(group.all[1].p.name, undefined);
 });
+
+test("kick reaches a nearby officer once at contact and cannot go through walls", async () => {
+  const { Player } = await import("../../src/world/player.ts");
+  const {crowd} = scene();
+  const officer = { officer:true, active:true, inCar:false, p:{x:0,y:0,z:1.62} };
+  crowd.officers = [officer];
+  let hits = 0;
+  crowd.onOfficerHit = (who,power) => {
+    assert.equal(who,officer);
+    assert.equal(power,38);
+    hits++;
+  };
+  const p = Object.assign(Object.create(Player.prototype),{
+    at:{x:0,y:0,z:0}, clock:0, yaw:Math.PI, health:100, blow:0, crowd
+  });
+  p.punch(false,true);
+  assert.equal(p.action.name,"kick");
+  p.advanceStrike(.41);
+  assert.equal(hits,0);
+  p.advanceStrike(.03);
+  p.advanceStrike(.6);
+  assert.equal(hits,1);
+  crowd.physics.ray = () => .3;
+  p.punch(false,true);
+  p.advanceStrike(.45);
+  assert.equal(hits,1);
+});
+
+test("left and right punches alternate and a buffered follow-up waits for recovery", async () => {
+  const { Player } = await import("../../src/world/player.ts");
+  const hits=[];
+  const p = Object.assign(Object.create(Player.prototype),{
+    clock:1, yaw:0, health:100, blow:0, crowd:{strike:(_p,power)=>hits.push(power)}
+  });
+  p.punch();
+  assert.equal(p.action.name,"punch_right");
+  p.advanceStrike(.51);
+  p.punch();
+  assert.equal(p.action.name,"punch_right");
+  p.clock+=.62;
+  p.advanceStrike(.12);
+  assert.equal(p.action.name,"punch_left");
+  p.advanceStrike(.28);
+  assert.deepEqual(hits,[24,24]);
+});

@@ -237,6 +237,7 @@ export class Hero {
   private handTarget = new Vector3();
   private eyeRest: Quaternion[];
   private bones: Object3D[];
+  private fingers: { joint: Object3D, rest: Quaternion, closed: Quaternion }[] = [];
   private library: Library;
   private ground?: HeroOptions["ground"];
   private q0 = new Quaternion();
@@ -328,6 +329,14 @@ export class Hero {
     this.feet = [new Foot(model, "L"), new Foot(model, "R")];
     this.hips = joint(model, "Pelvis");
     this.arms = [new Foot(model, "L", true), new Foot(model, "R", true)];
+    // Both hands on this rig curl around local Z. Keep the thumb outside.
+    model.traverse(joint => {
+      const digit = /_Finger([0-4])([12]?)$/.exec(joint.name);
+      if (!digit) return;
+      const rest = joint.quaternion.clone();
+      const angle = digit[1] === "0" ? .36 : digit[2] === "1" ? 1.34 : digit[2] ? .93 : .98;
+      this.fingers.push({joint, rest, closed: rest.clone().multiply(new Quaternion().setFromAxisAngle(this.axisZ, angle))});
+    });
     this.bones = library.joints.map(name => model.getObjectByName(name)!);
     this.lids = ["LEyeBlinkTop", "REyeBlinkTop", "LEyeBlinkBottom", "REyeBlinkBottom"].map(n => joint(model, n));
     this.lidRest = this.lids.map(b => b.position.clone());
@@ -394,6 +403,9 @@ export class Hero {
     const action = typeof frame.action === "string" ? frame.action : null;
     const clip = state ? HERO_ACTIONS[state.name] : undefined;
     const clipTime = state && clip ? Math.max(0, state.elapsed) : 0;
+    const grip = clip && (state?.name.startsWith("punch_") || state?.name === "kick" || state?.name === "block")
+      ? smooth(clipTime / .11) * smooth((clip.duration - clipTime) / .14) : 0;
+    for (const f of this.fingers) f.joint.quaternion.copy(f.rest).slerp(f.closed, grip);
     const reset = !(Math.hypot(x - this.lastX, y - this.lastY, z - this.lastZ) < 1.25);
     this.lastX = x;
     this.lastY = y;
@@ -413,7 +425,9 @@ export class Hero {
     }
     this.speed = mix(this.speed, speed, 1 - Math.exp(-dt * 12));
     const turning = angle((speed > .24 ? yaw : wantYaw) - this.facing);
-    const turn = clamp(turning, -dt * 4.9, dt * 4.9);
+    const striking = state?.name === "kick" || state?.name.startsWith("punch_");
+    const turnRate = striking ? 13 : 4.9;
+    const turn = clamp(turning, -dt * turnRate, dt * turnRate);
     this.facing += turn;
     this.root.position.set(x, y, z);
     this.root.rotation.y = this.facing;
@@ -479,7 +493,8 @@ export class Hero {
     const weight = this.rest * this.support * (1 - 2 * smooth((this.stanceTime - this.shiftAt) / 1.1));
     const beat = this.stanceTime - this.gestureAt;
     const gesture = this.rest * smooth(beat / .64) * (1 - smooth((beat - 1.32) / .95));
-    this.rig.position.x = weight * .042 - strain * .022;
+    const brace = state?.name === "kick" ? smooth(clipTime / .26) * (1-smooth((clipTime-.56)/.32)) : 0;
+    this.rig.position.x = weight * .042 - strain * .022 + brace * .075;
     this.rig.position.y = this.bob - this.rest * .014 - load * .047 + .004 * breathe - bump * land - car * .31;
     this.root.updateMatrixWorld(true);
     if (clip && state) {
@@ -542,6 +557,8 @@ export class Hero {
     const seconds = mix(lo.seconds, hi.seconds, this.stride.blend);
     const cadence = clamp(speed / mix(HERO_SPEEDS[this.stride.low], HERO_SPEEDS[this.stride.high], this.stride.blend), .9, 1.12);
     const plantEnabled = grounded && !clip?.offGround;
+    // Keep the supporting leg planted while the striking leg follows the kick arc.
+    const kicking = state?.name === "kick" && clipTime > .08 && clipTime < .81;
     for (let i = 0; i < this.feet.length; i++) {
       const foot = this.feet[i];
       const sourceDuty = mix(mix(lo.contacts[i], hi.contacts[i], this.stride.blend), direction.contacts[i], side);
@@ -550,7 +567,8 @@ export class Hero {
         mix(.54, .27, smooth((speed - 1.6) / 5.2)));
       foot.duty += strain * (i ? .04 : -.07);
       const local = unit(phase + i * .5);
-      const planting = plantEnabled && car < .1 && (local < foot.duty || (!moving && turnStep < .04));
+      const planting = plantEnabled && car < .1 && (kicking ? i === 1 :
+        local < foot.duty || (!moving && turnStep < .04));
       if (!clip && (air > 0 || car > 0)) {
         this.rotate(foot.hip, this.axisX, -(i === 0 ? .32 : .58) * air - car * .7);
         this.rotate(foot.knee, this.axisX, air * .74 + car * .9);
@@ -578,7 +596,7 @@ export class Hero {
     this.rig.position.y -= this.pelvisDrop;
     for (let i = 0; i < this.feet.length; i++) {
       const foot = this.feet[i];
-      if (plantEnabled && car < .1) {
+      if (plantEnabled && car < .1 && !(kicking && i === 0)) {
         const p = foot.ankle.getWorldPosition(foot.position);
         this.target.copy(p);
         const local = unit(phase + i * .5);
@@ -624,6 +642,12 @@ export class Hero {
     const t = smooth((at - first[0]) / (next[0] - first[0]));
     const pose = this.actionPose;
     for (const key of this.poseKeys) pose[key] = mix(first[1][key] ?? 0, next[1][key] ?? 0, t);
+    if (clip === HERO_ACTIONS.kick || clip === HERO_ACTIONS.punch_left ||
+        clip === HERO_ACTIONS.punch_right || clip === HERO_ACTIONS.punch_heavy) {
+      const envelope = smooth(at / .12) * smooth((clip.duration - at) / .19);
+      for (const key of this.poseKeys) pose[key] = pose[key]! * envelope;
+      this.rotate(this.spine, this.axisY, pose.yaw! * .34);
+    }
     this.rig.position.y += pose.lift!;
     this.rotate(this.hips, this.axisY, pose.yaw!);
     this.rotate(this.hips, this.axisX.set(c, 0, -s), pose.pitch!);

@@ -59,7 +59,7 @@ export class Cinema {
     const radius = (player.car ? 5.8 : 3.3) + (opening ? 3*(1-u) : win ? 2*u : down ? -1.5*u : .6*u);
     const rise = opening ? 22*(1-u)**2 + .55 : down ? 1.4 + 7*u : win ? .6 + 2.8*u : -.38 + .55*u;
     this.focus.copy(player.car?.pos ?? player.at);
-    this.focus.y += player.car ? .92 : down ? -.42 : .28;
+    this.focus.y += player.car ? .92 : down ? .48 : 1.18;
     this.offset.set(Math.sin(angle)*radius, rise, Math.cos(angle)*radius);
     const distance = this.offset.length();
     const d = this.offset.multiplyScalar(1/distance), p = this.focus;

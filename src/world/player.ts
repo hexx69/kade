@@ -71,13 +71,41 @@ export class Player {
     this.play([[t1, (k) => { const e = ease(k); go(hang * e, a.y + (high - a.y - pull) * e); }], [t2, (k) => { const e = ease(k); go(hang + (land - hang) * e, high - pull * (1 - e) * (1 - e) + (over ? Math.sin(k * 3.14) * .12 : 0)); }]], () => { this.put(this.at.x, this.at.y + .02, this.at.z); this.vel.set(dx * 1.2, 0, dz * 1.2); this.drop = this.at.y; }); return true; }
 
   // ---- fighting
-  punch(visualOnly = false) { if (this.script || this.car || this.swims || this.blow > 0) return; this.combo = this.clock - (this.lastBlow ?? -9) < 1 ? this.combo + 1 : 0; this.lastBlow = this.clock; const heavy = this.combo % 3 === 2; this.blow = heavy ? .75 : .42; this.strikeIn = visualOnly ? 0 : heavy ? .3 : .16; this.heavy = heavy; this.act(heavy ? "punch_heavy" : this.combo % 2 ? "punch_left" : "punch_right", this.blow); this.face = this.yaw + Math.PI; }
-  hurt(n, dx = 0, dz = 0) { if (this.health <= 0) return; const absorbed = Math.min(this.armour ?? 0, n); this.armour = (this.armour ?? 0) - absorbed; this.health = Math.max(0, this.health - n + absorbed); this.hurtAt = this.clock; this.vel.x += dx * 2; this.vel.z += dz * 2; this.snd?.bump(.5); this.act("hit_front", .4);  }
+  punch(visualOnly = false, kick = false) {
+    if (this.script || this.car || this.swims || this.air || this.health <= 0 || this.frozen) return;
+    if (this.blow > 0) {
+      if (!visualOnly && this.blow < .2) this.queuedStrike = kick ? 2 : 1;
+      return;
+    }
+    this.queuedStrike = 0;
+    this.combo = !kick && this.clock - (this.lastBlow ?? -9) < 1.15 ? (this.combo + 1) % 3 : 0;
+    this.lastBlow = kick ? -9 : this.clock;
+    const heavy = this.combo === 2;
+    const name = kick ? "kick" : heavy ? "punch_heavy" : this.combo ? "punch_left" : "punch_right";
+    const clip = HERO_ACTIONS[name];
+    this.blow = clip.duration;
+    this.strikeIn = visualOnly ? 0 : clip.contact;
+    this.strikePower = kick ? 38 : heavy ? 45 : 24;
+    this.strikeReach = kick ? 1.78 : 1.4;
+    this.act(name, this.blow);
+    this.face = this.yaw + Math.PI;
+  }
+
+  advanceStrike(dt) {
+    if (this.blow <= 0) return;
+    this.blow = Math.max(0, this.blow - dt);
+    if (this.strikeIn > 0 && (this.strikeIn -= dt) <= 0 && !this.script && !this.car && !this.swims) {
+      this.crowd?.strike(this, this.strikePower, this.strikeReach);
+    }
+    if (!this.blow && this.queuedStrike) this.punch(false, this.queuedStrike === 2);
+  }
+
+  hurt(n, dx = 0, dz = 0) { if (this.health <= 0) return; const absorbed = Math.min(this.armour ?? 0, n); this.armour = (this.armour ?? 0) - absorbed; this.health = Math.max(0, this.health - n + absorbed); this.blow = this.queuedStrike = this.strikeIn = 0; this.hurtAt = this.clock; this.vel.x += dx * 2; this.vel.z += dz * 2; this.snd?.bump(.5); this.act("hit_front", .4);  }
 
   step(dt) { // fixed rate
     if (this.frozen) return;
     const keys = this.keys, axis = keys.axis();
-    if (keys.pressed("vehicle")) this.use();
+    if (keys.pressed("vehicle") && !this.blow) this.use();
     if (keys.pressed("camera")) this.eyes = !this.eyes;
     if (this.car) {
       if (keys.pressed("rightCar")) this.upright();
@@ -86,12 +114,12 @@ export class Player {
       this.swing -= axis.lookX * dt * 2 * this.opt.sense; this.lift = Math.max(-.35, Math.min(.8, this.lift + axis.lookY * dt * this.opt.invert));
       if (axis.lookX || axis.lookY) this.rest = 1.4;
     } else {
-      if (keys.pressed("jump")) this.leap();
+      if (keys.pressed("jump") && !this.blow) this.leap();
       if (keys.pressed("interact")) this.onInteract?.();
       this.yaw -= axis.lookX * dt * 2 * this.opt.sense; this.pitch = Math.max(-1.35, Math.min(1.2, this.pitch - axis.lookY * dt * this.opt.invert));
     }
     this.clock += dt; if (this.action && (this.action.t += dt) > this.action.secs) this.action = null; if (this.health > 0 && this.health < 100 && this.clock - this.hurtAt > 7) this.health = Math.min(100, this.health + dt * 9);
-    if (this.blow > 0) { this.blow -= dt; if (this.strikeIn > 0 && (this.strikeIn -= dt) <= 0) this.crowd?.strike(this, this.heavy ? 45 : 24); }
+    this.advanceStrike(dt);
     if (this.script) { this.scripted(dt); return; }
     const f = axis.y, s = axis.x, next = this.goal ??= { x: 0, y: 0, z: 0 }, p = this.body.translation();
     if (this.car) { const c = this.car, q = c.body.translation(); c.gas = axis.y; c.turn = -axis.x; c.hand = !!this.on("handbrake"); this.at.set(q.x, q.y, q.z); next.x = q.x; next.y = q.y + 1; next.z = q.z; this.body.setNextKinematicTranslation(next); if (c.wet > 1.6) { this.leave(true); this.put(q.x, Math.max(-2.6, q.y + 1), q.z + 1.2); } return; }

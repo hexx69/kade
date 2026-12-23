@@ -50,10 +50,10 @@
 .kade-nav,.kade-speed{transition:opacity .8s ease}
 .kade-nav{left:var(--hud-gap);bottom:var(--hud-gap);width:clamp(170px,17vw,270px)}
 .kade-nav canvas{width:100%;height:auto}
-.kade-speed{right:var(--hud-gap);bottom:var(--hud-gap);padding:9px 13px;background:#161b16ee;border-right:2px solid var(--amber);display:flex;align-items:center;gap:12px}
+.kade-speed{right:var(--hud-gap);bottom:var(--hud-gap);padding:0;color:white;text-shadow:0 2px 6px #000,0 0 18px #000b;display:flex;align-items:center;gap:12px}
 .kade-speed b{display:block;font:900 clamp(27px,4vw,52px)/.85 var(--display);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
 .kade-speed small,.kade-speed span,.kade-fps{font:700 11px var(--mono);color:var(--amber)}
-.kade-speed span{font-size:19px;padding-left:9px;border-left:1px solid #8d7b53}.kade-speed span:empty{display:none}
+.kade-speed small,.kade-speed span{color:white}.kade-speed span{font-size:19px;padding-left:9px;border-left:1px solid #ffffff80}.kade-speed span:empty{display:none}
 .kade-context,.kade-subtitle,.kade-location,.kade-fps{padding:7px 12px;background:#151914ee;box-shadow:0 3px 14px #0005}
 .kade-context,.kade-subtitle{left:50%;transform:translateX(-50%);max-width:min(68vw,620px);text-align:center}
 .kade-context{bottom:calc(var(--hud-gap) + 32px);font:700 13px var(--mono);white-space:pre-wrap}
@@ -131,8 +131,6 @@
 .kade-ledger [data-pursuit]{color:#ffc098}
 .kade-save-sign{right:16px;top:16px;z-index:18}
 .kade-subtitle[data-size=Small]{font-size:13px}.kade-subtitle[data-size=Large]{font-size:21px}
-.kade-defeat{width:min(86vw,600px);margin:20dvh auto 0;border-color:#f4a26d}
-.kade-defeat h2{text-transform:uppercase}
 @media(max-width:720px){.kade-extra{width:calc(100% - 28px)}.kade-district{width:100%}.kade-phone{width:min(88vw,300px)}.kade-map-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}.kade-map-body aside{border-left:0;border-top:1px solid var(--rule);max-height:34vh}.kade-map-filters{display:flex;flex-wrap:wrap;gap:4px 12px}.kade-save-row{grid-template-columns:1fr 1fr}.kade-save-row>div{grid-column:1/-1;justify-content:start}}
 .kade-menu[data-page=settings] .kade-fields{max-height:calc(100dvh - 324px);min-height:min(180px,24dvh)}
 .kade-map-chart>svg:focus-visible{outline-offset:-3px}
@@ -149,9 +147,6 @@
 .kade-hud[data-vision="Blue-yellow"] .kade-ledger [data-pursuit]{color:#ffc4de}
 .kade-hud[data-vision="High contrast"] .kade-ledger [data-pursuit]{color:#fff}
 .kade-menu>.kade-save-sign{margin:0}
-.kade-defeat{margin-top:26dvh;border-top-width:4px}
-.kade-defeat>header{border-bottom:0;padding-bottom:8px}
-.kade-defeat>header button{display:none}
 .kade-menu[data-page=settings] .kade-fields{max-height:calc(100dvh - 365px);min-height:min(148px,20dvh)}
 .kade-bind-list{max-height:calc(100dvh - 325px)}
 .kade-wheel>svg{width:min(76vh,78vw,755px)}
@@ -173,7 +168,7 @@
 .kade-ledger,.kade-context,.kade-location,.kade-vitals{padding:0;border:0;background:none;color:white;box-shadow:none;text-shadow:0 1px 4px #000,0 0 12px #0009;font:700 clamp(12px,1.05vw,18px)/1.25 Arial,sans-serif}
 .kade-ledger{top:var(--hud-gap);bottom:auto}
 .kade-fps{top:calc(var(--hud-gap) + 50px)}
-.kade-ledger [data-pursuit]{background:#a10c21;color:white;padding:.2em .6em}
+.kade-ledger [data-pursuit]{border-bottom:2px solid #ff3154;color:white;padding:.2em 0}
 .kade-vitals{bottom:var(--hud-gap);left:calc(var(--hud-gap) + 2vw)}
 .kade-vitals meter::-webkit-meter-optimum-value{background:#fff}
 [data-ammo]{position:absolute;right:var(--hud-gap);bottom:var(--hud-gap);color:white;display:flex;align-items:flex-end;filter:drop-shadow(0 1px 3px #000a);font:700 clamp(32px,3.6vw,68px)/.8 Arial,sans-serif;font-variant-numeric:tabular-nums}
@@ -185,8 +180,11 @@
 [data-ammo] em{position:absolute;top:calc(100% + 5px);right:0;width:100%;background:#ae0b21;text-align:right;font:700 .28em/1.25 Arial;padding-right:.45em}
 [data-ammo] em:empty{display:none}
 
-.kade-menu[data-extra=defeat]::backdrop{background:linear-gradient(0deg,#060914c9,transparent 57%);backdrop-filter:none}
-.kade-menu .kade-defeat{position:absolute;left:6vw;bottom:9vh;width:auto;margin:0;background:none;box-shadow:none;border:0;color:white;text-shadow:0 2px 12px #0009}
-.kade-defeat>header,.kade-defeat>div{padding:0}
-.kade-defeat h2{font:950 clamp(36px,6vw,106px)/1 var(--display);letter-spacing:-.045em}
-.kade-defeat button{background:white;color:#080914;border:0;padding:.8em 3em;text-transform:uppercase;margin-top:18px}
+.kade-menu[data-extra=defeat]::backdrop{background:linear-gradient(16deg,#040610d9,transparent 48%);backdrop-filter:none}
+.kade-outcome{position:absolute;left:6vw;bottom:9vh;color:#fff;font-family:Arial,sans-serif;text-shadow:0 1px 12px #0009}
+.kade-outcome h2{margin:0 0 18px;font:950 clamp(30px,4.6vw,90px)/1 var(--display);letter-spacing:-.04em;text-transform:uppercase}
+.kade-outcome h2:before{content:"";display:block;width:1.1em;height:4px;background:#ff294c;margin-bottom:.26em}
+.kade-menu .kade-outcome button{display:flex;align-items:center;gap:1.25em;min-height:44px;border:none;border-radius:0;padding:0 .3em 0 0;font:700 clamp(13px,1.1vw,20px) Arial;color:white;text-shadow:inherit}
+.kade-outcome button span{font-size:1.6em;transition:transform .2s}
+.kade-outcome button:hover span{transform:translateX(5px)}
+.kade-menu .kade-outcome button:focus-visible{outline:1px solid white;outline-offset:4px}

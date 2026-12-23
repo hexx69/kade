@@ -42,7 +42,7 @@ test("an obstruction limits the establishing shot and the completion orbit relea
   const {camera,player,cinema}=rig(1.5);
   cinema.start("arrival",player);
   cinema.frame(camera,player,.1);
-  assert.ok(camera.position.distanceTo(player.at)<1.6);
+  assert.ok(camera.position.distanceTo(player.at.clone().add(new Vector3(0,1.18,0)))<1.3);
   cinema.stop(camera);
   cinema.start("complete",player);
   cinema.frame(camera,player,1.4);

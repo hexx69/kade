@@ -3,8 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title></title>
-<link rel="icon" href="data:,">
+<title>KADE — Open-world action in New York Harbor</title>
+<meta name="description" content="Explore New York Harbor in 2026 on foot or behind the wheel. Play KADE, an open-world action game for WebGPU browsers.">
+<link rel="canonical" href="https://kade-one.vercel.app/">
+<link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=2">
+<meta name="theme-color" content="#090b16">
+<meta property="og:title" content="KADE — New York Harbor">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kade-one.vercel.app/">
+<meta property="og:description" content="Explore the waterfront on foot or take the wheel in this browser-based open-world action game.">
+<meta property="og:image" content="https://kade-one.vercel.app/load.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <style>
 :root{color-scheme:dark;--ink:#111512;--paper:#eee5ce;--dim:#b8af9a;--amber:#ffd37b;--rule:#605b4b;--mono:ui-monospace,"Courier New",monospace;--display:"Arial Black","Helvetica Neue",Arial,sans-serif;--gutter:clamp(24px,5vw,150px)}
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:var(--paper);font-family:system-ui,sans-serif}canvas{display:block}body>canvas{position:fixed;inset:0}[hidden]{display:none!important}
@@ -67,8 +76,7 @@
 </main>
 <div id="h"></div><a id="credits" href="/credits.html">Credits</a>
 <script>
-const title = document.getElementById("kade-title");
-document.title = title.textContent;
+
 performance.setResourceTimingBufferSize(3000);
 const cover = document.getElementById("load");
 function bootError(message) {

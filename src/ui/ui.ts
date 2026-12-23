@@ -11,7 +11,7 @@ import { createSave, slots } from "./save.ts";
 import type { SaveSystem } from "./save.ts";
 import { createDistrict } from "./district.ts";
 import type { DistrictData } from "./district.ts";
-import { makePanel, makePhone, makeSavePanel, makeShop, makeWheel, moneyLabel } from "./panels.ts";
+import { makePhone, makeSavePanel, makeShop, makeWheel, moneyLabel } from "./panels.ts";
 import type { PhoneState, ShopState, WeaponItem } from "./panels.ts";
 
 export type { Settings } from "./settings.ts";
@@ -181,7 +181,13 @@ export function createUI(game: GameUIOptions): GameUI {
     if(app==="camera"){screenshot();closeExtra();}
   },game.phone.contact);
   const saves=save&&makeSavePanel(dialog,save,closeExtra,closeExtra);
-  const defeat=makePanel(dialog,"Run ended",closeExtra,"kade-defeat");
+  const resultView = document.createElement("section");
+  resultView.className = "kade-outcome";
+  resultView.hidden = true;
+  resultView.innerHTML = '<h2></h2><button type="button">Continue <span aria-hidden="true">→</span></button>';
+  dialog.append(resultView);
+  const proceed = resultView.querySelector("button")!;
+  proceed.onclick = closeExtra;
   let extra: "district"|"shop"|"phone"|"saves"|"defeat"|undefined;
   let outcomeResume:(()=>void)|undefined;
   const wheel=game.weapons&&makeWheel(document.body,slot=>game.weapons?.equip(slot));
@@ -410,7 +416,7 @@ export function createUI(game: GameUIOptions): GameUI {
   }
 
   function clearExtra(){
-    district.close();shop?.close();phone?.close();saves?.close();defeat.node.hidden=true;
+    district.close();shop?.close();phone?.close();saves?.close();resultView.hidden=true;
     extra=undefined;delete dialog.dataset.extra;
     dialog.querySelector("#kade-extra-title")?.removeAttribute("id");
     dialog.setAttribute("aria-labelledby","kade-menu-title");
@@ -420,7 +426,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(wheelOpen)closeWheel(false);
     clearExtra();
     extra=next;dialog.dataset.extra=next;
-    const title={district:district.element,shop:shop?.element,phone:phone?.element,saves:saves?.element,defeat:defeat.node}[next]?.querySelector("h2");
+    const title={district:district.element,shop:shop?.element,phone:phone?.element,saves:saves?.element,defeat:resultView}[next]?.querySelector("h2");
     if(title){title.id="kade-extra-title";dialog.setAttribute("aria-labelledby",title.id);}
     hud.hidden=next!=="phone"||clean;
     if(!paused){
@@ -432,7 +438,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if(next==="shop"&&state)shop?.open(state);
     if(next==="phone"&&game.phone)phone?.open(game.phone.read());
     if(next==="saves")saves?.open();
-    if(next==="defeat"){defeat.node.hidden=false;defeat.body.querySelector("button")?.focus();}
+    if(next==="defeat"){resultView.hidden=false;proceed.focus({preventScroll:true});}
   }
   function closeExtra(){
     const continuation=outcomeResume;
@@ -780,9 +786,8 @@ export function createUI(game: GameUIOptions): GameUI {
     outcome(kind,resume){
       if(!started)return;
       outcomeResume=resume;
-      defeat.title.textContent=kind==="arrested"?"Taken in":"Run ended";
-      const button=document.createElement("button");button.textContent="Continue";button.onclick=closeExtra;
-      defeat.body.replaceChildren(button);openExtra("defeat");
+      resultView.querySelector("h2")!.textContent = kind === "arrested" ? "Arrested" : "Down";
+      openExtra("defeat");
     },
     hint(value,action) {
       if (value === lastHint&&action===hintAction) return;
@@ -838,8 +843,8 @@ export function createUI(game: GameUIOptions): GameUI {
         }
         nav.classList.toggle("is-idle", now >= mapUntil);
         const activeRoute=district.route;
-        if (activeRoute.length) nav.classList.remove("is-idle");
-        if (settings.hudMap&&(now<mapUntil||activeRoute.length)) map(state,activeRoute,routeColours[settings.routeColour]);
+        if (activeRoute.length || state.wanted) nav.classList.remove("is-idle");
+        if (settings.hudMap&&(now<mapUntil||activeRoute.length||state.wanted)) map(state,activeRoute,routeColours[settings.routeColour]);
       }
       speed.hidden = !settings.hudSpeed||state.speedKmh === undefined;
       if (state.speedKmh !== undefined) {

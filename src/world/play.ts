@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { followingSpeed } from "./spacing.ts";
 import * as THREE from "three/webgpu";
 import { ARMS, Arms, ArmsSound, weaponModels } from "./arms.ts";
 import { BREAK, StreetBreaks, streetKind } from "./break.ts";
@@ -98,6 +99,7 @@ export class Play {
       },
       exit: this.exit,
       shoot: (_officer, _x, _y, _z, amount) => player.hurt(amount),
+      canReport: w => w.officer || !w.walker || !(w.walker.down > 0 || w.walker.p.off || w.walker.p.hidden || w.walker.fight > 0),
       report: (w) => { this.caller = w.walker; },
       charge: (amount) => this.economy.charge(amount),
       respawn: (_place, result) => this.outcome(result === "busted" ? "arrested" : "down", () => this.restart()),
@@ -109,6 +111,8 @@ export class Play {
     for (const car of parts.garage.cars) if (car.name === "cop" && car.ai) {
       this.witnesses.push({ car, officer: true, x: 0, y: 0, z: 0, fx: 0, fz: 0, active: false });
     }
+    crowd.officers = this.officers;
+    crowd.onOfficerHit = (o, power) => this.hitOfficer(o, power, o.x, o.y + 1, o.z);
     crowd.onAssault = (w) => this.report("assault", w.p.x, w.p.y + 1.1, w.p.z, w);
     crowd.onInjury = (w) => this.report("injury", w.p.x, w.p.y + 1.1, w.p.z, w);
     player.onTake = (car) => this.report("theft", car.pos.x, car.pos.y + 1.1, car.pos.z, undefined, car.body);
@@ -195,17 +199,13 @@ export class Play {
     const { scene, people, garage, physics, traffic } = this;
     const blue = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(.12, .5, 4) });
     const red = new THREE.MeshBasicNodeMaterial({ color: new THREE.Color(4, .15, .08) });
-    const capMaterial = new THREE.MeshStandardNodeMaterial({ color: 0x142236 });
-    const capShape = new THREE.CylinderGeometry(.11, .13, .075, 12);
     const beaconShape = new THREE.BoxGeometry(.31, .09, .17);
     for (let i = 0; i < 6; i++) {
       const p = await people.add(people.kinds.has("man_" + (i + 5)) ? "man_" + (i + 5) : "player");
       p.off = true;
-      const cap = new THREE.Mesh(capShape, capMaterial);
-      cap.visible = false; scene.add(cap);
       const walker = { p };
       this.crowd.body(walker); walker.body.setEnabled(false);
-      const o = { p, cap, walker, patrol: null, active: false, officer: true, inCar: false, x: 0, y: 0, z: 0, fx: 0, fz: 1, tx: 0, tz: 0, speed: 0 };
+      const o = { p, walker, patrol: null, active: false, officer: true, inCar: false, x: 0, y: 0, z: 0, fx: 0, fz: 1, tx: 0, tz: 0, speed: 0 };
       this.officers.push(o);
       this.policeBodies.set(walker.body.handle, o);
     }
@@ -287,14 +287,14 @@ export class Play {
     for (const w of this.witnesses) {
       if (w.car) {
         const p = w.car.pos;
-        w.active = !w.car.off && w.car !== this.player.car; w.x = p.x; w.y = p.y; w.z = p.z;
+        w.active = !!w.car.ai && !w.car.off && w.car !== this.player.car; w.x = p.x; w.y = p.y; w.z = p.z;
         w.fx = w.car.fwd.x; w.fz = w.car.fwd.z;
         continue;
       }
       const actor = w.walker, p = actor.p;
       const distance = Math.hypot(p.x - x, p.z - z);
       w.x = p.x; w.y = p.y; w.z = p.z; w.active = !p.off && !p.hidden && actor.down <= 0;
-      if (actor === victim) { victimWitness = w; w.active = false; }
+      if (actor === victim) { if (w.active) victimWitness = w; w.active = false; }
       // A nearby sound or commotion turns heads before the witness check.
       w.fx = distance < 15 ? (x - p.x) / (distance || 1) : Math.sin(p.yaw);
       w.fz = distance < 15 ? (z - p.z) / (distance || 1) : Math.cos(p.yaw);
@@ -368,8 +368,9 @@ export class Play {
   }
 
   release = (o) => {
+    o.hp = 100; o.stagger = o.p.tilt = 0;
     o.active = o.inCar = false;
-    o.p.off = true; o.cap.visible = false; o.walker.body.setEnabled(false);
+    o.p.off = true; o.walker.body.setEnabled(false);
     if (!o.patrol) return;
     const p = o.patrol, car = p.car;
     car.off = true; car.driven = false; car.body.setEnabled(false); car.gas = 0; car.head = 0;
@@ -386,13 +387,19 @@ export class Play {
       if (this.physics.ray(o.x, o.y + .85, o.z, o.fz * side, 0, -o.fx * side, clear + .32, car.body) < clear + .3) continue;
       const ground = this.ground(x, z);
       if (ground === null) continue;
-      o.inCar = false; car.gas = 0; car.stop = 1;
+      o.inCar = false; car.driven = false; car.gas = 0; car.stop = 1;
       this.placeOfficer(o, x, ground, z, Math.atan2(o.fx, o.fz));
       return;
     }
   };
 
   foot(o, dt) {
+    if (o.stagger > 0) {
+      o.stagger = Math.max(0, o.stagger - dt);
+      o.p.tilt = -.19 * Math.sin(o.stagger / .38 * Math.PI);
+      o.p.play("react_shrug");
+      return;
+    }
     const dx = o.tx - o.x, dz = o.tz - o.z, distance = Math.hypot(dx, dz), yaw = Math.atan2(dx, dz);
     const step = Math.min(Math.max(0, distance - 1.05), o.speed * dt), p = o.p;
     let moved = false;
@@ -444,13 +451,22 @@ export class Play {
     const wheel = Math.atan(2 * c.base * Math.sin(angle) / length);
     c.turn = Math.abs(angle) > 1.4 ? Math.sign(angle) : clamp(wheel / .45, -1, 1);
     if (Math.abs(angle) > 1.4) goal = Math.min(goal, 3);
-    const probe = c.length / 2 + 1 + v * .55;
+    goal = followingSpeed(c, this.garage.cars, o.x, o.z, fx, fz, v, goal, 2.6);
+    if (!this.suspect.inCar) {
+      const sx = this.suspect.x - o.x, sz = this.suspect.z - o.z;
+      if (sx * fx + sz * fz > 0 && Math.abs(sx * fz - sz * fx) < c.width / 2 + 1.6)
+        goal = Math.min(goal, Math.sqrt(6 * Math.max(0, sx * fx + sz * fz - c.length / 2 - 4)));
+    }
+    const probe = c.length / 2 + 1 + v * .7 + v * v / 9;
     const gap = this.physics.ray(o.x, o.y + .65, o.z, fx, 0, fz, probe, c.body);
     if (gap < probe) goal = Math.min(goal, Math.sqrt(5 * Math.max(0, gap - c.length / 2 - .7)));
     patrol.stuck = goal > 1 && Math.abs(c.v) < .5 ? patrol.stuck + dt : 0;
     c.gas = goal > v + .2 ? clamp(.23 + (goal - v) * .22, 0, 1) : 0;
     c.stop = clamp((v - goal) * .4, goal < .3 ? .65 : 0, 1);
-    if (patrol.stuck > 5) { c.stop = 0; c.gas = -.55; c.turn = -Math.sign(angle || 1); }
+    if (patrol.stuck > 5 && this.physics.ray(o.x, o.y + .65, o.z, -fx, 0, -fz, c.length / 2 + 4, c.body) >= c.length / 2 + 4) {
+      c.stop = 0; c.gas = -.35; c.turn = -Math.sign(angle || 1);
+      if (patrol.stuck > 6) patrol.stuck = 0;
+    }
   }
 
   equip(key) {
@@ -518,15 +534,20 @@ export class Play {
     this.crowd.flee(driver, car.fwd.z, -car.fwd.x, 10);
   }
 
+  hitOfficer(o, power, x, y, z) {
+    this.report("officerHit", x, y, z);
+    o.hp = (o.hp ?? 100) - power;
+    if (o.hp <= 0) this.release(o);
+    else o.stagger = .38;
+  }
+
   weaponHit = (collider, weapon, power, x, y, z, dx, dy, dz) => {
     const handle = collider.parent()?.handle;
     const car = this.damage.carForBody(handle);
     if (car) { this.damage.hit(car, x, y, z, dx, dy, dz, power * 72); return "car"; }
     const officer = this.policeBodies.get(handle);
     if (officer) {
-      this.report("officerHit", x, y, z);
-      officer.hp = (officer.hp ?? 100) - power;
-      if (officer.hp <= 0) { this.release(officer); officer.hp = 100; }
+      this.hitOfficer(officer, power, x, y, z);
       return "person";
     }
     const w = this.actors.get(handle);
@@ -546,7 +567,10 @@ export class Play {
     const enabled = input.enabled = !player.car && !player.swims && !player.script && !player.frozen && this.scale === 1;
     const press = keys.pressed("attack") && enabled;
     const reload = keys.pressed("reload") && enabled, fists = s.selected === "fists";
-    if (fists && (press || reload)) player.punch();
+    const kick = keys.pressed("kick") && enabled;
+    if (kick || (fists && reload)) player.punch(false, true);
+    else if (fists && (press || (enabled && keys.bind("attack") && player.blow <= 0))) player.punch();
+    if (player.action?.name === "kick") input.enabled = false;
     input.fire = enabled && !fists && keys.bind("attack");
     input.tap = press && !fists;
     input.aim = enabled && !fists && keys.bind("aim");
@@ -682,11 +706,6 @@ export class Play {
       if (mesh.visible = cash.amount > 0) { mesh.position.set(cash.x, cash.y + .12, cash.z); mesh.rotation.y = time * 2; }
     }
     let siren = 0;
-    for (const o of this.officers) {
-      if (o.cap.visible = o.active && !o.inCar) {
-        o.cap.position.set(o.x, o.y + 1.72, o.z); o.cap.rotation.y = o.p.yaw;
-      }
-    }
     for (const patrol of this.patrols) {
       const { car, owner, lights } = patrol, active = !!owner?.inCar;
       if (active) siren = Math.max(siren, 1 - car.pos.distanceTo(e) / 85);

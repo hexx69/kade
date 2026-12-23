@@ -1,6 +1,7 @@
 // @ts-nocheck
 // Traffic: drivers who keep right, follow the lane, stop at red, wait for whoever is in front, and turn at crossings.
 // They steer the same physical cars the player drives.
+import { followingSpeed } from "./spacing.ts";
 import { lay, plan, signal } from "./city.ts";
 const H = plan.road / 2, LANE = 1.72, NEAR = H + 4.9;
 
@@ -23,21 +24,37 @@ export class Traffic {
       // aim at a point ahead on the path
       let q = D.k, ahead = Math.hypot(P[q][0] - p.x, P[q][1] - p.z); const reach = 3.2 + c.length * .35 + v * .42; while (q < P.length - 1 && ahead < reach) { ahead += Math.hypot(P[q + 1][0] - P[q][0], P[q + 1][1] - P[q][1]); q++; } const tx = P[q][0] - p.x, tz = P[q][1] - p.z, far = Math.hypot(tx, tz) || 1, side = (tx * fz - tz * fx) / far, want = Math.atan(2 * c.base * side / far * 1.05), wide = Math.min(.62, Math.atan(c.base * c.n.grip * 9.81 * .95 / Math.max(9, v * v)) + .035); c.turn = Math.max(-1, Math.min(1, want / wide));
       // how fast: slower into bends, stop at red, keep a gap
-      let goal = D.cruise, d = 0; for (let k = D.k; k < Math.min(P.length - 1, D.k + 16); k++) { d += k === D.k ? Math.hypot(P[k][0] - p.x, P[k][1] - p.z) : Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); if (P[k][2]) goal = Math.min(goal, Math.sqrt(P[k][2] ** 2 + 2 * 2.2 * Math.max(0, d - 2))); if (P[k][3]) { const s = signal(this.t, P[k][3].d[0] !== 0), room = d - c.length / 2 - .4; const full = room < 14 && room > .2 && this.full(P, k, c); if (s === 0 || full || (s === 1 && room > v * v / 7)) goal = Math.min(goal, room < .5 ? 0 : Math.sqrt(2 * 2.4 * Math.max(0, room - .3))); } }
-      const look = 6 + v * 1.9, free = this.free(D, p, look, D.nudge > 0);
-      // blocked by another driver for long: squeeze past slowly; blocked for very long: start again out of sight
-      const before = goal; if (D.nudge > 0) { D.nudge -= dt; goal = Math.min(goal, free < .5 ? 0 : 2.2); } else if (free < look) goal = Math.min(goal, Math.sqrt(2 * 3.2 * Math.max(0, free - 2))); D.held = v < .5 && before > 1 && goal < 1 ? (D.held ?? 0) + dt : Math.max(0, (D.held ?? 0) - dt * 2); if (D.held > 6 + (D.cruise % 1) * 5 && !(D.nudge > 0)) { D.nudge = 3.5; D.tries = (D.tries ?? 0) + 1; D.held = 0; if (D.tries > 3) { D.tries = 0; D.stuck = 99; } } if (v > 6) D.tries = 0;
+      let goal = D.cruise, d = 0; for (let k = D.k; k < Math.min(P.length - 1, D.k + 16); k++) { d += k === D.k ? Math.hypot(P[k][0] - p.x, P[k][1] - p.z) : Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); if (P[k][2]) goal = Math.min(goal, Math.sqrt(P[k][2] ** 2 + 2 * 2.2 * Math.max(0, d - 2))); if (P[k][3]) { const s = signal(this.t, P[k][3].d[0] !== 0), room = d - c.length / 2 - .4; const full = room < 24 && room > -.5 && this.full(P, k, c); if (s === 0 || full || (s === 1 && room > v * v / 7)) goal = Math.min(goal, room < .5 ? 0 : Math.sqrt(2 * 2.4 * Math.max(0, room - .3))); } }
+      const look = 6 + v * 1.25 + v * v / 6.4, free = this.free(D, p, look);
+      if (free < look) goal = Math.min(goal, Math.sqrt(6.4 * Math.max(0, free - 2)));
+      goal = followingSpeed(c, this.garage.cars, p.x, p.z, fx, fz, v, goal);
+      // A queued driver never creeps through another vehicle. Retire a
+      // deadlock only after both the old and new positions are out of view.
+      D.held = v < .4 && goal < 1 ? (D.held ?? 0) + dt : 0;
+      if (D.held > 45) { this.again(D); D.held = 0; continue; }
       const e = goal - v; c.gas = e > .15 ? Math.min(.75, .18 + e * .22) : 0; c.stop = e < -.4 ? Math.min(1, -e * .28) : goal < .3 && v < 1.4 ? .5 : 0; if (goal < .2) c.gas = 0;
       // turned over or stuck for long: start again somewhere the player cannot see
-      const up = 1 - 2 * (r.x * r.x + r.z * r.z); D.stuck = (v < .4 && goal > 1) || up < .4 || p.y < -2 ? D.stuck + dt : 0; if (D.stuck > 9) { D.nudge = 0; this.again(D); } } }
+      const up = 1 - 2 * (r.x * r.x + r.z * r.z); D.stuck = (v < .4 && goal > 1) || up < .4 || p.y < -2 ? D.stuck + dt : 0; if (D.stuck > 9) { this.again(D); } } }
   /** Free metres along the path this driver is about to take: cars, people on the road and heavy things, each only if it stands in the strip the car will cover. */
-  free(D, p, look, tight) { const c = D.car, P = D.path, half = c.width / 2, nose = c.length / 2, reach = look + nose + 4, L = this.near ??= []; L.length = 0; const add = (x, z, r, own) => { if (Math.abs(x - p.x) < reach && Math.abs(z - p.z) < reach) L.push(x, z, r, own); };
+  free(D, p, look) { const c = D.car, P = D.path, half = c.width / 2, nose = c.length / 2, reach = look + nose + 4, L = this.near ??= []; L.length = 0; const add = (x, z, r, own) => { if (Math.abs(x - p.x) < reach && Math.abs(z - p.z) < reach) L.push(x, z, r, own); };
     for (const o of this.garage.cars) { if (o === c || o.off) continue; const q = o.body.translation(); if (Math.abs(q.x - p.x) > reach + 6 || Math.abs(q.z - p.z) > reach + 6) continue; const e = o.length / 2 - o.width * .42, r = o.width / 2, f = o.fwd; add(q.x, q.z, r, 0); add(q.x + f.x * e, q.z + f.z * e, r, 0); add(q.x - f.x * e, q.z - f.z * e, r, 0); if (o.length > 7) { add(q.x + f.x * e / 2, q.z + f.z * e / 2, r, 0); add(q.x - f.x * e / 2, q.z - f.z * e / 2, r, 0); } }
     if (this.crowd) for (const w of this.crowd.list) if (!w.p.hidden && (w.p.y < .1 || w.down > 0)) add(w.p.x, w.p.z, .45, 1); if (this.walker && !this.walker.car && this.walker.me) add(this.walker.me.x, this.walker.me.z, .5, 1); if (this.things) for (const h of this.things) { if (h.piece.body < 15) continue; const t = h.body.translation(); if (Math.abs(t.x - p.x) < reach && Math.abs(t.z - p.z) < reach) add(t.x, t.z, Math.max(h.piece.size.x, h.piece.size.z) * h.scale * .45, 0); }
-    let best = look, x = p.x, z = p.z, s = 0; const fx = c.fwd.x, fz = c.fwd.z; for (let k = D.k; k < P.length && s < look + nose; k++) { const dx = P[k][0] - x, dz = P[k][1] - z, l = Math.hypot(dx, dz); if (l < .05) continue; const ux = dx / l, uz = dz / l; for (let i = 0; i < L.length; i += 4) { const rx = L[i] - x, rz = L[i + 1] - z, t = rx * ux + rz * uz; if (t < 0 || t > l + .2) continue; if ((L[i] - p.x) * fx + (L[i + 1] - p.z) * fz < nose * .5) continue; const side = Math.abs(rx * uz - rz * ux); if (side > half + L[i + 2] + (L[i + 3] ? .5 : tight ? -.25 : .12)) continue; const gap = s + t - nose - L[i + 2]; if (gap < best) best = Math.max(0, gap); } x = P[k][0]; z = P[k][1]; s += l; } return best; }
+    let best = look, x = p.x, z = p.z, s = 0; const fx = c.fwd.x, fz = c.fwd.z; for (let k = D.k; k < P.length && s < look + nose; k++) { const dx = P[k][0] - x, dz = P[k][1] - z, l = Math.hypot(dx, dz); if (l < .05) continue; const ux = dx / l, uz = dz / l; for (let i = 0; i < L.length; i += 4) { const rx = L[i] - x, rz = L[i + 1] - z, t = rx * ux + rz * uz; if (t < 0 || t > l + .2) continue; if ((L[i] - p.x) * fx + (L[i + 1] - p.z) * fz < nose * .5) continue; const side = Math.abs(rx * uz - rz * ux); if (side > half + L[i + 2] + (L[i + 3] ? .5 : .12)) continue; const gap = s + t - nose - L[i + 2]; if (gap < best) best = Math.max(0, gap); } x = P[k][0]; z = P[k][1]; s += l; } return best; }
   /** is there a car standing just behind the crossing, in the lane we want? */
-  full(P, k, me) { const e = P[Math.min(P.length - 1, k + 11)]; for (const c of this.garage.cars) if (c !== me && Math.abs(c.v) < 1.2 && c.driven && Math.hypot(c.pos.x - e[0], c.pos.z - e[1]) < c.length / 2 + 2.6) return true; return false; }
-  again(D) { const me = this.garage.eye; for (let n = 0; n < 12; n++) { const i = Math.floor(this.rnd() * lay.X.length), j = Math.floor(this.rnd() * lay.Z.length), o = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, z]) => this.open(i + x, j + z)), d = o[Math.floor(this.rnd() * o.length)], l = this.lane([i, j], d), x = (l.from[0] + l.to[0]) / 2, z = (l.from[1] + l.to[1]) / 2; if (me && Math.hypot(me.x - x, me.z - z) < 70) continue; if (this.garage.cars.some((c) => c !== D.car && Math.hypot(c.pos.x - x, c.pos.z - z) < (c.driven ? 13 : 2.4))) continue; D.path = []; this.put(D.path, l); D.last = l; D.k = 0; while (D.k < D.path.length - 1 && (D.path[D.k][0] - x) * d[0] + (D.path[D.k][1] - z) * d[1] < 2) D.k++; D.car.move(x, .05, z, Math.atan2(d[0], d[1])); D.stuck = 0; return; } D.stuck = 0; }
+  full(P, k, me) {
+    const exit = P[k + 9], next = P[k + 10];
+    if (!next) return true;
+    const fx = Math.sign(next[0] - exit[0]), fz = Math.sign(next[1] - exit[1]);
+    for (const c of this.garage.cars) {
+      if (c === me || c.off) continue;
+      const dx = c.pos.x - exit[0], dz = c.pos.z - exit[1];
+      if (Math.abs(dx * fz - dz * fx) > (me.width + c.width) / 2 + .12) continue;
+      const t = dx * fx + dz * fz;
+      if (t > -c.length / 2 && t < me.length + c.length / 2 + 2) return true;
+    }
+    return false;
+  }
+  again(D) { const me = this.garage.eye; if (me && Math.hypot(me.x - D.car.pos.x, me.z - D.car.pos.z) < 70) return; for (let n = 0; n < 12; n++) { const i = Math.floor(this.rnd() * lay.X.length), j = Math.floor(this.rnd() * lay.Z.length), o = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([x, z]) => this.open(i + x, j + z)), d = o[Math.floor(this.rnd() * o.length)], l = this.lane([i, j], d), x = (l.from[0] + l.to[0]) / 2, z = (l.from[1] + l.to[1]) / 2; if (me && Math.hypot(me.x - x, me.z - z) < 70) continue; if (this.garage.cars.some((c) => c !== D.car && Math.hypot(c.pos.x - x, c.pos.z - z) < (c.driven ? 13 : 2.4))) continue; D.path = []; this.put(D.path, l); D.last = l; D.k = 0; while (D.k < D.path.length - 1 && (D.path[D.k][0] - x) * d[0] + (D.path[D.k][1] - z) * d[1] < 2) D.k++; D.car.move(x, .05, z, Math.atan2(d[0], d[1])); D.stuck = 0; return; } D.stuck = 0; }
 }
 
 /** Cars at the kerb, facing the way their lane goes, with gaps. */
