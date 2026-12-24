@@ -890,3 +890,7 @@ The damage pass adds original procedural fascias and mounting tabs, a chassis-lo
 ### Harbor residents and bus service
 
 Nora and Eli reuse the shipped clerk characters, overlays and crowd motion atlas. The route reuses `city/melt/garage/bus.glb` and places a second instance of `city/furniture/bus-shelter.glb`. The names, histories and routes are original KADE work.
+
+## Water Street promenade
+
+The Water Street exploration scene adds original cobbled paving along Brooklyn Bridge Park Greenway links 174065 and 174066, loading bays on NYC footprint 521929, lamps and a procedural harbor workboat. The geometry reuses the district's existing stone, window, steel and wood materials. The origin, shoreline and source IDs are recorded with the shipped extract. The reference photographs informed the promenade width, sightlines and warehouse rhythm. [District provenance](../public/harbor/PROVENANCE.md) · [Empire Stores history](https://brooklynbridgepark.org/articles/the-storied-past-of-empire-stores/) · [River Esplanade photograph](https://commons.wikimedia.org/wiki/File:Brooklyn_Bridge_Park_td_(2019-08-23)_043_-_Pier_1.jpg)

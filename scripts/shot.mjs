@@ -2,6 +2,8 @@
 //   node scripts/shot.mjs <url> <out.png> [--wait ms] [--size 1920x1080] [--click x,y --after ms] [--do "js;;js"] [--eval js]
 // --do runs each snippet (separated by ;;) after the wait, 600 ms apart. --eval prints a value just before the screenshot.
 // --keys exposes shotKey("KeyW", true/false) to scenario snippets and sends Chrome keyboard input.
+// --keys also exposes shotMouse({type, x, y, ...}) for native mouse input.
+// --startup measures a fresh profile and a normal reload at the title, with no click.
 // --game-shot captures the game's P output. --no-shot skips the final image.
 // --hero kade selects Kade for a fresh profile. --audio-data saves the eval result's base64 audio as WebM.
 import { spawn } from "node:child_process";
@@ -40,9 +42,17 @@ try {
     if (m.method === "Runtime.consoleAPICalled") console.log(`[${m.params.type}]`, ...m.params.args.map((a) => a.value ?? a.description ?? a.type));
     if (m.method === "Runtime.bindingCalled" && m.params.name === "__kadeShotKey") {
       const [code, down] = JSON.parse(m.params.payload);
-      const letter = /^Key[A-Z]$/.test(code), special = {Space: [" ", 32], Escape: ["Escape", 27], ShiftLeft: ["Shift", 16]};
+      const letter = /^Key[A-Z]$/.test(code), special = {
+        Space: [" ", 32], Escape: ["Escape", 27], ShiftLeft: ["Shift", 16],
+        Enter: ["Enter", 13], Tab: ["Tab", 9], ArrowLeft: ["ArrowLeft", 37],
+        ArrowUp: ["ArrowUp", 38], ArrowRight: ["ArrowRight", 39], ArrowDown: ["ArrowDown", 40],
+      };
       const [key, windowsVirtualKeyCode] = letter ? [code[3].toLowerCase(), code.charCodeAt(3)] : special[code] ?? [code, 0];
       send("Input.dispatchKeyEvent", {type: down ? "rawKeyDown" : "keyUp", code, key, windowsVirtualKeyCode}, m.sessionId)
+        .catch(error => { failed = true; console.error(error.message); });
+    }
+    if (m.method === "Runtime.bindingCalled" && m.params.name === "__kadeShotMouse") {
+      send("Input.dispatchMouseEvent", JSON.parse(m.params.payload), m.sessionId)
         .catch(error => { failed = true; console.error(error.message); });
     }
     if (m.method === "Runtime.exceptionThrown") { failed = true; const e = m.params.exceptionDetails; console.log("[EXCEPTION]", e.exception?.description ?? e.text); }
@@ -72,12 +82,42 @@ try {
     if (!selected) throw Error("Could not set the saved hero");
   }
   await send("Page.navigate", { url }, sessionId);
-  await sleep(Number(opt("wait", "8000")));
+  let pageInput = "";
   const run = async (expression) => {
-    const r = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId);
+    const r = await send("Runtime.evaluate", { expression: pageInput + expression, awaitPromise: true, returnByValue: true, userGesture: true }, sessionId);
     if (r.exceptionDetails) { failed = true; return "threw: " + (r.exceptionDetails.exception?.description ?? r.exceptionDetails.text); }
     return r.result.value;
   };
+  if (rest.includes("--startup")) {
+    async function startup() {
+      const started = Date.now();
+      for (;;) {
+        const report = await run(`(() => {
+          const world = globalThis.world;
+          if (!world?.loaded || document.querySelector("#load")?.dataset.phase !== "ready") return null;
+          const requests = performance.getEntriesByType("resource");
+          const hero = requests.find(request => request.name.includes("/city/hero/") &&
+            new URL(request.name).pathname.endsWith(".glb"));
+          return { readyMs: world.loaded, titleObservedMs: performance.now(), navigationStart: performance.timeOrigin,
+            resources: requests.length, transferredBytes: requests.reduce((bytes, request) => bytes + request.transferSize, 0),
+            heroTransferBytes: hero?.transferSize, heroDecodedBytes: hero?.decodedBodySize, heroWorkerStart: hero?.workerStart,
+            geometry: world.renderer.info.memory.geometries, viewport: [innerWidth, innerHeight],
+            ratio: world.renderer.getPixelRatio(), adapter: world.renderer.backend.device?.adapterInfo?.architecture,
+            device: world.renderer.backend.device?.adapterInfo?.vendor };
+        })()`);
+        if (report) return report;
+        if (Date.now() - started > 90000) throw Error("Game did not reach its title");
+        await sleep(100);
+      }
+    }
+    const cold = await startup();
+    await run("window.__kadeStartup = true");
+    await send("Page.reload", {}, sessionId);
+    while (await run("window.__kadeStartup === true")) await sleep(60);
+    console.log("startup:", JSON.stringify({ cold, warm: await startup() }));
+  } else {
+    await sleep(Number(opt("wait", "8000")));
+  }
   if (rest.includes("--ready")) {
     const started = Date.now();
     while (!(await run("!!globalThis.world?.ui.started && world.fps > 0"))) {
@@ -88,7 +128,8 @@ try {
   if (rest.includes("--keys")) {
     await send("Runtime.enable", {}, sessionId);
     await send("Runtime.addBinding", { name: "__kadeShotKey" }, sessionId);
-    await run("window.shotKey = (code, down) => __kadeShotKey(JSON.stringify([code, down]))");
+    await send("Runtime.addBinding", { name: "__kadeShotMouse" }, sessionId);
+    pageInput = "window.shotKey = (code, down) => __kadeShotKey(JSON.stringify([code, down])); window.shotMouse = args => __kadeShotMouse(JSON.stringify(args));\n";
   }
   // Real mouse input: element.click() does not grant pointer lock, audio or drag handlers.
   if (opt("click")) {
@@ -96,7 +137,11 @@ try {
     for (const type of ["mousePressed", "mouseReleased"]) await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 }, sessionId);
     await sleep(Number(opt("after", "1500")));
   }
-  for (const step of (opt("do", "") || "").split(";;").filter(Boolean)) { await run(step); await sleep(600); }
+  for (const step of (opt("do", "") || "").split(";;").filter(Boolean)) {
+    const result = await run(step);
+    if (failed) throw Error(String(result));
+    await sleep(600);
+  }
   const capture = async file => {
     if (!rest.includes("--game-shot")) {
       const { data } = await send("Page.captureScreenshot", { format: "png" }, sessionId);

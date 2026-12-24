@@ -9,6 +9,7 @@ import { immerse } from "../ui/immerse.ts";
 import type { CityLayout } from "../ui/map.ts";
 import type { Settings } from "../ui/settings.ts";
 import { loadHarborData } from "./harbor-data.ts";
+import { cityURL } from "./city-url.ts";
 import { createHarborGeometry } from "./harbor-geometry.ts";
 import { Hero } from "./hero.ts";
 import { makeLoaders } from "./packed.ts";
@@ -36,6 +37,14 @@ const renderer = new WebGPURenderer({ antialias: false, powerPreference: "high-p
 renderer.toneMapping = NeutralToneMapping;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = PCFShadowMap;
+const manager = new LoadingManager();
+if (cityURL("/city/hero/vera.glb") !== "/city/hero/vera.glb") {
+  manager.setURLModifier(cityURL);
+  navigator.serviceWorker?.register("/city-worker.js", { updateViaCache: "none" }).catch(() => {});
+}
+let player: HarborWalker | undefined;
+let vera = true;
+try { vera = localStorage.getItem("kade.hero") !== "kade"; } catch { /* Use the default character. */ }
 const [data, physics] = await Promise.all([loadHarborData(), Physics.make(), renderer.init()]);
 const [x0, z0, x1, z1] = data.bounds;
 const layout: CityLayout = { W: x1 - x0, D: z1 - z0, X: [], Z: [], blocks: [] };
@@ -43,8 +52,6 @@ const surface = harborSurface(data);
 const network = harborNetwork(data.links);
 const spawn = [data.spawn.x, .22, data.spawn.z];
 const facing = [spawn[0] + 30 * Math.sin(data.spawn.heading), 1.88, spawn[2] - 30 * Math.cos(data.spawn.heading)];
-const manager = new LoadingManager();
-let player: HarborWalker | undefined;
 function applyCamera(value: Readonly<Settings>, walker: HarborWalker) {
   walker.opt.fov = value.fov;
   walker.opt.far = value.cameraDistance / 100;
@@ -76,7 +83,6 @@ immerse();
 document.body.prepend(renderer.domElement);
 
 ui.progress(.22, "Building the waterfront");
-await new Promise<void>(resolve => setTimeout(resolve, 24));
 const hour = Number(query.get("hour") ?? 16.6);
 const night = hour > 20 || hour < 5, dusk = !night && (hour > 17.7 || hour < 7);
 const air = new Color(night ? "#152338" : dusk ? "#bdaca5" : "#a7c5d5");
@@ -93,9 +99,19 @@ sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.normalBias = .045;
 sun.shadow.bias = -.00015;
 scene.add(sun, sun.target, sky);
-createHarborGeometry(data, scene, physics, night);
-ui.progress(.55, "Loading the explorer");
-const { gl } = await makeLoaders(renderer, manager);
+const [hero, waterfront] = await Promise.all([
+  makeLoaders(renderer, manager).then(({ gl }) => Hero.load({ gl, base: "/city/", scene, vera, ground(x, z, y) {
+    if (!player) return y;
+    const down = physics.ray(x, y + .45, z, 0, -1, 0, .95, player.body);
+    return down < .95 ? y + .45 - down : y;
+  } })),
+  // Start character transfers while the loading screen can still paint.
+  new Promise<void>(resolve => setTimeout(resolve, 24)).then(() => {
+    const waterfront = createHarborGeometry(data, scene, physics, night);
+    ui.progress(.55, "Loading the explorer");
+    return waterfront;
+  }),
+]);
 const walker = new Player({
   renderer, camera, physics, garage: { cars: [] }, say: (label: string) => ui.hint(label),
   at: spawn, to: facing, keys: ui.keys,
@@ -105,12 +121,7 @@ walker.home = spawn;
 walker.homeTo = facing;
 walker.me = { x: spawn[0], y: spawn[1], z: spawn[2], off: true };
 walker.frozen = true;
-let vera = true;
-try { vera = localStorage.getItem("kade.hero") !== "kade"; } catch { /* Use the default character. */ }
-walker.hero = await Hero.load({ gl, base: "/city/", scene, vera, ground(x, z, y) {
-  const down = physics.ray(x, y + .45, z, 0, -1, 0, .95, walker.body);
-  return down < .95 ? y + .45 - down : y;
-} });
+walker.hero = hero;
 applyCamera(ui.settings, walker);
 
 function resize() {
@@ -123,14 +134,17 @@ resize();
 addEventListener("resize", resize);
 const state = { x: spawn[0], z: spawn[2], heading: data.spawn.heading, street: "Washington Street · DUMBO", fps: 0 };
 let streetX = spawn[0], streetZ = spawn[2];
-let time = performance.now(), sample = time, frames = 0, shadowX = Infinity, shadowZ = Infinity, drawn = false;
-const view = { camera, renderer, player: walker, physics, scene, ui, mode: "waterfront", fps: 0, loaded: 0 };
+let time = performance.now(), sample = time, frames = 0, shadowX = Infinity, shadowZ = Infinity, drawn = false, elapsed = 0;
+const view = { camera, renderer, player: walker, physics, scene, ui, mode: "waterfront", fps: 0, loaded: 0, playableAt: 0 };
 Object.assign(globalThis, { world: view });
 function draw(now: number) {
   const dt = Math.min(.05, Math.max(0, (now - time) / 1000));
   time = now;
   if (ui.paused && drawn) return;
-  if (!ui.paused) physics.step(dt);
+  if (!ui.paused) {
+    physics.step(dt);
+    elapsed += dt;
+  }
   walker.frame(dt, now);
   const { x, z } = walker.at;
   if (Math.hypot(x - shadowX, z - shadowZ) > 24) {
@@ -139,6 +153,7 @@ function draw(now: number) {
     sun.position.set(x - 46, night || dusk ? 68 : 144, z - 105);
   }
   state.x = x; state.z = z; state.heading = -walker.yaw;
+  waterfront.update(elapsed, x, z);
   if (Math.hypot(x - streetX, z - streetZ) > 5) {
     streetX = x; streetZ = z;
     state.street = network.streetAt(state);
@@ -150,6 +165,7 @@ function draw(now: number) {
   frames++;
   ui.frame(state satisfies UIFrame);
   renderer.render(scene, camera);
+  if (!ui.paused && !view.playableAt) view.playableAt = performance.now();
   drawn = true;
 }
 ui.progress(.9, "Lighting Water Street");

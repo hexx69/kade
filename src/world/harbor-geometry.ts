@@ -3,7 +3,7 @@ import { color, mix, positionWorld, sin, time } from "three/tsl";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RAPIER, type Physics } from "./physics.ts";
 import { harborBridges } from "./harbor-landmarks.ts";
-import type { HarborData, HarborPoint } from "./harbor-data.ts";
+import { harborCrossesLink, harborPromenade, type HarborData, type HarborPoint } from "./harbor-data.ts";
 
 function shape(rings: HarborPoint[][]) {
   const contour = (points: HarborPoint[]) => points.map(([x, z]) => new THREE.Vector2(x, -z));
@@ -105,6 +105,8 @@ export function createHarborGeometry(data: HarborData, scene: THREE.Scene, physi
   const pocket: HarborPoint[] = [[530, 250], [567, 246], [591, 228], [616, 218], [640, 200],
     [646, 166], [632, 154], [608, 146], [594, 157], [572, 198], [552, 214], [540, 238]];
   slab([pocket], verge, .087);
+  const promenade = harborPromenade(data.links);
+  if (promenade) slab([promenade], cobbles, .087);
 
   for (const [x, z, hx, hz] of [[x0 - 1, (z0 + z1) / 2, 1, (z1 - z0) / 2],
     [x1 + 1, (z0 + z1) / 2, 1, (z1 - z0) / 2], [(x0 + x1) / 2, z1 + 1, (x1 - x0) / 2, 1]]) {
@@ -114,6 +116,7 @@ export function createHarborGeometry(data: HarborData, scene: THREE.Scene, physi
   const curb: THREE.Matrix4[] = [], rails: THREE.Matrix4[] = [], woodwork: THREE.Matrix4[] = [];
   const planters: THREE.Matrix4[] = [], canopies: THREE.Matrix4[] = [];
   const pier: THREE.Matrix4[] = [], steel: THREE.Matrix4[] = [], truss: THREE.Matrix4[] = [];
+  const warehouseTrim: THREE.Matrix4[] = [], bridgeBraces: THREE.Matrix4[] = [];
   const object = new THREE.Object3D();
   function box(list: THREE.Matrix4[], x: number, y: number, z: number,
     w: number, h: number, d: number, yaw = 0) {
@@ -162,6 +165,7 @@ export function createHarborGeometry(data: HarborData, scene: THREE.Scene, physi
       const [ax, az] = ring[i], [bx, bz] = ring[(i + 1) % ring.length];
       const length = Math.hypot(bx - ax, bz - az);
       if (length < 5 || length > 100 || Math.abs(ax - x0) < .1 && Math.abs(bx - x0) < .1) continue;
+      if (harborCrossesLink(data.links, ring[i], ring[(i + 1) % ring.length])) continue;
       const ux = (bx - ax) / length, uz = (bz - az) / length;
       const x = (ax + bx) / 2 + uz * side * .72, z = (az + bz) / 2 - ux * side * .72;
       const yaw = -Math.atan2(uz, ux);
@@ -194,10 +198,30 @@ export function createHarborGeometry(data: HarborData, scene: THREE.Scene, physi
       const rise = (height - 1.15) / floors;
       box(sills, x + nx * .09, height - .36, z + nz * .09, length, .23, .31, yaw);
       box(sills, x + nx * .085, Math.min(3.8, rise + .22), z + nz * .085, length, .23, .31, yaw);
+      const loadingFace = building.id === "521929" && nz < -.92 && length > 24;
       for (let n = 0; n < count; n++) for (let f = 0; f < floors; f++) {
         const t = (n + .5) / count, door = f === 0 && n % 7 === index % 7;
         const px = ax + dx * t, pz = az + dz * t, bay = length / count, y = f * rise + (door ? rise * .43 : rise * .55);
         const w = Math.min(door ? 2.95 : 1.98, bay * .73), h = rise * (door ? .82 : .61);
+        if (loadingFace && f === 0) {
+          const opening = bay * .79, spring = 2.25, radius = opening / 2;
+          const ox = px + nx * .16, oz = pz + nz * .16;
+          const ux = dx / length, uz = dz / length;
+          box(n % 3 ? glowing : windows, ox, 1.34, oz, opening, 2.56, .23, yaw);
+          box(woodwork, ox + nx * .18, 1.26, oz + nz * .18, .1, 2.43, .09, yaw);
+          box(sills, ox + nx * .18, 2.23, oz + nz * .18, opening, .12, .12, yaw);
+          for (const side of [-1, 1]) {
+            box(warehouseTrim, ox + ux * side * radius, 1.18, oz + uz * side * radius, .21, 2.25, .34, yaw);
+          }
+          for (let segment = 0; segment < 8; segment++) {
+            const a0 = segment * Math.PI / 8, a1 = (segment + 1) * Math.PI / 8;
+            const u = Math.cos(a0) * radius, v = Math.cos(a1) * radius;
+            beam(warehouseTrim, ox + u * ux, spring + Math.sin(a0) * .75, oz + u * uz,
+              ox + v * ux, spring + Math.sin(a1) * .75, oz + v * uz, .19, .3);
+          }
+          box(sills, ox, .19, oz, opening + .3, .24, .54, yaw);
+          continue;
+        }
         box((n * 3 + f * 13 + index) % 19 === 3 ? glowing : windows,
           px + nx * .08, y + .065, pz + nz * .08, w, h, .19, yaw);
         box(sills, px + nx * .09, y + h / 2 + .06, pz + nz * .09, w + .26, .15, .24, yaw);
@@ -258,8 +282,10 @@ export function createHarborGeometry(data: HarborData, scene: THREE.Scene, physi
       const p = t + 8, top = cable(t);
       beam(bars, x(t, s), top, z(t, s), x(p, s), cable(p), z(p, s), .5);
       beam(bars, x(t, s), deckY, z(t, s), x(t, s), top, z(t, s), .12);
-      beam(bars, x(t, s), deckY - 1, z(t, s), x(p, s), deckY + 2.8, z(p, s), .23);
-      if (tint) beam(bars, x(t, s), deckY + 2.8, z(t, s), x(p, s), deckY - 1, z(p, s), .23);
+      if (tint) {
+        beam(bridgeBraces, x(t, s), deckY - 1, z(t, s), x(p, s), deckY + 2.8, z(p, s), .23);
+        beam(bridgeBraces, x(t, s), deckY + 2.8, z(t, s), x(p, s), deckY - 1, z(p, s), .23);
+      } else beam(bars, x(t, s), deckY - 1, z(t, s), x(p, s), deckY + 2.8, z(p, s), .23);
     }
   };
   for (const landmark of harborBridges) bridge(landmark);
@@ -271,7 +297,7 @@ export function createHarborGeometry(data: HarborData, scene: THREE.Scene, physi
     for (const s of [-.67, .67]) box(rails, x + s, .28, z, .08, .49, .43, yaw);
   }
   for (const [x, z] of [[146, 360], [202, 350], [324, 310], [410, 311], [491, 318], [556, 317],
-    [642, 319], [645, 370], [655, 291], [660, 245], [562, 256], [402, 244]]) {
+    [642, 319], [645, 370], [655, 291], [660, 245], [562, 256], [402, 241], [463, 243], [499, 244], [534, 245]]) {
     box(rails, x, 2.4, z, .13, 4.65, .13);
     box(glowing, x, 4.66, z, .35, .16, .36);
     if (night) {
@@ -319,11 +345,47 @@ export function createHarborGeometry(data: HarborData, scene: THREE.Scene, physi
   batch(group, iron, rails);
   batch(group, wood, woodwork);
 
+  const warehouseDetail = new THREE.Group(), bridgeDetail = new THREE.Group();
+  group.add(warehouseDetail, bridgeDetail);
+  batch(warehouseDetail, stone, warehouseTrim);
+  batch(bridgeDetail, darkBlue, bridgeBraces);
+
+  // A small East River workboat and wake sit outside the walking bounds.
+  const boat = new THREE.Group();
+  const hull: THREE.Matrix4[] = [], cabin: THREE.Matrix4[] = [], cabinGlass: THREE.Matrix4[] = [];
+  box(hull, -.75, .45, 0, 12.4, 1.15, 3.6);
+  for (const side of [-1, 1]) box(hull, 5.9, .45, side * .91, 3.1, 1.15, 1.65, -side * .34);
+  box(cabin, -.25, 1.65, 0, 5.65, 1.6, 2.9);
+  box(cabin, -.25, 2.51, 0, 6.1, .19, 3.2);
+  box(hull, -.88, 3.0, 0, .14, 1.02, .14);
+  for (const side of [-1, 1]) for (const x of [-2.15, -.7, .75, 2.2]) {
+    box(cabinGlass, x, 1.99, side * 1.46, 1.05, .58, .07);
+  }
+  box(cabinGlass, 2.64, 1.98, 0, .1, .61, 2.3);
+  batch(boat, darkBlue, hull);
+  batch(boat, stone, cabin);
+  batch(boat, lit, cabinGlass);
+  const wake: THREE.Matrix4[] = [];
+  for (const side of [-1, 1]) {
+    beam(wake, -6, .045, side * .9, -19, .045, side * 4.4, .13, .035);
+  }
+  batch(boat, blue, wake);
+  group.add(boat);
+
   const skyline: THREE.Matrix4[] = [];
   for (let i = 0; i < 48; i++) {
     const h = 15 + Math.sin(i * 71 + .2) ** 2 * 112 + (i === 22 ? 106 : 0);
     box(skyline, -760 + i * 32, h / 2 - 5, -710 + Math.sin(i * 32) * 115, 19 + i % 4 * 5, h, 24);
   }
   batch(group, material(0x788593), skyline);
-  return group;
+  return {
+    update(elapsed: number, x: number, z: number) {
+      warehouseDetail.visible = (x - 480) ** 2 + (z - 253) ** 2 < 155 ** 2;
+      bridgeDetail.visible = (x - harborBridges[0].x) ** 2 + (z - harborBridges[0].z) ** 2 < 285 ** 2;
+      // Turn on a continuous offshore loop so the vessel does not jump at a route endpoint.
+      const angle = elapsed * .046;
+      boat.position.set(465 + Math.sin(angle) * 81, -2.18 + Math.sin(elapsed * 1.6) * .065, 171 + Math.cos(angle) * 17);
+      boat.rotation.y = Math.atan2(17 * Math.sin(angle), 81 * Math.cos(angle));
+    },
+  };
 }

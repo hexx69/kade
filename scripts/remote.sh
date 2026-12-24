@@ -41,7 +41,16 @@ case "$1" in
     name=$(basename "$out" .png); args=$(printf ' %q' "$@"); printf -v query '%q' "$q"
     [[ "$name" =~ ^[a-zA-Z0-9_-]+$ ]] || exit 2
     status=0
-    $SSH "$HOST" "cd $R && bash source/scripts/gpu.sh $KADE_REMOTE_RUN bash source/scripts/remote-gpu.sh $name $query$args" || status=$?
+    lock=
+    if [[ "${KADE_AUDIO_GPU_LOCK:-0}" == 1 ]]; then
+      lock='flock -w 600 "$HOME/kade-build/audio/studio/gpu.lock" '
+    fi
+    command="bash source/scripts/gpu.sh $KADE_REMOTE_RUN ${lock}bash source/scripts/remote-gpu.sh $name $query$args"
+    if [[ "${KADE_GPU_DETACH:-0}" == 1 ]]; then
+      $SSH "$HOST" "cd $R && (setsid nohup bash -c $(printf '%q' "$command") > out/$name-run.log 2>&1 < /dev/null &)"
+      exit
+    fi
+    $SSH "$HOST" "cd $R && $command" || status=$?
     rsync -a -e "$SSH" "$HOST:$R/out/$name*" "$(dirname "$out")/" || exit "$((status > 0 ? status : 1))"
     exit "$status" ;;
   check)
@@ -58,7 +67,9 @@ case "$1" in
       exit 0
     fi
     $SSH "$HOST" "mkdir -p $R/check"
-    rsync -aR -e "$SSH" package.json pnpm-lock.yaml tsconfig.json src story/barks.json tools/profile-compare.mjs tools/tests public/city/audio/voice-index.json public/city/buildings/index.json public/city/garage/specs.json public/city/melt/garage "$HOST:$R/check/"
+    rsync -aR -e "$SSH" package.json pnpm-lock.yaml tsconfig.json src story/barks.json tools/profile-compare.mjs tools/tests \
+      public/harbor/district.json public/city/audio/voice-index.json public/city/buildings/index.json \
+      public/city/garage/specs.json public/city/melt/garage public/city/hero "$HOST:$R/check/"
     $SSH "$HOST" "cd $R/check && npx --yes pnpm@10 install --frozen-lockfile && npx --yes pnpm@10 check && node --experimental-strip-types --test tools/tests/*.test.mjs" ;;
   sync) pnpm exec vite build --logLevel error; $SSH "$HOST" "mkdir -p $R/game $R/scripts $R/out"; rsync -a --delete -e "$SSH" dist/ "$HOST:$R/game/"; rsync -a -e "$SSH" scripts/shot.mjs scripts/play.mjs scripts/remote-run.sh "$HOST:$R/scripts/" ;;
   shot) q="$2"; out="$3"; shift 3; args=$(printf '%q ' "$@"); name=$(basename "$out" .png); try() { for _ in 1 2 3 4 5 6 7 8; do "$@" && return 0; sleep 12; done; return 1; }

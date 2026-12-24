@@ -15,12 +15,16 @@ nvidia-smi --query-gpu=name,memory.total,memory.used,memory.free --format=csv
 nvidia-smi --query-gpu=timestamp,memory.used,memory.free --format=csv -l 2 > "out/$name-vram.csv" &
 vram=$!
 port=$(node -e 'const s=require("node:net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')
-node source/scripts/play.mjs source/dist "$port" > "out/$name-server.log" 2>&1 &
+access=0
+for arg in "$@"; do
+  if [[ "$arg" == --startup ]]; then access=1; fi
+done
+KADE_ACCESS_LOG=$access node source/scripts/play.mjs source/dist "$port" > "out/$name-server.log" 2>&1 &
 server=$!
 trap 'kill "$server" "$vram" 2>/dev/null || true' EXIT
 for attempt in {1..30}; do
   if curl -fsS --max-time 1 "http://localhost:$port/" >/dev/null 2>&1; then break; fi
   sleep 1
 done
-timeout 600 node source/scripts/shot.mjs "http://localhost:$port/$query" "out/$name.png" "$@" | tee "out/$name.txt"
+timeout 600 node source/scripts/shot.mjs "http://localhost:$port/$query" "out/$name.png" "$@" 2>&1 | tee "out/$name.txt"
 nvidia-smi --query-gpu=name,memory.total,memory.used,memory.free --format=csv
