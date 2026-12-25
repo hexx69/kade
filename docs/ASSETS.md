@@ -1036,7 +1036,7 @@ Outfits – Fantasy (Standard). The head geometry comes from Universal Base
 Characters (Standard). Both packs' included licences dedicate these assets to
 the public domain under CC0 1.0. The build pares down the meshes, fits the heads
 to the outfits, and replaces the source images with vertex tones. Resident
-proportions, colours, hats, headscarves, basket and tools are original.
+proportions, colours, hats, headscarves, hair, beard, folded hems, basket and tools are original.
 
 The resident poses use Quaternius's Universal Animation Library 1 and 2
 (CC0 1.0) and Mesh2Motion's human Fishing Reel (CC0 1.0 art). The resident
