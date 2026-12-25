@@ -22,6 +22,8 @@ export function skinSilhouette(lod: THREE.Object3D) {
     for (const name of Object.keys(g.attributes)) {
       if (!["position", "normal", "skinIndex", "skinWeight"].includes(name)) g.deleteAttribute(name);
     }
+    // Only the cloak carries a morph, and merging needs all parts alike; its small lift is not worth a second shadow draw.
+    g.morphAttributes = {}; g.morphTargetsRelative = false;
     return g;
   });
   const geometry = mergeGeometries(parts);
