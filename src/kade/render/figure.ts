@@ -155,8 +155,13 @@ export async function createFigures(world, files, ktx) {
       },
       /** All detail levels at once, only while materials are being built. */
       warm(on: boolean) { warm = on; if (on) { for (const group of lods.values()) group.visible = true; } else { level = ""; detail(guard ? "far" : "middle"); } },
-      /** `far` metres from the eye. Under a metre there is nothing to see but the inside of him. */
-      seen(far) { if (guard) return; detail(far < 4.2 ? "near" : far < 9 ? "middle" : "far"); },
+      /** Keep the portrait mesh for close views. Hysteresis holds the level as the camera bobs. */
+      seen(distance, fov) {
+        if (guard || warm) return;
+        const apparent = distance * Math.tan(fov * Math.PI / 360) / Math.tan(55 * Math.PI / 360);
+        detail(apparent < (level === "near" ? 3.10 : 2.86) ? "near"
+          : apparent < (level === "far" ? 8.4 : 9.4) ? "middle" : "far");
+      },
     };
   });
 }
