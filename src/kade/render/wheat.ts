@@ -41,7 +41,8 @@ export function wheatField(
   const bend = p.y.mul(p.y), height = seed.y.mul(p.y).mul(pressed.oneMinus());
   const atlasUv = vec2(uv().x.mul(.982).add(.009).add(seed.z), uv().y.oneMinus());
   const card = texture(atlas, atlasUv.mul(vec2(.25, 1)));
-  const material = unlit(card.rgb, { side: THREE.DoubleSide });
+  const straw = card.rgb.mul(vec3(1.075,1.036,1.002));
+  const material = unlit(straw, { side: THREE.DoubleSide });
   material.maskNode = card.a.greaterThan(.32);
   material.positionNode = origin.add(vec3(x.add(lean.x.mul(bend)), height, z.add(lean.y.mul(bend))));
 

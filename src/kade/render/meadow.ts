@@ -31,7 +31,18 @@ function straw(s: Shape, x: number, z: number, y: number, w: number, h: number, 
       s.tri(a,b,c,base,normal(a),[normal(a),normal(b),normal(c)]);
       s.tri(a,c,d,base,normal(d),[normal(a),normal(c),normal(d)]);
     }
-    s.tri(point(i,last),point(i+1,last),[x,y+h*(hollow ? .60 : 1.02),z],strands[hollow ? 4 : 2],[0,1,0]);
+    const a = point(i,last), b = point(i+1,last);
+    if (hollow) {
+      const flatten = (p: P): P => [x + (p[0]-x)*.52,y+h*.45,z+(p[2]-z)*.52];
+      s.quad(a,b,flatten(b),flatten(a),strands[i % 7 === 0 ? 1 : 0],[0,1,0]);
+      s.tri(flatten(a),flatten(b),[x,y+h*.45,z],strands[1],[0,1,0]);
+    } else s.tri(a,b,[x,y+h*1.02,z],strands[2],[0,1,0]);
+  }
+  if (hollow) for (let i = 0; i < 470; i++) {
+    const a = r()*6.283, t = Math.sqrt(r()), k = t*.42;
+    const px = x+Math.cos(a)*w*k, pz = z+Math.sin(a)*w*k;
+    const py = y+h*(.45+Math.max(0,(t-.51)/.49)*.55)+.012;
+    s.tri([px,py,pz],[px+.033,py+.004,pz+.005],[px+(r()-.3)*.16,py+.013,pz+.078],strands[i%4],[0,1,0]);
   }
   for (let i = 0; i < count; i++) {
     const a = r()*sides, t = r()*(last-.24), span = .13+r()*.28;

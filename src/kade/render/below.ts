@@ -20,7 +20,7 @@ const bronze = paint("#593e31");
 
 function attenuation() {
   const p = positionWorld;
-  return length(p.sub(cameraPosition)).mul(.028).add(p.y.negate().add(SEA).mul(.065)).clamp(0, .95);
+  return length(p.sub(cameraPosition)).mul(.037).add(p.y.negate().add(SEA).mul(.068)).clamp(0, 1);
 }
 
 function waterColour(base: typeof positionWorld) {
@@ -40,7 +40,7 @@ export function belowSky() {
   const shaft = [2,5,9,14].map(d => shaftLight(cameraPosition.add(ray.mul(d))));
   const light = shaft[0].mul(.37).add(shaft[1].mul(.30)).add(shaft[2].mul(.21)).add(shaft[3].mul(.12));
   const shallows = smoothstep(-7.9,SEA,cameraPosition.y).mul(ray.y.mul(.48).add(.53));
-  return mix(mix(color("#112a2a"),color("#28514b"),shallows),color("#678b77"),light.mul(shallows).mul(.41));
+  return mix(mix(color("#142d2c"),color("#28514b"),shallows),color("#678b77"),light.mul(shallows).mul(.41));
 }
 
 function engravedWater(base: typeof positionWorld) {
