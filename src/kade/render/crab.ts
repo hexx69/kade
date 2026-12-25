@@ -95,12 +95,12 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
       const strike = loading ? ease((t - wind + .046) / .115) * (1 - ease((t - wind - .13) / .27)) : 0;
       body.rotation.set((aft - fore) * .095 * motion + coil * .18 - strike * .11,
         (mode === "sweep" ? coil * -.26 + strike * .39 : 0), flipped * Math.PI + (right - left) * .07 * motion, "YXZ");
-      roof.position.y = .01;
+      roof.position.y = .01 - (1 - rise) * .22;
       root.updateMatrixWorld(true);
       title.visible = warming || mode === "entrance" && t > .44;
       if (title.visible) {
         point.copy(root.position).sub(camera).setY(0).normalize().multiplyScalar(1.55).add(root.position);
-        point.y += 2.65 + ease(t / 2) * .28;
+        point.y += 3.35 + ease(t / 2) * .28;
         root.worldToLocal(point);
         title.position.copy(point);
         title.lookAt(camera);
@@ -130,18 +130,18 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           const { side } = limb, big = side < 0, snapping = mode === "snap" && !big, sweeping = mode === "sweep" && big;
           const attack = snapping || sweeping;
           hip.copy(limb.rest);
-          palm.set(side * (.61 + rise * .31), -.29 + Math.sin(clock * 4 + side) * motion * .035, .76);
+          palm.set(side * (.61 + rise * (big ? .46 : .31)), -.29 + Math.sin(clock * 4 + side) * motion * .035, .86);
           if (attack) {
             palm.x += side * coil * .53 - side * strike * (sweeping ? .95 : .19);
             palm.y += coil * .46 + strike * .14;
             palm.z += strike * (sweeping ? .56 : .65) - coil * .28;
           }
           palm.multiplyScalar(.45 + .55 * rise);
-          finger.set(palm.x - side * .045, palm.y - .04, palm.z + .34 * rise);
+          finger.set(palm.x - side * .045, palm.y - .08, palm.z + (big ? .45 : .34) * rise);
           aim(limb.arm, hip, palm, .46);
           aim(limb.palm, palm, finger, .34);
-          palm.lerp(finger, .53);
-          finger.x += side * (coil * .34 + (attack ? .025 : .12));
+          palm.lerp(finger, big ? .57 : .54);
+          finger.x += side * (coil * .35 + (attack ? .03 : .14));
           aim(limb.finger, palm, finger, .19);
           limb.eye.position.copy(limb.eyeRest);
           delta.copy(point).sub(limb.eyeRest).normalize().multiplyScalar(.29).add(UP);
@@ -176,8 +176,8 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
         stamp.position.set(.48 + u * .57, .90 + u * .61, -.13 + Math.sin(clock * 2 + i) * u * .08);
         body.localToWorld(stamp.position); root.worldToLocal(stamp.position);
         stamp.rotation.set(0, i, u);
-        const w = Math.sin(Math.PI * u) * .066;
-        stamp.scale.set(w * 1.6, w * .55, w); inst(smoke, i);
+        const w = Math.sin(Math.PI * u) * .092;
+        stamp.scale.set(w * 1.35, w * .68, w); inst(smoke, i);
       }
       smoke.instanceMatrix.needsUpdate = true;
     },

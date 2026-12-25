@@ -87,9 +87,11 @@ export function look(w: World, seconds: number) {
   if (f.mode === "active" && (living(w, focus) || crabOn(w.crab))) {
     const target = crabOn(w.crab) ? w.crab.pos : w.guards[focus].pos;
     const dx = target.x - h.pos.x, dz = target.z - h.pos.z;
-    const yaw = Math.atan2(dx, dz) + .56, difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
+    const boss = crabOn(w.crab);
+    const yaw = Math.atan2(dx, dz) + (boss ? -.58 : .56), difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
     cam.yaw += difference * Math.min(1, 12 * STEP);
-    cam.pitch += (-.34 - cam.pitch) * 6 * STEP;
+    const pitch = boss ? w.crab.move === "entrance" ? -.105 : -.255 : -.34;
+    cam.pitch += (pitch - cam.pitch) * 6 * STEP;
     const follow = Math.min(.32, .65 / Math.max(.1, Math.hypot(dx, dz)));
     head.x += dx * follow; head.z += dz * follow;
   }

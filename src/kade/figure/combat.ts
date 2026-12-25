@@ -25,6 +25,7 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
   }]));
   const hand = root.getObjectByName("Bip01_R_Hand")!;
   const spine = root.getObjectByName("Bip01_Spine")!, shoulder = root.getObjectByName("Bip01_Spine2")!;
+  const neck = root.getObjectByName("Bip01_Neck")!;
   const grip = new Vector3(), direction = new Vector3(), tmp = new Vector3(), tilt = new Quaternion();
   const feet = ["L", "R"].map((side, i) => ({
     thigh: root.getObjectByName(`Bip01_${side}_Thigh`)!,
@@ -90,8 +91,8 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
     root.updateMatrixWorld(true);
     if (s.kind === 1 && (a || s.move === "takedown")) {
       pelvis.setFromMatrixPosition(spine.matrixWorld);
-      chest.setFromMatrixPosition(shoulder.matrixWorld).sub(pelvis).normalize();
-      const angle = chest.angleTo(UP), limit = s.move === "heavy" || s.move === "takedown" ? .74 : .49;
+      chest.setFromMatrixPosition(neck.matrixWorld).sub(pelvis).normalize();
+      const angle = chest.angleTo(UP), limit = s.move === "heavy" || s.move === "takedown" ? .68 : .44;
       if (angle > limit) {
         upright.crossVectors(chest, UP).normalize();
         twist(spine, limitTurn.setFromAxisAngle(upright, angle - limit));

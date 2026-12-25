@@ -5,7 +5,7 @@ import { place, HEROES, type Name, type World } from "./world.ts";
 
 export const VERSION = 1, SLOT = "afterkade.save.auto";
 type Spot = { at: number[]; yaw: number };
-export type Save = { version: number; area: string; active: Name; camera: { yaw: number; pitch: number }; heroes: Record<Name, Spot>; fight?: { cleared: number; drawn: boolean; crabWon?: boolean } };
+export type Save = { version: number; area: string; active: Name; camera: { yaw: number; pitch: number }; heroes: Record<Name, Spot>; fight?: { cleared: number; drawn: boolean; crabWon?: boolean; crabAt?: number[] } };
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 export function snapshot(w: World): Save {
@@ -14,7 +14,7 @@ export function snapshot(w: World): Save {
     if (w.fight.mode !== "quiet") return { at: [...spawn.at], yaw: spawn.yaw };
     return { at: [h.safe.x, h.safe.y, h.safe.z], yaw: h.yaw };
   };
-  return { version: VERSION, area: w.area.name, active: HEROES[w.active], camera: { yaw: w.camera.yaw, pitch: w.camera.pitch }, heroes: { kade: spot(0), halvar: spot(1) }, fight: { cleared: w.fight.cleared, crabWon: w.crab.won, drawn: w.fight.mode === "quiet" && w.heroes[1].fight.drawn } };
+  return { version: VERSION, area: w.area.name, active: HEROES[w.active], camera: { yaw: w.camera.yaw, pitch: w.camera.pitch }, heroes: { kade: spot(0), halvar: spot(1) }, fight: { cleared: w.fight.cleared, crabWon: w.crab.won, crabAt: w.crab.won ? [w.crab.pos.x, w.crab.pos.y, w.crab.pos.z] : undefined, drawn: w.fight.mode === "quiet" && w.heroes[1].fight.drawn } };
 }
 /** Returns null for anything that cannot be trusted, so a damaged save never strands a player. */
 export function read(text: string | null): Save | null {
@@ -23,6 +23,9 @@ export function read(text: string | null): Save | null {
     // Later versions add their upgrade steps here, oldest first.
     if (!s || s.version !== VERSION || !HEROES.includes(s.active)) return null;
     if (s.fight && (!Number.isInteger(s.fight.cleared) || s.fight.cleared < 0 || s.fight.cleared > 3 || typeof s.fight.drawn !== "boolean" || (s.fight.crabWon !== undefined && typeof s.fight.crabWon !== "boolean"))) return null;
+    const at = s.fight?.crabAt;
+    if (at !== undefined && (!Array.isArray(at) || at.length !== 3 || !at.every(Number.isFinite) ||
+        Math.abs(at[0]) > 4.5 || Math.abs(at[1]) > 1.1 || at[2] < -19.3 || at[2] > -10.6)) return null;
     const good = HEROES.every((n) => s.heroes[n].at.length === 3 && [...s.heroes[n].at, s.heroes[n].yaw].every(Number.isFinite));
     return good && Number.isFinite(s.camera.yaw) && Number.isFinite(s.camera.pitch) ? s : null;
   } catch { return null; }
@@ -31,7 +34,8 @@ export function restore(w: World, s: Save) {
   if (s.area !== w.area.name) return false;
   clearRound(w);
   w.fight.cleared = s.fight?.cleared ?? 0;
-  resetCrab(w, s.fight?.crabWon === true && w.fight.cleared === 3);
+  const crabWon = s.fight?.crabWon === true && w.fight.cleared === 3;
+  resetCrab(w, crabWon, crabWon ? s.fight?.crabAt : undefined);
   w.heroes[1].fight.drawn = s.fight?.drawn ?? false;
   w.fight.markIndex = 0;
   for (const m of w.fight.marks) m.age = Infinity;

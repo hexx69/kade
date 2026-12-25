@@ -74,6 +74,7 @@ test("snap and sweep warn before damage, and a timed Halvar parry permits takedo
   const loaded = await createWorld(area);
   assert.equal(restore(loaded, saved), true);
   assert.equal(loaded.crab.move, "dead");
+  assert.deepEqual(loaded.crab.pos, c.pos);
   assert.equal(loaded.fight.cleared, 3);
 });
 

@@ -39,7 +39,7 @@ for side in (-1, 1):
     bone(f"Arm{side}", (side * .48, -.13, .38))
     bone(f"Palm{side}", (side * .70, -.26, .83))
     bone(f"Finger{side}", (side * .76, -.25, 1.01))
-    bone(f"Eye{side}", (side * .31, .01, .58))
+    bone(f"Eye{side}", (side * .31, .01, .76))
 bpy.ops.object.mode_set(mode='OBJECT')
 
 material = bpy.data.materials.new("Crab ink pigment")
@@ -48,8 +48,8 @@ pigment = material.node_tree.nodes.new('ShaderNodeVertexColor')
 pigment.layer_name = 'Pigment'
 material.node_tree.links.new(pigment.outputs['Color'], material.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
 
-STONE = (.72, .68, .60)
-PALE = (.89, .84, .72)
+STONE = (.60, .57, .50)
+PALE = (.82, .77, .67)
 BELLY = (.71, .48, .35)
 BLACK = (.044, .044, .037)
 CRACK = (.105, .087, .064)
@@ -95,9 +95,9 @@ def bake(name, size):
         orb(f"Eye{side}", (0,.31,.054), (.078,.086,.068), STONE, n, m)
         orb(f"Eye{side}", (0,.327,.103), (.057,.057,.029), BLACK, n, m)
         orb(f"Eye{side}", (-.014,.345,.126), (.013,.014,.008), PALE, max(4,n//2), max(3,m//2))
-        big = 1.23 if side == -1 else .82
+        big = 1.53 if side == -1 else .78
         orb(f"Arm{side}", (0,.22,0), (.115*big,.245,.13*big), STONE, n, m)
-        orb(f"Palm{side}", (0,.16,0), (.20*big,.24*big,.15*big), PALE, n*2, m)
+        orb(f"Palm{side}", (0,.16,0), (.21*big,.24*big,.155*big), PALE, n*2, m)
         orb(f"Palm{side}", (-.10*side,.36*big,0), (.092*big,.15*big,.073*big), STONE, n, m)
         orb(f"Finger{side}", (0,.12,0), (.088*big,.20*big,.10*big), STONE, n, m)
         for k in range(3):
