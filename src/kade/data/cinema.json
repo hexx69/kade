@@ -1,0 +1,14 @@
+{
+  "note": "along: metres ahead of him (negative is behind); side: metres off his path (orbit: radius); up: share of his height (wide, high: metres); look: share of his height aimed at; lead: metres ahead of him aimed at.",
+  "shots": {
+    "track": { "along": -2.6, "side": 1.5, "up": 0.42, "look": 0.6, "lead": 0.9, "fov": 48 },
+    "pass": { "along": 2.0, "side": 2.4, "up": 0.6, "look": 0.6, "lead": 0, "fov": 40 },
+    "wide": { "along": 13, "side": 4, "up": 5.5, "look": 1.4, "lead": 0, "fov": 46 },
+    "orbit": { "along": 0, "side": 3.3, "up": 0.85, "look": 0.62, "lead": 0, "fov": 44 },
+    "close": { "along": 2.1, "side": 0.9, "up": 0.74, "look": 0.74, "lead": 0, "fov": 40 },
+    "high": { "along": -3.2, "side": 1.9, "up": 4.2, "look": 0.5, "lead": 0.8, "fov": 50 }
+  },
+  "minSeconds": 3, "maxSeconds": 6, "hiddenSeconds": 0.2, "radius": 0.25, "lowest": -0.8,
+  "stillUnder": 0.2, "fastOver": 4, "orbitSpeed": 0.2, "headingRate": 2.5,
+  "stairsRise": 0.45, "stairsSeconds": 0.8, "drop": 3, "returnSeconds": 0.6
+}

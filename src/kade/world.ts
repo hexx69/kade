@@ -2,6 +2,7 @@
 import movement from "./data/movement.json" with { type: "json" };
 import cameraData from "./data/camera.json" with { type: "json" };
 import { solids, type Area } from "./area.ts";
+import { createCinema, type Subject } from "./cinema.ts";
 import { commands } from "./commands.ts";
 import { createGait } from "./gait.ts";
 import { makePhysics, copy, v, type Physics } from "./physics.ts";
@@ -33,6 +34,9 @@ export async function createWorld(area: Area) {
   return {
     area, solids: list, physics, heroes, active: 0, commands: commands(), place: "", notice: "", noticeTime: 0, steps: 0, switches: 0,
     inside: new Set<string>(),
+    cinema: createCinema(),
+    /** What the cinema films; refreshed every step from the hero being played. */
+    subject: { pos: heroes[0].pos, yaw, speed: 0, height: heroes[0].height, grounded: true, collider: heroes[0].walker.shape } as Subject,
     camera: {
       yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
       prev: { yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
@@ -44,6 +48,11 @@ export async function createWorld(area: Area) {
 }
 export type World = Awaited<ReturnType<typeof createWorld>>;
 export const active = (w: World) => w.heroes[w.active];
+export function subject(w: World) {
+  const h = active(w), s = w.subject;
+  s.pos = h.pos; s.yaw = h.yaw; s.speed = h.anim.speed; s.height = h.height; s.grounded = h.grounded || !!h.move.kind; s.collider = h.walker.shape;
+  return s;
+}
 
 /** Teleport, for spawning, loading and falling out of the world. */
 export function place(h: Hero, x: number, y: number, z: number, yaw = h.yaw) {

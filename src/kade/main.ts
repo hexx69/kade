@@ -8,7 +8,7 @@ import { createQuality } from "./quality.ts";
 import { createView } from "./render/view.ts";
 import { load, restore, snapshot, store } from "./save.ts";
 import { createStats, type Info } from "./stats.ts";
-import { step } from "./systems.ts";
+import { endCinema, step } from "./systems.ts";
 import { active, createWorld, place, say } from "./world.ts";
 
 const AUTOSAVE = 5;
@@ -31,7 +31,7 @@ export async function start() {
   const c = commands(), loop = createLoop((c) => step(world, c));
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
   const about = { backend: view.backend, dpr: devicePixelRatio, agent: navigator.userAgent };
-  let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, last = performance.now();
+  let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, filming = false, last = performance.now();
 
   const save = () => { if (started) store(world); since = 0; };
   const menu = $("menu"), play = $("play"), again = $("fresh");
@@ -43,12 +43,13 @@ export async function start() {
     input.lock();
   };
   const pause = () => {
+    endCinema(world, false);
     playing = false; save(); input.unlock();
     menu.hidden = false; play.textContent = "Resume"; again.hidden = false; play.focus();
   };
   const input = createInput(view.canvas, { playing: () => playing, pause, resume, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
-  again.addEventListener("click", () => { restore(world, fresh); loop.reset(); resume(); save(); });
+  again.addEventListener("click", () => { endCinema(world, false); restore(world, fresh); loop.reset(); resume(); save(); });
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause(); });
 
@@ -68,6 +69,8 @@ export async function start() {
       if ((since += dt) >= AUTOSAVE) save();
     }
     view.draw(world, blend);
+    // Bars and a clear screen while the cinema films.
+    if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.
     if (playing) stats.frame(dt, view.stats(info), ratio(), about);
@@ -77,6 +80,7 @@ export async function start() {
   requestAnimationFrame(frame);
   // A handle for the console and for the photographs taken on the server: read the world, or put the hero somewhere.
   const put = (x: number, y: number, z: number, yaw: number) => {
+    endCinema(world, false);
     place(active(world), x, y, z, yaw);
     world.camera.yaw = yaw; world.camera.cut = true; world.camera.blend = 0;
   };

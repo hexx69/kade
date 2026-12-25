@@ -6,9 +6,9 @@ import { createPad } from "./pad.ts";
 export type Hooks = { playing(): boolean; pause(): void; resume(): void; stats(): void; record(): void };
 export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
   const down = new Set<string>(), pad = createPad(), keys = data.keys;
-  let jump = false, swap = false, slow = false, dx = 0, dy = 0, locked = false, dragging = false;
+  let jump = false, swap = false, film = false, slow = false, dx = 0, dy = 0, locked = false, dragging = false;
   const held = (list: string[]) => { for (let i = 0; i < list.length; i++) if (down.has(list[i])) return true; return false; };
-  const release = () => { down.clear(); jump = swap = false; dx = dy = 0; dragging = false; };
+  const release = () => { down.clear(); jump = swap = film = false; dx = dy = 0; dragging = false; };
 
   window.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -22,6 +22,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
     down.add(e.code);
     if (keys.jump.includes(e.code)) jump = true;
     if (keys.switch.includes(e.code)) swap = true;
+    if (keys.cinema.includes(e.code)) film = true;
     if (keys.walk.includes(e.code)) slow = !slow;
   });
   window.addEventListener("keyup", (e) => down.delete(e.code));
@@ -65,9 +66,9 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.run = held(keys.run) || stick.run;
       c.walk = slow;
       // Added, not set: a fast screen may read input several times between two steps.
-      c.jump ||= jump || stick.jump; c.switch ||= swap || stick.switch;
+      c.jump ||= jump || stick.jump; c.switch ||= swap || stick.switch; c.cinema ||= film || stick.cinema;
       c.lookX += dx * data.mouse.yaw + stick.yaw; c.lookY += dy * data.mouse.pitch + stick.pitch;
-      jump = swap = false; dx = dy = 0;
+      jump = swap = film = false; dx = dy = 0;
     },
   };
 }

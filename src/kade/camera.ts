@@ -55,7 +55,7 @@ const TURNS = [.5, 1, 1.57, 2.1, 2.6];
 function swing(w: World, cam: World["camera"]) {
   const c = w.commands, h = active(w);
   // Never while keys are held: they are camera relative, and turning the view would turn him.
-  if (c.lookX || c.lookY || Math.hypot(h.intent.x, h.intent.z) > .1 || h.move.kind || cam.blend > 0) { cam.still = 0; cam.swing = NaN; return; }
+  if (w.cinema.on || c.lookX || c.lookY || Math.hypot(h.intent.x, h.intent.z) > .1 || h.move.kind || cam.blend > 0) { cam.still = 0; cam.swing = NaN; return; }
   if ((cam.still += STEP) < data.swingAfter) return;
   if (Number.isNaN(cam.swing)) {
     if (cam.arm >= data.swingUnder) return;
@@ -74,8 +74,11 @@ function swing(w: World, cam: World["camera"]) {
 export function look(w: World, seconds: number) {
   const cam = w.camera, c = w.commands, h = active(w), prev = cam.prev;
   prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; prev.lift = cam.lift; prev.tilt = cam.tilt; copy(prev.pivot, cam.pivot);
-  cam.yaw -= c.lookX;
-  cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
+  // While the cinema films, the mouse must not turn the unseen play camera.
+  if (!w.cinema.on) {
+    cam.yaw -= c.lookX;
+    cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
+  }
   set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
   if (cam.blend > 0) {
     cam.blend = Math.max(0, cam.blend - STEP / seconds);

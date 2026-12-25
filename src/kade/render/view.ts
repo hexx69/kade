@@ -1,9 +1,10 @@
 // The one door to drawing. The game hands over a world and a blend between two steps; nothing here changes the world.
 import * as THREE from "three/webgpu";
 import cameraData from "../data/camera.json" with { type: "json" };
+import cinemaData from "../data/cinema.json" with { type: "json" };
 import quality from "../data/quality.json" with { type: "json" };
 import { pose } from "../camera.ts";
-import { v } from "../physics.ts";
+import { set, v, type V } from "../physics.ts";
 import type { World } from "../world.ts";
 import { captureDevice, presenter } from "./capture.ts";
 import { composite } from "./composite.ts";
@@ -38,6 +39,7 @@ export async function createView(world: World, capture = false) {
   const photo = capture && backend === "WebGPU" ? presenter(renderer) : null;
   const shot = { yaw: 0, pitch: 0, pivot: v(), shoulder: 0, arm: 0, lift: 0, tilt: 0 }, from = v(), at = v(), size = new THREE.Vector2();
   const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+  const mixPoint = (out: V, a: V, b: V, k: number) => set(out, lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k));
 
   return {
     canvas: (photo?.canvas ?? renderer.domElement) as HTMLCanvasElement, backend,
@@ -51,6 +53,19 @@ export async function createView(world: World, capture = false) {
       shot.yaw = lerp(p.yaw, c.yaw, k); shot.pitch = lerp(p.pitch, c.pitch, k); shot.shoulder = lerp(p.shoulder, c.shoulder, k);
       shot.arm = lerp(p.arm, c.arm, k); shot.lift = lerp(p.lift, c.lift, k); shot.tilt = lerp(p.tilt, c.tilt, k);
       pose(from, at, shot);
+      let fov = cameraData.fov;
+      const film = w.cinema;
+      if (film.on && film.shot !== "chase") {
+        // A cut copies the new shot into both steps, so nothing is ever blended across it.
+        mixPoint(from, film.prevEye, film.eye, k); mixPoint(at, film.prevAt, film.at, k); fov = film.fov;
+      } else if (film.back > 0) {
+        // A target one metre ahead would swing wildly against the shot's, which sits on the hero.
+        const far = cinemaData.shots.orbit.side;
+        set(at, from.x + (at.x - from.x) * far, from.y + (at.y - from.y) * far, from.z + (at.z - from.z) * far);
+        const s = film.back * film.back * (3 - 2 * film.back);
+        mixPoint(from, from, film.fromEye, s); mixPoint(at, at, film.fromAt, s); fov = lerp(fov, film.fromFov, s);
+      }
+      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
       for (let i = 0; i < figures.length; i++) {
         const h = w.heroes[i], f = figures[i];

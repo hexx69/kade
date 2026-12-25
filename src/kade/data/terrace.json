@@ -2,6 +2,7 @@
   "name": "terrace",
   "tile": 32,
   "size": [40, 60],
+  "vista": 3.14159,
   "pieces": [
     {"kit": "box", "at": [0, 0, 15], "size": [40, 4, 30], "material": "paving", "variant": "terrace"},
     {"kit": "box", "at": [0, -1, -15], "size": [40, 1, 30], "material": "paving", "variant": "quay"},
