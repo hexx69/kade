@@ -1,4 +1,4 @@
 {
-  "minRatio": 1.0, "maxRatio": 1.5, "startRatio": 1.2, "ratioStep": 0.1, "holdSeconds": 2, "warmupSeconds": 1,
+  "minRatio": 1.0, "maxRatio": 1.5, "startRatio": 1.3, "ratioStep": 0.1, "holdSeconds": 2, "warmupSeconds": 1,
   "slowMs": 17.8, "goodMs": 17.0, "goodSeconds": 8, "retrySeconds": 30, "shadowSize": 2048, "samples": 0
 }
