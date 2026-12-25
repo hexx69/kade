@@ -1,3 +1,4 @@
+import { stepAnimals } from "./life/animals.ts";
 import { stepBirds } from "./life/birds.ts";
 import { crabOn } from "./crab/state.ts";
 import { stepPeople } from "./life/people.ts";
@@ -84,6 +85,7 @@ const events: System = (w) => {
   const danger = w.fight.mode === "active" || crabOn(w.crab);
   stepPeople(w, danger);
   stepBirds(w, danger);
+  stepAnimals(w, danger);
   const p = active(w).pos;
   for (const t of w.area.triggers) {
     const inside = Math.abs(p.x - t.at[0]) <= t.size[0] / 2 && Math.abs(p.z - t.at[2]) <= t.size[2] / 2 && p.y >= t.at[1] - .1 && p.y <= t.at[1] + t.size[1];

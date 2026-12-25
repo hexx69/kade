@@ -1,3 +1,4 @@
+import { createAnimals } from "./animals.ts";
 import { createBirds } from "./birds.ts";
 import config from "../data/life.json" with { type: "json" };
 import type { Solid } from "../area.ts";
@@ -22,7 +23,7 @@ function resident(spec: typeof config.people[number], solids: Solid[]) {
   };
 }
 export function createLife(area: string, solids: Solid[]) {
-  return { people: area === "terrace" ? config.people.map(p => resident(p, solids)) : [], birds: area === "terrace" ? createBirds() : [], cue: 0 };
+  return { people: area === "terrace" ? config.people.map(p => resident(p, solids)) : [], birds: area === "terrace" ? createBirds() : [], animals: area === "terrace" ? createAnimals(solids) : null, cue: 0 };
 }
 export type Resident = ReturnType<typeof resident>;
 

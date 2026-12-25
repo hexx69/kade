@@ -1025,3 +1025,7 @@ The resident poses use Quaternius's Universal Animation Library 1 and 2
 (CC0 1.0) and Mesh2Motion's human Fishing Reel (CC0 1.0 art). The resident
 bake targets the two outfit skeletons and stores their poses separately
 in `src/kade/assets/life/motion.bin`. The game does not fetch the source packs.
+
+The gulls, swallows, cat and hens use original low-poly geometry, vertex
+pigments and procedural joints. Wing, head and leg geometry is instanced
+where it is shared. They add no downloaded assets.
