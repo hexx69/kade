@@ -11,6 +11,7 @@ import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
 
 const query = new URLSearchParams(location.search);
 const status = document.querySelector("#fps");
+const silhouette = query.has("silhouette");
 document.body.classList.toggle("plate", query.has("plate"));
 const powerPreference = "high-performance";
 async function coreDevice() {
@@ -32,7 +33,7 @@ const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference, d
   forceWebGL: query.has("webgl") });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !silhouette;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.append(renderer.domElement);
 await renderer.init();
@@ -41,10 +42,14 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc5bdaa);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .05, 80);
 const sun = new THREE.DirectionalLight(0xfff5e8, Math.PI);
-const hour = query.get("light");
-sun.position.set(...(hour === "evening" ? [-4, 1.5, 2] : hour === "night" ? [2, 3, 2] : [-3.6, 3.4, 5]));
+const hours = { day: [-3.6, 3.4, 5], evening: [-4, 1.5, 2], night: [2, 3, 2] };
+let sunZ;
+function setLight(hour) {
+  sun.position.set(...(hours[hour] ?? hours.day));
+  sunZ = sun.position.z;
+}
+setLight(query.get("light"));
 sun.target.position.y = 1;
-const sunZ = sun.position.z;
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .1, far: 16 });
 sun.shadow.mapSize.set(2048, 2048);
@@ -61,6 +66,7 @@ skyMaterial.mrtNode = mrt({ albedo: vec4(skyTone, 1), shape: emptyShape });
 const backdrop = new THREE.Mesh(new THREE.SphereGeometry(68, 24, 12), skyMaterial);
 backdrop.renderOrder = -1;
 scene.add(backdrop);
+backdrop.visible = !silhouette;
 
 const hatch = Fn(([p, n, dist]) => {
   const a = abs(n), q = select(a.y.greaterThan(.62), p.xz, select(a.x.greaterThan(a.z), p.zy, p.xy));
@@ -85,6 +91,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 120), ink(color(0xc5b
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+ground.visible = !silhouette;
 
 const ktx = new KTX2Loader();
 ktx.manager = new THREE.LoadingManager().setURLModifier((url) => {
@@ -110,7 +117,8 @@ model.traverse((o) => {
     const c = s.map ? texture(s.map).rgb.mul(color(s.color)) : color(s.color);
     const l = dot(c, vec3(.3, .6, .1));
     const face = s.name === "Skin";
-    const m = ink(mix(vec3(l), c, .84), smoothstep(.015, .28, l).mul(.14).add(.86), face ? .22 : .73);
+    const m = silhouette ? new THREE.MeshBasicNodeMaterial({ color: 0x151210 }) :
+      ink(mix(vec3(l), c, .84), smoothstep(.015, .28, l).mul(.14).add(.86), face ? .22 : .73);
     m.side = s.side;
     if (s.alphaTest > 0 && s.map) {
       m.opacityNode = texture(s.map).a;
@@ -241,7 +249,7 @@ function show(next, requestedLod) {
   target.fromArray(aim);
   camera.fov = fov;
   camera.updateProjectionMatrix();
-  seat.visible = view === "sit";
+  seat.visible = !silhouette && view === "sit";
   level = requestedLod ?? (view === "far" ? "far" : (view.startsWith("face") || view === "jacket" || view === "boots") ? "near" : "middle");
   for (const [tag, group] of lods) group.visible = tag === level;
   action?.stop();
@@ -300,10 +308,12 @@ const frame = (seconds) => {
   shapeWeight("BlinkRight", blink * .97);
   shapeWeight("JawOpen", query.has("speech") ? Math.max(0, Math.sin(seconds * 13)) * .72 : 0);
   shapeWeight("Viseme_O", query.has("speech") ? Math.max(0, Math.sin(seconds * 6)) * .47 : 0);
-  pipe.render();
+  if (silhouette) renderer.render(scene, camera);
+  else pipe.render();
 };
 globalThis.kadeReview = {
   freeze(seconds) { frozen = seconds; },
+  light(hour) { setLight(hour); repaint = true; },
   show(next, time = .37, lod) { show(next, lod); frozen = time; },
   async record(seconds) {
     const stream = renderer.domElement.captureStream(30);

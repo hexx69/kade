@@ -108,16 +108,16 @@ def build(objects, body, watch):
     add("Key clip", "Metal", [(*tube(ring, .0030, 6),), body_, *jaws], weights=weights)
 
     # A thin rag tucked in the right back pocket, falling in two folds.
-    anchor = legs.at(math.pi + .52, top - .030, .006)
-    out = Vector((math.sin(math.pi + .52), -math.cos(math.pi + .52), 0))
+    anchor = legs.at(math.pi + .65, top - .030, .008)
+    out = Vector((math.sin(math.pi + .65), -math.cos(math.pi + .65), 0))
     side = UP.cross(out).normalized()
 
     def cloth(u, v):
-        width = .052 + .044 * math.sin(min(1, v * 1.35) * math.pi * .62) - .030 * max(0, v - .72) / .28
-        fold = math.sin(u * math.pi * 3.1 + v * 1.7)
+        width = .047 + .074 * math.sin(min(1, v * 1.35) * math.pi * .62) - .030 * max(0, v - .72) / .28
+        fold = math.sin(u * math.pi * 3.7 + v * 2.7)
         hang = .205 + .060 * math.sin(u * 2.6 + .4) - .050 * abs(u - .45)
         z = anchor.z - v * hang + .012 * math.sin(math.pi * u) * (1 - v)
-        sweep = (u - .5) * width + .010 * v * math.sin(u * 5)
+        sweep = (u - .5) * width + .025 * v * math.sin(u * 5)
         p = anchor + side * sweep + UP * (z - anchor.z)
         hit = legs.surface.ray(p + out * .5, -out)
         floor = (hit - anchor).dot(out) if hit is not None else 0

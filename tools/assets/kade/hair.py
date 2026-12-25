@@ -82,7 +82,7 @@ def tips(points, faces, length):
 def hairline(a):
     """Elevation above which the scalp grows hair, by angle from the face. Uneven on purpose."""
     a = abs(a)
-    rows = ((0, .46), (.35, .44), (.62, .43), (.85, .29), (1.12, .12), (1.34, .08), (1.55, .50),
+    rows = ((0, .36), (.35, .39), (.62, .36), (.85, .22), (1.12, -.02), (1.34, -.06), (1.55, .36),
             (1.90, .24), (2.20, -.28), (2.70, -.50), (math.pi, -.54))
     base = np.interp(a, [r[0] for r in rows], [r[1] for r in rows])
     return base + .045 * math.sin(a * 9.3 + .6) + .030 * math.sin(a * 23)
@@ -166,7 +166,7 @@ def curls(points, faces, corner_uv, scalp, count, length, lift, seed, scale=1.0,
         under = local @ normal
         local -= normal * np.minimum(under, 0)[:, None] * .9
         local -= normal * (np.maximum(under, 0) - np.minimum(np.maximum(under, 0), height))[:, None] * .7
-        p = root - direction * .006 + normal * (.0015 + height * .35) + local
+        p = root - direction * .006 + normal * (.0015 + height * .48) + local
         smooth_normal = normalize(p - CENTRE)
         index = {v: k for k, v in enumerate(used)}
         verts, uvs, tris = [], [], []
@@ -204,7 +204,8 @@ def cap(head_p, head_n, head_tri, lift=.0065, seed=3):
     q = p * 140
     bump = (np.sin(q[:, 0] * 1.7 + np.sin(q[:, 2])) * np.sin(q[:, 1] * 1.3 + np.sin(q[:, 0]))
             * np.sin(q[:, 2] * 1.9 + np.sin(q[:, 1])))
-    out = p + n * (.0012 + lift * grow * (1 + .75 * bump))[:, None]
+    crown = np.clip((el[used] - .27) / .70, 0, 1)
+    out = p + n * (.0018 + lift * grow * (1 + .66 * bump) + .007 * crown)[:, None]
     a, e = angles(out)
     uv = np.column_stack((a / math.tau * 3, e / 1.6))
     return out, normalize(n + (out - CENTRE) * 3), uv, index[tri]

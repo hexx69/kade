@@ -184,6 +184,17 @@ TROUSERS_SEAMS = (
 )
 
 
+def jacket_panels(p, n):
+    """Lift the chest pockets and fold the flap lips off the surface of the jacket."""
+    x, z, front, _ = view(p, n, "front")
+    x = np.abs(x)
+    edges = smooth(.042, .054, x) * smooth(.143, .129, x)
+    skew = z + .12 * (x - .085)
+    pouch = smooth(1.248, 1.263, skew) * smooth(1.335, 1.321, skew)
+    flap = smooth(1.297, 1.306, skew) * smooth(1.352, 1.337, skew)
+    return edges * front * (.0052 * pouch + .0078 * flap)
+
+
 def displacement(p, n, folds):
     """Height of the added folds at each point, along the surface normal."""
     out = np.zeros(len(p))

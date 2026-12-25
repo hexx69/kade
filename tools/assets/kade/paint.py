@@ -69,7 +69,8 @@ def face_ink(surface, eye):
     brow *= np.exp(-((h - .016 + .23 * offset + 9 * offset**2) / .0033)**2)
     forehead = front * smooth(.024, .043, h) * smooth(.084, .068, h)
     forehead *= smooth(.077, .017, np.abs(x))
-    wrinkle = forehead * smooth(.65, .98, np.sin(h * 510 + 24 * x**2 + x * 14))
+    wrinkle = forehead * smooth(.72, .98, np.sin(h * 405 + np.sin(x * 70) + x * 14))
+    wrinkle *= smooth(.36, .74, noise(surface.pos, .013, 23))
     temple = front * smooth(.025, .055, np.abs(x)) * smooth(-.018, .041, h)
     philtrum = front * np.exp(-(x / .011)**2 - ((h + .071) / .013)**2)
     tired = front * np.exp(-((offset - .004) / .023)**4 - ((h + .013 + 7 * offset**2) / .006)**2)
@@ -77,7 +78,7 @@ def face_ink(surface, eye):
     cheeks = front * np.exp(-((np.abs(x) - .041 - (h + .041) * .28) / .013)**2 - ((h + .048) / .030)**2)
     warmth = noise(surface.pos, .023, 42)
     shade = .61 * (1 - surface.open) + .19 * (1 - nz) + .23 * tired + .15 * cheeks + .13 * jaw
-    shade += .12 * temple + .20 * wrinkle + .20 * philtrum
+    shade += .14 * temple + .12 * wrinkle + .20 * philtrum
     middle = smooth(.26, .31, shade)
     shadow = smooth(.51, .57, shade) * .8
     value = rgb("cfaa86") + (rgb("a57b5e") - rgb("cfaa86")) * middle[:, None]
@@ -229,9 +230,7 @@ def run(root, out):
                 continue
             kind, name, index, _ = key[:-2].split("_")
             row = mesh(data, key[:-2])
-            if name in ("boots", "Lace"):
-                if name == "Lace":
-                    row["u"][:] = (.28, .35)
+            if name == "boots":
                 add(name, "Boots", row)
             else:
                 slot = "cuff" if name == "jacket" and index != "0" else ("rag" if name == "Rag" else name)

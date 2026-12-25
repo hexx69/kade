@@ -345,11 +345,14 @@ def gather(obj, body, spec):
         knee, foot = body.joints[f"{side}_Calf"], body.joints[f"{side}_Foot"]
         k = (v.co.z - foot[2]) / (knee[2] - foot[2])
         cx, cy = foot[0] + (knee[0] - foot[0]) * k, foot[1] + (knee[1] - foot[1]) * k
+        ang = math.atan2(x - cx, -(y - cy))
+        hem_shape = .009 * math.sin(2 * ang + .7) + .004 * math.cos(3 * ang + (x > 0))
+        v.co.z += hem_shape * t ** 3
         grow = 1 + (flare - 1) * math.sin(min(1, t * 1.15) * math.pi * .62)
         v.co.x, v.co.y = cx + (x - cx) * grow, cy + (y - cy) * grow
 
 
-def add_folds(obj, folds):
+def add_folds(obj, folds, jacket=False):
     mesh = obj.data
     mesh.update()
     p = np.array([v.co[:] for v in mesh.vertices])
@@ -361,7 +364,10 @@ def add_folds(obj, folds):
     np.add.at(mean, ids, n)
     mean /= np.maximum(np.linalg.norm(mean, axis=1), 1e-9)[:, None]
     n = mean[ids]
-    out = p + n * design.displacement(p, n, folds)[:, None]
+    relief = design.displacement(p, n, folds)
+    if jacket:
+        relief += design.jacket_panels(p, n)
+    out = p + n * relief[:, None]
     for v, q in zip(mesh.vertices, out):
         v.co = q
     mesh.update()
@@ -473,7 +479,7 @@ def prepare(piece, body, body_object, bind, root):
     if "ease" in piece:
         keep_clear(obj, body, piece["ease"])
     if "folds" in piece:
-        add_folds(obj, getattr(design, piece["folds"]))
+        add_folds(obj, getattr(design, piece["folds"]), piece["name"] == "jacket")
     obj.data.update()
     parts = [obj]
     if "sleeves" in piece:

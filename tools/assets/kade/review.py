@@ -91,9 +91,9 @@ def round_sheet(directory, reference, name):
             model = ImageOps.mirror(model)
         body.extend(((view, model), ("Drawing", sheet.crop(ref))))
     board(body, (196, 460), 6, directory / f"{name}-turnaround.jpg")
-    details = [("Face · 1 m", frame(4, (620, 80, 1300, 840))),
+    details = [("Face · 1 m", frame(4, (620, 6, 1300, 850))),
                ("Jacket · 1.5 m", frame(5, (500, 30, 1420, 1030))),
-               ("Boots", frame(6, (560, 235, 1360, 975)))]
+               ("Boots", frame(6, (530, 140, 1380, 1060)))]
     board(details, (360, 385), 3, directory / f"{name}-details.jpg")
     poses = [(view, frame(i, (535, 40, 1385, 1040))) for i, view in enumerate(
         ("Run", "Crouch", "Arms up", "Sit", "15 m"), start=7)]
