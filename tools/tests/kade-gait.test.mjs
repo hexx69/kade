@@ -110,3 +110,27 @@ test("a steady jog never stalls on flat ground", async () => {
   run(w, 7, (c, n) => { c.moveY = 1; if (n) slowest = Math.min(slowest, h.anim.speed); });
   assert.ok(slowest > movement.jog * .97, `slowest step ${slowest} m/s`);
 });
+
+test("sent the other way from standing, he turns on the spot with the right clip, then sets off", async () => {
+  // Yaw 0 faces +z; positive yaw is to the left.
+  for (const [x, z, clip] of [[0, -1, "turnAround"], [1, -.4, "turnLeft"], [-1, -.4, "turnRight"]]) {
+    const [w, h] = await stand(0, 4, 24, 0);
+    const start = { ...h.pos };
+    let shown = "", moved = 0, steps = 0;
+    run(w, 1, (c) => {
+      // Camera looks along +z, so moveX is towards -x.
+      c.moveX = -x; c.moveY = z;
+      if (h.turn.t < 1) { steps++; moved = Math.max(moved, Math.hypot(h.pos.x - start.x, h.pos.z - start.z)); if (h.turn.t > .5) shown ||= top(h); }
+    });
+    assert.equal(shown, clip);
+    assert.ok(moved < .01 && steps > 8 && steps < 30, `${clip}: moved ${moved} m over ${steps} steps`);
+    assert.ok(Math.abs(Math.atan2(Math.sin(h.yaw - Math.atan2(x, z)), Math.cos(h.yaw - Math.atan2(x, z)))) < .05, `${clip}: ends at ${h.yaw}`);
+    assert.ok(Math.hypot(h.pos.x - start.x, h.pos.z - start.z) > 1, "then walks");
+  }
+});
+
+test("a small change of direction needs no turn on the spot", async () => {
+  const [w, h] = await stand(0, 4, 24, 0);
+  run(w, .1, (c) => { c.moveX = -.7; c.moveY = .7; });
+  assert.equal(h.turn.t, 1);
+});

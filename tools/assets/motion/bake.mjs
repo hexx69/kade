@@ -179,8 +179,11 @@ async function bake([name, path, clipName, o = {}]) {
   if (o.loop) { for (const p of poses) centre.add(p.hips); centre.divideScalar(poses.length); } else centre.copy(poses[0].hips);
   for (const p of poses) { p.hips.x -= centre.x; p.hips.z -= centre.z; if (o.by) p.hips.x = p.hips.z = 0; if (o.by === "rise") p.hips.y = 0; }
 
+  // Over an obstacle the physics lifts the body, so the clip must not lift the feet as well: in every frame
+  // the lower sole sits at the body's foot point and the legs only fold.
+  if (o.tuck) for (const p of poses) p.hips.y -= Math.min(...soles(p).flatMap((f) => [f.heel.y, f.ball.y]));
   // Feet meet the ground: the lowest sole of the whole clip lies on it.
-  if (!o.air) {
+  else if (!o.air) {
     let low = Infinity;
     for (const p of poses) for (const f of soles(p)) low = Math.min(low, f.heel.y, f.ball.y);
     for (const p of poses) p.hips.y -= low;
@@ -230,8 +233,8 @@ const list = [
   ["jumpStart", UAL1, "Jump_Start", { trim: [.3, .7], air: true }],
   ["jumpLoop", UAL1, "Jump_Loop", { loop: true, air: true }],
   ["jumpLand", UAL1, "Jump_Land", { trim: [.12, .72] }],
-  ["vault", UAL2, "ClimbUp_1m", { air: true }],
-  ["climb", M2M("ledge-climb-up"), "", { by: "rise", frames: 31, air: true }],
+  ["vault", UAL2, "ClimbUp_1m", { tuck: true }],
+  ["climb", M2M("ledge-climb-up"), "", { by: "rise", frames: 31, tuck: true }],
   // Ready for later work: no key asks for these yet.
   ["crouchIdle", UAL1, "Crouch_Idle_Loop", loop],
   ["crouchWalk", UAL1, "Crouch_Fwd_Loop", loop],

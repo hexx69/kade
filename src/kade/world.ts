@@ -12,6 +12,8 @@ export type Name = (typeof HEROES)[number];
 export type Action = "idle" | "walk" | "run" | "air" | "vault" | "climb";
 /** A vault or climb under way. `kind` is "" when there is none; the object is reused. */
 export type Traverse = { kind: "" | "vault" | "climb"; t: number; seconds: number; x: number; y: number; z: number; dx: number; dz: number; hang: number; crest: number; land: number; landY: number };
+/** A turn on the spot under way: `t` runs to 1, `by` is in radians, positive to the left. */
+export type Turn = { t: number; seconds: number; from: number; by: number };
 export type Intent = { x: number; z: number; run: boolean; walk: boolean; jump: boolean };
 
 function hero(name: Name, physics: Physics, area: Area) {
@@ -20,7 +22,7 @@ function hero(name: Name, physics: Physics, area: Area) {
     name, height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
     pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
     action: "idle" as Action, intent: { x: 0, z: 0, run: false, walk: false, jump: false } as Intent,
-    anim: createGait(size.height / movement.heroes.kade.height),
+    turn: { t: 1, seconds: 0, from: 0, by: 0 } as Turn, anim: createGait(size.height / movement.heroes.kade.height),
     move: { kind: "", t: 0, seconds: 0, x: 0, y: 0, z: 0, dx: 0, dz: 0, hang: 0, crest: 0, land: 0, landY: 0 } as Traverse,
   };
 }
@@ -57,7 +59,7 @@ export function subject(w: World) {
 /** Teleport, for spawning, loading and falling out of the world. */
 export function place(h: Hero, x: number, y: number, z: number, yaw = h.yaw) {
   h.pos.x = x; h.pos.y = y; h.pos.z = z; copy(h.prev, h.pos); copy(h.safe, h.pos);
-  h.yaw = h.prevYaw = yaw; h.vel.x = h.vel.y = h.vel.z = 0; h.move.kind = ""; h.grounded = true;
+  h.yaw = h.prevYaw = yaw; h.vel.x = h.vel.y = h.vel.z = 0; h.move.kind = ""; h.turn.t = 1; h.grounded = true;
   const centre = { x, y: y + h.height / 2, z };
   h.walker.body.setTranslation(centre, true); h.walker.body.setNextKinematicTranslation(centre);
 }

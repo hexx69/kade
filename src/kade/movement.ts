@@ -8,9 +8,27 @@ import { place, type Hero, type World } from "./world.ts";
 const desired = v(), moved = v(), centre = v();
 const turnTo = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
 
+/** Sent the other way while standing, he turns on the spot first, then sets off. */
+function turning(h: Hero, amount: number) {
+  const turn = h.turn;
+  if (turn.t >= 1) {
+    if (!h.grounded || h.intent.jump || amount <= .1 || Math.hypot(h.vel.x, h.vel.z) > .15) return false;
+    let by = Math.atan2(h.intent.x, h.intent.z) - h.yaw;
+    by = Math.atan2(Math.sin(by), Math.cos(by));
+    if (Math.abs(by) < movement.turnFrom) return false;
+    // Straight about is always to the left: that is the way the recorded turn goes.
+    if (Math.abs(by) > 2.6 && by < 0) by += Math.PI * 2;
+    turn.t = 0; turn.from = h.yaw; turn.by = by; turn.seconds = Math.abs(by) > 2.35 ? movement.turnAboutSeconds : movement.turnSeconds;
+  }
+  turn.t = Math.min(1, turn.t + STEP / turn.seconds);
+  h.yaw = turn.from + turn.by * turn.t * turn.t * (3 - 2 * turn.t);
+  h.vel.x = h.vel.z = 0; h.vel.y = 0;
+  return true;
+}
 export function walk(w: World, h: Hero) {
   if (h.move.kind) return follow(h);
   const i = h.intent, amount = Math.hypot(i.x, i.z);
+  if (turning(h, amount)) return;
   if (i.jump && h.grounded) {
     const dx = amount > .1 ? i.x / amount : Math.sin(h.yaw), dz = amount > .1 ? i.z / amount : Math.cos(h.yaw);
     if (traverse(w, h, dx, dz)) return;

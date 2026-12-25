@@ -930,3 +930,6 @@ travel and packed into `src/kade/assets/moves.bin`.
 Walk, jog and sprint were compared from the side with the library's own loops. The recorded takes were kept: the
 library jog never puts a foot down and its sprint is hunched. No 100STYLE or CMU take in this checkout walks or
 runs forward, so none is used here.
+
+Kade's model in the game is the project's own `lab/public/kade.glb` (see its entry above); Halvar is the same model
+with dyed materials until his own exists.

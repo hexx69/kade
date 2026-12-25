@@ -3,7 +3,7 @@ import type { Area } from "./area.ts";
 import { commands, consume } from "./commands.ts";
 import terrace from "./data/terrace.json" with { type: "json" };
 import { createInput } from "./input.ts";
-import { createLoop } from "./loop.ts";
+import { createLoop, STEP } from "./loop.ts";
 import { createQuality } from "./quality.ts";
 import { createView } from "./render/view.ts";
 import { load, restore, snapshot, store } from "./save.ts";
@@ -18,14 +18,16 @@ export async function start() {
   const query = new URLSearchParams(location.search), area = terrace as unknown as Area;
   const world = await createWorld(area), fresh = snapshot(world), saved = load();
   if (saved) restore(world, saved);
-  const view = await createView(world, query.has("capture"));
+  const view = await createView(world, query.has("capture"), (got, total) => { $("progress").textContent = `Loading Kade ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
   $("game").append(view.canvas);
   if (view.backend !== "WebGPU") { $("warn").hidden = false; $("warn").textContent = "This browser has no WebGPU. The game runs on the WebGL fallback, which is not supported: expect it to be slow."; }
 
   // ?res=1 holds the render size still, for pictures and comparisons.
   const fixed = Number(query.get("res")) || 0, sizes = createQuality();
   const ratio = () => fixed || sizes.ratio;
-  const resize = () => view.resize(innerWidth, innerHeight, ratio());
+  // Behind the menu the picture stands still, so it is drawn again only when something has changed it.
+  let stale = true;
+  const resize = () => { view.resize(innerWidth, innerHeight, ratio()); stale = true; };
   addEventListener("resize", resize); resize();
 
   const c = commands(), loop = createLoop((c) => step(world, c));
@@ -44,17 +46,17 @@ export async function start() {
   };
   const pause = () => {
     endCinema(world, false);
-    playing = false; save(); input.unlock();
+    playing = false; stale = true; save(); input.unlock();
     menu.hidden = false; play.textContent = "Resume"; again.hidden = false; play.focus();
   };
   const input = createInput(view.canvas, { playing: () => playing, pause, resume, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
-  again.addEventListener("click", () => { endCinema(world, false); restore(world, fresh); loop.reset(); resume(); save(); });
+  again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); resume(); save(); });
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause(); });
 
-  await view.compile();
-  view.draw(world, 1);
+  await view.compile(world);
+  await view.draw(world, 1);
   play.hidden = false; again.hidden = !saved;
   if (saved) play.textContent = "Continue";
   play.focus();
@@ -68,7 +70,7 @@ export async function start() {
       if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
       if ((since += dt) >= AUTOSAVE) save();
     }
-    view.draw(world, blend);
+    if (playing || stale) { view.draw(world, blend, playing ? dt : 0); stale = false; }
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
@@ -77,12 +79,22 @@ export async function start() {
     requestAnimationFrame(frame);
   }
   last = performance.now();
-  requestAnimationFrame(frame);
+  // Pictures are stepped by hand (kade.sim), so a slow software renderer is not kept busy between them.
+  if (!query.has("capture")) requestAnimationFrame(frame);
   // A handle for the console and for the photographs taken on the server: read the world, or put the hero somewhere.
   const put = (x: number, y: number, z: number, yaw: number) => {
     endCinema(world, false);
     place(active(world), x, y, z, yaw);
     world.camera.yaw = yaw; world.camera.cut = true; world.camera.blend = 0;
   };
-  Object.assign(globalThis, { kade: { world, view, put, active: () => active(world), get playing() { return playing; } } });
+  // Steps the game by hand, for pictures on a slow machine: `hands` sets the commands of each step.
+  const sim = (steps: number, hands: (commands: typeof c, n: number) => void = () => {}) => {
+    for (let n = 0; n < steps; n++) {
+      c.moveX = c.moveY = 0; c.run = c.walk = false;
+      hands(c, n); step(world, c); consume(c); view.pose(1, STEP);
+    }
+    if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
+    return view.draw(world, 1);
+  };
+  Object.assign(globalThis, { kade: { sim, world, view, put, active: () => active(world), get playing() { return playing; } } });
 }

@@ -1,4 +1,4 @@
-// Grey boxes for the area and a capsule for each hero. Still things are merged per 32 m tile and material.
+// Grey boxes for the area. Still things are merged per 32 m tile and material.
 import * as THREE from "three/webgpu";
 import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -31,14 +31,4 @@ export function level(list: Solid[], tile: number, M: Palette) {
     for (const p of parts) p.dispose();
     return mesh;
   });
-}
-/** The stand-in: a capsule of the hero's size with a nose, so facing can be read. */
-export function standIn(height: number, radius: number, coat: THREE.Material, skin: THREE.Material) {
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(radius, height - radius * 2, 8, 20), coat);
-  body.position.y = height / 2;
-  const face = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.1, .14, radius * .7), skin);
-  face.position.set(0, height - radius, radius * .9);
-  for (const m of [body, face]) { m.castShadow = m.receiveShadow = true; group.add(m); }
-  return group;
 }

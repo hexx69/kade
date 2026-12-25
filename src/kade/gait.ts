@@ -3,12 +3,12 @@
 import data from "./data/anim.json" with { type: "json" };
 import { STEP } from "./loop.ts";
 import type { V } from "./physics.ts";
-import type { Traverse } from "./world.ts";
+import type { Traverse, Turn } from "./world.ts";
 
-export const CLIPS = ["idle", "walk", "jog", "sprint", "jumpStart", "jumpLoop", "jumpLand", "vault", "climb"] as const;
+export const CLIPS = ["idle", "walk", "jog", "sprint", "jumpStart", "jumpLoop", "jumpLand", "vault", "climb", "turnLeft", "turnRight", "turnAround"] as const;
 export type Clip = (typeof CLIPS)[number];
-export type State = "idle" | "gait" | "jump" | "fall" | "land" | "vault" | "climb";
-export type Mover = { pos: V; prev: V; vel: V; yaw: number; prevYaw: number; grounded: boolean; move: Traverse };
+export type State = "idle" | "gait" | "turnLeft" | "turnRight" | "turnAround" | "jump" | "fall" | "land" | "vault" | "climb";
+export type Mover = { pos: V; prev: V; vel: V; yaw: number; prevYaw: number; grounded: boolean; move: Traverse; turn: Turn };
 
 const at = (name: Clip) => CLIPS.indexOf(name);
 const IDLE = at("idle"), GAITS = [at("walk"), at("jog"), at("sprint")];
@@ -38,6 +38,7 @@ export const climbAt = (t: number) => {
 /** What the hero is doing now, from the body the physics moved. */
 function choose(g: Gait, h: Mover): State {
   if (h.move.kind) return h.move.kind;
+  if (h.turn.t < 1) return Math.abs(h.turn.by) > 2.35 ? "turnAround" : h.turn.by > 0 ? "turnLeft" : "turnRight";
   if (!h.grounded) {
     g.air += STEP;
     if (h.vel.y > 0 || (g.state === "jump" && g.since < data.clips.jumpStart.seconds)) return "jump";
@@ -89,6 +90,7 @@ export function animate(g: Gait, h: Mover) {
     // The climb and vault clips are stretched over the move the physics is making.
     else if (state === "climb") g.time[i] = climbAt(h.move.t) * clip.seconds;
     else if (state === "vault") g.time[i] = h.move.t * clip.seconds;
+    else if (CLIPS[i] === state && state.startsWith("turn")) g.time[i] = h.turn.t * clip.seconds;
     else if (CLIPS[i] === "jumpLoop") g.time[i] = g.clock % clip.seconds;
     else g.time[i] = Math.min(g.since, clip.seconds);
   }

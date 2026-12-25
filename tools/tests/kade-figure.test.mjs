@@ -111,6 +111,20 @@ test("the hands are on the ledge while he climbs", async () => {
   assert.ok(checked > 10 && worst < .1, `${checked} steps, hand ${worst} m from the edge`);
 });
 
+test("over an obstacle the feet stay near the body's foot point and do not float", async () => {
+  for (const [kind, x, z] of [["vault", -6, 8.2], ["climb", 5, 7]]) {
+    const figure = await stand(x, 4, z, 0), point = new Vector3();
+    let high = 0, checked = 0;
+    figure.run(1.6, (c, n) => { c.jump = n === 0; }, () => {
+      const m = figure.h.move;
+      if (m.kind !== kind || m.t < .5 || m.t > .85) return;
+      high = Math.max(high, Math.min(...["L", "R"].map((s, side) => figure.root.getObjectByName(`Bip01_${s}_Foot`).localToWorld(point.copy(figure.poser.feet[side].ball)).y)) - figure.h.pos.y);
+      checked++;
+    });
+    assert.ok(checked > 5 && high < .2, `${kind}: the lower foot is ${high.toFixed(2)} m above the body's foot point`);
+  }
+});
+
 test("the figure never moves the body", async () => {
   const bare = await createWorld(area), posed = await stand(0, 4, 2, Math.PI);
   const h = active(bare), c = commands();

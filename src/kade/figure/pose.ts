@@ -95,9 +95,10 @@ export function createPoser(root: Object3D, moves: Moves) {
       if (posed) { bent.forEach((o, i) => o.quaternion.copy(clean[i])); hips.position.copy(cleanHips); }
       const lean = gait.wasLean + (gait.lean - gait.wasLean) * k, scale = root.scale.y;
       // Stairs move the capsule in small jumps; the figure rides over them.
-      const level = gait.state === "idle" || gait.state === "gait";
+      const level = gait.state === "idle" || gait.state === "gait" || gait.state.startsWith("turn");
       height = level && Math.abs(at.y - height) < .4 ? height + (at.y - height) * Math.min(1, 14 * dt) : at.y;
-      root.position.set(at.x, height, at.z);
+      // The physics carries the body a hand's width above the top it crosses; draw him down onto it.
+      root.position.set(at.x, height - (ledge ? .09 * smooth(.45, .55, ledge.t) * (1 - smooth(.85, 1, ledge.t)) : 0), at.z);
       root.quaternion.setFromAxisAngle(UP, at.yaw).multiply(tilt.setFromAxisAngle(FORWARD, -lean));
       let contact0 = 0, contact1 = 0;
       for (let i = 0; i < CLIPS.length; i++) {
@@ -126,7 +127,7 @@ export function createPoser(root: Object3D, moves: Moves) {
       }
 
       // Feet. Nothing is planted in the air or on a ledge.
-      const walking = gait.state === "idle" || gait.state === "gait" || gait.state === "land";
+      const walking = gait.state === "idle" || gait.state === "gait" || gait.state === "land" || gait.state.startsWith("turn");
       let need = 0, low = 0;
       for (let side = 0; side < 2; side++) {
         const f = feet[side], [, , foot] = legs[side];
