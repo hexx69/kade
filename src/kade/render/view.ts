@@ -40,10 +40,10 @@ export async function createView(world: World, capture = false, progress?: (got:
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
   scene.add(createSea(), createDrift(), sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
-  const [figures, hound, terrace] = await loadModels(renderer, world, files);
+  const [figures, hound, terrace, life] = await loadModels(renderer, world, files);
   const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());
   const effects = fightScenery(world.fight);
-  scene.add(terrace, hound.root, effects.root, crab.root);
+  scene.add(life.root, terrace, hound.root, effects.root, crab.root);
   for (const f of figures) scene.add(f.root, f.mounted);
   let compiling = false;
 
@@ -65,7 +65,7 @@ export async function createView(world: World, capture = false, progress?: (got:
     effects.update(world.fight.lock < 0 ? undefined : world.guards[world.fight.lock].pos);
   };
   return {
-    figures, pose: pose3d,
+    figures, pose: pose3d, harbourLife: capture ? life : null,
     /** For pictures: a fixed eye instead of the game's camera. */
     frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
     canvas: (photo?.canvas ?? renderer.domElement) as HTMLCanvasElement, backend,
@@ -119,6 +119,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       }
       effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
       crab.update(k, time.value, camera, w.heroes[w.active].pos, compiling, capture && this.frame?.crabSilhouette);
+      life.update(time.value, k, camera.position, compiling);
       terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);

@@ -1,3 +1,7 @@
+import { stepAnimals } from "./life/animals.ts";
+import { stepBirds } from "./life/birds.ts";
+import { crabOn } from "./crab/state.ts";
+import { stepPeople } from "./life/people.ts";
 // One simulation step, in the order book/BUILD.md gives. Later work fills its own slot and leaves the order alone.
 import cinemaData from "./data/cinema.json" with { type: "json" };
 import movementData from "./data/movement.json" with { type: "json" };
@@ -78,6 +82,10 @@ const reactions: System = (w) => { if (w.fight.freeze <= 0) { for (const h of w.
 const events: System = (w) => {
   fightEvents(w);
   crabStep(w);
+  const danger = w.fight.mode === "active" || crabOn(w.crab);
+  stepPeople(w, danger);
+  stepBirds(w, danger);
+  stepAnimals(w, danger);
   const p = active(w).pos;
   for (const t of w.area.triggers) {
     const inside = Math.abs(p.x - t.at[0]) <= t.size[0] / 2 && Math.abs(p.z - t.at[2]) <= t.size[2] / 2 && p.y >= t.at[1] - .1 && p.y <= t.at[1] + t.size[1];
