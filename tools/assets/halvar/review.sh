@@ -8,9 +8,7 @@ round=$1
 mkdir -p "pictures/$round" tmp
 export TMPDIR="$PWD/tmp"
 export CHROME="$(find -L ../kade2/chrome -type f -name chrome -print -quit)"
-export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
-export VK_DRIVER_FILES="$VK_ICD_FILENAMES"
-export CHROME_FLAGS="--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan --use-angle=vulkan --use-vulkan=native --ignore-gpu-blocklist --disable-vulkan-surface --no-sandbox"
+export CHROME_FLAGS="--use-angle=swiftshader --enable-unsafe-swiftshader --disable-dev-shm-usage --no-sandbox"
 port=$(node -e '"'"'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); });'"'"')
 node node_modules/vite/bin/vite.js --config vite.config.mjs --port "$port" --strictPort >"pictures/$round/vite.log" 2>&1 &
 server=$!
@@ -22,8 +20,8 @@ done
 shot() {
   local query=$1 dest=$2 strip=$3
   flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 95 node ../kade2/scripts/shot.mjs \
-    "http://127.0.0.1:$port/lab/halvar.html?$query" "pictures/$round/$dest.png" \
-    --size 1920x1080 --wait 6200 --gap 330 --strip "$strip" --no-shot \
+    "http://127.0.0.1:$port/lab/halvar.html?webgl&$query" "pictures/$round/$dest.png" \
+    --size 1920x1080 --wait 6200 --gap 500 --strip "$strip" --no-shot \
     --eval '"'"'((() => { if (!kadeReview.ready) throw Error("Render unavailable"); return {ready:true, backend:kadeReview.backend}; })())'"'"'
 }
 shot "plate&t=.37" pose '"'"'kadeReview.show("front",.37,"near");;kadeReview.show("side",.37,"near");;kadeReview.show("back",.37,"near");;kadeReview.show("face",.37);;kadeReview.show("jacket",.37);;kadeReview.show("cloak",.37);;kadeReview.show("run",.16);;kadeReview.show("run",.56);;kadeReview.show("crouch",.37);;kadeReview.show("armsup",.37);;kadeReview.show("stairs",.40)'"'"'

@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 ROOT = Path.cwd()
 KADE = ROOT / "../kade2"
 sys.path.insert(0, str(KADE))
-from ink import Surface, noise, pad, smooth
+from ink import Surface, noise, normalize, pad, smooth, strokes
 from pack import MAT, Pack
 from paint import face_ink, mesh, texture
 
@@ -53,12 +53,13 @@ def plate(name, size):
     if name == "fittings":
         folds += .2 + .12 * np.sin(x * 22 + y * 20)
     if name == "shield":
-        folds = .40 + .14 * np.sin(x * 155 + 2 * np.sin(y * 14))
+        folds = .51 + .13 * np.sin(x * 155 + 2 * np.sin(y * 14))
         folds -= .41 * np.exp(-((x * 6 + .4) % 1 - .5)**2 / .0008)
         folds += .10 * np.sin(x * 632 + 3 * np.sin(y * 41))
         metal = (1 - y) > .51
         dark = np.where(metal[..., None], rgb("35312e"), dark)
-        light = np.where(metal[..., None], rgb("928579"), light)
+        light = np.where(metal[..., None], rgb("b5a691"), light)
+        folds += metal * (.13 + .13 * np.cos(y * 23))
     if name == "sword":
         metal = (1 - y) > .38
         dark = np.where(metal[..., None], rgb("514130"), dark)
@@ -99,15 +100,27 @@ def skin(body):
     edge = extent * np.exp(-((mark - .0024) / .0016)**2)
     values += scar[:, None] * (rgb("825344") - values) * .79
     values += edge[:, None] * (rgb("d8ada0") - values) * .73
+    front = smooth(.059, .106, -y)
+    cheeks = smooth(.024, .057, abs(x)) * smooth(1.539, 1.601, z)
+    upper = smooth(1.620, 1.675, z) * smooth(1.706, 1.696, z)
+    wrinkle = np.maximum(cheeks * smooth(1.642, 1.619, z), upper * smooth(.069, .023, abs(x)))
+    finer = noise(surface.pos, .017, 172)
+    direction = normalize(np.column_stack((np.ones(len(x)), x * 3, x * -11 + .20)))
+    marks = strokes(surface, surface.flow(direction), front * wrinkle * (.3 + .7 * finer), .0021, .011, .00058, 74)
+    values += (rgb("654b38") - values) * (.37 * marks)[:, None]
     image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=18)
     texture(OUT, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
 
 def hair_texture():
     y, x = np.mgrid[0:1:512j, 0:1:512j]
-    comb = (.38 + .20 * np.sin(178 * x + np.sin(y * 9) * 3) +
-            .13 * np.sin(363 * x + np.sin(y * 8 + x * 4) * 4) + .11 * np.sin(x * 49 + y * 10))
-    tone = rgb("39312a") + comb[..., None] * (rgb("c4b395") - rgb("39312a"))
+    lean = .016 * np.sin(y * 13 + x * 17) + .012 * np.sin(24 * y - 33 * x)
+    channel = x + lean
+    macro = .09 * np.sin(channel * 31 + np.sin(y * 9)) + .11 * np.sin(channel * 87)
+    fibres = .09 * np.sin(channel * 260 + y * 4) + .09 * np.sin(channel * 480)
+    ink = .10 * smooth(.26, .68, np.cos(y * 109 + 10 * np.cos(x * 37)))
+    comb = np.clip(.53 + macro + fibres - ink, 0, 1)
+    tone = rgb("40332b") + comb[..., None] * (rgb("c6b79c") - rgb("40332b"))
     return Image.fromarray(np.uint8(tone))
 
 
@@ -117,19 +130,26 @@ def scalp(head, joint, lod):
     x, y, z = centre.T
     phi = np.arctan2(x, -y - .006)
     recede = np.interp(abs(phi), (0, .45, .93, 1.37, 2.0, 3.15), (1.684, 1.674, 1.663, 1.640, 1.545, 1.535))
-    recede += .006 * np.sin(phi * 16 + 1) + .011 * np.sin(phi * 2)
+    recede += .004 * np.sin(phi * 16 + 1) + .008 * np.sin(phi * 2)
     top = (z > recede) & ((abs(x) < .081) | (z > 1.645))
     front = (y < -.038) & (abs(x) < .079)
-    beard = front & (z < 1.557 + .69 * np.maximum(0, abs(x) - .023)) & (z > 1.470 + .29 * abs(x))
+    beard_top = 1.548 + .86 * np.maximum(0, abs(x) - .019) + .003 * np.sin(x * 239)
+    beard_low = 1.459 + 7.4 * x * x
+    beard = front & (z < beard_top) & (z > beard_low)
     beard |= front & (z < 1.569 - .36 * abs(x)) & (z > 1.553 - .12 * abs(x)) & (y < -.092)
     face = i[top | beard]
     ids, remap = np.unique(face, return_inverse=True)
-    core = p[ids] + n[ids] * .008
-    down = smooth(1.57, 1.49, core[:, 2])
-    core[:, 2] -= down * .026
-    core[:, 1] -= down * .012
+    core = p[ids].copy()
+    bx, by, bz = core.T
+    lower = smooth(1.56, 1.489, bz) * smooth(.078, .020, abs(bx))
+    core += n[ids] * (.003 + .012 * lower[:, None])
+    core[:, 2] -= lower * .011
+    core[:, 1] -= lower * .008
     points, faces = [core], [remap.reshape(-1, 3)]
-    uv = [np.stack(((core[:, 0] * 3 + core[:, 1] * 5) % 1, core[:, 2] * 2 % 1), 1)]
+    theta = np.arctan2(core[:, 0], -core[:, 1] - .004)
+    flow = .54 + core[:, 0] * 4.3 + .16 * np.sin(8 * core[:, 2] + 24 * core[:, 0])
+    wrap = .5 + theta / (2 * math.pi)
+    uv = [np.stack((np.where(core[:, 2] < 1.57, flow, wrap), (core[:, 2] - 1.43) * 3), 1)]
     rng = np.random.default_rng(1428)
     picks = []
     for mask, count in ((top, (360, 85, 2)[lod]), (beard, (350, 76, 1)[lod])):
@@ -145,12 +165,12 @@ def scalp(head, joint, lod):
         a = weights @ p[tri]
         normal = weights @ n[tri]
         beard_lock = beard[idx]
-        length = rng.uniform(.018, .061) if beard_lock else rng.uniform(.036, .099)
+        length = rng.uniform(.015, .047) if beard_lock else rng.uniform(.040, .096)
         width = rng.uniform(.0008, .0029) if beard_lock else rng.uniform(.0014, .006)
-        direction = np.array((np.sign(a[0]) * rng.uniform(.07, .45), -.29 if beard_lock else .30, -.78 if beard_lock else -.40))
+        direction = np.array((np.sign(a[0]) * rng.uniform(.07, .25), -.12 if beard_lock else .37, -.87 if beard_lock else -.48))
         across = np.cross(direction, normal)
         across /= max(np.linalg.norm(across), .001)
-        bend = rng.uniform(.004, .022)
+        bend = rng.uniform(.002, .007) if beard_lock else rng.uniform(.004, .015)
         phase = rng.uniform(0, 6.28)
         u0 = rng.uniform(.02, .90)
         path, coords, indices = [], [], []
@@ -255,9 +275,12 @@ def run():
                 hem = smooth(1.28, .62, z) * smooth(.08, .29, y)
                 sway = np.zeros_like(row["p"])
                 sway[:, 0] = .035 * hem
-                sway[:, 1] = .126 * hem
+                under_shield = smooth(.33, .20, abs(row["p"][:, 0] + .027)) * smooth(.79, .96, z)
+                sway[:, 1] = .153 * hem * (1 - under_shield)
                 sway[:, 2] = .06 * hem
                 morph = {"CloakLift": sway}
+            if part == "sword":
+                add("Scabbard", "Wardrobe", mesh(pieces, f"sheath_{lod}"), SLOT["sword"])
             add(part.capitalize(), material, row, SLOT[part], morph)
         budget = (65000, 22000, 5000)[lod_index]
         count = sum(len(v) for k, v in rows.items() if k.endswith("_i"))
@@ -270,7 +293,7 @@ def run():
     pack = HalvarPack(KADE / "inputs/vera.glb")
     for lod in ("near", "middle", "far"):
         pack.add_lod(lod, OUT)
-    pack.attach("Spine2", "ShieldBack", (-.027, 1.178, -.282), body)
+    pack.attach("Spine2", "ShieldBack", (-.027, 1.182, -.211), body)
     pack.attach("Pelvis", "SwordHip", (-.217, 1.062, .092), body)
     pack.attach("R_Hand", "SwordHand", (-.557, 1.039, .078), body)
     pack.attach("L_Hand", "ShieldHand", (.556, 1.039, .078), body)

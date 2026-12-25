@@ -126,6 +126,7 @@ function dress(o, primary) {
     const m = silhouette ? new THREE.MeshBasicNodeMaterial({ color: 0x151210 }) :
       ink(mix(vec3(l), c, .84), smoothstep(.015, .28, l).mul(.14).add(.86), face ? .22 : .73);
     m.side = s.side;
+    if (halvar && !silhouette) m.emissiveNode = vec3(.10);
     if (s.alphaTest > 0 && s.map) {
       m.opacityNode = texture(s.map).a;
       m.alphaTest = s.alphaTest;
@@ -135,7 +136,7 @@ function dress(o, primary) {
   o.material = materials.get(s);
   o.castShadow = o.receiveShadow = true;
   o.frustumCulled = false;
-  if (primary && s.name === "Boots") {
+  if (primary && (s.name === "Boots" || (halvar && s.name === "Wardrobe"))) {
     const p = o.geometry.getAttribute("position");
     let min = Infinity;
     for (let i = 0; i < p.count; i++) min = Math.min(min, p.getY(i));
@@ -156,13 +157,15 @@ if (second) {
     dress(o, false);
     if (o.userData.lod) o.visible = o.userData.lod === "far";
   });
-  second.scene.position.x = -.47;
+  second.scene.position.x = -.52;
+  second.scene.rotation.y = .62;
   secondMixer = new THREE.AnimationMixer(second.scene);
   secondMixer.clipAction(second.animations.find((c) => c.name === "idle")).play();
   scene.add(second.scene);
 }
 if (halvar) {
   model.scale.setScalar(1.86 / 1.75);
+  if (compare) model.rotation.y = .62;
   sun.shadow.normalBias = .0035;
 }
 

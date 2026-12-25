@@ -90,19 +90,19 @@ def make_kit(root, joint):
         angle = u * TAU
         slit = max(0, math.cos(2 * angle))**28 * .11
         ripple = .010 * math.cos(9 * angle + .8 * v) * v
-        return ring(u, 0, -.030, 1.000 - v * (.276 - slit), .181 + .049 * v + ripple, .131 + .040 * v + ripple)
+        return ring(u, 0, -.030, 1.000 - v * (.276 - slit), .225 + .037 * v + ripple, .161 + .052 * v + ripple)
 
     skirt.grid(72, 16, skirt_point, skirt_weight, lambda u, v: (u, .65 - v * .34))
     yield "skirt", skirt.row(), (2400, 820, 260)
 
     leather = Mesh()
     # Three layered belts, a padded neck roll and the diagonal shield harness.
-    for height, wide, rx, ry, bone in ((1.036, .053, .197, .154, spine), (.989, .039, .194, .151, pelvis),
-                                       (.950, .027, .200, .154, pelvis), (1.452, .074, .094, .092, upper)):
+    for height, wide, rx, ry, bone in ((1.036, .053, .197, .154, spine), (.989, .044, .216, .161, pelvis),
+                                       (.950, .036, .222, .171, pelvis), (1.452, .074, .094, .092, upper)):
         leather.grid(48, 5, lambda u, v: ring(u, 0, -.040, height + wide * (v - .5) + .008 * math.cos(TAU * u),
                     rx + .007 * math.sin(math.pi * v), ry + .007 * math.sin(math.pi * v)), bone)
     leather.grid(48, 5, lambda u, v: ring(u, 0, -.048, 1.217 + .194 * math.sin(TAU * u + .3) + .048 * (v - .5),
-                .209 + .031 * math.sin(TAU * u + .3), .131 + .022 * math.sin(TAU * u + .3)), upper)
+                .217 + .034 * math.sin(TAU * u + .3), .147 + .027 * math.sin(TAU * u + .3)), upper)
     prop(leather, props / "Pouch_Large.obj", lambda x, y, z: (x * .77 + .143, -z * .85 - .163, (y - .16) * 1.07 + 1.02),
          pelvis, lambda p, material: ((p[0] + .10) * 2, (p[2] - .82) * 4))
     for side in (-1, 1):
@@ -134,14 +134,16 @@ def make_kit(root, joint):
         tear = (.019 * math.sin(53 * u) + .042 * math.sin(19 * u + 1)**8) * v**5
         side_tail = .1 * math.sin(2.9 * u + .05)
         fold = (.012 * math.cos(44 * u - v * 9) + .017 * math.sin(19 * u + 4 * v)) * (.65 + .7 * v)
-        return ((.310 + .043 * v) * math.sin(a) + .026 * v * math.sin(v * 4),
-                .045 + .178 * math.cos(a) + .191 * v + fold,
-                top - (.695 + side_tail) * v + tear)
+        x = (.310 + .043 * v) * math.sin(a) + .026 * v * math.sin(v * 4)
+        z = top - (.735 + side_tail) * v + tear
+        depth = .035 + .140 * math.cos(a) + .147 * v + fold
+        under_shield = np.clip((z - .77) / .15, 0, 1) * np.clip((.33 - abs(x + .027)) / .10, 0, 1)
+        return x, depth - under_shield * max(0, depth - .188), z
     cape.grid(66, 32, drape, upper)
     # The mantle rolls around the shoulders and overlaps at the brooch.
     cape.grid(48, 14, lambda u, v: ring(.18 + .83 * u, .018, -.017,
-              1.500 - v * (.088 + .115 * abs(math.sin(TAU * (.18 + .83 * u)))) + .010 * math.sin(u * 20 + v * 15),
-              .086 + .216 * v, .087 + .086 * v + .011 * math.sin(25 * u - v * 9)), upper)
+              1.521 - v * (.103 + .105 * abs(math.sin(TAU * (.18 + .83 * u)))) + .010 * math.sin(u * 20 + v * 15),
+              .083 + .228 * v, .098 + .102 * v + .011 * math.sin(25 * u - v * 9)), upper)
     # Holes open in the tattered hem, leaving the peak silhouette intact.
     face = np.asarray(cape.i)
     uv = np.asarray(cape.u)[face].mean(1)
@@ -152,16 +154,25 @@ def make_kit(root, joint):
     yield "cloak", cape.row(), (5000, 1750, 310)
 
     shield = Mesh()
-    shield_centre = np.array((-.027, .282, 1.178))
+    shield_centre = np.array((-.027, .211, 1.182))
     def shield_fit(x, y, z):
         dent = .007 * math.sin(x * 66 + y * 41) * math.sin(y * 37)
-        return shield_centre + (x * 1.18 + .13 * y, z * .67 + .10 * x + dent, y * 1.18)
+        return shield_centre + (x * 1.05 + .13 * y, z * .42 + .096 * x + dent, y * 1.07)
     prop(shield, props / "Shield_Wooden.obj", shield_fit, upper, lambda p, material:
-         (.05 + .9 * (p[0] + .415) / .8, (.51 if "Metal" in material else .02) + (p[2] - .78) / .8 * .45))
-    for x, y, z, dx, dz in ((.12, .33, 1.27, .025, .030), (-.14, .30, 1.31, -.022, .041),
-                             (.03, .323, .995, -.024, -.016)):
-        tube(shield, (x, y, z), (x + dx, y + .068, z + dz), lambda v: .006 - .0025 * v, upper,
-             lambda u, v: (.67 + u * .09, .95), sides=7)
+         (.05 + .9 * (p[0] + .415) / .8, .03 + (p[2] - .83) / .72 * .46))
+    # Riveted rim and spun boss cover the flat hardware on the source mesh.
+    shield.grid(54, 3, lambda u, v: shield_fit(
+        (.286 + .022 * v) * math.cos(TAU * u),
+        (.286 + .022 * v) * math.sin(TAU * u),
+        .07 + .023 * math.sin(math.pi * v)), upper, lambda u, v: (u, .77 + .19 * v))
+    shield.grid(32, 7, lambda u, v: shield_fit(
+        v * .067 * math.cos(TAU * u), v * .067 * math.sin(TAU * u),
+        .139 + .114 * math.sqrt(max(0, 1 - v * v))), upper, lambda u, v: (u, .80 + .15 * v))
+    for x, z, dx, dz in ((.15, 1.30, .023, .032), (-.147, 1.27, -.020, .041),
+                         (-.08, 1.012, -.021, -.017)):
+        y = .253 + .10 * x
+        tube(shield, (x, y, z), (x + dx, y + .082, z + dz), lambda v: .006 - .0025 * v, upper,
+             lambda u, v: (.67 + u * .09, .42), sides=7)
     yield "shield", shield.row(), (1600, 870, 400)
 
     sword = Mesh()
@@ -170,9 +181,11 @@ def make_kit(root, joint):
         return (-.217 - .225 * along + x * .74, -.092 + .22 * along - z * .74, 1.062 - along)
     prop(sword, props / "Sword_Bronze.obj", sword_fit, pelvis,
          lambda p, material: (.4 + (p[0] + .45), .40 + .29 * ((p[2] * 13) % 1)))
+    yield "sword", sword.row(), (700, 410, 160)
+    sheath = Mesh()
     def scabbard(u, v):
         along = v * .733
         width = (.044 - v * .019) * np.clip((1.022 - v) * 18, .35, 1)
         return ring(u, -.217 - .225 * along, -.092 + .22 * along, 1.062 - along, width, width * .59)
-    sword.grid(16, 20, scabbard, pelvis, lambda u, v: (u, v * .33))
-    yield "sword", sword.row(), (1300, 580, 230)
+    sheath.grid(16, 20, scabbard, pelvis, lambda u, v: (u, v * .33))
+    yield "sheath", sheath.row(), (640, 170, 70)
