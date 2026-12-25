@@ -73,7 +73,7 @@ export async function createFigures(world, files, ktx) {
   world.fight.sampler = (index, out) => { samplers[index].update(1); samplers[index].blade(out); };
   const hood = hoodOf(files.hood);
   const guardTints = [0x92aeb2, 0xc99076, 0x9aa177];
-  return actors.map((hero, i) => {
+  const figures = actors.map((hero, i) => {
     const root = roots[i], lods = new Map(), guard = i >= 2;
     root.traverse((o) => { if (o.userData.lod) lods.set(o.userData.lod, o); });
     if (guard) {
@@ -168,4 +168,5 @@ export async function createFigures(world, files, ktx) {
       },
     };
   });
+  return { figures, moves };
 }

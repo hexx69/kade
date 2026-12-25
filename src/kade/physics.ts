@@ -19,15 +19,18 @@ export async function makePhysics(list: Solid[]) {
   const world = new RAPIER.World({ x: 0, y: -movement.gravity, z: 0 });
   world.timestep = STEP;
   const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  const material = new Map<number, string>();
   for (const s of list) {
     if (!s.solid) continue;
     if (s.material === "beach") {
       const surface = beachSurface(s.x, s.y - s.hy, s.z - s.hz, s.hx * 2, s.hy * 2, s.hz * 2);
-      world.createCollider(RAPIER.ColliderDesc.trimesh(surface.vertices, surface.indices), fixed);
+      const collider = world.createCollider(RAPIER.ColliderDesc.trimesh(surface.vertices, surface.indices), fixed);
+      material.set(collider.handle, s.material);
       continue;
     }
     const desc = s.shape === "wedge" ? RAPIER.ColliderDesc.convexHull(new Float32Array(wedge(s)))! : RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz);
-    world.createCollider(desc.setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.turn / 2), z: 0, w: Math.cos(s.turn / 2) }), fixed);
+    const collider = world.createCollider(desc.setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.turn / 2), z: 0, w: Math.cos(s.turn / 2) }), fixed);
+    material.set(collider.handle, s.material);
   }
   const ray = new RAPIER.Ray(v(), v()), still = { x: 0, y: 0, z: 0, w: 1 };
   let ball: RAPIER.Ball | undefined;
@@ -49,6 +52,11 @@ export async function makePhysics(list: Solid[]) {
       set(ray.origin as V, x, y, z); set(ray.dir as V, dx, dy, dz);
       const hit = world.castRay(ray, far, true, LEVEL);
       return hit ? hit.timeOfImpact : far;
+    },
+    groundMaterial(x: number, y: number, z: number) {
+      set(ray.origin as V, x, y + .35, z); set(ray.dir as V, 0, -1, 0);
+      const hit = world.castRay(ray, .85, true, LEVEL);
+      return hit ? material.get(hit.collider.handle) : undefined;
     },
     /** How far a ball gets before touching the level. */
     sweep(from: V, dir: V, far: number, ball: InstanceType<typeof RAPIER.Ball>) {

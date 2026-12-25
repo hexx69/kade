@@ -7,7 +7,7 @@ import { attribute, float, vec3 } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { angle, type Resident } from "../life/people.ts";
+import { angle, residentCycles, residentMotion, type Resident } from "../life/people.ts";
 import type { World } from "../world.ts";
 import { residentFace, residentFaceAtlas, residentFaceInk } from "./life-faces.ts";
 import { skinned } from "./materials.ts";
@@ -258,8 +258,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       face.blink.value = 0;
       if (blinkAge >= 0 && blinkAge <= blinkLength)
         face.blink.value = Math.sin(Math.PI * blinkAge / blinkLength) ** .6;
-      const motion = (p.action === "carry" && p.pace < .15 || addressed && p.spec.id === "carrier") ? "basket"
-        : p.action === "goods" && p.clock % 12 > 8 ? "call" : p.action;
+      const motion = residentMotion(p, addressed);
       since += dt;
       const interval = distance > 45 ? .25 : distance > 23 ? .067 : 0;
       if (since >= interval || lastDistance === 0 || compile) {
@@ -270,9 +269,8 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
           current = motion; mix = lastDistance ? 0 : 1; exitY = hipY;
         }
         mix = Math.min(1, mix + since * 6);
-        const gait = p.pace > .15 && (motion === "carry" || motion === "run" || motion === "walk");
-        const span = (motion === "run" ? 1.98 : 1.22) * p.spec.scale[1];
-        const clock = gait ? p.stride / span * clip.seconds : p.clock;
+        const cycles = residentCycles(p, motion);
+        const clock = cycles >= 0 ? cycles * clip.seconds : p.clock;
         const sample = (clock % clip.seconds) / clip.seconds * (clip.frames - 1);
         const frame = Math.floor(sample), a = clip.offset + frame * stride, b = a + stride, f = sample - frame;
         const carrySample = bank.clips.carry.offset + Math.floor(bank.clips.carry.frames * .26) * stride;
