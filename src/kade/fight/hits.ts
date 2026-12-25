@@ -67,9 +67,10 @@ function trace(w: World, attacker: Hero, index: number, enemy: boolean) {
   f.sampler?.(index, s.blade);
   if (!f.sampler) return;
   if (s.previous < a.startup) storeBlade(s.oldBlade, s.blade);
+  const move = s.move;
   const count = enemy ? 1 : f.round, origin = attacker.pos;
   const blocked = sweepBlade(s.oldBlade, s.blade, w.physics.ray, wall, (at) => {
-    if (s.stopped || !faces(attacker, at)) return;
+    if (s.stopped || s.move !== move || !faces(attacker, at)) return;
     for (let i = 0; i < count; i++) {
       if (s.struck & (1 << i) || (!enemy && !living(w, i))) continue;
       const h = enemy ? active(w) : w.guards[i];
@@ -82,7 +83,7 @@ function trace(w: World, attacker: Hero, index: number, enemy: boolean) {
   const trace = f.strokes[f.strokeIndex++ % f.strokes.length];
   storeBlade(trace.a, s.oldBlade); storeBlade(trace.b, s.blade); trace.age = 0;
   storeBlade(s.oldBlade, s.blade);
-  if (blocked) {
+  if (blocked && s.move === move) {
     copy(trace.b.tip, wall);
     const spark = f.sparks[f.sparkIndex++ % f.sparks.length]; copy(spark.at, wall); spark.age = 0;
     s.stopped = true; s.time = a.startup + a.active + .001;

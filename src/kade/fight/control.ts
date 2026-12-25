@@ -82,8 +82,10 @@ function approach(h: Hero, x: number, z: number, walking = true) {
 function guards(w: World, h: Hero) {
   const f = w.fight, target = nearest(w, h.pos), other = w.heroes[1 - w.active];
   f.heldGuard = -1;
+  let remaining = 0;
+  for (let i = 0; i < f.round; i++) if (living(w, i)) remaining++;
   // A companion draws one guard away only while another can still challenge the player.
-  if (f.round > 1 && w.guards.filter((_, i) => living(w, i)).length > 1) {
+  if (remaining > 1) {
     for (let i = f.round - 1; i >= 0; i--) if (i !== target && i !== f.turn && living(w, i)) { f.heldGuard = i; break; }
   }
   if (f.turn >= 0 && !attackOf(w.guards[f.turn].fight.move)) { f.turn = -1; f.gap = cfg.turnGap; }
@@ -117,7 +119,17 @@ export function fightDecide(w: World) {
   const f = w.fight, c = w.commands, h = active(w), s = h.fight;
   if (c.use) startRound(w);
   if (w.area.name !== "terrace") return;
-  if (f.freeze > 0) return;
+  s.buffered -= STEP;
+  const press = c.dodge || (f.mode === "active" && c.jump) ? "dodge" :
+    c.draw ? "draw" : c.takedown && (!c.heavy || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
+    c.heavy ? "heavy" : c.light ? "light" : null;
+  if (press) { s.buffer = press; s.buffered = cfg.buffer; }
+  if (s.buffered < -1e-8) s.buffer = null;
+  if (f.freeze > 0) {
+    for (const hero of w.heroes) hero.fight.previous = hero.fight.time;
+    for (let i = 0; i < f.round; i++) w.guards[i].fight.previous = w.guards[i].fight.time;
+    return;
+  }
   const dt = STEP * (f.slow > 0 ? .48 : 1);
   f.slow = Math.max(0, f.slow - STEP); f.switchSafe = Math.max(0, f.switchSafe - STEP); f.gap = Math.max(0, f.gap - dt);
   for (const hero of w.heroes) advance(w, hero, dt);
@@ -129,19 +141,13 @@ export function fightDecide(w: World) {
     if (f.lock >= 0 && Math.abs(c.lookX) > .11) f.lock = nearest(w, h.pos, f.lock);
     guards(w, h);
   }
-  s.buffered -= STEP;
-  const press = c.dodge || (f.mode === "active" && c.jump) ? "dodge" :
-    c.draw ? "draw" : c.takedown && (!c.heavy || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
-    c.heavy ? "heavy" : c.light ? "light" : null;
-  if (press) { s.buffer = press; s.buffered = cfg.buffer; }
-  if (s.buffered < -1e-8) s.buffer = null;
   if (h.grounded && !h.move.kind && f.switchSafe <= 0) {
     if (s.buffer && action(w, h, s.buffer)) s.buffer = null;
     if (s.kind === 1 && s.drawn && c.guard && !s.guardHeld && s.move === "idle") begin(s, "guard");
     if (!c.guard && s.move === "guard") begin(s, "idle");
   }
   s.guardHeld = c.guard;
-  if (f.mode === "active") h.intent.jump = false;
+  if (f.mode === "active") { h.intent.jump = false; if (c.guard && s.kind === 1) h.intent.walk = true; }
 }
 
 export function combatMotion(w: World, h: Hero) {

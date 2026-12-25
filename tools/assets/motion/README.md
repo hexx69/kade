@@ -1,7 +1,7 @@
 # Kade's movements
 
 `bake.mjs` retargets every movement to Kade's Bip01 skeleton and writes `src/kade/assets/moves.bin`
-(24 clips, 53 bones, 30 samples a second, under 0.5 MB). It runs in plain Node; no Blender.
+(31 clips, 53 bones, 30 samples a second, under 0.6 MB). It runs in plain Node; no Blender.
 
 Downloads go into one folder, here `.cache/kade-home` (not in git):
 
@@ -10,7 +10,7 @@ mkdir -p .cache/kade-home/m2m
 HOME="$PWD/.cache/kade-home" python3 -I tools/assets/itch.py \
   quaternius:universal-animation-library:Standard quaternius:universal-animation-library-2:Standard
 base=https://raw.githubusercontent.com/Mesh2Motion/mesh2motion-app/main/static/assets/human/animations
-for n in ledge-climb-up turn-left-180; do curl -sSf -o .cache/kade-home/m2m/$n.glb $base/$n.glb; done
+for n in ledge-climb-up turn-left-180 weapon-draw dodge-back dodge-left dodge-right; do curl -sSf -o .cache/kade-home/m2m/$n.glb $base/$n.glb; done
 node tools/assets/motion/bake.mjs .cache/kade-home
 ```
 
@@ -26,3 +26,6 @@ What the script does with each take:
 - The lowest sole of each grounded clip is put on the floor. Frames where a foot carries weight are marked.
 - Gaits are rolled so that they start on the left heel strike. Turns and the tall climb are stored by how far
   they have turned or risen, not by time.
+
+The combat timings and cut segments are in `src/kade/data/fight.json`. Sword_Dash supplies the fourth
+cut, the first cut from Sword_Heavy_Combo supplies the heavy, and Idle_Shield_Loop supplies the ready pose.

@@ -100,7 +100,7 @@ export async function createFigures(world, files, ktx) {
     const shield = shields[guard ? 2 : 1];
     const heldShield = shield && new THREE.Mesh(shield.geometry, shield.material);
     const shieldHand = root.getObjectByName("ShieldHand");
-    const weaponPoint = blade(), aim = new THREE.Vector3(), grip = new THREE.Vector3(), shieldPoint = new THREE.Vector3();
+    const weaponPoint = blade(), aim = new THREE.Vector3(), weaponOffset = new THREE.Vector3(), shieldPoint = new THREE.Vector3();
     const scale = root.scale.x, mounted = new THREE.Group();
     arm.scale.setScalar(scale); mounted.add(arm);
     if (heldShield) { heldShield.scale.setScalar(scale); mounted.add(heldShield); }
@@ -134,14 +134,14 @@ export async function createFigures(world, files, ktx) {
           aim.set(weaponPoint.tip.x - hand.x, weaponPoint.tip.y - hand.y, weaponPoint.tip.z - hand.z).normalize();
           arm.quaternion.setFromUnitVectors(src ? SWORD_AXIS : TOOL_AXIS, aim);
           arm.position.copy(hand);
-          if (src) arm.position.sub(grip.copy(SWORD_GRIP).multiplyScalar(scale).applyQuaternion(arm.quaternion));
+          if (src) arm.position.sub(weaponOffset.copy(SWORD_GRIP).multiplyScalar(scale).applyQuaternion(arm.quaternion));
         }
         if (heldShield) {
           heldShield.visible = drawn || warm;
           if (heldShield.visible) {
             shieldHand.getWorldPosition(shieldPoint);
             heldShield.rotation.set(0, at.yaw + (hero.fight.move === "guard" ? Math.PI : 1.82), 0);
-            heldShield.position.copy(shieldPoint).sub(grip.set(-.027, 1.182, -.211).multiplyScalar(scale).applyQuaternion(heldShield.quaternion));
+            heldShield.position.copy(shieldPoint).sub(weaponOffset.set(-.027, 1.182, -.211).multiplyScalar(scale).applyQuaternion(heldShield.quaternion));
           }
         }
         cloak?.update(Math.min(8, travel / Math.max(dt, 1e-3)), !!grip, dt);

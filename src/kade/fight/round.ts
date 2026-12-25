@@ -24,7 +24,9 @@ export function clearRound(w: World) {
 export function startRound(w: World) {
   const f = w.fight;
   if (w.area.name !== "terrace" || f.mode !== "quiet" || f.cleared >= 3 || !bellNear(active(w).pos) || !active(w).grounded) return;
+  const charge = w.heroes.map((hero) => hero.fight.charge);
   clearRound(w);
+  for (let i = 0; i < w.heroes.length; i++) w.heroes[i].fight.charge = charge[i];
   f.mode = "active"; f.round = f.cleared + 1; f.gap = .8; f.lock = 0;
   const h = active(w), other = w.heroes[1 - w.active];
   if (distance(h.pos, other.pos) > 4 || Math.abs(h.pos.y - other.pos.y) > .8) {
@@ -78,7 +80,14 @@ export function fightEvents(w: World) {
   for (const m of f.strokes) m.age += STEP;
   for (const m of f.sparks) m.age += STEP;
   if (f.mode === "lost") {
-    if ((f.reset += STEP) >= cfg.reset) returnToStairs(w);
+    const before = f.reset;
+    f.reset += STEP;
+    if (before < 1.42 && f.reset >= 1.42) {
+      const reset = f.reset;
+      returnToStairs(w);
+      f.mode = "lost"; f.reset = reset;
+    }
+    if (f.reset >= cfg.reset) { f.mode = "quiet"; f.reset = 0; }
     return;
   }
   if (f.mode !== "active") return;

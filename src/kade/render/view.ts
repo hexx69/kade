@@ -72,6 +72,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       camera.aspect = width / height; camera.updateProjectionMatrix();
     },
     draw(w: World, k: number, dt = 0) {
+      if (dt > 0 && photo && !photo.ready) return;
       pose3d(k, dt);
       // The wind keeps the game's own time, so that a pause holds it and pictures can be repeated.
       time.value = (w.steps + k) * STEP;
@@ -127,7 +128,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       compiling = true;
       for (const f of figures) f.warm(true);
       hound.warm(true);
-      this.draw(w, 1);
+      await this.draw(w, 1);
       compiling = false;
       for (const f of figures) f.warm(false);
       hound.warm(false);

@@ -38,7 +38,8 @@ function reach(w: World, cam: World["camera"]) {
   eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, 0);
   eye(dir, side, cam.yaw, cam.pitch, 0, 1);
   set(dir, dir.x - side.x, dir.y - side.y, dir.z - side.z);
-  const length = w.physics.sweep(side, dir, data.distance, ball!);
+  const target = w.fight.finisher >= 0 ? 1.6 : data.distance;
+  const length = w.physics.sweep(side, dir, target, ball!);
   cam.arm = Math.min(length, cam.cut ? length : cam.arm + step);
 }
 /** How long the arm would be if the view stood at this yaw. */
@@ -81,7 +82,7 @@ export function look(w: World, seconds: number) {
     cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
   }
   set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
-  const f = w.fight, focus = f.turn >= 0 ? f.turn : f.lock;
+  const f = w.fight, focus = f.finisher >= 0 ? f.finisher : f.turn >= 0 ? f.turn : f.lock;
   if (f.mode === "active" && living(w, focus)) {
     const g = w.guards[focus], dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z;
     const yaw = Math.atan2(dx, dz) + .19, difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));

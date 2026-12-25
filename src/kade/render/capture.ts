@@ -10,6 +10,7 @@ export function presenter(renderer) {
   let pending = null;
   return {
     canvas,
+    get ready() { return pending === null; },
     render(pipeline) {
       if (pending) return pending.then(() => this.render(pipeline));
       renderer.getDrawingBufferSize(size);

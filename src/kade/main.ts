@@ -85,7 +85,7 @@ export async function start() {
   }
   last = performance.now();
   // Pictures are stepped by hand (kade.sim), so a slow software renderer is not kept busy between them.
-  if (!query.has("capture")) requestAnimationFrame(frame);
+  if (!query.has("capture") || query.has("live")) requestAnimationFrame(frame);
   // A handle for the console and for the photographs taken on the server: read the world, or put the hero somewhere.
   const put = (x: number, y: number, z: number, yaw: number) => {
     endCinema(world, false);
