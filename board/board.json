@@ -283,7 +283,7 @@
    "group": "People",
    "name": "Kade",
    "now": 6,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -293,7 +293,7 @@
    "picture": "now-halvar",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "Face lighter, curls fuller, boots slimmer. Open: still a stiff expression.",
+   "note": "Face lighter, curls fuller, boots slimmer. Open: still a stiff expression. Faces, hair and beard are being redone.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -421,7 +421,7 @@
    "group": "People",
    "name": "Halvar, the knight",
    "now": 6,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "kade"
@@ -431,7 +431,7 @@
    "picture": "now-halvar",
    "files": "",
    "done": "Broad, broken nose, beard, mail, russet cloak, round shield; told from Kade at 60 m; survives fight poses",
-   "note": "Clear chain mail, crossed straps, studded skirt and tall buckled boots. Open: beard is one block, trousers are plain, cloak folds are stiff, sword hilt is hard to see.",
+   "note": "Clear chain mail, crossed straps, studded skirt and tall buckled boots. Open: beard is one block, trousers are plain, cloak folds are stiff, sword hilt is hard to see. Faces, hair and beard are being redone.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -477,8 +477,8 @@
    "stage": 2,
    "group": "Fight",
    "name": "Sword and shield",
-   "now": 0,
-   "status": "doing",
+   "now": 6,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "halvar",
@@ -486,10 +486,10 @@
    ],
    "book": "FIGHT",
    "goal": "",
-   "picture": "",
+   "picture": "now-fight",
    "files": "",
    "done": "Chain, heavy, guard, parry, dodge with the times in FIGHT.md; three forms; weapon path a clean arc",
-   "note": "First real fight: Halvar with sword and shield against a training opponent on the terrace.",
+   "note": "Light chain, heavy, guard, parry, dodge, finishing move, three rounds of guards. Open: finishing move does not fit exactly, feet jump between some moves, poses lean very low.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -497,18 +497,18 @@
    "stage": 2,
    "group": "Fight",
    "name": "What a hit feels like",
-   "now": 1,
-   "status": "doing",
+   "now": 5,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "sword"
    ],
    "book": "FIGHT",
    "goal": "",
-   "picture": "",
+   "picture": "now-fight",
    "files": "",
    "done": "All parts of the hit list in the same frame; recording judged by the owner",
-   "note": "First real fight: Halvar with sword and shield against a training opponent on the terrace.",
+   "note": "Short stop on a hit, blood on the ground, red stroke, sparks, sound. Nobody has listened to the sound yet.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -608,7 +608,7 @@
    "group": "Creatures",
    "name": "Crab under a roof",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "brain",
@@ -619,7 +619,8 @@
    "picture": "",
    "files": "",
    "done": "Reads as crab and as roof; hides as a roof; comes apart when beaten",
-   "note": ""
+   "note": "First monster: a big crab that carries a house roof.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "cagehead",
@@ -645,7 +646,7 @@
    "stage": 2,
    "group": "Creatures",
    "name": "Human guards",
-   "now": 2,
+   "now": 4,
    "status": "todo",
    "who": "Terra or Sonnet",
    "needs": [
@@ -654,10 +655,11 @@
    ],
    "book": "FIGHT",
    "goal": "",
-   "picture": "",
+   "picture": "now-fight",
    "files": "",
    "done": "Three bodies, six faces, work in threes, can surrender",
-   "note": ""
+   "note": "Hooded guards in three colours who warn before they strike. They use Halvar's body.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "dying",
@@ -702,7 +704,7 @@
    "stage": 2,
    "group": "Screens",
    "name": "Health, charge, gadgets",
-   "now": 3,
+   "now": 4,
    "status": "todo",
    "who": "Terra or Sonnet",
    "needs": [
@@ -710,10 +712,10 @@
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "now-fight",
    "files": "",
    "done": "Seen only when needed; looks like a notebook page",
-   "note": ""
+   "note": "Thin health, balance and charge lines, only in a fight. Not yet a notebook page."
   },
   {
    "id": "fightsound",
@@ -1400,6 +1402,11 @@
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
+   "picture": "now-fight",
+   "time": "25 Dec, 20:43",
+   "text": "The first fight: ring the bell on the lower terrace"
+  },
+  {
    "picture": "now-halvar",
    "time": "25 Dec, 20:37",
    "text": "Halvar, second version, beside Kade"
@@ -1408,11 +1415,6 @@
    "picture": "now-terrace",
    "time": "25 Dec, 20:15",
    "text": "The giant face and white cliffs"
-  },
-  {
-   "picture": "now-face",
-   "time": "25 Dec, 20:15",
-   "text": "The face from close up"
   }
  ]
 }

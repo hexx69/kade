@@ -172,3 +172,18 @@ test("the bell gates each larger wave and a lost round returns to the stairs", a
   assert.equal(w.fight.cleared, 2);
   assert.ok(Math.abs(active(w).pos.y - 4) < .001);
 });
+
+test("ringing the bell or clicking draws a sheathed sword", async () => {
+  const w = await createWorld(area);
+  run(w, 1, {switch: true});
+  place(active(w), -.7, .025, -10.35, Math.PI);
+  run(w, 40);
+  run(w, 1, {use: true});
+  assert.equal(w.fight.mode, "active");
+  run(w, 44);
+  assert.equal(active(w).fight.drawn, true, "the bell draws the sword");
+  w.fight.gap = 20;
+  begin(active(w).fight, "idle"); active(w).fight.drawn = false;
+  run(w, 1, {light: true}); run(w, 44);
+  assert.equal(active(w).fight.drawn, true, "a click draws the sword");
+});

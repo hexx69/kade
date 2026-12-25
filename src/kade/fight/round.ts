@@ -33,6 +33,7 @@ export function startRound(w: World) {
     place(other, -1.55, 0, -10.65, Math.PI);
   }
   h.turn.t = 1;
+  if (h.fight.kind === 1 && !h.fight.drawn) { begin(h.fight, "draw"); cue(f, "draw", h.pos); }
   for (let i = 0; i < f.round; i++) {
     const g = w.guards[i], [x, y, z] = cfg.guards[i];
     Object.assign(g.fight, fighter(2));

@@ -57,7 +57,8 @@ function action(w: World, h: Hero, press: Press) {
     face(target, bearing(target.pos, h.pos), Math.PI); return true;
   }
   if (press === "takedown") return false;
-  if (s.kind === 1 && !s.drawn) { say(w, "Q · draw sword"); return true; }
+  // A click with the sword still in its scabbard means "fight": draw it instead of explaining the key.
+  if (s.kind === 1 && !s.drawn) { begin(s, "draw"); cue(f, "draw", h.pos); return true; }
   if (press === "heavy" && s.kind === 1) {
     if (s.charge < 1) { say(w, "Land four light hits or dodge at the last moment to charge"); return true; }
     s.charge--; s.chain = 0; attack(w, h, "heavy", target); return true;
