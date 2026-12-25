@@ -3,13 +3,11 @@ import { footContacts, nearbyContacts, footstepURLs, footstepVariants, footstepS
 import type { World } from "../world.ts";
 import { SEA } from "../swim.ts";
 import type { Sound } from "../fight/state.ts";
+import { actionClips, duck } from "./action.ts";
 import { placeSound, placeURLs } from "./places.ts";
 import { clipLoader } from "./clips.ts";
 import { chooseVariant, voicePool } from "./voices.ts";
 
-const recordings: Partial<Record<Sound, readonly string[]>> = {
-  parry: ["/kade-audio/parry-1.m4a", "/kade-audio/parry-2.m4a", "/kade-audio/parry-3.m4a"],
-};
 const buses = ["places", "steps", "action", "music"] as const;
 type Bus = typeof buses[number];
 
@@ -32,6 +30,7 @@ const mix: Record<Sound, readonly [number, number, number, number]> = {
 
 export function createSound(w: World, moves: Moves, setting: HTMLInputElement, music: HTMLInputElement) {
   let ctx: AudioContext | undefined, output: GainNode, master: DynamicsCompressorNode;
+  let aboveDuck: GainNode, underDuck: GainNode;
   let places: ReturnType<typeof placeSound>;
   let record: MediaStreamAudioDestinationNode | undefined, noise: AudioBuffer, read = 0;
   const routes = {} as Record<Bus, GainNode>;
@@ -117,16 +116,17 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
         output.connect(master).connect(ctx.destination);
         const above = ctx.createBiquadFilter(), under = ctx.createGain();
         above.type = "lowpass"; above.frequency.value = 22_000;
-        above.connect(output);
-        under.connect(output);
+        aboveDuck = ctx.createGain(); underDuck = ctx.createGain();
+        aboveDuck.connect(above).connect(output);
+        under.connect(underDuck).connect(output);
         for (const bus of buses) {
           routes[bus] = ctx.createGain();
-          routes[bus].connect(above);
+          routes[bus].connect(bus === "places" || bus === "music" ? aboveDuck : above);
         }
         routes.music.gain.value = music.valueAsNumber;
         const c = ctx;
         const load = clipLoader(bytes => c.decodeAudioData(bytes));
-        for (const url of [...Object.values(recordings).flat(), ...placeURLs, ...footstepURLs])
+        for (const url of [...Object.values(actionClips).flat(), ...placeURLs, ...footstepURLs])
           void load(url).then(buffer => { if (buffer) decoded.set(url, buffer); });
         places = placeSound(w, ctx, routes.places, under, above, decoded, pool);
         noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * .5), ctx.sampleRate);
@@ -136,6 +136,10 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
       }
       read = w.fight.serial; lastWater = w.heroes[w.active].water.mode;
       heartAt = splashAt = 0;
+      for (const node of [aboveDuck, underDuck]) {
+        node.gain.cancelScheduledValues(ctx.currentTime);
+        node.gain.setValueAtTime(1, ctx.currentTime);
+      }
       places.reset();
       feet.reset();
       nearby.reset();
@@ -154,11 +158,12 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
     },
     tick() {
       if (!playing || ctx?.state !== "running") return;
+      cues(ctx);
       feet.tick();
       nearby.tick();
     },
     update() {
-      const f = w.fight, c = ctx;
+      const c = ctx;
       if (!playing || !c || c.state !== "running") return;
       const h = w.heroes[w.active];
       const at = c.currentTime, water = h.water.mode;
@@ -182,34 +187,41 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
         splashAt = at + (water === "swim" ? .53 : .35);
       }
       lastWater = water;
-      for (read = Math.max(read, f.serial - f.cue.length); read < f.serial; read++) {
-        const e = f.cue[read % f.cue.length], [low, end, seconds, volume] = mix[e.sound];
-        const x = e.x - h.pos.x, z = e.z - h.pos.z;
-        const pan = Math.max(-.8, Math.min(.8, (-x * Math.cos(w.camera.yaw) + z * Math.sin(w.camera.yaw)) / 4));
-        const level = 1 / (1 + Math.hypot(x, z) * .12);
-        const variants = recordings[e.sound];
-        if (variants) {
-          sample(c, e.sound, variants, "action", level, pan);
-          continue;
-        }
-        if (e.sound === "bell" || e.sound === "parry" || e.sound === "guard" || e.sound === "stone") {
-          voice(at, "action", level, pan, low, end, seconds, volume * .46, "sine");
-          voice(at, "action", level, pan, low * 2.31, end * 2.31, seconds * .64, volume * .18, "sine");
-          voice(at, "action", level, pan, low * 3.24, end * 3.17, seconds * .37, volume * .12, "triangle");
-        } else if (e.sound === "crabStep" || e.sound === "crabClaw" || e.sound === "crabBubble" || e.sound === "body" || e.sound === "heavy" || e.sound === "bark" || e.sound === "warn") {
-          voice(at, "action", level, pan, low, end, seconds, volume * .66, "triangle");
-          voice(at + .025, "action", level, pan, low * 1.56, end * 1.56, seconds * .69, volume * .26, "sawtooth");
-        }
-        const source = c.createBufferSource(), tone = c.createBiquadFilter(), envelope = c.createGain();
-        const tail = Math.min(.42, seconds), hiss = e.sound === "bell" ? .025 : volume * .52;
-        source.buffer = noise; tone.type = "bandpass"; tone.Q.value = .75;
-        tone.frequency.setValueAtTime(Math.max(260, low * 2.3), at);
-        tone.frequency.exponentialRampToValueAtTime(Math.max(120, end * 1.8), at + tail);
-        envelope.gain.setValueAtTime(hiss, at); envelope.gain.exponentialRampToValueAtTime(.001, at + tail);
-        const route = position(c, "action", level, pan);
-        source.connect(tone).connect(envelope).connect(route.gain);
-        pool.play(source, hiss * level, () => { tone.disconnect(); envelope.disconnect(); route.disconnect(); }, at, tail);
-      }
     },
   };
+
+  function cues(c: AudioContext) {
+    const f = w.fight, h = w.heroes[w.active], at = c.currentTime;
+    for (read = Math.max(read, f.serial - f.cue.length); read < f.serial; read++) {
+      const e = f.cue[read % f.cue.length], [low, end, seconds, volume] = mix[e.sound];
+      const x = e.x - h.pos.x, z = e.z - h.pos.z;
+      const pan = Math.max(-.8, Math.min(.8, (-x * Math.cos(w.camera.yaw) + z * Math.sin(w.camera.yaw)) / 4));
+      const level = 1 / (1 + Math.hypot(x, z) * .12);
+      if (e.sound === "parry" || e.sound === "heavy") {
+        duck(aboveDuck.gain, at); duck(underDuck.gain, at);
+      }
+      const variants = actionClips[e.sound];
+      if (variants) {
+        sample(c, e.sound, variants, "action", level, pan);
+        continue;
+      }
+      if (e.sound === "bell" || e.sound === "parry" || e.sound === "guard" || e.sound === "stone") {
+        voice(at, "action", level, pan, low, end, seconds, volume * .46, "sine");
+        voice(at, "action", level, pan, low * 2.31, end * 2.31, seconds * .64, volume * .18, "sine");
+        voice(at, "action", level, pan, low * 3.24, end * 3.17, seconds * .37, volume * .12, "triangle");
+      } else if (e.sound === "crabStep" || e.sound === "crabClaw" || e.sound === "crabBubble" || e.sound === "body" || e.sound === "heavy" || e.sound === "bark" || e.sound === "warn") {
+        voice(at, "action", level, pan, low, end, seconds, volume * .66, "triangle");
+        voice(at + .025, "action", level, pan, low * 1.56, end * 1.56, seconds * .69, volume * .26, "sawtooth");
+      }
+      const source = c.createBufferSource(), tone = c.createBiquadFilter(), envelope = c.createGain();
+      const tail = Math.min(.42, seconds), hiss = e.sound === "bell" ? .025 : volume * .52;
+      source.buffer = noise; tone.type = "bandpass"; tone.Q.value = .75;
+      tone.frequency.setValueAtTime(Math.max(260, low * 2.3), at);
+      tone.frequency.exponentialRampToValueAtTime(Math.max(120, end * 1.8), at + tail);
+      envelope.gain.setValueAtTime(hiss, at); envelope.gain.exponentialRampToValueAtTime(.001, at + tail);
+      const route = position(c, "action", level, pan);
+      source.connect(tone).connect(envelope).connect(route.gain);
+      pool.play(source, hiss * level, () => { tone.disconnect(); envelope.disconnect(); route.disconnect(); }, at, tail);
+    }
+  }
 }
