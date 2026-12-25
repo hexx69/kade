@@ -106,7 +106,7 @@ export function ivy(r: Random, places: Place[], from: P, to: P, drop: number, st
 /** A cypress: a dark flame of small sprays on a short trunk, ragged at the edge. */
 export function cypress(s: Shape, r: Random, places: Place[], at: P, height: number) {
   s.tube([at, [at[0], at[1] + height * .5, at[2]]], .16, .08, 7, { colour: rgb("#4a3a2c"), tone: "wood" });
-  const radius = height * .085, count = Math.round(height * 27);
+  const radius = height * .085, count = Math.round(height * 22);
   for (let i = 0; i < count; i++) {
     const t = (i + r()) / count, y = .5 + t * (height - .9);
     const profile = Math.min(1, t * 4 + .35) * Math.pow(1 - t, .55);

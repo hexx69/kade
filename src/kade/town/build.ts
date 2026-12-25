@@ -107,7 +107,7 @@ function draw(p: Piece, r: Random, shape: Shapes, places: Place[]) {
       const top = y + h;
       // Paved in pieces, so that what is behind the camera is not drawn, and round the stairs.
       for (let ax = x - w / 2; ax < x + w / 2 - .1; ax += 20) for (let az = z - d / 2; az < z + d / 2 - .1; az += 15) {
-        paving(shape("face", ax + 10, az + 7), r, ax, Math.min(ax + 20, x + w / 2), az, Math.min(az + 15, z + d / 2), top, 1.05);
+        paving(shape("face", ax + 10, az + 7), r, ax, Math.min(ax + 20, x + w / 2), az, Math.min(az + 15, z + d / 2), top, top > 1 && az >= 15 ? 1.25 : 1.05);
       }
       if (p.look === "quay") {
         // The quay wall down into the water.
