@@ -24,6 +24,36 @@ A shape straight from a script (sphere, tube, smooth box) ends at step 2.
 
 Textures as KTX2, models with meshopt. The hero may be 6 MB, a region 60 MB.
 
+## Ready-made first (owner's rule, 25 December 2026)
+
+Before you model anything, look at what already exists, decide where each piece can serve, then change it: proportions, parts, wear, and always our ink tone map. Build from zero only what cannot be found: Kade's and Halvar's faces, the time machine, the monsters, the carved face.
+
+Order: 1. Poly Haven (CC0, no account). 2. MakeHuman packs (CC0 or CC BY, fit our body). 3. Sketchfab, CC0 or CC BY only (download needs the owner's login). 4. Envato (needs the owner's login and plan).
+
+A name is not proof. Look at the picture, the file types and the licence. Skip branded goods, characters from other games and films, and anything that looks ripped, whatever its licence label says.
+
+Envato items by PixelSquid360 are pictures, not models. TurboSquid, KitBash3D and BITGEM items there are real models. The Envato licence does not allow passing on the source files, and this repository is public. So Envato files, also changed ones, never enter git: they stay on the server under `~/kade-build/after-kade/licensed/` and only go into the built game. Read the licence text in the owner's account before the first use; it has not been read in full yet.
+
+| Where | Envato, https://app.envato.com/search/3d/ + id | Else |
+|---|---|---|
+| Kade's jacket | 80ba2646-0c27-4c0d-8543-aebb7183a3ec (fbx, gltf, 20k) | Sketchfab 588fedde7a0a4c5e8a9c6986fb110947 |
+| Kade's trousers | 653c1df6-fa3b-44c5-b271-6aa44bba2de1 (fbx, gltf, 40k) | Sketchfab 3b54687837684dfea0552291c0ab88bc |
+| Kade's boots | 09bc1646-2d00-4ab1-8e8a-3d9099966433 (fbx, gltf, 51k) | |
+| Halvar's body clothes | 4ed21e22-3cf3-40cd-869b-729dd6aef7a2 (fbx, 12k), 013e29c7-ec67-46da-b9f9-ddff2aa7ba3b (obj, 12k) | |
+| Halvar's shield | 92106850-e220-4cf9-8b89-18f8ec8f2229 (fbx, gltf, 4.5k) | Sketchfab b6aeee50315a437fa261d20ad0e39aae |
+| Guards, townspeople | 85f59c9b-e872-4842-bcee-a324d9b621f2 (fbx), 95f41c83-d596-49b4-8e70-12a8ff1aca2d (obj) | |
+| Hound, third pass: body shape | a709a3d5-c8d0-47fd-af1d-d1f933d50d77, 0b937c92-4c21-4c48-9c83-027b16e474b5 (obj, 11k), our skeleton | |
+| Horse, goat, gull | ad6a989f-4672-4045-82be-bfc604dbb8a5 (obj, no skeleton), 801b9b0b-396b-4c90-b466-5013230319e3 (obj), ae486e1a-44e4-4b0d-8f6a-5ea7af61916f (fbx) | Quaternius (CC0, simple shapes, animated) for the movement |
+| Cliffs | d92cfbf1-317d-4ba1-9f7d-3ee70ccf2924, 0f050a77-c05d-4466-809c-331e777a2fde, 42531eaa-99e5-4fa1-a7b9-bb154d7f7557 (scans, over 1M) | Poly Haven coastal_cliff_*, coast_rocks_* (in use) |
+| Stairs, arch | 5e8cbf9a-7d7a-4275-b11f-c40cffce8ffc, b2195821-ce7a-4f60-bb64-6fb5f959c8aa, d7844239-c153-42c6-abcb-52f6d908c442 (obj) | Sketchfab 0c2cf3f7048343368d14e2c798721abd |
+| Town wall, castle parts | 2b4db8c2-552a-4da2-b06b-34b2d557f1fd, 0d260454-3dd8-4d6c-b632-7f3211d8296b (fbx) | Poly Haven modular_fort_01, large_castle_door, large_iron_gate |
+| Boats | a94fe801-296d-4e6e-8cb0-fda3fb20fa38 (obj), 3adc33ba-f878-49b3-b566-75c469693b5d (fbx) | Poly Haven dutch_ship_*, ship_pinnace |
+| Market, harbour | f90a8f9e-971d-44e0-8803-aa4e0b9f4d00, fb296010-347b-4a58-8897-bae774271b6b (fbx) | Poly Haven barrels, crates, baskets, vases, modular_wooden_pier |
+| Workshop today | 517da1a8-77dc-434d-a06a-0f971644dc89 (fbx) | Poly Haven bench_vice_01, drill_press_01, metal_tool_chest, desk_lamp_arm_01, vintage_oil_lamp |
+| Olive, cypress, pine | | Sketchfab 6328df8a0f214143a880a72b86db2ab4, 249d8cb553a8469e9d645713f8e96ed1; Poly Haven pine_tree_01, island_tree_*, shrub_*, grass_* |
+| Hand cannon, cannon | 5e165eed-a3f4-4116-9654-314dacc1a762 (obj, 6k; flintlock, too modern as it is) | Poly Haven cannon_01 |
+| Crossbow | | Sketchfab 0368b8111f5e4731beb025cd625b48a2 |
+
 ## People
 
 - Body from a real human base (MPFB2, CC0), then changed: 7.5 heads tall, asymmetry, real shoulders, weight on one leg.

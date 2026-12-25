@@ -79,16 +79,16 @@
    "stage": 1,
    "group": "Engine",
    "name": "New clean game base",
-   "now": 0,
-   "status": "doing",
+   "now": 5,
+   "status": "todo",
    "who": "Sol",
    "needs": [],
    "book": "BUILD",
    "goal": "",
-   "picture": "",
+   "picture": "now-engine",
    "files": "kade.html src/kade",
    "done": "kade.html starts, fixed 60 steps, commands, data files, empty terrace, loader with megabytes; no code from the city except the reuse list",
-   "note": "",
+   "note": "Works on the server in WebGPU: walk, stairs, vault, climb, switch, save. Heroes are still simple capsules. Open: camera at walls, short stutters, loading real models, heroes walk through each other, real controller, your Mac.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -290,7 +290,7 @@
    "picture": "now-kade",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "First 3D model. The face is a start and the joints hold. Clothes look like blurry camouflage, boots are plain shoes, the hair is a cap. Second pass running.",
+   "note": "First 3D model. The face is a start and the joints hold. Second pass now uses ready-made clothes and boots, changed to fit him.",
    "by": "Claude Sonnet 5.6"
   },
   {
