@@ -19,7 +19,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 export async function start() {
   const query = new URLSearchParams(location.search), area = terrace as unknown as Area;
-  const world = await createWorld(area), fresh = snapshot(world), saved = load();
+  const world = await createWorld(area, !query.has("free")), fresh = snapshot(world), saved = load();
   if (saved) restore(world, saved);
   const view = await createView(world, query.has("capture"), (got, total) => { $("progress").textContent = `Loading the terrace ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
   $("game").append(view.canvas);
@@ -39,6 +39,7 @@ export async function start() {
   const about = { backend: view.backend, dpr: devicePixelRatio, agent: navigator.userAgent };
   let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, filming = false, last = performance.now();
 
+  let progress = world.story.flags;
   const save = () => { if (started) store(world); since = 0; };
   const play = $("play"), again = $("fresh");
   const menu = createMenu({ resume: () => resume(), started: () => started });
@@ -87,6 +88,7 @@ export async function start() {
       sound.update();
       if (!fixed && sizes.frame(dt)) resize();
       if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
+      if (world.story.flags !== progress) { progress = world.story.flags; save(); }
       if ((since += dt) >= AUTOSAVE) save();
       menu.help(world, dt);
     }
@@ -94,6 +96,7 @@ export async function start() {
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     hud(playing);
+    if (world.story.enabled && (world.story.flags & 2048) === 0) $("ring-bell").hidden = true;
     showSpeech();
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.

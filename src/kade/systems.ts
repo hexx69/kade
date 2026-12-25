@@ -1,4 +1,5 @@
-import { names, nearby, nextLine, speak, speechStep, type Person } from "./story/dialogue.ts";
+import { speechStep } from "./story/dialogue.ts";
+import { missionStep, missionUse } from "./story/mission.ts";
 import { SEA, senseWater, shoreIntent } from "./swim.ts";
 import { stepAnimals } from "./life/animals.ts";
 import { stepBirds } from "./life/birds.ts";
@@ -41,21 +42,11 @@ const input: System = (w) => {
     if (w.cinema.on) endCinema(w);
     else start(w.cinema, subject(w), w.camera.yaw, held(w.commands));
   }
-  if (w.commands.use && w.fight.mode === "quiet" && !w.commands.switch) {
-    if (w.speech.person) { nextLine(w); w.commands.use = false; }
-    else {
-      const p = nearby(w);
-      if (p) {
-        const resident = names[p.spec.id as Person];
-        speak(w, resident.name, resident.first, p);
-        w.commands.use = false;
-      }
-    }
-  }
+  if (w.commands.use && !w.commands.switch && missionUse(w)) w.commands.use = false;
   if (!w.commands.switch) return;
   const from = active(w), to = w.heroes[1 - w.active];
   if (from.move.kind || w.fight.mode === "lost" || w.fight.switchSafe > 0) return;
-  if (!from.water.mode && !to.water.mode && Math.hypot(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z) > movementData.switchRange) return say(w, "Too far apart to switch");
+  if (!w.story.enabled && !from.water.mode && !to.water.mode && Math.hypot(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z) > movementData.switchRange) return say(w, "Too far apart to switch");
   endCinema(w);
   swapFight(w, from, to);
   from.vel.x = from.vel.z = 0;
@@ -76,6 +67,11 @@ const decide: System = (w) => {
     if (!mine) shoreIntent(w.heroes[n]);
   }
   fightDecide(w);
+  const a = w.story.action, h = active(w);
+  if (a.clip && a.hero === w.active && a.clip !== "swimForward") {
+    h.intent.x = h.intent.z = 0; h.intent.jump = false;
+    h.vel.x = h.vel.z = 0;
+  }
   if (active(w).water.mode) {
     if (w.cinema.on) endCinema(w, false);
     active(w).intent.jump = c.jump;
@@ -107,6 +103,7 @@ const events: System = (w) => {
   crabStep(w);
   const danger = w.fight.mode === "active" || crabOn(w.crab);
   speechStep(w, danger);
+  missionStep(w);
   stepPeople(w, danger);
   stepBirds(w, danger);
   stepAnimals(w, danger);

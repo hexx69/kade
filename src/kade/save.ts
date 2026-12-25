@@ -1,3 +1,5 @@
+import { validProgress } from "./story/mission.ts";
+import { closeSpeech } from "./story/dialogue.ts";
 // One automatic slot for both heroes. The version number decides how an old save is read.
 import { senseWater } from "./swim.ts";
 import { resetCrab } from "./crab/fight.ts";
@@ -6,7 +8,7 @@ import { place, HEROES, type Name, type World } from "./world.ts";
 
 export const VERSION = 1, SLOT = "afterkade.save.auto";
 type Spot = { at: number[]; yaw: number; breath?: number };
-export type Save = { version: number; area: string; active: Name; camera: { yaw: number; pitch: number }; heroes: Record<Name, Spot>; fight?: { cleared: number; drawn: boolean; crabWon?: boolean; crabAt?: number[] } };
+export type Save = { version: number; area: string; active: Name; camera: { yaw: number; pitch: number }; heroes: Record<Name, Spot>; story?: number; fight?: { cleared: number; drawn: boolean; crabWon?: boolean; crabAt?: number[] } };
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 export function snapshot(w: World): Save {
@@ -16,7 +18,7 @@ export function snapshot(w: World): Save {
     if (w.fight.mode !== "quiet") return { at: [...spawn.at], yaw: spawn.yaw };
     return { at: [h.safe.x, h.safe.y, h.safe.z], yaw: h.yaw };
   };
-  return { version: VERSION, area: w.area.name, active: HEROES[w.active], camera: { yaw: w.camera.yaw, pitch: w.camera.pitch }, heroes: { kade: spot(0), halvar: spot(1) }, fight: { cleared: w.fight.cleared, crabWon: w.crab.won, crabAt: w.crab.won ? [w.crab.pos.x, w.crab.pos.y, w.crab.pos.z] : undefined, drawn: w.fight.mode === "quiet" && w.heroes[1].fight.drawn } };
+  return { story: w.story.enabled ? w.story.flags : undefined, version: VERSION, area: w.area.name, active: HEROES[w.active], camera: { yaw: w.camera.yaw, pitch: w.camera.pitch }, heroes: { kade: spot(0), halvar: spot(1) }, fight: { cleared: w.fight.cleared, crabWon: w.crab.won, crabAt: w.crab.won ? [w.crab.pos.x, w.crab.pos.y, w.crab.pos.z] : undefined, drawn: w.fight.mode === "quiet" && w.heroes[1].fight.drawn } };
 }
 /** Returns null for anything that cannot be trusted, so a damaged save never strands a player. */
 export function read(text: string | null): Save | null {
@@ -36,7 +38,13 @@ export function restore(w: World, s: Save) {
   if (s.area !== w.area.name) return false;
   clearRound(w);
   w.fight.cleared = s.fight?.cleared ?? 0;
-  const crabWon = s.fight?.crabWon === true && w.fight.cleared === 3;
+  const crabWon = s.fight?.crabWon === true && (w.story.enabled || w.fight.cleared === 3);
+  const m = w.story;
+  m.flags = validProgress(s.story) ? s.story : 0;
+  m.last = m.chatter = ""; m.waited = m.idle = m.after = m.card = m.visitors = 0;
+  m.action.clip = "";
+  for (const p of w.life.people) p.respect = 0;
+  closeSpeech(w);
   resetCrab(w, crabWon, crabWon ? s.fight?.crabAt : undefined);
   w.heroes[1].fight.drawn = s.fight?.drawn ?? false;
   w.fight.markIndex = 0;

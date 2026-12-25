@@ -1,0 +1,39 @@
+{
+  "props": {
+    "gear": [7.52, 4.58, 3.9],
+    "lever": [-26.43, 4.68, -5.83],
+    "table": [14.53, 4.94, 19.5],
+    "shore": [12, -1.2, -37]
+  },
+  "tasks": {
+    "old": { "note": "Ask the old man on the upper terrace about the wheel beside him.", "hint": "The bench. Under the arches on the upper terrace.", "sketch": "gear" },
+    "seller": { "note": "Take the stairs down. Ask Nessa at the market stall for the gear.", "hint": "Down the big stairs, then left to the awning.", "sketch": "gear" },
+    "child": { "note": "Find Perrin on the upper terrace. Nessa needs her wooden spool back.", "hint": "Perrin plays near the head of the stairs.", "sketch": "spool" },
+    "trade": { "note": "Bring the spool to Nessa at the market. Get my gear back.", "hint": "Nessa is still by her stall. Good system, stalls.", "sketch": "spool" },
+    "lever": { "note": "Search the big haystack west of the upper terrace for the lever.", "hint": "Follow the grass west from the upper terrace. Look low in the hay.", "sketch": "lever" },
+    "fisher": { "note": "The bell needs a brass ring. Ask Tern at the outer quay.", "hint": "Tern fishes where the west steps meet the sea.", "sketch": "ring" },
+    "beach": { "note": "Walk east along the quay to the beach. Look out from the fishing nets.", "hint": "The sand starts at the east end of the quay.", "sketch": "ring" },
+    "ring": { "note": "Swim seaward from the nets. Dive beside the anchor and take my ring.", "hint": "The anchor is about twenty metres past the wet sand. Under the surface.", "sketch": "ring" },
+    "table": { "note": "Bring the parts to Bram's table under the canopy. I'll fix the bell.", "hint": "Up the stairs, east past the stone block to Bram's canopy.", "sketch": "table" },
+    "bell": { "note": "Halvar has to sound the harbour bell at the foot of the stairs.", "hint": "The bell's on the west side of the bottom step. Halvar knows the call.", "sketch": "bell" },
+    "guards": { "note": "Get past the watch. Halvar's shield should buy us a moment.", "hint": "The watch will come when Halvar rings.", "sketch": "bell" },
+    "crab": { "note": "Sound the bell again. The roof moved when the low note rang.", "hint": "Halvar should ring it again. He may want to bring the shield.", "sketch": "roof" },
+    "fight": { "note": "Halvar can parry the claw. I can lever the shell when it hunkers down.", "hint": "It's a roof. It's also a crab.", "sketch": "roof" },
+    "regulator": { "note": "Look through the broken roof for the regulator.", "hint": "Something brass came out with the tiles.", "sketch": "regulator" },
+    "end": { "note": "I found the regulator. The bell is working. The roof is down. We're still here.", "hint": "", "sketch": "regulator" }
+  },
+  "parts": {
+    "spool": { "name": "Ash spool", "note": "A boat, according to its captain." },
+    "gear": { "name": "Bell gear", "note": "Lightly used. Prayed to daily." },
+    "lever": { "name": "Lever", "note": "Rated for one haystack." },
+    "ring": { "name": "Brass ring", "note": "Washer. Literally." },
+    "regulator": { "name": "Regulator", "note": "Check before switching on." }
+  },
+  "chatter": {
+    "seller": ["Is that my face up there?", "It is your better side."],
+    "lever": ["I put the serial number on that.", "Then they had something to pray to."],
+    "beach": ["How long has it been down there?", "It is six hundred and twelve After Kade."],
+    "ring": ["After what?", "After you."],
+    "bell": ["It's a fairly small repair.", "Then it can have a small ceremony."]
+  }
+}

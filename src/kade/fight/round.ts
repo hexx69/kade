@@ -1,5 +1,6 @@
+import { has, mark } from "../story/mission.ts";
 import cfg from "../data/fight.json" with { type: "json" };
-import { interruptCrab, resetCrab } from "../crab/fight.ts";
+import { interruptCrab, resetCrab, ringCrab } from "../crab/fight.ts";
 import { STEP } from "../loop.ts";
 import { copy, set, type V } from "../physics.ts";
 import { active, place, say, type Hero, type World } from "../world.ts";
@@ -22,13 +23,13 @@ export function clearRound(w: World) {
   for (const spark of f.sparks) spark.age = Infinity;
 }
 
-export function startRound(w: World) {
+export function startRound(w: World, opening = false) {
   const f = w.fight;
-  if (w.area.name !== "terrace" || f.mode !== "quiet" || f.cleared >= 3 || !bellNear(active(w).pos) || !active(w).grounded) return;
+  if (w.area.name !== "terrace" || f.mode !== "quiet" || (!opening && f.cleared >= 3) || !bellNear(active(w).pos) || !active(w).grounded) return;
   const charge = w.heroes.map((hero) => hero.fight.charge);
   clearRound(w);
   for (let i = 0; i < w.heroes.length; i++) w.heroes[i].fight.charge = charge[i];
-  f.mode = "active"; f.round = f.cleared + 1; f.gap = .8; f.lock = 0;
+  f.mode = "active"; f.round = opening ? 1 : f.cleared + 1; f.gap = .8; f.lock = 0;
   const h = active(w), other = w.heroes[1 - w.active];
   if (distance(h.pos, other.pos) > 4 || Math.abs(h.pos.y - other.pos.y) > .8) {
     place(other, -1.55, 0, -10.65, Math.PI);
@@ -46,6 +47,19 @@ export function startRound(w: World) {
   w.dog.trail.length = 0; w.dog.yaw = Math.PI; w.dog.speed = 0;
   f.nextBark = f.step + 60; cue(f, "bell", h.pos);
   say(w, `Round ${f.round} · ${f.round === 1 ? "one guard" : f.round + " guards"}`, 2);
+}
+
+export function ringStoryBell(w: World) {
+  if (!has(w, mark.guards)) {
+    startRound(w, true);
+    if (w.fight.mode === "active") w.story.flags |= mark.rung;
+    return;
+  }
+  // The opening's crab uses the same entrance as the optional three-round challenge.
+  const cleared = w.fight.cleared;
+  w.fight.cleared = 3;
+  ringCrab(w);
+  w.fight.cleared = cleared;
 }
 
 export function returnToStairs(w: World) {
@@ -102,8 +116,10 @@ export function fightEvents(w: World) {
   } else if (nearest(w, h.pos) < 0 && w.guards[f.round - 1].fight.time > .9 &&
       w.guards.every((g, i) => i >= f.round || (g.fight.move === "fall" && g.fight.time >= .9))) {
     for (let i = 0; i < f.round; i++) w.guards[i].walker.shape.setEnabled(false);
-    f.cleared = f.round; f.mode = "quiet"; f.lock = f.turn = f.finisher = -1;
-    say(w, f.cleared === 3 ? "Something under the tiles · ring the bell" : "Round won · ring the bell again", 3);
+    const opening = w.story.enabled && has(w, mark.rung) && !has(w, mark.guards);
+    if (opening) w.story.flags |= mark.guards;
+    f.cleared = Math.max(f.cleared, f.round); f.mode = "quiet"; f.lock = f.turn = f.finisher = -1;
+    say(w, opening ? "The roof moved · ring again" : f.cleared === 3 ? "Something under the tiles · ring the bell" : "Round won · ring the bell again", 3);
   }
 }
 

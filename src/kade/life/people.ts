@@ -19,7 +19,7 @@ function resident(spec: typeof config.people[number], solids: Solid[]) {
     pos, prev: { ...pos }, aim: v(), yaw: spec.yaw, prevYaw: spec.yaw, gaze: 0,
     destination: null as import("./ground.ts").Destination | null, pace: 0, stride: 0, clock: spec.phase, hold: Math.max(1, spec.wait - spec.phase),
     index: 0, alarm: 0, gesture: 0, nextGesture: 0, decision: 0,
-    action: spec.job, hidden: false,
+    action: spec.job, hidden: false, respect: 0,
   };
 }
 export function createLife(area: string, solids: Solid[]) {
@@ -64,6 +64,12 @@ export function stepPeople(w: World, danger: boolean) {
       p.gaze = approach(p.gaze, 0, 3 * STEP);
       p.pace = approach(p.pace, 0, 9 * STEP);
       p.action = p.spec.job === "sit" ? "sit" : "idle";
+      continue;
+    }
+    if (!hiding && p.respect > 0) {
+      p.respect -= STEP;
+      p.pace = approach(p.pace, 0, 9 * STEP);
+      p.action = "hide";
       continue;
     }
     const child = p.spec.id === "child", dog = w.dog.pos;
