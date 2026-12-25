@@ -13,7 +13,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 |---|---|---|---|
 | 1 | Choose and pack recordings, sound engine | done | Sound step 1: ship the mixer and first recordings |
 | 2 | Places: sea, wind, gulls, harbour, meadow, under water | done | Sound step 2: verify the eight place mixes |
-| 3 | Footsteps and cloth | todo | |
+| 3 | Footsteps and cloth | unfinished | Collider materials and baked hero contact tracking verified. Samples and audio hookup pending. |
 | 4 | Fights, bell, crab, dog | todo | |
 | 5 | Music | todo | |
 | 6 | Listening page for the owner, final check | todo | |
