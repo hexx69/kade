@@ -1029,3 +1029,6 @@ in `src/kade/assets/life/motion.bin`. The game does not fetch the source packs.
 The gulls, swallows, cat and hens use original low-poly geometry, vertex
 pigments and procedural joints. Wing, head and leg geometry is instanced
 where it is shared. They add no downloaded assets.
+
+The washing line, chimney, smoke, skiff and mooring rope use original geometry
+and share the game clock and the Quay wind rhythm.

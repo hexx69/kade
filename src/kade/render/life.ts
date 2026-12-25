@@ -1,3 +1,4 @@
+import { harbourDetails } from "./life-props.ts";
 import { animalModels } from "./life-animals.ts";
 import { birdModels } from "./life-birds.ts";
 import * as THREE from "three/webgpu";
@@ -74,7 +75,6 @@ function carried(id: string): Part[] {
 function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array, ink: THREE.Material) {
   const root = new THREE.Group(), rig = clone(model);
   root.add(rig);
-  root.scale.fromArray(p.spec.scale);
   let skin!: THREE.SkinnedMesh;
   rig.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh; });
   skin.geometry = skin.geometry.clone();
@@ -89,11 +89,10 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const head = skin.skeleton.getBoneByName("Head")!, hand = skin.skeleton.getBoneByName("hand_r")!;
   rig.updateMatrixWorld(true);
   const capAt = head.getWorldPosition(new THREE.Vector3());
-  const bounds = new THREE.Box3().setFromObject(rig);
-  const hat = new THREE.Mesh(painted(headwear(p.spec.id, capAt.x, bounds.max.y / p.spec.scale[1], capAt.z / p.spec.scale[2])), ink);
+  skin.geometry.computeBoundingBox();
+  const height = skin.geometry.boundingBox!.max.y;
+  const hat = new THREE.Mesh(painted(headwear(p.spec.id, capAt.x, height, capAt.z)), ink);
   // Build the hat in the unscaled character's bind space, then let the head bone carry it.
-  root.scale.setScalar(1);
-  root.updateMatrixWorld(true);
   rig.add(hat);
   head.attach(hat);
   root.scale.fromArray(p.spec.scale);
@@ -148,7 +147,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       }
       lastDistance = distance;
       const seated = p.spec.id === "old" && current === "sit" ? mix : 0;
-      root.position.set(x + .42 * seated, p.pos.y + .12 * seated, z);
+      root.position.set(x + .42 * seated, p.pos.y + .035 * seated, z);
       if (prop) prop.visible = p.action === p.spec.job;
     },
   };
@@ -164,6 +163,7 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const ink = material(), people = world.life.people.map(p =>
     figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, ink));
   for (const p of people) root.add(p.root);
+  const details = harbourDetails(root, ink);
   const birds = birdModels(root, world.life.birds, ink);
   const animals = world.life.animals && animalModels(root, world.life.animals, ink);
   return {
@@ -171,6 +171,7 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
     update(time: number, blend: number, camera: THREE.Vector3, compile: boolean) {
       for (const p of people) p.update(time, blend, camera, compile);
       birds(time, blend, camera, compile);
+      details(time, camera, compile);
       animals?.(time, blend, camera, compile);
     },
   };
