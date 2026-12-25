@@ -141,7 +141,7 @@ export function fightDecide(w: World) {
   }
   const dt = STEP * (f.slow > 0 ? .48 : 1);
   f.slow = Math.max(0, f.slow - STEP); f.switchSafe = Math.max(0, f.switchSafe - STEP); f.gap = Math.max(0, f.gap - dt);
-  for (const hero of w.heroes) advance(w, hero, dt);
+  for (const hero of w.heroes) advance(w, hero, STEP);
   for (let i = 0; i < f.round; i++) advance(w, w.guards[i], dt);
   if (f.mode === "lost") return;
   if (f.mode === "active") {
@@ -169,7 +169,7 @@ export function combatMotion(w: World, h: Hero) {
     h.vel.x = h.vel.z = 0;
     if (f.freeze > 0) { h.vel.y = 0; return true; }
     if (a && !s.stopped && s.time >= a.startup * .62 && s.time < a.startup + a.active) {
-      const speed = a.step / (a.active + a.startup * .38) * (f.slow > 0 ? .48 : 1);
+      const speed = a.step / (a.active + a.startup * .38) * (f.slow > 0 && s.kind === 2 ? .48 : 1);
       h.vel.x = Math.sin(h.yaw) * speed; h.vel.z = Math.cos(h.yaw) * speed;
     }
     if (s.move === "takedown" && f.finisher >= 0 && s.time < .47) {
