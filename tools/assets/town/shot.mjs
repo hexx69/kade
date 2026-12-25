@@ -62,9 +62,9 @@ function play(c, step) {
   c.walk = t < 9;
   if (t >= 1 && t < 8.4) c.moveY = 1;
   if (t >= 8.4 && t < 10.4) c.lookX = .009;
-  if (t >= 10.4 && t < 13) c.moveY = 1;
-  if (t >= 13 && t < 16.4) c.lookX = .012;
-  if (t >= 16.4 && t < 19) c.moveY = 1;
+  if (t >= 10.4 && t < 12.65) c.moveY = 1;
+  if (t >= 12.65 && t < 16.4) c.lookX = .014;
+  if (t >= 16.4 && t < 18.6) c.moveY = 1;
   if (step === 1200 || step === 1620) c.cinema = true;
   if (step === 1668) c.switch = true;
   if (t >= 28.5) { c.moveY = 1; c.run = true; }
@@ -99,7 +99,11 @@ try {
   // Verify the adapter before loading the game.
   await send("Page.navigate", { url: `${origin}/blank` });
   await sleep(500);
-  const adapter = await run(`navigator.gpu.requestAdapter().then((a) => a ? [a.info.vendor, a.info.architecture, a.info.device, a.info.description, a.info.isFallbackAdapter].join(" | ") : "none")`);
+  let adapter = "none";
+  for (let attempt = 0; attempt < 5 && adapter === "none"; attempt++) {
+    adapter = await run(`navigator.gpu?.requestAdapter().then((a) => a ? [a.info.vendor, a.info.architecture, a.info.device, a.info.description, a.info.isFallbackAdapter].join(" | ") : "none") ?? "none"`);
+    if (adapter === "none") await sleep(800);
+  }
   console.log("adapter:", adapter);
   if (!adapter.toLowerCase().includes(adapterKind)) throw Error(`Expected ${adapterKind}; stopping before anything is drawn.`);
 

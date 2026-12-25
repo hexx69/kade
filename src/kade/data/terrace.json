@@ -78,7 +78,8 @@
     {"at": [5.4, 0, -15.8], "size": [0.16, 2.6, 0.16], "note": "awning post"},
     {"at": [5.4, 0, -13.2], "size": [0.16, 2.6, 0.16], "note": "awning post"},
     {"at": [9.0, 0, -15.8], "size": [0.16, 2.6, 0.16], "note": "awning post"},
-    {"at": [9.0, 0, -13.2], "size": [0.16, 2.6, 0.16], "note": "awning post"}
+    {"at": [9.0, 0, -13.2], "size": [0.16, 2.6, 0.16], "note": "awning post"},
+    {"at": [7.2, 2.23, -14.5], "size": [3.6, 0.38, 2.6], "note": "canvas canopy and low hem"}
   ],
   "spawns": {"kade": {"at": [-0.55, 4, 1.65], "yaw": 3.11, "pitch": -0.225}, "halvar": {"at": [-2.15, 4, 1.85], "yaw": 3.14159}, "dog": {"at": [1.25, 4, 4.6], "yaw": -0.9}},
   "views": [

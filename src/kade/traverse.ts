@@ -48,10 +48,12 @@ export function traverse(w: World, h: Hero, dx: number, dz: number) {
 export function follow(h: Hero) {
   const m = h.move;
   m.t = Math.min(1, m.t + STEP / m.seconds);
+  // The short move clears the wall early enough to give the descent its own beat.
+  const over = m.kind === "vault" ? .49 : .55, down = m.kind === "vault" ? .72 : .85;
   let d: number, y: number;
-  if (m.t < .55) { const k = ease(m.t / .55); d = m.hang * k; y = mix(m.y, m.crest, k); }
-  else if (m.t < .85) { d = mix(m.hang, m.land, ease((m.t - .55) / .3)); y = m.crest; }
-  else { const k = (m.t - .85) / .15; d = m.land; y = mix(m.crest, m.landY, k * k); }
+  if (m.t < over) { const k = ease(m.t / over); d = m.hang * k; y = mix(m.y, m.crest, k); }
+  else if (m.t < down) { d = mix(m.hang, m.land, ease((m.t - over) / (down - over))); y = m.crest; }
+  else { const k = (m.t - down) / (1 - down); d = m.land; y = mix(m.crest, m.landY, (m.kind === "vault" ? k ** 1.5 : k * k)); }
   h.pos.x = m.x + m.dx * d; h.pos.y = y; h.pos.z = m.z + m.dz * d;
   const centre = h.walker.body.translation(at);
   centre.x = h.pos.x; centre.y = y + h.height / 2; centre.z = h.pos.z;

@@ -8,5 +8,6 @@
   { "name": "terrace-back", "run": "kade.put(1, 4, 12, 0.25); kade.world.camera.pitch = 0.02; await kade.sim(90)" },
   { "name": "dog", "run": "kade.put(0.6, 4, 5, 3.14159); await kade.sim(400); const d = kade.world.dog.pos, p = kade.world.heroes[0].pos; const mx = (d.x + p.x) / 2, mz = (d.z + p.z) / 2, a = Math.atan2(d.x - p.x, d.z - p.z) + Math.PI / 2; let ex = Math.sin(a), ez = Math.cos(a); if (ez < 0) { ex = -ex; ez = -ez; } kade.view.frame = { eye: [mx + ex * 3, 4 + 1.25, mz + ez * 3], at: [mx, 4.65, mz], fov: 45 }; await kade.sim(1); kade.view.frame = null" },
   { "name": "wide", "run": "kade.put(0, 4, 3, 3.14159); await kade.sim(30); kade.view.frame = { eye: [-9.5, 11.5, 17], at: [1.5, 3.4, -5], fov: 50 }; await kade.sim(1); kade.view.frame = null" },
-  { "name": "cinema", "run": "kade.put(0, 4, 2.4, 3.14159); await kade.sim(20); let n = 0; await kade.sim(2, (c, i) => { c.cinema = i === 0; }); for (n = 0; n < 40 && kade.world.cinema.shot !== 'wide'; n++) await kade.sim(60); await kade.sim(20)" }
+  { "name": "cinema", "run": "kade.put(0, 4, 2.4, 3.14159); await kade.sim(20); let n = 0; await kade.sim(2, (c, i) => { c.cinema = i === 0; }); for (n = 0; n < 40 && kade.world.cinema.shot !== 'wide'; n++) await kade.sim(60); await kade.sim(20)" },
+  { "name": "vault-contact", "run": "kade.put(-6, 4, 8.2, 0); await kade.sim(20); await kade.sim(15, (c, i) => { c.jump = i === 0; }); kade.view.frame = { eye: [-3.8, 5.7, 7.1], at: [-6, 5.1, 8.7], fov: 45 }; await kade.sim(0); kade.view.frame = null" }
 ]

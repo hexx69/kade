@@ -120,7 +120,7 @@ export function createPoser(root: Object3D, moves: Moves) {
       if (sprint > 0) twist(spine, tilt.setFromAxisAngle(a.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw)), -Math.PI / 18 * sprint));
 
       // Climbing: the body is drawn where its hands meet the ledge, then comes home as the move ends.
-      weight = !ledge ? 0 : ledge.climb ? smooth(0, .14, ledge.t) * (1 - smooth(.42, .7, ledge.t)) : smooth(.08, .3, ledge.t) * (1 - smooth(.57, .72, ledge.t));
+      weight = !ledge ? 0 : ledge.climb ? smooth(0, .14, ledge.t) * (1 - smooth(.42, .7, ledge.t)) : smooth(.08, .3, ledge.t) * (1 - smooth(.49, .65, ledge.t));
       if (ledge && weight > 0) {
         a.setFromMatrixPosition(arms[0][2].matrixWorld); b.setFromMatrixPosition(arms[1][2].matrixWorld);
         sum.addVectors(a, b).multiplyScalar(.5);
