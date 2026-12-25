@@ -9,8 +9,8 @@ export function createQuality(start = data.startRatio) {
     get ratio() { return ratio; },
     /** Takes one frame time in seconds; returns true when the ratio changed. */
     frame(dt: number) {
-      // A hidden tab or a single long stall says nothing about the card.
-      if (dt > .25) return false;
+      // A hidden tab or a single long stall, such as a file arriving, says nothing about the card.
+      if (dt > .1) return false;
       if (warm > 0) { warm -= dt; return false; }
       time += dt; sum += dt; frames++; since += dt; blocked -= dt;
       if (time < .5) return false;
