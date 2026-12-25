@@ -101,6 +101,7 @@ The world must move when nobody touches it. Everything below shares one wind: a 
 
 | What | How it looks | How it is made | Limit in view |
 |---|---|---|---|
+| **Goal for tall grass** | The owner's film "Kevin" (Juneit, his own work): a closed field, about 300 stalks per m², nearly one colour, dark depths, light tips, no outline per blade. Script: `~/kade-build/after-kade/beach/kevin/` on the server | Baked clumps near, cards further, painted ground far away. If it is too slow: a smaller field, never a thinner one | |
 | **Grass** | Clumps with a lit side and an ink root, 4 kinds per region: short, tall seed heads, dry, reed | Real curved blades near (3 to 7 points), in clumps, thinner with distance, one drawn colour on the ground beyond 60 m. Bends away from feet, lies down where someone fought | 60k blades, 1 draw per kind |
 | **Flowers** | Recognisable species: bougainvillea, poppy, thyme, sea squill, white lily, asphodel | Petals as bent shapes, 3 stages from bud to faded; petals fall and drift into corners | 4k |
 | **Trees** | Olive with twisted trunk, cypress, pine leaning with the wind, fig, plane tree; 3 of each | Trunk and main branches sculpted; leaves as drawn clusters in layers; crown moves slowly, twigs quickly | 60 near |
