@@ -111,10 +111,15 @@ lid_y = 0.15 + .030 * bx * bx + .085 * bx
 shut = np.exp(-((y - lid_y) / .25) ** 2 - (bx / 3.1) ** 6)
 lid = np.exp(-((y - lid_y - .7) / 1.18) ** 2 - (bx / 3.55) ** 6)
 open_x = x + 5.2
-open_y = y - .35 + .07 * open_x
+open_y = y - .50 + .12 * open_x
+eye_span = np.maximum(0, 1 - (open_x / 3.4) ** 2)
+upper = .95 * eye_span
+lower = -.67 * eye_span
+aperture = ramp(eye_span, .0, .22) * ramp(open_y - lower, -.18, .14) * (1 - ramp(open_y - upper, -.12, .16))
+rim = np.exp(-((open_y - upper) / .26) ** 2) * ramp(eye_span, .0, .38)
 socket = np.exp(-(open_x / 4.4) ** 4 - (open_y / 1.9) ** 2)
 globe = np.isfinite(eye) & (x < 0) & (skin < eye + .001)
-relief += lid * .78 - shut * .48 - socket * .65 + nd.gaussian_filter(globe.astype(float), 1.0) * .30
+relief += lid * .78 - shut * .48 - socket * .60 + rim * .37 - aperture * .27 + nd.gaussian_filter(globe.astype(float), 1.0) * .28
 relief += .65 * np.exp(-((x + 5.5) / 4.6) ** 4 - ((y - 3.4 + x * .12) / 1.1) ** 2)
 
 # The same fault cuts the carving and the surrounding stone.
@@ -131,7 +136,7 @@ fault = cut([(-14, 26), (-13, 18), (-9, 13), (-10, 8), (-12, 5), (-9, -2), (-9, 
 fault = np.maximum(fault, cut([(19, 16), (16, 11), (15, 5), (12, 3), (9, -2), (10, -6), (7, -13), (9, -23)], .32))
 fault = np.maximum(fault, cut([(-8, -16), (-2, -17), (1, -15), (5, -15), (8, -13), (16, -15), (24, -13)], .23))
 chip = ramp(.95 - ((x - 8.4) / 3.2) ** 2 - ((y + 6.3 + .24 * x) / 3.2) ** 2 + .2 * np.sin(x * 2 + y * 1.4), .05, .42)
-terraces = np.sin((y + .07 * x + .36 * np.sin(x * .42)) * 5.2) * .07
+terraces = np.sin((y + .07 * x + .36 * np.sin(x * .42)) * 5.2) * .018
 relief += terraces * plate - fault * .66 - chip * 1.45
 
 # The border sinks back into both game LOD shells. No hanging perimeter or isolated bust silhouette.
@@ -146,13 +151,14 @@ sun = (.45 * dx - .76 * dy + .47) / np.sqrt(1 + dx * dx + dy * dy)
 shade = .45 + .36 * ramp(sun, -.06, .17) + .19 * ramp(sun, .31, .46)
 rng = np.random.default_rng(103)
 grain = nd.gaussian_filter(rng.normal(size=height.shape), 1.2)
-courses = np.sin((y + .20 * x + .42 * np.sin(.49 * x)) * 8.2 + grain * 1.5)
+courses = np.sin((y + .35 * x + .23 * np.sin(.49 * x) + .42 * np.sin(y * .56)) * 7.5 + grain * 2.2)
 strokes = ramp(courses, .79, .985) * ramp(np.sin(x * 2.1 + y * 1.32) + grain * 2, .03, .81)
 stain = np.exp(-((x + .21 * y + 1.3 * np.sin(y * .18) - 12) / 1.06) ** 2) * ramp(y, -23, -7)
-iris = np.exp(-((open_x - .23) / .8) ** 4 - ((open_y + .07) / .6) ** 4) * ramp(nd.gaussian_filter(globe.astype(float), 2), .05, .48)
-cuts = np.maximum(fault, np.maximum(shut, iris * .88))
+iris = np.exp(-((open_x + .16) / .83) ** 4 - ((open_y - .08) / .75) ** 4) * aperture
+open_ink = np.maximum(aperture * .49, np.maximum(rim * .59, iris * .98))
+cuts = np.maximum(fault, np.maximum(shut * .97, open_ink))
 curl_cuts = ramp(np.sin(x * 1.7 + y * 1.15 + 1.8 * np.sin(y * .86 - x * .43)), .71, .95)
-drawn = shade * (1 - .24 * strokes - .19 * stain - hair_mix * (.07 + curl_cuts * .43)) * (1 - .45 * chip)
+drawn = shade * (1 - .24 * strokes - .19 * stain - hair_mix * (.14 + curl_cuts * .44)) * (1 - .45 * chip)
 drawn *= 1 - .98 * cuts
 tone = scanned * (1 - link) + drawn * link
 Image.fromarray(np.uint8(np.clip(tone[::-1], 0, 1) * 255)).save(output / "maker-tone.webp", quality=76, method=6)

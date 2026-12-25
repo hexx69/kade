@@ -71,9 +71,9 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null, carved
     const bed = P.y.add(P.x.mul(.09)).add(stain.mul(.95)).div(5.3).fract();
     const seam = smoothstep(.93, .99, bed).mul(smoothstep(-.22, .24, patch)).mul(.23);
     const facing = normalWorld.dot(vec3(...SUN).normalize());
-    const undercut = smoothstep(-.32, -.1, facing);
+    const undercut = smoothstep(-.43, -.1, facing);
     const facet = smoothstep(.03, .24, facing);
-    base = base.mul(mix(.055, mix(.63, 1, facet), undercut));
+    base = base.mul(mix(.065, mix(.57, 1, facet), undercut));
     tone = carved ? paper : paper.mul(seam.oneMinus());
   }
   if (atlas) {
@@ -87,7 +87,7 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null, carved
   const away = smoothstep(.08, -.12, normalWorld.dot(vec3(...SUN).normalize()));
   m.emissiveNode = vec3(kind === "leaf" || kind === "card" ? float(.15) : cliff ? float(.18) : away.mul(.14));
   const hatching = hatch(flat(positionWorld, normalWorld), length(positionWorld.sub(cameraPosition)));
-  m.mrtNode = mrt({ albedo: vec4(base, tone), shape: vec4(normalView.mul(.5).add(.5), kind === "leaf" || cliff ? hatching.mul(.45) : hatching) });
+  m.mrtNode = mrt({ albedo: vec4(base, tone), shape: vec4(normalView.mul(.5).add(.5), carved ? hatching.mul(.19) : kind === "leaf" || cliff ? hatching.mul(.45) : hatching) });
   return m;
 }
 export function sky() {
