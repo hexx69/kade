@@ -44,16 +44,16 @@
    "stage": 1,
    "group": "Look",
    "name": "Ink look running live",
-   "now": 4,
-   "status": "paused",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [],
    "book": "LOOK",
    "goal": "goal-quay",
-   "picture": "now-quay",
+   "picture": "now-terrace-six",
    "files": "lab/ink.ts lab/bake.py",
    "done": "Six rules in LOOK.md visible in both test pictures; three detail sizes in any 300 px crop; larger pure black shapes; line width varies; no shimmer in a 10 s camera move",
-   "note": "Half made from scanned stone. Next for Sol, after Kade and the terrace, because the server can run only one heavy job at a time.",
+   "note": "The printed look works in the real game.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -61,7 +61,7 @@
    "stage": 1,
    "group": "Engine",
    "name": "Measured on your MacBook",
-   "now": 1,
+   "now": 5,
    "status": "todo",
    "who": "Owner and Terra",
    "needs": [
@@ -72,7 +72,7 @@
    "picture": "",
    "files": "",
    "done": "Average, slowest 1 % and size after 1 and after 10 minutes, read from the owner's Mac; limits in BUILD.md corrected to match",
-   "note": "First number: 60 frames a second in the empty test level, 1280 x 800 window. The full place will be harder."
+   "note": "About 14 ms per picture on your MacBook at 1280 x 800, worst 5 percent 19 ms. 60 a second needs 16.7. Little room left. To be confirmed in a normal browser window."
   },
   {
    "id": "engine",
@@ -96,18 +96,18 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Stone floor",
-   "now": 4,
-   "status": "paused",
+   "now": 6,
+   "status": "todo",
    "who": "Sol",
    "needs": [
     "look-proof"
    ],
    "book": "LOOK",
    "goal": "goal-quay",
-   "picture": "now-quay",
+   "picture": "now-terrace-six",
    "files": "",
    "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
-   "note": "Half made from scanned stone. Next for Sol, after Kade and the terrace, because the server can run only one heavy job at a time.",
+   "note": "Paving with uneven slabs and dark joints. A straight seam still runs through the middle.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -115,7 +115,7 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Walls, steps, arches, columns",
-   "now": 3,
+   "now": 6,
    "status": "todo",
    "who": "Sol",
    "needs": [
@@ -123,11 +123,11 @@
    ],
    "book": "ASSETS",
    "goal": "goal-quay",
-   "picture": "",
+   "picture": "now-terrace",
    "files": "",
    "done": "Kit of 24 pieces on a 0.5 m grid, three versions of common ones, carved capitals from drawn sheets, chipped edges in the silhouette",
-   "note": "Next: a street corner from the free village kit, roughened and turned into ink. Waits so that the Claude limit lasts.",
-   "by": "Claude Sonnet 5.6"
+   "note": "Stone walls, stairs, tiled roofs and shutters from free parts, in our ink.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "cliff",
@@ -135,7 +135,7 @@
    "group": "Surfaces",
    "name": "Cliffs and rocks",
    "now": 2,
-   "status": "paused",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -145,7 +145,7 @@
    "picture": "now-quay",
    "files": "",
    "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
-   "note": "Half made from scanned stone. Next for Sol, after Kade and the terrace, because the server can run only one heavy job at a time.",
+   "note": "The far cliff looks like folded paper. Sol is replacing it with scanned rock.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -349,7 +349,7 @@
    "picture": "hound",
    "files": "",
    "done": "A stranger says 'hound' at once; real skeleton; walk, trot, gallop, sit, sniff, look up; head and ears always act",
-   "note": "Second model reads as a sighthound at once. Stand, sit, sniff, look up, walk, trot and gallop are in. Still open: hard crease behind the shoulder, thin muzzle, paws too flat, coat strokes look like speckles, hip folds in the gallop, not yet proven in WebGPU.",
+   "note": "Second model reads as a sighthound at once. Stand, sit, sniff, look up, walk, trot and gallop are in. Still open: hard crease behind the shoulder, thin muzzle, paws too flat, coat strokes look like speckles, hip folds in the gallop, not yet proven in WebGPU. It is in the game: follows, sits, sniffs and looks up.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -393,8 +393,8 @@
    "stage": 1,
    "group": "Map",
    "name": "The terrace, 40 × 60 m",
-   "now": 2,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "floor",
@@ -407,10 +407,10 @@
    ],
    "book": "BUILD",
    "goal": "goal-quay",
-   "picture": "now-quay",
+   "picture": "now-terrace",
    "files": "book/maps/terrace.svg",
    "done": "All nine map steps in BUILD.md; five views that look like pictures; stairs to the water",
-   "note": "Free village parts and the dog are placed. Sol takes over to make it look right.",
+   "note": "A real harbour terrace with houses, stairs, market, boat and dog. Open: the far cliff looks like folded paper, cypress leaves are plain triangles, the tables are very plain.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1390,23 +1390,23 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 84 % of the weekly limit used on 25 December, 15:30. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 85 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
-   "picture": "now-walk",
-   "time": "25 Dec, 18:38",
-   "text": "Kade in the game: walk, run, stairs, climb, vault"
+   "picture": "now-terrace",
+   "time": "25 Dec, 19:40",
+   "text": "The harbour terrace, live on this MacBook"
+  },
+  {
+   "picture": "now-terrace-six",
+   "time": "25 Dec, 19:35",
+   "text": "Six places in it"
   },
   {
    "picture": "now-rcam",
    "time": "25 Dec, 18:39",
-   "text": "The R camera with both heroes"
-  },
-  {
-   "picture": "hound",
-   "time": "25 Dec, 15:55",
-   "text": "Second version of the dog, 6 of 10"
+   "text": "The R camera, older level"
   }
  ]
 }
