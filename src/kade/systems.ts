@@ -42,7 +42,10 @@ const input: System = (w) => {
     if (w.cinema.on) endCinema(w);
     else start(w.cinema, subject(w), w.camera.yaw, held(w.commands));
   }
-  if (w.commands.use && !w.commands.switch && missionUse(w)) w.commands.use = false;
+  if (w.commands.use && !w.commands.switch && missionUse(w)) {
+    w.commands.use = false;
+    w.commands.jump = false;
+  }
   if (!w.commands.switch) return;
   const from = active(w), to = w.heroes[1 - w.active];
   if (from.move.kind || w.fight.mode === "lost" || w.fight.switchSafe > 0) return;

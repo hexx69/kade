@@ -1,3 +1,4 @@
+import fightData from "../data/fight.json" with { type: "json" };
 import data from "../data/story/regulator.json" with { type: "json" };
 import { bellNear, ringStoryBell } from "../fight/round.ts";
 import { cue } from "../fight/state.ts";
@@ -19,7 +20,7 @@ const at = ([x, y, z]: number[]) => v(x, y, z);
 export const props = {
   gear: at(data.props.gear), lever: at(data.props.lever), table: at(data.props.table), shore: at(data.props.shore),
 };
-const candidate = v();
+const bell = at(fightData.bell), candidate = v();
 function ringSite(physics: Physics) {
   let best = Infinity, site: V | null = null;
   for (let row = 0; row < 7; row++) for (let col = 0; col < 7; col++) {
@@ -155,6 +156,7 @@ export function taskTarget(w: World, key: Task) {
     case "lever": case "table": return props[id];
     case "beach": return props.shore;
     case "ring": return w.story.ring;
+    case "bell": case "crab": return bell;
     case "regulator": return w.crab.pos;
     default: return undefined;
   }
