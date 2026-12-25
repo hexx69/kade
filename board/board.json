@@ -45,7 +45,7 @@
    "group": "Look",
    "name": "Ink look running live",
    "now": 4,
-   "status": "doing",
+   "status": "paused",
    "who": "Sol",
    "needs": [],
    "book": "LOOK",
@@ -53,7 +53,7 @@
    "picture": "now-quay",
    "files": "lab/ink.ts lab/bake.py",
    "done": "Six rules in LOOK.md visible in both test pictures; three detail sizes in any 300 px crop; larger pure black shapes; line width varies; no shimmer in a 10 s camera move",
-   "note": "Second try: strong black shadows, but bare surfaces, shimmer and slower frames. Third try uses scanned stone turned into ink.",
+   "note": "The picture shows the old version. The new one from scanned stone is half made. Waits for the server.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -97,7 +97,7 @@
    "group": "Surfaces",
    "name": "Stone floor",
    "now": 4,
-   "status": "doing",
+   "status": "paused",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -107,7 +107,7 @@
    "picture": "now-quay",
    "files": "",
    "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
-   "note": "Slabs have real edges now, but look empty.",
+   "note": "The picture shows the old version. The new one from scanned stone is half made. Waits for the server.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -135,7 +135,7 @@
    "group": "Surfaces",
    "name": "Cliffs and rocks",
    "now": 2,
-   "status": "doing",
+   "status": "paused",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -145,7 +145,7 @@
    "picture": "now-quay",
    "files": "",
    "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
-   "note": "Looked like stacked boxes. Being rebuilt from real scanned cliffs with a free licence.",
+   "note": "The picture shows the old version. The new one from scanned stone is half made. Waits for the server.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -281,7 +281,7 @@
    "group": "People",
    "name": "Kade",
    "now": 3,
-   "status": "doing",
+   "status": "paused",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -291,7 +291,7 @@
    "picture": "now-kade",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "First 3D model. The face is a start and the joints hold. Second pass now uses ready-made clothes and boots, changed to fit him.",
+   "note": "The picture shows the first model. New jacket and trousers fit his body, but have no ink yet. Waits for the server.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -300,7 +300,7 @@
    "group": "People",
    "name": "Walking, starting, stopping, turning",
    "now": 2,
-   "status": "doing",
+   "status": "paused",
    "who": "Sol",
    "needs": [
     "kade",
@@ -311,7 +311,7 @@
    "picture": "",
    "files": "",
    "done": "Speed follows the recording within 8 %; real takes for start, stop, turn 90 and 180, stairs; foot slip under 1 cm; 10 s side view next to a film of a person",
-   "note": "Kade is being put into the game with free ready-made movements: walk, run, climb, roll, sword and more.",
+   "note": "Free movements chosen. Still to be fitted to Kade. Waits for the server.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -320,7 +320,7 @@
    "group": "Engine",
    "name": "Cinematic camera on R",
    "now": 0,
-   "status": "doing",
+   "status": "paused",
    "who": "Sol",
    "needs": [
     "walk"
@@ -330,7 +330,7 @@
    "picture": "",
    "files": "src/kade",
    "done": "R on and off while walking; six kinds of shot; never in a wall; direction keys stay readable; smooth return",
-   "note": "Like GTA 5. The old city game had one for cars; it is being rebuilt for walking.",
+   "note": "R works in the grey test level: the shots change by themselves while you walk. Needs Kade instead of the capsule, and your opinion.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -1389,5 +1389,23 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 84 % of the weekly limit used on 25 December, 15:30. Resets Sunday 27 December, 16:56."
+ "limit": "Codex (GPT models): 84 % of the weekly limit used on 25 December, 15:30. Resets Sunday 27 December, 16:56.",
+ "play": "http://127.0.0.1:4199/",
+ "news": [
+  {
+   "picture": "now-engine",
+   "time": "25 Dec, 16:08",
+   "text": "Grey test level of the new game: walk, jump, climb, switch hero"
+  },
+  {
+   "picture": "hound",
+   "time": "25 Dec, 15:55",
+   "text": "Second version of the dog, 6 of 10"
+  },
+  {
+   "picture": "now-kade",
+   "time": "25 Dec, 15:43",
+   "text": "First 3D Kade above, drawing below, 3 of 10"
+  }
+ ]
 }
