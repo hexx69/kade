@@ -5,12 +5,12 @@ import * as THREE from "three/webgpu";
 import { abs, attribute, cameraPosition, color, cos, float, fract, length, max, min, mix, positionLocal, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
 import { time, unlit } from "./materials.ts";
 import { noise } from "./noise.ts";
+import decor from "../data/town.json" with { type: "json" };
 import { shoreRocks } from "../town/coast.ts";
 
 export const SEA = -1.2;
 /** Rectangles of stone that stand in the water: centre x, z, half width, half depth. */
 const LAND = [[0, 4.6, 20.5, 34.7], [24, -42, .85, 16.2], [18.5, -60.5, 5.6, 1.1]];
-const BOATS = [[-3.5, -36.5, 1.9, 7], [11, -47, 1.25, 9.5], [-30, -82, 2.2, 9]];
 
 export function createSea() {
   // Rings that widen with distance: fine near the quay, where the swell shows.
@@ -33,7 +33,7 @@ export function createSea() {
     const dx = abs(q.x.sub(x)).sub(w), dz = abs(q.y.sub(z)).sub(d);
     edge = min(edge, length(max(vec2(dx, dz), vec2(0))));
   }
-  for (const [x, z, yaw, len] of BOATS) {
+  for (const { at: [x, , z], yaw, length: len } of decor.boats) {
     const dx = q.x.sub(x), dz = q.y.sub(z), s = Math.sin(yaw), c = Math.cos(yaw);
     const along = dx.mul(s).add(dz.mul(c)), across = dx.mul(c).sub(dz.mul(s));
     edge = min(edge, length(vec2(along.div(len * .5), across.div(len * .17))).sub(1).max(0).mul(len * .17));

@@ -7,8 +7,9 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import decor from "../data/town.json" with { type: "json" };
 import { buildTown } from "../town/build.ts";
-import { cliffs, headland, scrub, shoreRocks, talus, temple } from "../town/coast.ts";
+import { cliffs, headland, makerSlab, scrub, shoreRocks, talus, temple } from "../town/coast.ts";
 import { random, rgb, Shape } from "../town/shape.ts";
+import { gulls, quarry } from "./cliff-works.ts";
 import { SEA } from "./sea.ts";
 import { attribute, positionLocal, positionWorld, sin, vec3 } from "three/tsl";
 import { time, town as townInk, unlit } from "./materials.ts";
@@ -166,6 +167,7 @@ export async function createTown(world, files) {
 async function createCoast(group, tones, solid, files) {
   const shore = headland(), foam = new Shape(), r = random(701);
   const lods = [];
+  let makerWall;
   const sets = new Map();
   for (const rock of [...cliffs, ...talus, ...shoreRocks]) {
     if (!sets.has(rock.scan)) sets.set(rock.scan, []);
@@ -202,9 +204,9 @@ async function createCoast(group, tones, solid, files) {
         for (let i = 0; i < pos.count; i++) {
           const y = pos.getY(i), x = pos.getX(i);
           const patch = Math.sin(x * .31 + y * .45) * Math.cos(x * .13 - y * .28);
-          const green = !shoreRock && !fallen && y > rock.at[1] + 9 && norm.getY(i) > .49 && patch > -.23;
+          const green = !shoreRock && !fallen && y > rock.at[1] + 9 && norm.getY(i) > .73 && patch > .26;
           const wet = y < SEA + (shoreRock ? .35 : 3);
-          const tint = green ? rgb("#777b61") : colour;
+          const tint = green ? rgb("#96906d") : colour;
           const shade = wet ? .72 : 1;
           for (let j = 0; j < 3; j++) colors[i * 3 + j] = tint[j] * shade;
         }
@@ -220,6 +222,7 @@ async function createCoast(group, tones, solid, files) {
         continue;
       }
       far.push(low);
+      if (rock === makerSlab) makerWall = low;
       near.push(fallen ? low : build("near"));
       const pos = low.attributes.position;
       const crest = new Map(), tide = new Map(), step = fallen ? 2.8 : 4;
@@ -239,18 +242,18 @@ async function createCoast(group, tones, solid, files) {
         if (z > (tide.get(bin)?.[2] ?? -Infinity)) tide.set(bin, [x, SEA + .035, z]);
       }
       if (!fallen) for (const [bin, p] of crest) {
-        if (scan === "rock_face_01" && Math.abs(p[0] + 44) < 10) continue;
+        if (rock === makerSlab && Math.abs(p[0] - makerSlab.at[0]) < 10) continue;
         if (bin % 2 === 0 && r() < .78) scrub(shore, [p[0], p[1] - .44, p[2]], 2.65, r);
       }
-      if (scan === "rock_face_01" && Math.abs(rock.at[0] + 44) < 1) {
+      if (rock === makerSlab) {
         const top = [...crest.values()].filter((p) => Math.abs(p[0] - rock.at[0]) < 9).sort((a, b) => b[1] - a[1])[0];
         if (top) temple(shore, [rock.at[0], top[1] + .2, top[2] - 1.9]);
       }
       for (const [bin, a] of tide) {
         const b = tide.get(bin + 1);
         if (!b || Math.abs(a[2] - b[2]) > step * 1.8 || r() < .10) continue;
-        const p = [a[0], a[1], a[2] + 1.2], q = [b[0], b[1], b[2] + 1.2];
-        foam.quad(p, q, [q[0], q[1], q[2] + .99], [p[0], p[1], p[2] + r() * 1.38], foamPaint, [0, 1, 0]);
+        const p = [a[0], a[1], a[2] + .65], q = [b[0], b[1], b[2] + .65];
+        foam.quad(p, q, [q[0], q[1], q[2] + 1.55], [p[0], p[1], p[2] + r() * 1.85], foamPaint, [0, 1, 0]);
         if (fallen && r() < .6) foam.tri([p[0], p[1], p[2] + 2.2],
           [q[0], q[1], q[2] + 2.35], [p[0] + step * .57, p[1], p[2] + 2.65], foamPaint, [0, 1, 0]);
       }
@@ -266,6 +269,20 @@ async function createCoast(group, tones, solid, files) {
     merged(nearShore);
     if (detailed) lods.push([distant, detailed]);
   }
+  const [carving, plate] = await Promise.all([
+    new GLTFLoader().parseAsync(files["maker.glb"], ""),
+    image(files["maker-tone.webp"]),
+  ]);
+  const relief = carving.scene.children[0].geometry;
+  const count = relief.attributes.position.count;
+  const limestone = rgb("#fff2df");
+  relief.setAttribute("color", new THREE.Float32BufferAttribute(
+    Float32Array.from({ length: count * 3 }, (_, index) => limestone[index % 3]), 3));
+  relief.setAttribute("pick", new THREE.Float32BufferAttribute(new Float32Array(count * 4), 4));
+  relief.setAttribute("sway", new THREE.Float32BufferAttribute(new Float32Array(count), 1));
+  group.add(new THREE.Mesh(plain(relief, [1, 1, 1, 1]), townInk(tones, { cliff: plate, carved: true })));
+  quarry(shore, makerWall, relief);
+  group.add(gulls());
   put(shore, solid);
   const whitewater = unlit(attribute("color", "vec3"));
   whitewater.positionNode = positionLocal.add(vec3(0, 0, sin(time.mul(1.2).add(positionWorld.x.mul(.38))).mul(.34)));

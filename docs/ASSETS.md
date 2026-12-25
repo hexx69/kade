@@ -971,3 +971,19 @@ To rebuild on the asset server, copy the scripts in `tools/assets/cliff/` to `~/
 [The Halvar builder](../tools/assets/halvar/) runs on the shared render host from `~/kade-build/after-kade/halvar`. It reads the existing `../kade2/out/body.npz` and bind inputs, and imports the three props from the read-only free pack. The game loads `lab/public/halvar.glb` for Halvar. Its three LODs share the original rig. The sword and shield have stowed and hand markers for later equip animation. Cape lift is an animated shape driven by a damped spring.
 
 The fourth Halvar pack is the reviewed version. It contains 60,888, 21,833 and 4,927 triangles and 8, 8 and 6 mesh primitives across the three LODs. The fifth beard study left visible breaks around the mouth at 1 m. The recorded terrace route exercised walking, running, stairs, climbing and landing on the server.
+
+## After Kade carved face
+
+| Asset | Source and licence | Changes |
+|---|---|---|
+| Maker relief and ink plate | Kade's project-owned badge concept and the shipped Kade head. MakeHuman base geometry is CC0. The curls in the source head derive from 04saken's hair, repackaged by punkduck under CC BY 4.0 (credited above). The surrounding Rock Face 01 scan is Poly Haven CC0. | Frontal depth projection preserves the head and curl proportions. The projected surface is flattened into the scan, with a closed eyelid, fractured cheek, tool marks and water stains. A single grey plate carries the cuts and transfers roughness from the surrounding scan. |
+| Stairs, working platforms, ladder, huts and gulls | Original project geometry | The construction sits against the same shell as the relief. The boats reuse the original Quay hull and sail builder. |
+
+Build the cliff scans and tone maps first. On the asset server, keep the face tools and build dependencies under `~/kade-build/after-kade/face`. Use `../bin/heavy` to run these commands from that directory. Pass the in-game Rock Face 01 mesh and its reduced tone map alongside the face layout from `src/kade/data/maker.json`.
+
+```sh
+../bin/heavy node tools/assets/face/project.mjs lab/public/kade.glb rock_face_01.glb source.json
+../bin/heavy ../coast/venv/bin/python tools/assets/face/carve.py source.json rock_face_01-tone.webp maker.json game
+```
+
+Copy `game/maker.glb` and `game/maker-tone.webp` into `src/kade/assets/coast/`.
