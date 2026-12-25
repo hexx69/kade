@@ -57,7 +57,7 @@ export async function start() {
   };
   // Esc is one step back: out of the controls, then back into a game that has begun.
   const esc = () => { if (!reading && !menu.back() && started) resume(); };
-  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active", pause, resume: esc, stats: stats.toggle, record: stats.record });
+  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
   again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); menu.hints.reset(); resume(); save(); });
   addEventListener("pagehide", save);

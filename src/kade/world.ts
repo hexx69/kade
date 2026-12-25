@@ -1,3 +1,4 @@
+import { waterState } from "./swim.ts";
 import { createLife } from "./life/people.ts";
 // Everything the game knows, with no drawing objects in it, so it can run in a test and be saved.
 import movement from "./data/movement.json" with { type: "json" };
@@ -26,6 +27,7 @@ function hero(name: Name, physics: Physics, area: Area, guard?: number) {
   return {
     name, fight: fighter(guard !== undefined ? 2 : name === "kade" ? 0 : 1), height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
     pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
+    water: waterState(),
     action: "idle" as Action, intent: { x: 0, z: 0, run: false, walk: false, jump: false } as Intent,
     turn: { t: 1, seconds: 0, from: 0, by: 0 } as Turn, anim: createGait(size.height / movement.heroes.kade.height),
     move: { kind: "", t: 0, seconds: 0, x: 0, y: 0, z: 0, dx: 0, dz: 0, hang: 0, crest: 0, land: 0, landY: 0 } as Traverse,
@@ -75,6 +77,7 @@ export function subject(w: World) {
 export function place(h: Hero, x: number, y: number, z: number, yaw = h.yaw) {
   h.pos.x = x; h.pos.y = y; h.pos.z = z; copy(h.prev, h.pos); copy(h.safe, h.pos);
   h.yaw = h.prevYaw = yaw; h.vel.x = h.vel.y = h.vel.z = 0; h.move.kind = ""; h.turn.t = 1; h.grounded = true;
+  Object.assign(h.water, waterState());
   const centre = { x, y: y + h.height / 2, z };
   h.walker.body.setTranslation(centre, true); h.walker.body.setNextKinematicTranslation(centre);
 }

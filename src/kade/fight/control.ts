@@ -133,13 +133,15 @@ function guards(w: World, h: Hero) {
 
 export function fightDecide(w: World) {
   const f = w.fight, c = w.commands, h = active(w), s = h.fight;
-  if (c.use) { ringCrab(w); startRound(w); }
+  const wet = !!h.water.mode;
+  if (wet) { s.buffer = null; if (s.move !== "idle") begin(s, "idle"); }
+  if (!wet && c.use) { ringCrab(w); startRound(w); }
   if (w.area.name !== "terrace") return;
   s.buffered -= STEP;
   const press = c.dodge || (f.mode === "active" && c.jump) ? "dodge" :
     c.draw ? "draw" : c.takedown && (!c.heavy || crabOn(w.crab) || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
     c.heavy ? "heavy" : c.light ? "light" : null;
-  if (press) { s.buffer = press; s.buffered = cfg.buffer; }
+  if (!wet && press) { s.buffer = press; s.buffered = cfg.buffer; }
   if (s.buffered < -1e-8) s.buffer = null;
   if (f.freeze > 0) {
     for (const hero of w.heroes) hero.fight.previous = hero.fight.time;
@@ -159,7 +161,7 @@ export function fightDecide(w: World) {
     }
     if (f.round) guards(w, h);
   }
-  if (h.grounded && !h.move.kind && f.switchSafe <= 0) {
+  if (!wet && h.grounded && !h.move.kind && f.switchSafe <= 0) {
     if (s.buffer && action(w, h, s.buffer)) s.buffer = null;
     if (s.kind === 1 && s.drawn && c.guard && !s.guardHeld && s.move === "idle") begin(s, "guard");
     if (!c.guard && s.move === "guard") begin(s, "idle");

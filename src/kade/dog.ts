@@ -163,7 +163,8 @@ function move(w: World, dog: Dog, h: Hero) {
 export function stepDog(w: World) {
   const dog = w.dog, h = active(w);
   copy(dog.prev, dog.pos); dog.prevYaw = dog.yaw; dog.prevPitch = dog.pitch; dog.wasWeight.set(dog.weight); dog.wasTime.set(dog.time);
-  if (w.fight.mode !== "quiet") {
+  if (w.fight.mode !== "quiet" || h.water.mode) {
+    copy(dog.hero, h.pos);
     dog.speed = 0; dog.pitch = 0; dog.mood = "stand";
     dog.weight.fill(0); dog.weight[0] = 1;
     return;

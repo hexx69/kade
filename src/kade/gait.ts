@@ -5,10 +5,10 @@ import { STEP } from "./loop.ts";
 import type { V } from "./physics.ts";
 import type { Traverse, Turn } from "./world.ts";
 
-export const CLIPS = ["idle", "walk", "jog", "sprint", "jumpStart", "jumpLoop", "jumpLand", "vault", "climb", "turnLeft", "turnRight", "turnAround"] as const;
+export const CLIPS = ["idle", "walk", "jog", "sprint", "jumpStart", "jumpLoop", "jumpLand", "vault", "climb", "turnLeft", "turnRight", "turnAround", "swimIdle", "swimForward"] as const;
 export type Clip = (typeof CLIPS)[number];
-export type State = "idle" | "gait" | "turnLeft" | "turnRight" | "turnAround" | "jump" | "fall" | "land" | "vault" | "climb";
-export type Mover = { pos: V; prev: V; vel: V; yaw: number; prevYaw: number; grounded: boolean; move: Traverse; turn: Turn };
+export type State = "swimIdle" | "swimForward" | "idle" | "gait" | "turnLeft" | "turnRight" | "turnAround" | "jump" | "fall" | "land" | "vault" | "climb";
+export type Mover = { pos: V; prev: V; vel: V; yaw: number; prevYaw: number; grounded: boolean; water?: { mode: string }; move: Traverse; turn: Turn };
 
 const at = (name: Clip) => CLIPS.indexOf(name);
 const IDLE = at("idle"), GAITS = [at("walk"), at("jog"), at("sprint")];
@@ -21,7 +21,7 @@ export function createGait(size = 1) {
   const weight = new Float32Array(CLIPS.length);
   weight[IDLE] = 1;
   return {
-    state: "idle" as State, since: 0, air: 0, phase: 0, clock: 0, speed: 0, lean: 0, size, weight, time: new Float32Array(CLIPS.length), want: new Float32Array(CLIPS.length),
+    state: "idle" as State, since: 0, air: 0, phase: 0, clock: 0, strokeTime: 0, speed: 0, lean: 0, size, weight, time: new Float32Array(CLIPS.length), want: new Float32Array(CLIPS.length),
     /** The step before, so that drawing can blend between the two. */
     wasWeight: Float32Array.from(weight), wasTime: new Float32Array(CLIPS.length), wasLean: 0,
   };
@@ -38,6 +38,7 @@ export const climbAt = (t: number) => {
 /** What the hero is doing now, from the body the physics moved. */
 function choose(g: Gait, h: Mover): State {
   if (h.move.kind) return h.move.kind;
+  if (h.water?.mode === "swim") { g.air = 0; return g.speed > .25 ? "swimForward" : "swimIdle"; }
   if (h.turn.t < 1) return Math.abs(h.turn.by) > 2.35 ? "turnAround" : h.turn.by > 0 ? "turnLeft" : "turnRight";
   if (!h.grounded) {
     g.air += STEP;
@@ -64,6 +65,7 @@ export function animate(g: Gait, h: Mover) {
   } else g.since += STEP;
   g.clock += STEP;
 
+  if (state === "swimForward") g.strokeTime += STEP * (.78 + g.speed * .18);
   const want = g.want.fill(0), s = g.speed;
   if (state === "idle") want[IDLE] = 1;
   else if (state === "gait") {
@@ -91,7 +93,8 @@ export function animate(g: Gait, h: Mover) {
     else if (state === "climb") g.time[i] = climbAt(h.move.t) * clip.seconds;
     else if (state === "vault") g.time[i] = h.move.t * clip.seconds;
     else if (CLIPS[i] === state && state.startsWith("turn")) g.time[i] = h.turn.t * clip.seconds;
-    else if (CLIPS[i] === "jumpLoop") g.time[i] = g.clock % clip.seconds;
+    else if (CLIPS[i] === "swimForward") g.time[i] = g.strokeTime % clip.seconds;
+    else if (CLIPS[i] === "jumpLoop" || CLIPS[i] === "swimIdle") g.time[i] = g.clock % clip.seconds;
     else g.time[i] = Math.min(g.since, clip.seconds);
   }
   // Lean towards the inside of a turn, as much as speed and turn rate ask for.

@@ -12,7 +12,9 @@
     "climb": { "seconds": 3.4583, "loop": false },
     "turnLeft": { "seconds": 2.3333, "loop": false },
     "turnRight": { "seconds": 2.1667, "loop": false },
-    "turnAround": { "seconds": 2.4833, "loop": false }
+    "turnAround": { "seconds": 2.4833, "loop": false },
+    "swimIdle": { "seconds": 3.3333, "loop": true },
+    "swimForward": { "seconds": 1.3333, "loop": true }
   },
   "fadeSeconds": 0.16, "gaitFadeSeconds": 0.08, "moveFadeSeconds": 0.1,
   "fallAfter": 0.14, "landAfter": 0.3, "landSeconds": 0.3, "landMoving": 1.0,

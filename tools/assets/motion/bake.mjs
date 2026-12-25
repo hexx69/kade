@@ -1,5 +1,5 @@
 // Retargets the movements to Kade's Bip01 skeleton and packs them into one file for the game.
-//   node tools/assets/motion/bake.mjs <downloads> [--out file] [--compare]
+//   node tools/assets/motion/bake.mjs <downloads> [--out file] [--compare] [--swim-only --append-to file]
 // <downloads> holds kade-build/after-kade/free/universal-animation-library[-2] and m2m/*.glb (see README.md).
 import { readFileSync, writeFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
@@ -11,7 +11,7 @@ import { MeshoptDecoder as threeMeshopt } from "three/addons/libs/meshopt_decode
 
 globalThis.self ??= globalThis;
 const [downloads, ...rest] = process.argv.slice(2);
-if (!downloads) throw Error("usage: node tools/assets/motion/bake.mjs <downloads> [--out file] [--compare]");
+if (!downloads) throw Error("usage: node tools/assets/motion/bake.mjs <downloads> [--out file] [--compare] [--swim-only --append-to file]");
 const option = (name, fallback) => { const i = rest.indexOf(name); return i < 0 ? fallback : rest[i + 1]; };
 const out = option("--out", "src/kade/assets/moves.bin"), compare = rest.includes("--compare");
 const FPS = 30, Y = new Vector3(0, 1, 0);
@@ -179,6 +179,14 @@ async function bake([name, path, clipName, o = {}]) {
   if (o.loop) { for (const p of poses) centre.add(p.hips); centre.divideScalar(poses.length); } else centre.copy(poses[0].hips);
   for (const p of poses) { p.hips.x -= centre.x; p.hips.z -= centre.z; if (o.by) p.hips.x = p.hips.z = 0; if (o.by === "rise") p.hips.y = 0; }
 
+  if (o.swimLift) {
+    const tilt = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), o.swimPitch ?? 0);
+    for (const p of poses) {
+      for (const q of p.q) q.premultiply(tilt);
+      p.hips.y += o.swimLift;
+    }
+  }
+
   // Over an obstacle the physics lifts the body, so the clip must not lift the feet as well: in every frame
   // the lower sole sits at the body's foot point and the legs only fold.
   if (o.tuck) for (const p of poses) p.hips.y -= Math.min(...soles(p).flatMap((f) => [f.heel.y, f.ball.y]));
@@ -222,7 +230,12 @@ const UAL1 = `${free}/universal-animation-library/files/Universal Animation Libr
 const UAL2 = `${free}/universal-animation-library-2/files/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb`;
 const PEOPLE = "public/city/people/motions.glb", M2M = (n) => `${downloads}/m2m/${n}.glb`;
 const loop = { loop: true }, gait = (speed) => ({ loop: true, speed });
-const list = [
+const swims = [
+  ["swimIdle", UAL1, "Swim_Idle_Loop", { loop: true, air: true, swimLift: 1.47 }],
+  ["swimForward", UAL1, "Swim_Fwd_Loop", { loop: true, air: true, swimLift: 1.49, swimPitch: -.22 }],
+];
+const list = rest.includes("--swim-only") ? swims : [
+  ...swims,
   ["idle", PEOPLE, "idle_1", loop],
   ["walk", PEOPLE, "walk_hurried_m", gait(1.486)],
   ["jog", PEOPLE, "run", gait(3.189)],
@@ -280,6 +293,21 @@ for (const item of list) {
   offset += block.length;
 }
 const r = (v) => +v.toFixed(5);
+const appendTo = option("--append-to", "");
+if (appendTo) {
+  const packed = readFileSync(appendTo), start = 4 + packed.readUInt32LE(0);
+  const old = JSON.parse(packed.subarray(4, start));
+  if (old.skeleton.length !== skeleton.length || old.skeleton.some((bone, i) => bone.name !== skeleton[i].name))
+    throw Error("Cannot append poses made for a different rig");
+  const stride = skeleton.length * 4 + 3;
+  for (const [name, clip] of Object.entries(old.clips)) {
+    if (clips[name]) continue;
+    const first = start + clip.offset * 2, length = clip.frames * stride;
+    clips[name] = { ...clip, offset };
+    data.push(packed.subarray(first, first + length * 2));
+    offset += length;
+  }
+}
 const header = Buffer.from(JSON.stringify({
   skeleton: skeleton.map((b) => ({ name: b.name, parent: b.parent, t: b.t.map(r), q: b.q.map(r) })),
   sole: sole.map((f) => ({ heel: f.heel.toArray().map(r), ball: f.ball.toArray().map(r) })),

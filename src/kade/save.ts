@@ -1,16 +1,18 @@
 // One automatic slot for both heroes. The version number decides how an old save is read.
+import { senseWater } from "./swim.ts";
 import { resetCrab } from "./crab/fight.ts";
 import { clearRound } from "./fight/round.ts";
 import { place, HEROES, type Name, type World } from "./world.ts";
 
 export const VERSION = 1, SLOT = "afterkade.save.auto";
-type Spot = { at: number[]; yaw: number };
+type Spot = { at: number[]; yaw: number; breath?: number };
 export type Save = { version: number; area: string; active: Name; camera: { yaw: number; pitch: number }; heroes: Record<Name, Spot>; fight?: { cleared: number; drawn: boolean; crabWon?: boolean; crabAt?: number[] } };
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 export function snapshot(w: World): Save {
   const spot = (i: number): Spot => {
     const h = w.heroes[i], spawn = w.area.spawns[h.name];
+    if (h.water.mode && !h.move.kind) return { at: [h.pos.x, h.pos.y, h.pos.z], yaw: h.yaw, breath: h.water.breath };
     if (w.fight.mode !== "quiet") return { at: [...spawn.at], yaw: spawn.yaw };
     return { at: [h.safe.x, h.safe.y, h.safe.z], yaw: h.yaw };
   };
@@ -26,7 +28,7 @@ export function read(text: string | null): Save | null {
     const at = s.fight?.crabAt;
     if (at !== undefined && (!Array.isArray(at) || at.length !== 3 || !at.every(Number.isFinite) ||
         Math.abs(at[0]) > 4.5 || Math.abs(at[1]) > 1.1 || at[2] < -19.3 || at[2] > -10.6)) return null;
-    const good = HEROES.every((n) => s.heroes[n].at.length === 3 && [...s.heroes[n].at, s.heroes[n].yaw].every(Number.isFinite));
+    const good = HEROES.every((n) => s.heroes[n].at.length === 3 && [...s.heroes[n].at, s.heroes[n].yaw, s.heroes[n].breath ?? 0].every(Number.isFinite));
     return good && Number.isFinite(s.camera.yaw) && Number.isFinite(s.camera.pitch) ? s : null;
   } catch { return null; }
 }
@@ -44,6 +46,13 @@ export function restore(w: World, s: Save) {
   w.camera.yaw = s.camera.yaw; w.camera.pitch = s.camera.pitch; w.camera.cut = true; w.camera.blend = 0;
   w.inside.clear();
   w.physics.world.step();
+  for (const h of w.heroes) {
+    senseWater(w, h);
+    if (h.water.mode === "swim") {
+      h.water.target = Math.min(h.water.target, h.pos.y);
+      h.water.breath = Math.max(0, Math.min(h.water.breath, s.heroes[h.name].breath ?? Infinity));
+    }
+  }
   return true;
 }
 /** Storage can be refused (private windows), and the game must go on without it. */

@@ -4,7 +4,7 @@ import data from "./data/input.json" with { type: "json" };
 import type { Commands } from "./commands.ts";
 import { createPad } from "./pad.ts";
 
-export type Hooks = { playing(): boolean; pause(): void; resume(): void; stats(): void; record(): void; fighting?(): boolean };
+export type Hooks = { playing(): boolean; pause(): void; resume(): void; stats(): void; record(): void; fighting?(): boolean; inWater?(): boolean };
 export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
   const down = new Set<string>(), pad = createPad(), keys = data.keys;
   let jump = false, swap = false, film = false, slow = false, dx = 0, dy = 0, locked = false, dragging = false;
@@ -26,7 +26,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (keys.jump.includes(e.code)) jump = true;
     if (keys.switch.includes(e.code)) swap = true;
     if (keys.cinema.includes(e.code)) film = true;
-    if (keys.walk.includes(e.code)) slow = !slow;
+    if (keys.walk.includes(e.code) && !hooks.inWater?.()) slow = !slow;
   });
   window.addEventListener("keyup", (e) => down.delete(e.code));
   window.addEventListener("blur", release);
@@ -64,7 +64,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       const stick = pad(device, dt);
       if (!hooks.playing()) {
         if (stick.pause || stick.jump) hooks.resume();
-        c.moveX = c.moveY = 0; c.run = false;
+        c.moveX = c.moveY = 0; c.run = c.dive = c.ascend = false;
         return;
       }
       if (stick.pause) return hooks.pause();
@@ -77,6 +77,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (leftAt >= 0 && performance.now() - leftAt >= fightData.hold * 1000) { heavy = true; leftAt = -1; }
       c.run = held(keys.run) || (fighting ? !!device?.buttons[5]?.pressed : stick.run);
       c.walk = slow;
+      c.dive = down.has("KeyC"); c.ascend = held(keys.jump);
       // Added, not set: a fast screen may read input several times between two steps.
       c.jump ||= !fighting && (jump || stick.jump); c.dodge ||= fighting && (jump || stick.dodge);
       c.switch ||= swap || (!fighting && stick.switch) || (fighting && stick.draw && stick.guard);
