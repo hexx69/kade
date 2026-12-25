@@ -110,6 +110,7 @@ export async function createView(world: World, capture = false, progress?: (got:
         figures[i].mounted.visible = f.visible;
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2));
       }
+      effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
       terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);

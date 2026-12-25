@@ -16,7 +16,7 @@ export function fighter(kind: 0 | 1 | 2) {
     move: "idle" as Move, time: 0, previous: 0, drawn: kind === 2, chain: 0, link: 0,
     guardHeld: false, dodged: false, dodgeClip: "roll", dx: 0, dz: 0,
     buffer: null as Press | null, buffered: 0, stopped: false, struck: 0,
-    recoil: v(), zone: .55, blade: blade(), oldBlade: blade(),
+    contact: v(), recoil: v(), zone: .55, blade: blade(), oldBlade: blade(),
   };
 }
 export type Fighter = ReturnType<typeof fighter>;

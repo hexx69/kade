@@ -5,7 +5,7 @@ import { glide, look, pose } from "./camera.ts";
 import { danger, direct, start, steer, stop } from "./cinema.ts";
 import type { Commands } from "./commands.ts";
 import { stepDog } from "./dog.ts";
-import { combatFacing, combatMotion, fightDecide } from "./fight/control.ts";
+import { combatFacing, combatMotion, fightDecide, spaceFighters } from "./fight/control.ts";
 import { fightHits } from "./fight/hits.ts";
 import { fightEvents, swapFight } from "./fight/round.ts";
 import { animate } from "./gait.ts";
@@ -63,6 +63,7 @@ const movement: System = (w) => {
   if (w.fight.mode === "active") for (let i = 0; i < w.fight.round; i++) {
     const h = w.guards[i]; if (h.fight.hp > 0 && !combatMotion(w, h)) walk(w, h);
   }
+  spaceFighters(w);
 };
 const physics: System = (w) => {
   if (w.fight.freeze > 0) return;
