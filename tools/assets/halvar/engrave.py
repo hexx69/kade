@@ -136,7 +136,7 @@ def head_shape(p):
 def skin(body):
     head = mesh(body, "headnear")
     head_shape(head["p"])
-    surface = Surface([head, mesh(body, "armsnear")], 2048)
+    surface = Surface([head, mesh(body, "armsnear")], 3584, dtype=np.float32)
     values = face_ink(surface, body["eyes_at"], weathered=True)
     x, y, z = surface.pos.T
     # Cross the brow and upper cheek while keeping the open eye clear.
@@ -153,7 +153,8 @@ def skin(body):
     cheek = smooth(.031, .055, abs(x)) * smooth(1.549, 1.579, z) * smooth(1.626, 1.598, z)
     upper = smooth(1.646, 1.661, z) * smooth(1.698, 1.675, z)
     direction = normalize(np.column_stack((np.ones(len(x)), x * 3, x * -13 + .20)))
-    marks = strokes(surface, surface.flow(direction), front * cheek * .67, .0034, .010, .00065, 74)
+    cavity = smooth(.109, .086, -y) * smooth(.022, .011, abs(x)) * smooth(.016, .005, abs(z - 1.538))
+    marks = strokes(surface, surface.flow(direction), front * cheek * .67, .0034, .010, .00065, 74, scale=1)
     forehead = z - (1.658 + .009 * x / .062 + 2.7 * x*x)
     age = upper * front * smooth(.069, .023, abs(x)) * (
         smooth(.0018, .00049, abs(forehead)) +
@@ -162,8 +163,9 @@ def skin(body):
     hood = front * smooth(.020, .011, abs(abs(x) - .033)) * smooth(.0021, .00062, abs(hood))
     moustache = front * smooth(.027, .015, abs(x)) * smooth(.0042, .0017, abs(z - 1.548 + .18 * abs(x)))
     moustache *= .53 + .47 * np.cos(x * 2600 + z * 720)**2
-    values += (rgb("46352b") - values) * np.clip(.53 * marks + .63 * hood + .50 * age + .73 * moustache, 0, 1)[:, None]
+    values += (rgb("46352b") - values) * np.clip(.53 * marks + .63 * hood + .46 * age + .80 * moustache + .85 * cavity, 0, 1)[:, None]
     image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=24)
+    del surface, values
     texture(OUT, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
 
@@ -171,12 +173,12 @@ def hair_texture():
     y, x = np.mgrid[0:1:512j, 0:1:512j]
     lean = .016 * np.sin(y * 13 + x * 17) + .012 * np.sin(24 * y - 33 * x)
     channel = x + lean
-    macro = .13 * np.sin(channel * 31 + np.sin(y * 9)) + .13 * np.sin(channel * 87)
-    fibres = .15 * np.sin(channel * 260 + y * 4) + .09 * np.sin(channel * 437)
+    macro = .065 * np.sin(channel * 41 + np.sin(y * 9)) + .09 * np.sin(channel * 113)
+    fibres = .17 * np.sin(channel * 291 + y * 4) + .15 * np.sin(channel * 515)
     ink = .10 * smooth(.26, .68, np.cos(y * 109 + 10 * np.cos(x * 37)))
-    comb = np.clip(.53 + macro + fibres - ink, 0, 1)
+    comb = np.clip(.52 + macro + fibres - ink, 0, 1)
     shadow = rgb("201b17")
-    highlight = rgb("c4a782")
+    highlight = rgb("d6ac7e")
     tone = shadow + comb[..., None] * (highlight - shadow)
     return Image.fromarray(np.uint8(tone))
 
@@ -190,8 +192,8 @@ def scalp(head, joint, lod, morph):
     recede += .002 * np.sin(phi * 16 + 1) + .007 * np.sin(phi * 2)
     top = (z > recede) & ((abs(x) < .093) | (z > 1.645))
     front = (y < -.038) & (abs(x) < .079)
-    beard_top = 1.536 + .87 * np.maximum(0, abs(x) - .018) + .0022 * np.sin(x * 239)
-    beard_low = 1.483 + 5.0 * x * x + .004 * np.sin(x * 236)
+    beard_top = 1.538 + .78 * np.maximum(0, abs(x) - .020) + .0028 * np.sin(x * 239)
+    beard_low = 1.481 + 6.1 * x * x + .004 * np.sin(x * 236)
     beard = front & (z < beard_top) & (z > beard_low)
     moustache = front & (abs(x) > .009) & (abs(x) < .032) & (y < -.104)
     moustache &= (z < 1.554 - .22 * abs(x)) & (z > 1.547 - .22 * abs(x))
@@ -199,8 +201,9 @@ def scalp(head, joint, lod, morph):
     ids, remap = np.unique(face, return_inverse=True)
     core = p[ids].copy()
     bx, by, bz = core.T
-    lower = smooth(1.56, 1.489, bz) * smooth(.078, .020, abs(bx))
-    core += n[ids] * (.004 + .007 * lower[:, None])
+    lower = smooth(1.556, 1.494, bz) * smooth(.072, .024, abs(bx))
+    radius = .010 + .004 * np.cos(bx * 175 + bz * 157)
+    core += n[ids] * (.003 + (radius * lower)[:, None])
     core[:, 2] -= lower * .004
     core[:, 1] -= lower * .008
     points, faces = [core], [remap.reshape(-1, 3)]

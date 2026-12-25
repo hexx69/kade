@@ -5,13 +5,14 @@ hero=${1:?Pass a hero}
 round=${2:?Pass a round}
 motion=${3:-no}
 [[ $hero =~ ^(kade|halvar)$ && $round =~ ^[a-z0-9-]+$ ]]
-exec ../bin/heavy bash -euo pipefail -c '
+exec "$HOME/kade-build/after-kade/bin/heavy" bash -euo pipefail -c '
 hero=$1
 round=$2
 motion=$3
 mkdir -p "pictures/$round" tmp
 export TMPDIR="$PWD/tmp"
-export CHROME="$(find -L ../kade2/chrome -type f -name chrome -print -quit)"
+kade_build="$HOME/kade-build/after-kade/kade2"
+export CHROME="$(find -L "$kade_build/chrome" -type f -name chrome -print -quit)"
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
 export VK_DRIVER_FILES="$VK_ICD_FILENAMES"
 export CHROME_FLAGS="--enable-features=Vulkan,DefaultANGLEVulkan --use-angle=vulkan --use-vulkan=native --ignore-gpu-blocklist --disable-vulkan-surface --no-sandbox"
@@ -26,12 +27,12 @@ done
 args=
 for shot in "0,1.30" ".63,1.30" "1.57,1.30" ".43,1.5" ".43,3" ".43,8" ".43,15" \
             "0,1.30,\"blink\"" "0,1.30,\"speech\"" "0,1.30,\"left\"" \
-            "0,1.30,\"right\"" "0,1.30,\"anger\"" "0,1.30,\"pain\"" ".63,3,\"silhouette\""; do
+            "0,1.30,\"right\"" "0,1.30,\"anger\"" "0,1.30,\"pain\"" ".63,3,\"silhouette\"" "-.59,1.5,\"kit\""; do
   args+="headFrame(\"$hero\",$shot);;"
 done
 extra=()
 if [[ $motion == yes ]]; then extra=(--audio-data --eval "headMotion(\"$hero\")"); fi
-flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 190 node ../kade2/scripts/shot.mjs \
+flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 190 node "$kade_build/scripts/shot.mjs" \
   "http://127.0.0.1:$port/kade.html?capture&res=1" "pictures/$round/head.png" \
   --wait 13000 --size 1920x1080 --no-shot --gap 160 \
   --do '"'"'import("/head-frames.js")'"'"' --strip "${args%;;}" "${extra[@]}"

@@ -9,11 +9,11 @@ folder = Path(folder)
 concept = Image.open(reference).convert("RGB")
 cells = (192, 218)
 head = (192, 192)
-board = Image.new("RGB", (7 * cells[0], 4 * cells[1]), "#d8cebd")
+board = Image.new("RGB", (7 * cells[0], 3 * cells[1]), "#d8cebd")
 draw = ImageDraw.Draw(board)
 frames = sorted(folder.glob("head-*.png"), key=lambda path: int(path.stem.split("-")[-1]))
-if len(frames) != 14:
-    raise ValueError(f"Expected 14 review frames, found {len(frames)}")
+if len(frames) != 15:
+    raise ValueError(f"Expected 15 review frames, found {len(frames)}")
 
 def tile(image, column, row, label, size=head):
     image = ImageOps.contain(image, size, Image.Resampling.LANCZOS)
@@ -33,14 +33,20 @@ refs = {
 for i, label in enumerate(("front", "three-quarter", "side")):
     frame = crop(Image.open(frames[i]).convert("RGB"), (.31, .075, .69, .80))
     ref = crop(concept, refs[hero][i])
+    if i == 2:
+        ref = ImageOps.mirror(ref)
     tile(frame, i, 0, label)
     tile(ref, i, 1, f"Sheet · {label}")
     overlay = Image.blend(ImageOps.pad(ref, head), ImageOps.pad(frame, head), .5)
     tile(overlay, i + 3, 1, f"Overlay · {label}")
 for i, label in enumerate(("1.5 m", "3 m", "8 m", "15 m")):
-    tile(Image.open(frames[i + 3]), i + 3, 0, label)
+    image = Image.open(frames[i + 3])
+    if i == 0:
+        image = crop(image, (.30, .04, .70, .78))
+    tile(image, i + 3, 0, label)
 for i, label in enumerate(("Blink", "Speech", "Look left", "Look right", "Anger", "Pain")):
     frame = crop(Image.open(frames[i + 7]), (.32, .21, .68, .73))
     tile(frame, i, 2, label)
 tile(Image.open(frames[13]), 6, 2, "Silhouette · 3 m")
-board.crop((0, 0, board.width, 3 * cells[1])).save(folder / "heads.jpg", quality=90)
+tile(crop(Image.open(frames[14]), (.28, .06, .72, .86)), 6, 1, "Clothing · 1.5 m")
+board.save(folder / "heads.jpg", quality=90)
