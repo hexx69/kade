@@ -49,7 +49,7 @@ export async function createView(world: World, capture = false, progress?: (got:
   scene.add(sea.mesh, waterEffects.root, createDrift(), sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
   const beach = await createBeach(world, files.sand, files["boulder_01.glb"]);
-  const meadow = createMeadow(world);
+  const meadow = await createMeadow(world, files.wheat, files.stubble);
   scene.add(beach.root, meadow.root);
   const [figures, hound, terrace, life] = await loadModels(renderer, world, files);
   const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());

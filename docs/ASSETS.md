@@ -1059,3 +1059,5 @@ and share the game clock and the Quay wind rhythm.
 - The meadow poppies, thyme and beach squill use original bent petals and stems. Poppies have buds, open cups and spent blooms. The grass uses seeded clumps with original blade and seed-head geometry.
 
 - The drowned landing, amphorae, fractured statue, anchor, wreck and sea life use original geometry. The submerged boulders reuse the existing Poly Haven Boulder 01 scan (CC0). Sand and stone carry a moving caustic pattern drawn in their materials.
+
+- The wheat and meadow cypress adapt the owner’s Juneit film *Kevin*. The owner supplied the reference and source under permission to reuse. The wheat bake in tools/assets/beach/wheat.py projects Kevin’s stalk proportions into cutout cards. The path-side ears, olive and fig forms, hay and insects use original geometry.

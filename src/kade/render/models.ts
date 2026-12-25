@@ -13,6 +13,8 @@ import hoodURL from "../assets/guard-hood.bin?url";
 import movesURL from "../assets/moves.bin?url";
 import tonesURL from "../assets/tones.webp?url";
 import sandURL from "../assets/sand-ink.webp?url";
+import wheatURL from "../assets/wheat.webp?url";
+import stubbleURL from "../assets/wheat-ground.webp?url";
 import townURL from "../assets/town.glb?url";
 import { createDogModel } from "./dog.ts";
 import { createFigures } from "./figure.ts";
@@ -24,7 +26,7 @@ import residentFemale from "../assets/life/female.glb?url";
 import residentMotion from "../assets/life/motion.bin?url";
 
 const coastFiles = import.meta.glob<string>(["../assets/coast/*.{glb,webp}", "../assets/surface/*.webp"], { eager: true, query: "?url", import: "default" });
-export const FILES = { sand: sandURL, residentMale, residentFemale, residentMotion, crab: crabURL, kade: modelURL, halvar: halvarURL, moves: movesURL, hood: hoodURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, ...Object.fromEntries(Object.entries(coastFiles).map(([path, url]) => [path.split("/").pop(), url])) };
+export const FILES = { sand: sandURL, wheat: wheatURL, stubble: stubbleURL, residentMale, residentFemale, residentMotion, crab: crabURL, kade: modelURL, halvar: halvarURL, moves: movesURL, hood: hoodURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, ...Object.fromEntries(Object.entries(coastFiles).map(([path, url]) => [path.split("/").pop(), url])) };
 
 class GameTextures extends KTX2Loader {
   parse(buffer, onLoad, onError) {
