@@ -124,7 +124,7 @@ export async function createTown(world, files) {
     mesh.computeBoundingSphere();
     return mesh;
   };
-  const major = /^(Door|Stall|Crate_Wooden|Barrel_Large|Table)/;
+  const major = /^(Stall|Table)/;
   for (const [key, { name, center, list }] of groups) {
     for (const { kind, geometry: g } of parts.get(name)) {
       const cast = kind === "solid" && major.test(name);
@@ -175,7 +175,7 @@ async function createCoast(group, tones, solid, files) {
   };
   const matrix = new THREE.Matrix4(), center = new THREE.Vector3(), point = new THREE.Vector3();
   const scale = new THREE.Vector3(), turn = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, "YXZ");
-  const foamPaint = { colour: rgb("#b0cbd3"), tone: "none" };
+  const foamPaint = { colour: rgb("#c9e8e9"), tone: "none" };
   for (const [scan, rocks] of sets) {
     const [model, map] = await Promise.all([
       new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(files[`${scan}.glb`], ""),
@@ -225,21 +225,21 @@ async function createCoast(group, tones, solid, files) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), bin = Math.floor(x / step);
         if (y > (crest.get(bin)?.[1] ?? -Infinity)) crest.set(bin, [x, y, z]);
         if (y < SEA + 3 && y > SEA - 4 && z > (tide.get(bin)?.[2] ?? -Infinity)) tide.set(bin, [x, SEA + .025, z]);
-        if (!fallen && y > 13 && pos.count % 9 === i % 127 && low.attributes.normal.getY(i) > .56 && r() < .27) scrub(shore, [x, y - .2, z], 1.4, r);
+        if (!fallen && y > 13 && i % 57 === 0 && low.attributes.normal.getY(i) > .56 && r() < .54) scrub(shore, [x, y - .35, z], 2.75, r);
       }
       if (!fallen) for (const [bin, p] of crest) {
         if (scan === "rock_face_01" && Math.abs(p[0] + 44) < 10) continue;
-        if (bin % 2 === 0 && r() < .78) scrub(shore, [p[0], p[1] - .48, p[2]], 1.8, r);
+        if (bin % 2 === 0 && r() < .78) scrub(shore, [p[0], p[1] - .58, p[2]], 2.35, r);
       }
-      if (scan === "rock_face_01" && rock === cliffs[5]) {
+      if (scan === "rock_face_01" && Math.abs(rock.at[0] + 44) < 1) {
         const top = [...crest.values()].filter((p) => Math.abs(p[0] - rock.at[0]) < 9).sort((a, b) => b[1] - a[1])[0];
         if (top) temple(shore, [rock.at[0], top[1] + .2, top[2] - 1.9]);
       }
       for (const [bin, a] of tide) {
         const b = tide.get(bin + 1);
-        if (!b || Math.abs(a[2] - b[2]) > step * 1.35 || r() < .12) continue;
-        const p = [a[0], a[1], a[2] + .9], q = [b[0], b[1], b[2] + .9];
-        foam.quad(p, q, [q[0], q[1], q[2] + .34], [p[0], p[1], p[2] + r() * .44], foamPaint, [0, 1, 0]);
+        if (!b || Math.abs(a[2] - b[2]) > step * 1.8 || r() < .12) continue;
+        const p = [a[0], a[1], a[2] + 1.8], q = [b[0], b[1], b[2] + 1.8];
+        foam.quad(p, q, [q[0], q[1], q[2] + .65], [p[0], p[1], p[2] + r() * .76], foamPaint, [0, 1, 0]);
       }
     }
     const merged = (list) => {

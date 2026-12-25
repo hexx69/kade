@@ -7,6 +7,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { DOG_CLIPS } from "../dog.ts";
 import { active } from "../world.ts";
+import { skinSilhouette } from "./shadow.ts";
 import { skinned } from "./materials.ts";
 
 export async function createDogModel(world, buffer, ktx) {
@@ -31,6 +32,9 @@ export async function createDogModel(world, buffer, ktx) {
     }
     o.material = materials.get(source);
   });
+
+  const silhouette = lods[2] && skinSilhouette(lods[2]);
+  if (silhouette) for (const level of lods) level.traverse((mesh) => { mesh.castShadow = false; });
 
   const mixer = new THREE.AnimationMixer(model);
   const actions = DOG_CLIPS.map((name) => {

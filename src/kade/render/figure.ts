@@ -9,6 +9,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import movement from "../data/movement.json" with { type: "json" };
 import { readMoves } from "../figure/moves.ts";
 import { createPoser, groundRay, ledgeOf } from "../figure/pose.ts";
+import { skinSilhouette } from "./shadow.ts";
 import { skinned } from "./materials.ts";
 
 /** Ink materials for the model. Halvar wears the same clothes dyed, so the two cannot be confused. */
@@ -44,6 +45,8 @@ export async function createFigures(world, model, clips, ktx) {
     const root = roots[i], lods = new Map();
     root.traverse((o) => { if (o.userData.lod) lods.set(o.userData.lod, o); });
     dress(root, hero.name === "halvar", materials);
+    const silhouette = lods.has("far") && skinSilhouette(lods.get("far"));
+    if (silhouette) for (const level of lods.values()) level.traverse((mesh) => { mesh.castShadow = false; });
     root.scale.setScalar(hero.height / movement.heroes.kade.height);
     const poser = createPoser(root, moves);
     const at = { x: 0, y: 0, z: 0, yaw: 0 }, ledge = { x: 0, y: 0, z: 0, dx: 0, dz: 0, t: 0, climb: false };

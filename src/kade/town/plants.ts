@@ -56,25 +56,30 @@ export function plantParts(r: Random): Record<string, Shape> {
     const rise: P = [n[0] * .12, between(r, .24, .39), n[2] * .12];
     const side = unit(cross(rise, n)), colour = one(r, CYPRESS);
     const tip = add(base, rise);
-    blade(cypressFar, base, tip, .105, n, colour, .012);
+    // Three interlocking sprays keep the middle-distance outline scalloped.
+    blade(cypressFar, base, tip, .095, n, colour, .012);
+    for (const turn of [-1, 1]) {
+      const root = add(base, rise, .23);
+      blade(cypressFar, root, add(add(root, side, turn * .09), rise, .48), .052, n, colour, .012);
+    }
     blade(cypress, base, tip, .06, n, shade(colour, .76), .012);
     // Opposite pairs of small scale-leaf fans along the rising shoot.
-    for (let pair = 0; pair < 5; pair++) for (const turn of [-1, 1]) {
+    for (let pair = 0; pair < 4; pair++) for (const turn of [-1, 1]) {
       const t = .12 + pair * .155, root = add(base, rise, t), length = (1 - .59 * t) * between(r, .055, .095);
       const end = add(add(add(root, side, turn * length), rise, .22), n, .013);
       blade(cypress, root, end, length * .54, n, shade(colour, between(r, .89, 1.27)), .012);
     }
   }
   const tuft = new Shape();
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 8; i++) {
     const a = r() * 6.28, out = r() * .1, lean = between(r, .03, .16);
     const base: P = [Math.cos(a) * out, 0, Math.sin(a) * out];
     const tip: P = [base[0] + Math.cos(a) * lean, between(r, .11, .3), base[2] + Math.sin(a) * lean];
     blade(tuft, base, tip, between(r, .018, .03), unit([Math.cos(a) * .4, 1, Math.sin(a) * .4]), one(r, DRY), .018);
   }
   return {
-    bloom: clump(r, .28, 14, 19, LEAF, .028), sprig: clump(r, .22, 22, 4, LEAF, .022),
-    ivy: clump(r, .22, 22, 0, IVY, .016), cypress, cypressFar, tuft,
+    bloom: clump(r, .28, 10, 13, LEAF, .028), sprig: clump(r, .22, 13, 4, LEAF, .022),
+    ivy: clump(r, .22, 13, 0, IVY, .016), cypress, cypressFar, tuft,
   };
 }
 
@@ -120,7 +125,7 @@ export function cypress(s: Shape, r: Random, places: Place[], at: P, height: num
   for (let i = 0; i < count; i++) {
     const t = (i + r()) / count, y = .5 + t * (height - .9);
     const profile = Math.min(1, t * 4 + .35) * Math.pow(1 - t, .55);
-    const a = i * 2.4 + r(), out = radius * profile * between(r, .5, 1.12);
+    const a = i * 2.4 + r(), out = radius * profile * between(r, .52, 1.13);
     places.push({ part: "cypress", center: at, at: [at[0] + Math.cos(a) * out, at[1] + y, at[2] + Math.sin(a) * out], yaw: r() * 6.28, scale: between(r, .95, 1.35) * (t > .9 ? .65 : 1), vary: between(r, .8, 1.15) });
   }
 }

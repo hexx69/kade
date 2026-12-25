@@ -251,11 +251,12 @@ export function slope(s: Shape, r: Random, a: P, b: P, ridge: P) {
     let colour = shade(one(r, TILES), between(r, .88, 1.12));
     if (r() < .06) colour = shade(colour, .65);
     const paint = { colour, tone: "plaster" as const, uv: [r(), r()] };
-    const profile = [[.02, 0], [.5, .075], [.98, 0]];
-    for (let k = 0; k < 2; k++) {
-      const [s0, h0] = profile[k], [s1, h1] = profile[k + 1];
-      (s.flat ?? s).quad(p(x + s0 * w, y - .03, h0 + lift), p(x + s1 * w, y - .03, h1 + lift), p(x + s1 * w, y + step, h1 * .8), p(x + s0 * w, y + step, h0 * .8), paint, n);
-    }
+    const face = s.flat ?? s;
+    const lip = p(x + w * .5, y - .03, .075 + lift);
+    const left = p(x + .02 * w, y + step, 0), right = p(x + .98 * w, y + step, 0);
+    face.tri(p(x + .02 * w, y - .03, lift), lip, left, paint, n);
+    face.tri(lip, p(x + .98 * w, y - .03, lift), right, paint, n);
+    face.tri(left, lip, right, paint, n);
     const front: P = [-v[0], -v[1], -v[2]], dark = { colour: shade(colour, .6), tone: "none" as const };
     (s.flat ?? s).tri(p(x + .02 * w, y - .03, 0), p(x + .98 * w, y - .03, 0), p(x + .5 * w, y - .03, .075 + lift), dark, front);
   }
