@@ -9,7 +9,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { angle, type Resident } from "../life/people.ts";
 import type { World } from "../world.ts";
-import { residentFace, residentFaceInk } from "./life-faces.ts";
+import { residentFace, residentFaceAtlas, residentFaceInk } from "./life-faces.ts";
 import { skinned } from "./materials.ts";
 
 type Clip = { frames: number; seconds: number; offset: number; pelvis: number; axis: number[] };
@@ -107,13 +107,15 @@ function carried(id: string): Part[] {
   return [];
 }
 
-function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array, ink: THREE.Material, faceInk: THREE.Material) {
+function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array, ink: THREE.Material, atlas: THREE.Texture) {
   const root = new THREE.Group(), rig = clone(model);
   root.add(rig);
   let skin!: THREE.SkinnedMesh;
   rig.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh; });
   skin.geometry = skin.geometry.clone();
-  skin.material = faceInk;
+  const face = residentFaceInk(atlas);
+  face.ink.emissiveNode = vec3(.135);
+  skin.material = face.ink;
   skin.frustumCulled = false;
   const colours = skin.geometry.getAttribute("color"), bind = skin.geometry.getAttribute("position");
   const id = p.spec.id;
@@ -216,6 +218,12 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       .setFromAxisAngle(new THREE.Vector3(1, 0, 0), curl)) }];
   });
   let grip = 0;
+  const gestureArm = skin.skeleton.getBoneByName("upperarm_l");
+  const armTilt = new THREE.Quaternion(), relative = new THREE.Quaternion();
+  const right = new THREE.Vector3(), other = new THREE.Vector3(), target = new THREE.Vector3();
+  let speechAge = 0, talking = false, gazeYaw = 0, gazePitch = 0, gesture = 0;
+  let speakerLine = -1, nextBlink = -1;
+  const blinkLength = .15;
   const bounds = new THREE.Sphere(new THREE.Vector3(), p.spec.id === "fisher" ? 2.1 : 1.45);
   const up = new THREE.Vector3(0, 1, 0), exit = joints.map(j => j.quaternion.clone());
   const stride = joints.length * 4 + 1;
@@ -223,7 +231,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   let current = "", mix = 1, lastTime = -Infinity, lastDistance = 0, since = 0, exitY = 0, hipY = 0;
   return {
     root,
-    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum | null, compile: boolean) {
+    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum | null, compile: boolean, speaker: World["speech"], hero: World["heroes"][number]) {
       const x = THREE.MathUtils.lerp(p.prev.x, p.pos.x, blend), z = THREE.MathUtils.lerp(p.prev.z, p.pos.z, blend);
       const distance = Math.hypot(camera.x - x, camera.y - p.pos.y - .85, camera.z - z);
       bounds.center.set(x, p.pos.y + .85, z);
@@ -232,7 +240,21 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       const dt = Math.max(0, Math.min(.1, time - lastTime));
       lastTime = time;
       root.rotation.y = p.prevYaw + angle(p.yaw - p.prevYaw) * blend;
-      const motion = p.action === "carry" && p.pace < .15 ? "basket"
+      const seated = p.spec.id === "old" && p.action === "sit" ? 1 : 0;
+      root.position.set(x + .42 * seated, p.pos.y + .035 * seated, z);
+      const addressed = speaker.person === p && !p.alarm && speaker.hero >= 0;
+      if (addressed && (!talking || speakerLine !== speaker.line)) {
+        speechAge = 0;
+        speakerLine = speaker.line;
+      }
+      talking = addressed;
+      speechAge += dt;
+      if (nextBlink < 0 || time - nextBlink > blinkLength) nextBlink = time + 2.6 + 1.9 * (.5 + .5 * Math.sin(time + p.spec.phase));
+      const blinkAge = time - nextBlink;
+      face.blink.value = 0;
+      if (blinkAge >= 0 && blinkAge <= blinkLength)
+        face.blink.value = Math.sin(Math.PI * blinkAge / blinkLength) ** .6;
+      const motion = (p.action === "carry" && p.pace < .15 || addressed && p.spec.id === "carrier") ? "basket"
         : p.action === "goods" && p.clock % 12 > 8 ? "call" : p.action;
       since += dt;
       const interval = distance > 45 ? .25 : distance > 23 ? .067 : 0;
@@ -261,19 +283,38 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
           q1.slerp(q2, f);
           joints[i].quaternion.copy(exit[i]).slerp(q1, mix);
         }
-        grip = THREE.MathUtils.lerp(grip, prop && (p.action === p.spec.job || p.action === "carry") ? 1 : 0,
+        grip = THREE.MathUtils.lerp(grip, prop && (p.action === p.spec.job || p.action === "carry" || addressed) ? 1 : 0,
           Math.min(1, since * 12));
         for (const { index, closed } of fingers) joints[index].quaternion.slerp(closed, grip);
         hipY = THREE.MathUtils.lerp(exitY, THREE.MathUtils.lerp(frames[a + stride - 1], frames[b + stride - 1], f) / 1000, mix);
         hip.position.copy(hipRest).addScaledVector(axis, hipY);
-        // Convert the world-up glance to the head's parent coordinates.
-        up.set(0, 1, 0).applyQuaternion(head.parent!.getWorldQuaternion(q1).invert());
-        head.quaternion.premultiply(look.setFromAxisAngle(up, p.gaze));
+        // The hips settle in the job pose while the head and free arm respond to the speaker.
+        const dx = hero.pos.x - x, dz = hero.pos.z - z;
+        const headY = head.getWorldPosition(target).y;
+        const dy = hero.pos.y + hero.height * .92 - headY;
+        const yaw = addressed ? THREE.MathUtils.clamp(angle(Math.atan2(dx, dz) - root.rotation.y), -.62, .62) : p.gaze;
+        const pitch = addressed ? THREE.MathUtils.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -.29, .29) : 0;
+        const follow = Math.min(1, since * 10);
+        face.gaze.value = addressed ? THREE.MathUtils.clamp((yaw - gazeYaw) * 8, -1, 1) : 0;
+        gazeYaw = THREE.MathUtils.lerp(gazeYaw, yaw, follow);
+        gazePitch = THREE.MathUtils.lerp(gazePitch, pitch, follow);
+        relative.copy(head.parent!.getWorldQuaternion(q1)).invert();
+        up.set(0, 1, 0).applyQuaternion(relative);
+        right.set(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y)).applyQuaternion(relative);
+        head.quaternion.premultiply(look.setFromAxisAngle(up, gazeYaw));
+        head.quaternion.premultiply(look.setFromAxisAngle(right, -gazePitch));
+        if (gestureArm) {
+          const beat = THREE.MathUtils.clamp((speechAge - .14) / .86, 0, 1);
+          const lift = addressed ? Math.sin(Math.PI * beat) ** 2 * (id === "old" ? .10 : .23) : 0;
+          gesture = THREE.MathUtils.lerp(gesture, lift, follow);
+          other.set(0, 0, 1);
+          gestureArm.quaternion.multiply(armTilt.setFromAxisAngle(other, gesture));
+        }
         since = 0;
       }
       lastDistance = distance;
-      const seated = p.spec.id === "old" && current === "sit" ? mix : 0;
-      root.position.set(x + .42 * seated, p.pos.y + .035 * seated, z);
+      const settled = seated * mix;
+      root.position.set(x + .42 * settled, p.pos.y + .035 * settled, z);
       if (prop) prop.visible = grip > .18;
     },
   };
@@ -286,11 +327,10 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const bank: Data = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, bytes)));
   const frames = new Int16Array(data, 4 + bytes);
   const [male, female] = await Promise.all([loader.parseAsync(files.residentMale, ""), loader.parseAsync(files.residentFemale, "")]);
-  const ink = material(), residentInk = material(), faceInk = residentFaceInk();
-  faceInk.emissiveNode = vec3(.135);
+  const ink = material(), residentInk = material(), atlas = residentFaceAtlas();
   residentInk.emissiveNode = vec3(.135);
   const people = world.life.people.map(p =>
-    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, residentInk, faceInk));
+    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, residentInk, atlas));
   for (const p of people) root.add(p.root);
   const frustum = new THREE.Frustum(), projection = new THREE.Matrix4();
   const details = harbourDetails(root, ink);
@@ -304,7 +344,7 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
         projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         frustum.setFromProjectionMatrix(projection, camera.coordinateSystem);
       }
-      for (const p of people) p.update(time, blend, eye, camera ? frustum : null, compile);
+      for (const p of people) p.update(time, blend, eye, camera ? frustum : null, compile, world.speech, world.heroes[world.active]);
       birds(time, blend, eye, compile);
       details(time, eye, compile);
       animals?.(time, blend, eye, compile);

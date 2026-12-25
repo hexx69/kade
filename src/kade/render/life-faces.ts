@@ -1,6 +1,6 @@
 // Face marks are projected in the donor's bind pose, like the hero's painted albedo.
 import * as THREE from "three/webgpu";
-import { attribute, float, mix, texture } from "three/tsl";
+import { attribute, abs, float, mix, select, texture, uniform, vec2 } from "three/tsl";
 import { skinned } from "./materials.ts";
 
 const portraits = {
@@ -38,7 +38,7 @@ export function residentFace(body: string, id: string, top: number, x: number, y
   };
 }
 
-function drawPortrait(c: CanvasRenderingContext2D, id: keyof typeof portraits) {
+function drawPortrait(c: CanvasRenderingContext2D, id: keyof typeof portraits, closed: boolean, gaze: number) {
   const p = portraits[id];
   const stroke = (colour: string, width: number, x: number, y: number, cx: number, cy: number, ex: number, ey: number) => {
     c.strokeStyle = colour;
@@ -73,14 +73,18 @@ function drawPortrait(c: CanvasRenderingContext2D, id: keyof typeof portraits) {
       stroke(p.brow, .85, from, at + 3, from + side * 2, at - 1, from + side * 4, at - 2);
     }
 
+    if (closed) {
+      stroke("#593c30", 2.4, x - spread, y + 1, x, y + 7, x + spread, y);
+      continue;
+    }
     c.beginPath(); c.moveTo(x - spread, y + 2);
     c.quadraticCurveTo(x - 1, y - 12 * p.eye, x + spread, y);
     c.quadraticCurveTo(x + 3, y + 10 * p.eye, x - spread, y + 2);
     c.fillStyle = "#ded2bd"; c.fill();
     c.save(); c.clip();
-    oval(p.iris, x + side, y, 6.7, 7.6);
-    oval("#251f1c", x + side, y, 3.9, 5.2);
-    oval("#fcf0d7", x + side - 2, y - 2.6, 1.6, 1.5);
+    oval(p.iris, x + side + gaze, y, 6.7, 7.6);
+    oval("#251f1c", x + side + gaze, y, 3.9, 5.2);
+    oval("#fcf0d7", x + side + gaze - 2, y - 2.6, 1.6, 1.5);
     c.restore();
     stroke("#3e2822", 2.5, x - spread, y + 2, x - 1, y - 12 * p.eye, x + spread, y);
     stroke("#885a4b", 1.4, x - spread, y + 2, x + 3, y + 10 * p.eye, x + spread, y);
@@ -117,18 +121,32 @@ function drawPortrait(c: CanvasRenderingContext2D, id: keyof typeof portraits) {
     stroke("#e2b09abb", 2.3, 177, 80, 175, 92, 167, 101);
 }
 
-export function residentFaceInk() {
+export function residentFaceAtlas() {
   const page = document.createElement("canvas");
-  page.width = tile * ids.length; page.height = tile;
+  page.width = tile * ids.length; page.height = tile * 4;
   const brush = page.getContext("2d")!;
   ids.forEach((id, i) => {
-    brush.save(); brush.translate(i * tile, 0); drawPortrait(brush, id); brush.restore();
+    for (let row = 0; row < 4; row++) {
+      brush.save();
+      brush.translate(i * tile, row * tile);
+      drawPortrait(brush, id, row === 1, row === 2 ? -4.4 : row === 3 ? 4.4 : 0);
+      brush.restore();
+    }
   });
   const atlas = new THREE.CanvasTexture(page);
   atlas.flipY = false;
   atlas.colorSpace = THREE.SRGBColorSpace;
+  return atlas;
+}
+
+export function residentFaceInk(atlas: THREE.Texture) {
+  const blink = uniform(0), gaze = uniform(0);
   const projection = attribute("faceInk", "vec3");
-  const mark = texture(atlas, projection.xy);
+  const v = projection.y.mul(.25);
+  const open = texture(atlas, vec2(projection.x, v));
+  const side = texture(atlas, vec2(projection.x, v.add(select(gaze.lessThan(0), .5, .75))));
+  const closed = texture(atlas, vec2(projection.x, v.add(.25)));
+  const mark = mix(mix(open, side, abs(gaze)), closed, blink);
   const ink = skinned(mix(attribute("color", "vec3"), mark.rgb, mark.a.mul(projection.z)), float(1), .72);
-  return ink;
+  return { ink, blink, gaze };
 }
