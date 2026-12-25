@@ -49,10 +49,13 @@ function walk(p: Resident, x: number, z: number, speed: number, hero: V) {
 }
 
 export function stepPeople(w: World, danger: boolean) {
-  const hero = w.heroes[w.active].pos;
+  const active = w.heroes[w.active].pos, partner = w.heroes[1 - w.active].pos;
   for (const p of w.life.people) {
     copy(p.prev, p.pos); p.prevYaw = p.yaw;
-    const near = Math.abs(hero.y - p.pos.y) < 1.6 ? distance(hero, p.pos) : Infinity;
+    const activeNear = Math.abs(active.y - p.pos.y) < 1.6 ? distance(active, p.pos) : Infinity;
+    const partnerNear = Math.abs(partner.y - p.pos.y) < 1.6 ? distance(partner, p.pos) : Infinity;
+    const hero = activeNear <= partnerNear || p.hidden ? active : partner;
+    const near = Math.min(activeNear, partnerNear);
     p.alarm = danger ? 1.6 + p.spec.phase * .19 : Math.max(0, p.alarm - STEP);
     const hiding = p.alarm > 0;
     if (hiding) p.hold = 0;
