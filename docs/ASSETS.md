@@ -894,3 +894,9 @@ Nora and Eli reuse the shipped clerk characters, overlays and crowd motion atlas
 ## Water Street promenade
 
 The Water Street exploration scene adds original cobbled paving along Brooklyn Bridge Park Greenway links 174065 and 174066, loading bays on NYC footprint 521929, lamps and a procedural harbor workboat. The geometry reuses the district's existing stone, window, steel and wood materials. The origin, shoreline and source IDs are recorded with the shipped extract. The reference photographs informed the promenade width, sightlines and warehouse rhythm. [District provenance](../public/harbor/PROVENANCE.md) · [Empire Stores history](https://brooklynbridgepark.org/articles/the-storied-past-of-empire-stores/) · [River Esplanade photograph](https://commons.wikimedia.org/wiki/File:Brooklyn_Bridge_Park_td_(2019-08-23)_043_-_Pier_1.jpg)
+
+## After Kade hound
+
+The hound mesh, 47-bone rig, directional coat engraving, collar and seal are original KADE work. The side and front drawings in [the hound concept sheet](../lab/concepts/hound.jpg) guided proportions and relief placement. The team drew the signed relief strokes in model coordinates and displaced the dense Blender mesh before generating the three game LODs. The concept pixels and outside geometry are absent from the GLB.
+
+The hind-right, hind-left, fore-left, fore-right footfall sequence and the collected and extended aerial phases follow the University of Minnesota's veterinary anatomy gait reference. The build includes original Stand, Walk, Trot, Gallop, Sit, Sniff and Look up clips. [Rotatory gallop reference](https://vanat.ahc.umn.edu/gaits/rotGallop.html)

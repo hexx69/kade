@@ -12,7 +12,7 @@ import basisWasm from "../node_modules/three/examples/jsm/libs/basis/basis_trans
 const query = new URLSearchParams(location.search);
 const view = query.get("view") ?? "side";
 const silhouette = query.has("silhouette");
-const distance = view === "far" ? 15 : 3;
+const distance = view === "far" ? 15 : view === "head" ? .68 : 3;
 const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance", forceWebGL: query.has("webgl") });
 renderer.setPixelRatio(Number(query.get("res") ?? Math.min(devicePixelRatio, 1.5)));
 renderer.setSize(innerWidth, innerHeight);
@@ -27,14 +27,18 @@ const target = new THREE.Vector3(.035, .42, 0);
 const angle = view === "front" ? Math.PI / 2 : view === "back" ? -Math.PI / 2 :
   view === "far" || view === "sit" ? .32 : 0;
 camera.position.set(Math.sin(angle) * distance, query.has("level") ? .42 : .72, Math.cos(angle) * distance);
+if (view === "head") {
+  target.set(.421, .78, 0);
+  camera.position.set(.421 + distance * .56, .90, distance * .83);
+}
 camera.lookAt(target);
 const sun = new THREE.DirectionalLight(0xffffff, Math.PI);
-sun.position.set(.65, 1.8, 2.2);
+sun.position.set(.53, 1.57, 2.27);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -1.3, right: 1.3, top: 1.3, bottom: -1.3, near: .1, far: 5 });
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.normalBias = .002;
-sun.shadow.bias = -.00015;
+sun.shadow.normalBias = .0015;
+sun.shadow.bias = -.0003;
 scene.add(sun, sun.target);
 
 const flat = (p, n) => { const a = abs(n); return select(a.y.greaterThan(.62), p.xz, select(a.x.greaterThan(a.z), p.zy, p.xy)); };
@@ -76,12 +80,13 @@ dog.traverse((object) => {
   if (/^Hound_LOD[012]$/.test(object.name)) object.visible = object.name === "Hound_LOD" + lod;
   if (!object.isMesh) return;
   object.castShadow = true;
+  object.receiveShadow = true;
   object.frustumCulled = false;
   const materials = Array.isArray(object.material) ? object.material : [object.material];
   const printMaterials = materials.map((source) => {
     if (silhouette) return unlit(vec3(.008));
     const base = source.map ? texture(source.map).rgb : color(source.color);
-    const tone = source.map ? smoothstep(.035, .53, dot(base, vec3(.3, .6, .1))).mul(.52).add(.48) : float(1);
+    const tone = source.map ? smoothstep(.025, .53, dot(base, vec3(.3, .6, .1))).mul(.68).add(.32) : float(1);
     return ink({ base, tone, space: positionGeometry, facing: normalGeometry, width: .045,
       side: THREE.DoubleSide });
   });
@@ -89,7 +94,7 @@ dog.traverse((object) => {
 });
 scene.add(dog);
 
-const main = pass(scene, camera, { samples: 4 }); main.setMRT(mrt({ output, albedo: vec4(1), shape: UNLIT }));
+const main = pass(scene, camera, { samples: renderer.backend.isWebGPUBackend ? 4 : 0 }); main.setMRT(mrt({ output, albedo: vec4(1), shape: UNLIT }));
 const light = main.getTextureNode("output"), albedo = main.getTextureNode("albedo"), shape = main.getTextureNode("shape"), depth = main.getTextureNode("depth");
 const far = (q) => { const z = depth.sample(q).r; return float(.1 * 100).div(float(100).sub(z.mul(100 - .1))); };
 const print = Fn(() => {
@@ -111,19 +116,24 @@ const mixer = new THREE.AnimationMixer(dog);
 mixer.clipAction(clip).play();
 const phase = query.has("phase") ? Number(query.get("phase")) : null;
 const label = document.querySelector("#fps");
-label.textContent = clip.name + (view === "far" ? " · 15 m" : " · 3 m");
+label.textContent = clip.name + (view === "far" ? " · 15 m" : view === "head" ? " · Head" : " · 3 m");
 const start = performance.now();
 const speed = { walk: 1.2, trot: 3, gallop: 11 }[view] ?? 0;
 const cameraX = camera.position.x;
 const sunX = sun.position.x;
+let redraw = true;
 addEventListener("resize", () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
+  redraw = true;
 });
 globalThis.hound = {
   backend: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2 fallback",
-  pose: phase => mixer.setTime(clip.duration * phase),
+  pose: phase => {
+    mixer.setTime(clip.duration * phase);
+    redraw = true;
+  },
   duration: clip.duration,
   lod,
   frames: 0,
@@ -133,13 +143,17 @@ renderer.setAnimationLoop((now) => {
   if (phase === null) {
     const seconds = (now - start) / 1000;
     mixer.setTime(seconds);
-    const travel = (seconds * speed) % 20;
+    const travel = seconds * speed;
     dog.position.x = travel;
+    deck.position.x = travel;
+    backdrop.position.x = travel;
     camera.position.x = cameraX + travel;
     sun.position.x = sunX + travel;
     sun.target.position.x = travel;
   }
+  if (phase !== null && !redraw && globalThis.hound.frames >= 3) return;
   pipe.render();
+  redraw = false;
   globalThis.hound.frames++;
 });
 if (phase !== null) globalThis.hound.pose(phase);

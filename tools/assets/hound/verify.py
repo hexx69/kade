@@ -5,9 +5,9 @@ from mathutils import Vector
 rig = bpy.data.objects["Hound rig"]
 scene = bpy.context.scene
 contacts = {
-    "Walk": (1.2,199/240,.62,(.25,.75,0,.50)),
-    "Trot": (3,125/240,.43,(0,.50,.50,0)),
-    "Gallop": (11,109/240,13/109,(71/109,59/109,1/109,14/109)),
+    "Walk": (1.2,148/240,.62,(.25,.75,0,.50)),
+    "Trot": (3,116/240,.43,(0,.50,.50,0)),
+    "Gallop": (11,105/240,.105,(.46,.56,.115,.025)),
 }
 for name, (speed, duration, stance, starts) in contacts.items():
     rig.animation_data.action = bpy.data.actions[name]

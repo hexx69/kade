@@ -61,5 +61,5 @@ for view,direction in (("front",(3,0,0)),("back",(-3,0,0))):
 for name in ("Walk","Trot","Gallop"):
     for i in range(8):
         shot((0,-3,0),name,i/8,360,216,1.88)
-for name in ("Sit","Sniff","Look up"):
-    shot((.9,-3,.19),name,.22,400,300,1.40)
+for name,phase in (("Sit",.45),("Sniff",.22),("Look up",.22)):
+    shot((.9,-3,.19),name,phase,400,300,1.40)

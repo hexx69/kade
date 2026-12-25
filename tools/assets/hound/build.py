@@ -2,10 +2,14 @@
 import math
 from pathlib import Path
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 import bpy
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
+from relief import SIDE, FRONT, stroke
 
 OUT = Path.cwd()
 V = Vector
@@ -24,12 +28,12 @@ def material(name, rgb, roughness=.78):
     return m
 
 
-coat = material("Parchment coat", (.66, .48, .30))
+coat = material("Parchment coat", (.58, .47, .37))
 leather = material("Oxide leather", (.29, .047, .026))
 brass = material("Antique brass", (.57, .32, .089), .34)
 nose = material("Wet nose", (.024, .014, .009), .22)
-lid = material("Lid rim", (.089, .045, .025))
-iris = material("Amber iris", (.24, .105, .027), .19)
+lid = material("Lid rim", (.068, .045, .032))
+iris = material("Amber iris", (.115, .061, .025), .19)
 pupil = material("Pupil", (.009, .004, .003), .12)
 glint = material("Catchlight", (.93, .84, .64), .22)
 mouth = material("Gum and lip", (.051, .025, .017))
@@ -49,8 +53,8 @@ def bones(names, points, parent=None):
 
 spine = bones(
     ["Pelvis", "Lumbar.1", "Lumbar.2", "Back.1", "Back.2", "Thorax", "Withers"],
-    [(-.205, 0, .558), (-.146, 0, .583), (-.068, 0, .584), (.008, 0, .581),
-     (.079, 0, .584), (.150, 0, .588), (.216, 0, .595), (.278, 0, .599)],
+    [(-.216, 0, .531), (-.154, 0, .570), (-.068, 0, .581), (.008, 0, .582),
+     (.079, 0, .588), (.150, 0, .593), (.216, 0, .603), (.278, 0, .607)],
 )
 neck = bones(
     ["Neck.1", "Neck.2", "Neck.3", "Atlas", "Skull"],
@@ -59,22 +63,24 @@ neck = bones(
 )
 bones(["Jaw"], [(.381, 0, .807), (.531, 0, .785)], "Skull")
 tail_path = [
-    (-.241, 0, .573), (-.289, 0, .511), (-.313, 0, .441),
-    (-.334, 0, .360), (-.365, .002, .295), (-.396, .006, .249),
-    (-.433, .011, .219), (-.450, .006, .216), (-.474, .002, .254),
+    (-.241, 0, .531), (-.280, 0, .480), (-.312, 0, .408),
+    (-.336, .003, .332), (-.367, .007, .265), (-.407, .012, .217),
+    (-.456, .014, .200), (-.484, .012, .214), (-.491, .010, .243),
 ]
 tail = bones([f"Tail.{i+1}" for i in range(8)], tail_path, "Pelvis")
 
 legs = {}
+STANCE_OFFSET = {"Fore": .041, "Hind": .106}
+
 for side, sign in (("L", 1), ("R", -1)):
     # Offset the paws in depth only. The shoulder blade slopes forward into the humerus.
     for kind, stations, parent in (
         ("Fore", [( .219,.080,.635), (.323,.090,.530), (.250,.083,.373),
-                  (.252,.074,.111), (.259,.073,.043), (.319,.074,.017)], "Withers"),
-        ("Hind", [(-.191,.068,.614), (-.228,.082,.552), (-.185,.083,.375),
-                  (-.324,.075,.176), (-.355,.073,.046), (-.290,.075,.016)], "Pelvis"),
+                  (.237,.074,.111), (.259,.073,.043), (.304,.074,.014)], "Withers"),
+        ("Hind", [(-.181,.062,.598), (-.222,.075,.529), (-.189,.083,.378),
+                  (-.365,.074,.170), (-.380,.072,.049), (-.338,.074,.014)], "Pelvis"),
     ):
-        points = [(x + ((.087 if kind=="Hind" else .051) if side=="R" and i>1 else 0), sign*(y + (.013 if kind == "Hind" else -.007)), z)
+        points = [(x + (STANCE_OFFSET[kind]*max(0,min(1,(.53-z)/.31)) if side=="R" else 0), sign*(y + (.013 if kind == "Hind" else -.007)), z)
                   for i, (x,y,z) in enumerate(stations)]
         prefixes = ("Scapula", "Humerus", "Radius", "Metacarpus", "Digits") if kind == "Fore" else (
             "Hip", "Femur", "Tibia", "Metatarsus", "Toes")
@@ -134,26 +140,26 @@ def loft(name, rows, mat=coat, sides=32, subdivisions=4, skin=True, squareness=1
 # Sternum passes below the shoulder blade. The back line and underline are separate
 # landmarks here: the caudal ribs taper into a short, high abdominal wall.
 loft("Rib cage and abdomen", [
-    (-.265,0,.529,.012,.031), (-.225,0,.530,.063,.082), (-.165,0,.547,.085,.078),
-    (-.110,0,.579,.071,.062), (-.058,0,.570,.071,.077), (.009,0,.561,.078,.083),
-    (.078,0,.538,.095,.110), (.159,0,.537,.099,.121), (.225,0,.541,.094,.117),
-    (.283,0,.540,.079,.104), (.327,0,.534,.035,.058), (.350,0,.544,.006,.016),
+    (-.270,0,.514,.009,.016), (-.234,0,.526,.058,.062), (-.181,0,.553,.083,.068),
+    (-.120,0,.577,.070,.063), (-.057,0,.581,.066,.066), (.009,0,.550,.074,.098),
+    (.078,0,.536,.090,.115), (.159,0,.529,.089,.130), (.225,0,.543,.087,.119),
+    (.283,0,.540,.073,.106), (.327,0,.534,.035,.053), (.348,0,.544,.006,.015),
 ])
 loft("Neck and throat", [
     (.203,0,.531,.063,.071), (.255,0,.580,.088,.100), (.284,0,.630,.080,.078),
-    (.310,0,.703,.061,.061), (.323,0,.760,.052,.054), (.345,0,.806,.051,.060),
-    (.365,0,.838,.049,.048),
+    (.310,0,.703,.055,.056), (.323,0,.760,.048,.052), (.345,0,.806,.051,.060),
+    (.365,0,.838,.044,.043),
 ])
 loft("Cranium, stop and muzzle", [
-    (.303,0,.842,.012,.018), (.335,0,.840,.044,.045), (.380,0,.837,.056,.051),
-    (.417,0,.834,.054,.046), (.451,0,.822,.046,.036), (.480,0,.810,.036,.025),
-    (.518,0,.800,.030,.019), (.547,0,.803,.025,.016), (.557,0,.804,.017,.011),
+    (.303,0,.842,.012,.018), (.335,0,.840,.044,.045), (.380,0,.837,.053,.044),
+    (.417,0,.833,.047,.041), (.451,0,.817,.038,.030), (.480,0,.803,.034,.021),
+    (.518,0,.799,.025,.018), (.547,0,.799,.021,.016), (.557,0,.804,.017,.011),
 ], squareness=.83)
 for sign in (-1,1):
     loft("Masseter", [(.338,sign*.022,.829,.023,.023), (.385,sign*.039,.809,.027,.028),
                       (.425,sign*.033,.807,.022,.020), (.467,sign*.022,.801,.014,.012)])
-    loft("Supraorbital ridge", [(.392,sign*.047,.848,.011,.009), (.421,sign*.052,.850,.014,.010),
-                               (.449,sign*.047,.845,.010,.009), (.470,sign*.037,.833,.008,.006)])
+    loft("Supraorbital ridge", [(.394,sign*.039,.851,.009,.007), (.419,sign*.045,.852,.011,.008),
+                               (.442,sign*.040,.845,.011,.007), (.461,sign*.032,.832,.006,.006)])
 
 loft("Tail", [(*p,w,h) for p,w,h in zip(tail_path,
      [.032,.025,.019,.014,.011,.009,.007,.0045,.0013],
@@ -164,32 +170,34 @@ for (kind, side), chain in legs.items():
     sign = lambda x,y,z: (x,s*(y+(.013 if kind=="Hind" else -.007)),z)
     if kind == "Fore":
         rows = [
-            (*sign(.216,.060,.636),.029,.035), (*sign(.253,.073,.588),.053,.068),
+            (*sign(.216,.060,.636),.029,.035), (*sign(.253,.073,.588),.051,.063),
             (*sign(.283,.082,.531),.052,.066), (*sign(.267,.092,.463),.042,.050),
             (*sign(.249,.083,.381),.026,.035), (*sign(.244,.079,.343),.024,.029),
-            (*sign(.248,.074,.261),.018,.020), (*sign(.249,.073,.168),.014,.016),
-            (*sign(.251,.073,.111),.018,.019), (*sign(.254,.074,.065),.014,.016),
+            (*sign(.243,.074,.261),.018,.020), (*sign(.236,.073,.168),.013,.015),
+            (*sign(.237,.073,.111),.017,.020), (*sign(.252,.074,.065),.013,.015),
             (*sign(.266,.074,.028),.025,.024)]
     else:
         rows = [
-            (*sign(-.211,.048,.628),.030,.039), (*sign(-.227,.066,.571),.051,.072),
-            (*sign(-.216,.082,.516),.048,.084), (*sign(-.197,.088,.458),.049,.066),
-            (*sign(-.187,.083,.384),.033,.036), (*sign(-.224,.082,.324),.027,.037),
-            (*sign(-.276,.080,.261),.020,.028), (*sign(-.322,.074,.175),.018,.024),
-            (*sign(-.333,.073,.123),.014,.017), (*sign(-.350,.074,.058),.014,.016),
-            (*sign(-.342,.074,.027),.025,.024)]
+            (*sign(-.192,.049,.598),.027,.026), (*sign(-.222,.062,.551),.045,.056),
+            (*sign(-.220,.071,.499),.041,.060), (*sign(-.205,.080,.436),.042,.049),
+            (*sign(-.189,.083,.382),.028,.031), (*sign(-.225,.080,.318),.026,.041),
+            (*sign(-.288,.077,.249),.019,.029), (*sign(-.342,.075,.194),.013,.018),
+            (*sign(-.367,.073,.174),.015,.017), (*sign(-.369,.072,.149),.011,.012),
+            (*sign(-.375,.072,.087),.010,.011), (*sign(-.380,.072,.049),.013,.013),
+            (*sign(-.371,.074,.027),.018,.017)]
     if side == "R":
-        rows = [(x+(.087 if kind=="Hind" else .051)*max(0,min(1,(.51-z)/.13)),y,z,w,h) for x,y,z,w,h in rows]
+        rows = [(x+STANCE_OFFSET[kind]*max(0,min(1,(.53-z)/.31)),y,z,w,h) for x,y,z,w,h in rows]
     loft(kind+"."+side, rows, sides=28)
     toe = spec[chain[-1]][1]
-    loft("Pastern and pad", [(toe.x-.079,toe.y,.027,.013,.015), (toe.x-.055,toe.y,.028,.026,.026),
-                             (toe.x-.027,toe.y,.023,.028,.022),
-                             (toe.x-.006,toe.y,.015,.016,.010)], squareness=.69)
+    loft("Pastern and pad", [(toe.x-.067,toe.y,.027,.012,.014), (toe.x-.046,toe.y,.026,.019,.021),
+                             (toe.x-.025,toe.y,.022,.021,.015),
+                             (toe.x-.015,toe.y,.015,.016,.011)], squareness=.76)
     for j in range(4):
-        y = toe.y + (j-1.5)*.012
-        x = toe.x + (.004 if j in (1,2) else -.004)
-        loft("Toe", [(x-.034,y,.016,.010,.013), (x-.012,y,.016,.008,.014),
-                     (x+.008,y,.012,.006,.009)], sides=12, subdivisions=3)
+        y = toe.y + (j-1.5)*.0125
+        x = toe.x + (.005 if j in (1,2) else -.006)
+        loft("Arched toe", [(x-.033,y,.020,.0067,.009), (x-.021,y,.023,.007,.011),
+                           (x-.007,y,.019,.006,.012), (x+.006,y,.011,.005,.007)],
+             sides=14, subdivisions=4)
 
 
 def select(ob):
@@ -204,14 +212,31 @@ bpy.context.view_layer.objects.active = parts[0]
 bpy.ops.object.join()
 body = bpy.context.object
 body.name = "Coat"
-body.data.remesh_voxel_size = .00265
+body.data.remesh_voxel_size = .00165
 bpy.ops.object.voxel_remesh()
 smooth = body.modifiers.new("Merge anatomical volumes", "SMOOTH")
-smooth.factor = .85
-smooth.iterations = 8
+smooth.factor = .57
+smooth.iterations = 5
 bpy.ops.object.modifier_apply(modifier=smooth.name)
 for p in body.data.polygons:
     p.use_smooth = True
+
+# The dense unified mesh receives signed relief from two drawn anatomical views.
+# Projection weights taper each drawing off around the side of the form.
+body.data.update()
+xyz = np.array([tuple(v.co) for v in body.data.vertices])
+normals = np.array([tuple(v.normal) for v in body.data.vertices])
+x,y,z = xyz.T
+side_relief = sum(stroke(x,z,mark,np.exp) for mark in SIDE)
+front_relief = sum(stroke(abs(y),z,mark,np.exp) for mark in FRONT)
+depth = side_relief * abs(normals[:,1])**1.5
+depth += front_relief * np.maximum(0,normals[:,0])**2 * np.clip((x-.19)/.12,0,1)
+body.data.vertices.foreach_set("co",(xyz+normals*depth[:,None]).astype(np.float32).ravel())
+body.data.update()
+
+
+deps = bpy.context.evaluated_depsgraph_get()
+surface = BVHTree.FromObject(body, deps)
 
 # Every contact feature is modeled separately and attached to the corresponding bone.
 details = []
@@ -254,26 +279,45 @@ def line(name, points, radius, mat, owner):
 
 
 jaw = loft("Lower jaw", [
-    (.370,0,.795,.023,.016), (.406,0,.784,.043,.022),
-    (.453,0,.783,.033,.015), (.506,0,.782,.028,.012), (.550,0,.782,.020,.008),
+    (.370,0,.797,.023,.016), (.405,0,.792,.040,.017),
+    (.453,0,.790,.033,.013), (.506,0,.790,.027,.010), (.550,0,.795,.018,.008),
 ], skin=False, squareness=.77)
 detail(jaw, "Jaw")
 detail(loft("Nasal leather", [
-    (.531,0,.805,.019,.012), (.549,0,.804,.026,.017),
-    (.563,0,.804,.024,.015), (.572,0,.804,.011,.010)], nose, skin=False, squareness=.69), "Skull")
+    (.531,0,.805,.019,.012), (.549,0,.801,.022,.016),
+    (.563,0,.800,.020,.014), (.572,0,.800,.010,.009)], nose, skin=False, squareness=.69), "Skull")
 for side, s in (("L",1),("R",-1)):
-    solid("Nostril", (.564,s*.020,.809), (.008,.004,.005), pupil, "Skull")
-    solid("Eye", (.437,s*.047,.833), (.016,.010,.011), lid, "Skull")
-    solid("Iris", (.444,s*.055,.833), (.008,.0029,.0075), iris, "Skull")
-    solid("Pupil", (.447,s*.0572,.833), (.0043,.0018,.0055), pupil, "Skull")
-    solid("Eye glint", (.447,s*.0587,.836), (.002,.0012,.0017), glint, "Skull", 12)
-    line("Upper eyelid", [(.421,s*.054,.831),(.431,s*.057,.840),(.443,s*.057,.840),
-                         (.455,s*.051,.832)], .0027, lid, f"Eyelid.{side}")
-    line("Lower eyelid", [(.422,s*.054,.831),(.436,s*.055,.826),(.449,s*.055,.827),
-                         (.455,s*.051,.832)], .0023, lid, "Skull")
-    line("Lip seam", [(.413,s*.043,.799),(.444,s*.039,.793),(.478,s*.033,.794),
-                     (.525,s*.027,.786),(.550,s*.020,.788)], .0026, mouth, "Jaw")
-    solid("Canine", (.475,s*.026,.786), (.004,.003,.009), tooth, "Skull", 12)
+    solid("Nostril", (.564,s*.016,.805), (.007,.003,.004), pupil, "Skull")
+    # A lens-shaped eyeball follows the tilt of the brow and wraps toward the muzzle.
+    eye_center = V((.434,s*.046,.839))
+    eye_axis = V((.91,-s*.41,-.25)).normalized()
+    eye_normal = V((.41,s*.91,0)).normalized()
+    eye_up = V((.24,-s*.10,.96)).normalized()
+
+    def on_face(point, offset):
+        hit,*_ = surface.ray_cast(point+eye_normal*.06,-eye_normal,.095)
+        return (hit if hit is not None else point)+eye_normal*offset
+
+    rim = [on_face(eye_center+eye_axis*(.018*math.cos(t))
+                   +eye_up*(.008*math.sin(t)*abs(math.sin(t))**.6),.001)
+           for t in np.linspace(0,math.tau,32,endpoint=False)]
+    lens = on_face(eye_center,.0054)
+    vertices = [lens,*rim]
+    faces = [(0,i+1,(i+1)%len(rim)+1) for i in range(len(rim))]
+    detail(mesh("Dark almond eye", vertices, faces if s<0 else [f[::-1] for f in faces], lid), "Skull")
+    gaze = on_face(eye_center+eye_axis*.003,.0048)
+    solid("Iris", gaze, (.0054,.0024,.0049), iris, "Skull")
+    solid("Pupil", gaze+eye_normal*.002, (.0033,.0013,.0042), pupil, "Skull")
+    solid("Eye glint", gaze+eye_normal*.003+eye_up*.002, (.001,.0008,.0011), glint, "Skull", 12)
+    line("Upper eyelid", [tuple(rim[i]+eye_normal*.001) for i in (0,4,8,12,16)],
+         .0025, lid, f"Eyelid.{side}")
+    line("Lower eyelid", [tuple(rim[i]+eye_normal*.001) for i in (16,20,24,28,0)],
+         .0016, lid, "Skull")
+    detail(loft("Lip fold", [
+        (.432,s*.041,.792,.001,.0008), (.450,s*.036,.789,.0028,.0027),
+        (.477,s*.032,.788,.0028,.0022), (.514,s*.026,.790,.0023,.0018),
+        (.549,s*.019,.794,.0017,.0014)], mouth, sides=12, skin=False), "Jaw")
+    solid("Canine", (.477,s*.025,.789), (.003,.0024,.007), tooth, "Skull", 12)
     for i in range(7):
         x = .478 + (i//2)*.014
         z = .803 + (i%2)*.009 - (i//2)*.0034
@@ -284,7 +328,7 @@ for side, s in (("L",1),("R",-1)):
     detail(loft("Rose ear", [
         (.379,s*.038,.863,.018,.013), (.354,s*.061,.883,.030,.008),
         (.328,s*.075,.876,.028,.009), (.309,s*.098,.857,.028,.006),
-        (.289,s*.113,.832,.016,.004), (.283,s*.100,.812,.002,.002),
+        (.300,s*.106,.834,.016,.004), (.295,s*.102,.816,.002,.002),
     ], skin=False, sides=24), (ear_root, ear_tip))
     detail(loft("Ear concha", [
         (.359,s*.063,.872,.012,.005), (.342,s*.081,.872,.014,.004),
@@ -294,8 +338,6 @@ for side, s in (("L",1),("R",-1)):
          .004, coat, (ear_root, ear_tip))
 
 collar = []
-deps = bpy.context.evaluated_depsgraph_get()
-surface = BVHTree.FromObject(body, deps)
 axis = V((.43,0,.90)).normalized()
 middle = V((.304,0,.676))
 for i in range(64):
@@ -318,10 +360,21 @@ for i in range(5):
 for (kind,side), chain in legs.items():
     toe = spec[chain[-1]][1]
     for j in range(4):
-        y = toe.y + (j-1.5)*.012
-        x = toe.x + (.004 if j in (1,2) else -.004)
+        y = toe.y + (j-1.5)*.0125
+        x = toe.x + (.005 if j in (1,2) else -.006)
         detail(loft("Claw", [(x+.002,y,.013,.0032,.003), (x+.009,y,.011,.0026,.0026),
-                            (x+.015,y,.007,.001,.001)], lid, sides=8, skin=False),chain[-1])
+                            (x+.013,y,.007,.001,.001)], lid, sides=8, skin=False),chain[-1])
+    if kind == "Fore":
+        wrist = spec[chain[-2]][0]
+        s = 1 if side == "L" else -1
+        x,y,z = wrist.x+.006,wrist.y-s*.015,wrist.z-.030
+        detail(loft("Dewclaw", [(x-.004,y,z+.009,.004,.004),
+                               (x,y-s*.003,z,.004,.004),
+                               (x+.004,y-s*.003,z-.006,.002,.002)],
+                    coat,sides=10,skin=False), chain[-2])
+        detail(loft("Dewclaw nail", [(x+.002,y-s*.003,z-.003,.002,.002),
+                                    (x+.007,y-s*.003,z-.007,.0007,.0007)],
+                    lid,sides=8,skin=False), chain[-2])
 
 
 def coat_uv(ob):
@@ -348,11 +401,8 @@ def fringe(name, rows, owner):
 
 
 for s, side in ((1,"L"),(-1,"R")):
-    fringe("Ear fringe", [(.304-i*.002,s*(.108+i*.002),.846-i*.003,-.006,s*.003,-.007)
-                          for i in range(9)], f"EarFold.{side}")
-for i in range(4,8):
-    p = V(tail_path[i]).lerp(V(tail_path[i+1]), .3)
-    fringe("Tail fringe", [(p.x-j*.002,p.y,p.z-.004,-.008,.001,-.005) for j in range(7)], tail[i])
+    fringe("Ear fringe", [(.311-i*.002,s*(.103+i*.0004),.838-i*.003,-.0015,s*.0007,-.003)
+                          for i in range(5)], f"EarFold.{side}")
 
 arm = bpy.data.armatures.new("Canine anatomy")
 rig = bpy.data.objects.new("Hound rig", arm)
@@ -400,6 +450,9 @@ def bind(ob, owner=None):
                 distances[:,j] += (np.maximum(0,x+.085) if hind else np.maximum(0,.095-x))*1.6
                 if name.startswith(("Radius","Metacarpus","Digits","Tibia","Metatarsus","Toes")):
                     distances[:,j] += np.maximum(0,z-.39)*1.5
+                if name.startswith(("Humerus","Femur")):
+                    # The skin above each muscle belly follows the scapula or pelvis.
+                    distances[:,j] += np.maximum(0,z-.482)*1.05
             elif name in spine:
                 distances[:,j] += np.maximum(0,.415-z)*1.8
             elif name in tail:
@@ -410,6 +463,8 @@ def bind(ob, owner=None):
     spread = np.full((len(points),1),.027 if owner else .038)
     if owner is None:
         spread[:,0] = np.where(z<.12,.013,np.where(z>.73,.023,.042))
+        girdles = (z>.40) & (z<.63) & (abs(y)>.052) & ((x>.126) | (x<-.128))
+        spread[girdles,0] = .055
     all_weights = np.exp(-((distances-minimum)/spread)**1.6)
     all_weights /= all_weights.sum(axis=1,keepdims=True)
     if owner is None:
@@ -471,12 +526,6 @@ for index, maximum in enumerate((25000,8000,1500)):
         lods[index].append(dest)
         running += tris(dest)
     dest = duplicate(body)
-    if index == 0:
-        select(dest)
-        bpy.ops.object.quadriflow_remesh(
-            use_mesh_symmetry=False, use_preserve_sharp=False,
-            use_preserve_boundary=True, target_faces=(maximum-running)//2, seed=17)
-        print("Near surface after quad retopology:",tris(dest),flush=True)
     decimate(dest,maximum-running)
     for face in dest.data.polygons:
         face.use_smooth = True
@@ -494,6 +543,7 @@ for index, objects in enumerate(lods):
         ob.select_set(True)
     bpy.ops.object.join()
     objects[0].name = f"Hound_LOD{index}"
+    objects[0].data.validate(clean_customdata=False)
     lods[index] = objects[0]
 
 
@@ -519,34 +569,57 @@ def two_link(hip, target, a, b, forward):
 
 
 GAITS = {
-    "Walk": (1.2,199/240,.62, (.25,.75,0,.5)),
-    "Trot": (3,125/240,.43, (0,.5,.5,0)),
-    "Gallop": (11,109/240,13/109, (71/109,59/109,1/109,14/109)),
+    "Walk": (1.2,148/240,.62, (.25,.75,0,.5)),
+    "Trot": (3,116/240,.43, (0,.5,.5,0)),
+    "Gallop": (11,105/240,.105, (.46,.56,.115,.025)),
 }
+
+
+# Samples run from toe-off to the next touchdown. X is relative to the
+# midpoint of stance; pitch tips the distal chain in the sagittal plane.
+GALLOP_SWING = {
+    "Fore": ((-.253,0,-.12),(-.349,.110,.45),(-.156,.255,.94),
+             (.072,.302,.76),(.320,.265,.14),(.390,.161,-.39),(.253,0,-.38)),
+    "Hind": ((-.253,0,.64),(-.487,.134,.62),(-.286,.187,-.27),
+             (.019,.208,-.90),(.185,.210,-1.06),(.279,.118,-.79),(.253,0,-.61)),
+}
+
+
+def swing_sample(rows,u):
+    span = u*(len(rows)-1)
+    i = min(len(rows)-2,int(span))
+    t = span-i
+    a,b = np.array(rows[i]),np.array(rows[i+1])
+    p,n = np.array(rows[max(0,i-1)]),np.array(rows[min(i+2,len(rows)-1)])
+    return .5*((2*a)+(b-p)*t+(2*p-5*a+4*b-n)*t*t+(3*a-p-3*b+n)*t*t*t)
 
 
 def gait_target(name, phase, delay, toe, kind):
     speed, seconds, duty, _ = GAITS[name]
     u = (phase-delay)%1
     stride = speed*seconds
+    swing = max(0,(u-duty)/(1-duty))
+    pitch = 0
     if u < duty:
-        travel = stride*(duty/2-u)
-        lift = 0
-    else:
-        k = (u-duty)/(1-duty)
-        eased = k*k*(3-2*k)
-        travel = stride*duty*(eased-.5) + stride*(1-duty)*.12*math.sin(math.tau*k)*(2*k-1)
-        lift = math.sin(math.pi*k)**1.5 * {"Walk":.064,"Trot":.139,"Gallop":.224}[name]
+        travel,lift = stride*(duty/2-u),0
         if name == "Gallop":
-            # In extended suspension fore paws lead while hind paws trail.
-            if kind == "Fore":
-                reach = max(0,math.sin(math.pi*k))**2
-                travel += .270*reach*(.35+.65*k)
-            else:
-                travel -= .155*math.sin(math.pi*k)**2
+            pitch = (-.38+.26*u/duty) if kind=="Fore" else (-.61+1.25*u/duty)
+    elif name == "Gallop":
+        travel,lift,pitch = swing_sample(GALLOP_SWING[kind],swing)
+        # Keep the interpolant exactly on the support segment at the seam.
+        travel += (stride*duty/2-.253)*(2*swing-1)
+    else:
+        eased = swing*swing*(3-2*swing)
+        travel = stride*duty*(eased-.5)
+        lift = math.sin(math.pi*swing)**1.5 * (.047 if name=="Walk" else .122)
+        pitch = math.sin(math.pi*swing)*(.36 if kind=="Fore" else -.54)
+    bias = (.272 if kind=="Hind" else -.057) if name=="Gallop" else 0
+    return toe+V((travel+bias,0,lift)),u,pitch
 
-    bias = .038 if name == "Gallop" and kind == "Fore" else 0
-    return toe + V((travel+bias,0,lift)),u
+
+def ramp(t):
+    t = max(0,min(1,t))
+    return t*t*(3-2*t)
 
 
 stationary = {"Stand":3.6,"Sit":3,"Sniff":2.8,"Look up":2.8}
@@ -556,16 +629,20 @@ slip = {g:0.0 for g in GAITS}
 def pose(name, f):
     phase = f*math.tau
     bob, pitch, neck_pitch, jaw_pitch = 0,0,0,.01
-    hunch = 0
+    hunch,coil = 0,0
     if name == "Walk":
-        bob,pitch,neck_pitch = -.014 + .008*math.cos(2*phase), .028*math.sin(phase), -.065
+        bob,pitch = -.023+.007*math.cos(2*phase), .022*math.sin(phase)
+        neck_pitch = .07+.065*math.sin(2*phase-.9)
     if name == "Trot":
-        bob,pitch,neck_pitch = -.024 - .024*math.cos(2*phase), .045*math.sin(phase), .10
+        bob,pitch,neck_pitch = -.041-.018*math.cos(2*phase), .045*math.sin(phase), .10
     if name == "Gallop":
-        bob,pitch,neck_pitch,jaw_pitch = .014-.048*math.cos(2*phase-1.0), .125*math.sin(phase+1), .43,.17
+        coil = (.5+.5*math.cos(phase+.62))**1.8
+        flight = math.sin(phase*2-2.55)
+        bob,pitch = -.024+.042*flight, .16*math.sin(phase-1.5)
+        neck_pitch,jaw_pitch = .80+.19*math.sin(phase-.38),.12
     if name == "Sit":
-        hunch = 1
-        pitch,neck_pitch = -.20,.24
+        hunch = ramp((f-.07)/.26)*ramp((.95-f)/.27)
+        pitch,neck_pitch = -.21*hunch,.26*hunch
     if name == "Sniff":
         neck_pitch = .88+.09*math.sin(phase)
     if name == "Look up":
@@ -577,18 +654,32 @@ def pose(name, f):
         pivot = V((.12,0,.57))
         rotated = pivot + turn(pitch).to_3x3() @ (p-pivot)
         sag = -.249*hunch*(1-u)**1.36
-        flex = .048*math.sin(phase+1.3)*(1-u)**2 if name == "Gallop" else 0
-        return rotated + V((.065*hunch*(1-u),0,bob+sag+flex+breath*u))
+        flex = .086*coil*math.sin(math.pi*u)-.033*coil*(1-u)**2
+        shortening = (.065*hunch+.146*coil)*(1-u)**2
+        return rotated + V((shortening,0,bob+sag+flex+breath*u))
 
-    for name_bone in spine:
-        a,b,_ = spec[name_bone]
-        result[name_bone] = aim(name_bone,spine_point(a),spine_point(b))
+    if name == "Gallop":
+        # Anchor the withers and curl caudally, rotating each segment at its
+        # original length. The arc brings the pelvis under the lumbar spine.
+        endpoint = spine_point(spec[spine[-1]][1])
+        bend = (-1.28,-1.10,-.60,.32,.69,.58,.07)
+        for name_bone, angle in reversed(list(zip(spine,bend))):
+            a,b,_ = spec[name_bone]
+            direction = turn(pitch+angle*(coil-.14)).to_3x3() @ (b-a)
+            result[name_bone] = aim(name_bone,endpoint-direction,endpoint)
+            endpoint -= direction
+    else:
+        for name_bone in spine:
+            a,b,_ = spec[name_bone]
+            result[name_bone] = aim(name_bone,spine_point(a),spine_point(b))
     for name_bone in [*neck,"Jaw",*tail,*(n for n in spec if n.startswith(("Ear","Eyelid")))]:
         a,b,parent = spec[name_bone]
         m = result[parent] @ rest[parent].inverted() @ rest[name_bone]
         local = Matrix.Identity(4)
         if name_bone in neck:
-            roll = neck_pitch*(.20 if name_bone != "Skull" else .28) + .018*math.sin(phase)
+            roll = neck_pitch*.20+.014*math.sin(phase)
+            if name == "Gallop" and name_bone == "Skull":
+                roll = -.59*neck_pitch+.012*math.sin(phase)
             m = (Matrix.Translation(m.translation) @ turn(roll)
                  @ Matrix.Translation(-m.translation) @ m)
             local = Matrix.Rotation(.032*math.sin(phase+.4),4,"Y")
@@ -596,14 +687,16 @@ def pose(name, f):
             m = Matrix.Translation(m.translation) @ turn(jaw_pitch) @ Matrix.Translation(-m.translation) @ m
         if name_bone in tail:
             i = tail.index(name_bone)
-            raise_tail = .22 if name == "Gallop" and i<4 else (.30 if name == "Sit" and i<3 else 0)
+            raise_tail = .32*hunch if i<3 else 0
+            if name == "Gallop" and i<4:
+                raise_tail = .26+.17*coil if i==0 else .26
             m = Matrix.Translation(m.translation) @ turn(raise_tail) @ Matrix.Translation(-m.translation) @ m
             local = Matrix.Rotation(.086*math.sin(phase-i*.47),4,"X")
         if name_bone.startswith("Ear"):
             local = Matrix.Rotation(.15*math.sin(phase+(0 if name_bone.endswith("L") else .9)),4,"Y")
         if name_bone.startswith("Eyelid"):
-            blink = max(0,1-abs(f-.66)*37) if name in stationary else 0
-            m.translation.z -= blink*.010
+            blink = ramp(1-abs(f-.66)*37) if name in stationary else 0
+            m.translation.z -= blink*.008
         result[name_bone] = m @ local
     foot_order = (("Fore","L"),("Fore","R"),("Hind","L"),("Hind","R"))
     for index, (kind,side) in enumerate(foot_order):
@@ -613,29 +706,29 @@ def pose(name, f):
         parent = spec[chain[0]][2]
         transform = result[parent] @ rest[parent].inverted()
         attach, hip = transform @ attach, transform @ hip
-        desired, cycle = toe.copy(), 1
+        desired, cycle, fold = toe.copy(),1,0
         if name in GAITS:
-            desired,cycle = gait_target(name,f,GAITS[name][3][index],toe,kind)
+            center = toe.copy()
+            if side=="R":
+                center.x -= STANCE_OFFSET[kind]
+            desired,cycle,fold = gait_target(name,f,GAITS[name][3][index],center,kind)
+            if name=="Gallop" and kind=="Hind":
+                # Hind paws pass outside the forelimbs and keep that track during contact.
+                desired.y += math.copysign(.024,desired.y)
         elif hunch and kind == "Hind":
-            desired.x += .17
-        wrist_pos = desired + wrist-toe
-        if name in GAITS and kind == "Fore":
-            travel = desired.x-toe.x
-            protraction = max(-.62,min(.62,travel*4.0))
-            hip = attach + (turn(-protraction).to_3x3() @ (hip-attach))
-
+            desired.x += .128*hunch
+            desired.y *= 1+.28*hunch
+            fold = -.82*hunch
         lower = ankle-wrist
-        if kind == "Hind" and hunch:
-            lower = turn(-.75).to_3x3() @ lower
-        if name in GAITS:
-            duty = GAITS[name][2]
-            swing = max(0,(cycle-duty)/(1-duty))
-            lift = math.sin(math.pi*swing)
-            fold = .48 if kind=="Fore" else -.56
-            if name=="Gallop" and kind=="Fore":
-                fold -= 1.46*swing
-            lower = turn(lift*fold).to_3x3() @ lower
-        target = wrist_pos + lower
+        lower = turn(fold).to_3x3() @ lower
+        # Angle the toes in flight. During support, the tip stays on its contact.
+        foot_roll = (.66 if kind=="Fore" else -.43)*fold if name in GAITS else 0
+        foot = turn(foot_roll).to_3x3() @ (wrist-toe)
+        wrist_pos = desired+foot
+        target = wrist_pos+lower
+        if name in GAITS and kind == "Fore":
+            protraction = max(-.70,min(.70,(desired.x-center.x)*3.2))
+            hip = attach+(turn(-protraction).to_3x3() @ (hip-attach))
         a = (spec[chain[1]][1]-spec[chain[1]][0]).length
         b = (spec[chain[2]][1]-spec[chain[2]][0]).length
         if name in GAITS:
@@ -651,7 +744,7 @@ def pose(name, f):
                 target = wrist_pos+lower
             reach = (target-hip).length
             if reach > (a+b)*.994:
-                hip += (target-hip).normalized()*(reach-(a+b)*.994)
+                hip += (target-hip).normalized()*min(.097,reach-(a+b)*.994)
         ankle, knee = two_link(hip,target,a,b,-1 if kind=="Fore" else 1)
         correction = ankle-target
         if name in GAITS and cycle<GAITS[name][2]:
