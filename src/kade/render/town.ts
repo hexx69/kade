@@ -36,10 +36,10 @@ const plain = (g, tint) => {
 
 async function images(files) {
   const load = async (buffer) => new THREE.Texture(await createImageBitmap(new Blob([buffer]), { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
-  const [tones, leaves] = await Promise.all([load(files.tones), load(files.leaves)]);
-  for (const t of [tones, leaves]) { t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; }
-  tones.wrapS = tones.wrapT = THREE.RepeatWrapping;
-  return { tones, leaves };
+  const [tones, leaves, cliff] = await Promise.all([load(files.tones), load(files.leaves), load(files.cliff)]);
+  for (const t of [tones, leaves, cliff]) { t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; }
+  for (const t of [tones, cliff]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return { tones, leaves, cliff };
 }
 
 /** The kit's parts by name: up to a solid and a cut-out geometry each. */
@@ -62,12 +62,12 @@ async function kit(buffer) {
 }
 
 export async function createTown(world, files) {
-  const [{ tones, leaves }, parts] = await Promise.all([images(files), kit(files.town)]);
+  const [{ tones, leaves, cliff }, parts] = await Promise.all([images(files), kit(files.town)]);
   const built = buildTown(world.area, decor);
   for (const [name, shape] of Object.entries(built.parts)) parts.set(name, [{ kind: "leaf", geometry: fromShape(shape) }]);
 
   const materials = {
-    solid: townInk(tones), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth" }), card: townInk(tones, { kind: "card", atlas: leaves }),
+    solid: townInk(tones), far: townInk(tones, { cliff }), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth" }), card: townInk(tones, { kind: "card", atlas: leaves }),
   };
   const group = new THREE.Group(), merged = new Map();
   const add = (mesh, cast, receive = true) => { mesh.castShadow = cast; mesh.receiveShadow = receive; group.add(mesh); };
@@ -79,7 +79,7 @@ export async function createTown(world, files) {
   for (const [key, chunk] of built.chunks) {
     if (!chunk.shape.position.length) continue;
     const g = plain(fromShape(chunk.shape), [1, 1, 1, 1]);
-    into(key, chunk.kind === "cloth" ? "cloth" : "solid", chunk.kind === "solid" || chunk.kind === "cloth", g);
+    into(key, chunk.kind === "cloth" || chunk.kind === "far" ? chunk.kind : "solid", chunk.kind === "solid" || chunk.kind === "cloth", g);
   }
 
   // Where each part stands, as matrices, grouped by part and by the half of the level, so that what is behind
@@ -113,7 +113,7 @@ export async function createTown(world, files) {
     if (!groups.has(key)) groups.set(key, { name: p.part, list: [] });
     groups.get(key).list.push({ matrix, tint });
   }
-  const casts = (name) => !["tuft", "Petal_1", "ivy", "sprig", "bloom"].includes(name);
+  const casts = (name) => !["tuft", "Petal_1", "ivy", "sprig", "bloom", "cypress"].includes(name);
   for (const [key, { name, list }] of groups) {
     for (const { kind, geometry: g } of parts.get(name)) {
       if (list.length < 6) {

@@ -63,7 +63,7 @@ export function plantParts(r: Random): Record<string, Shape> {
     blade(tuft, base, tip, between(r, .018, .03), unit([Math.cos(a) * .4, 1, Math.sin(a) * .4]), one(r, DRY), .018);
   }
   return {
-    bloom: clump(r, .28, 16, 24, LEAF, .028), sprig: clump(r, .22, 22, 4, LEAF, .022),
+    bloom: clump(r, .28, 14, 19, LEAF, .028), sprig: clump(r, .22, 22, 4, LEAF, .022),
     ivy: clump(r, .22, 22, 0, IVY, .016), cypress, tuft,
   };
 }

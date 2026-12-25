@@ -4,6 +4,7 @@ import * as THREE from "three/webgpu";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import basisJS from "three/examples/jsm/libs/basis/basis_transcoder.js?url";
 import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
+import cliffURL from "../../../lab/public/cliff-strata.webp?url";
 import houndURL from "../../../lab/public/hound.glb?url";
 import modelURL from "../../../lab/public/kade.glb?url";
 import leavesURL from "../assets/leaves.webp?url";
@@ -14,7 +15,7 @@ import { createDogModel } from "./dog.ts";
 import { createFigures } from "./figure.ts";
 import { createTown } from "./town.ts";
 
-export const FILES = { kade: modelURL, moves: movesURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL };
+export const FILES = { kade: modelURL, moves: movesURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, cliff: cliffURL };
 
 export async function loadModels(renderer, world, files) {
   const ktx = new KTX2Loader();

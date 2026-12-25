@@ -67,7 +67,7 @@ export async function createFigures(world, model, clips, ktx) {
       /** All detail levels at once, only while materials are being built. */
       warm(on: boolean) { if (on) { for (const group of lods.values()) group.visible = true; } else { level = ""; detail("middle"); } },
       /** `far` metres from the eye. Under a metre there is nothing to see but the inside of him. */
-      seen(far) { detail(far < 2.4 ? "near" : far < 14 ? "middle" : "far"); },
+      seen(far) { detail(far < 1.4 ? "near" : far < 9 ? "middle" : "far"); },
     };
   });
 }

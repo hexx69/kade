@@ -71,7 +71,7 @@ export function createSea() {
 
 /** Petals and leaves that lift off the flowers, drift down the wind and start again. */
 export function createDrift() {
-  const sources = [[4.3, 8.2, 2.6, 60], [-4.3, 7.6, 1.6, 40], [-9, 4.8, -22, 40], [-14, 5.4, -11, 30]];
+  const sources = [[4.3, 8.2, 2.6, 32], [-4.3, 7.6, 1.6, 25], [-9, 4.8, -22, 20], [-14, 5.4, -11, 18]];
   const seeds = [], from = [], tone = [];
   let seed = 3;
   const r = () => (seed = (seed * 48271) % 2147483647) / 2147483647;

@@ -67,6 +67,7 @@ function play(c, step) {
   if (t >= 16.4 && t < 19) c.moveY = 1;
   if (step === 1200 || step === 1620) c.cinema = true;
   if (step === 1668) c.switch = true;
+  if (t >= 28.5) { c.moveY = 1; c.run = true; }
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -129,8 +130,10 @@ try {
     for (let frame = 0; frame < 450; frame++) {
       const info = await run(`(async () => {
         await kade.sim(4, (c, i) => (${play})(c, ${frame} * 4 + i));
-        return kade.view.stats({});
+        const h = kade.active();
+        return {...kade.view.stats({}), at: h.pos, hero: h.name, shot: kade.world.cinema.shot};
       })()`);
+      if (frame % 75 === 0 || frame === 449) console.log("route", (frame / 15).toFixed(1), JSON.stringify(info));
       draws = Math.max(draws, info.draws);
       triangles = Math.max(triangles, info.triangles);
       const { data } = await send("Page.captureScreenshot", { format: "jpeg", quality: 82 });

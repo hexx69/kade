@@ -239,9 +239,13 @@ function awning(shape: Shapes, r: Random, a: Decor["awnings"][number]) {
     cloth.quad(a0, a1, lip(a1, i + 1), lip(a0, i), { colour: Math.floor(i / 2) % 2 ? pale : colour, tone: "plaster", sway: [.035, .035, .09, .09] }, [0, 0, 1]);
   }
   if (a.posts === false) return;
+  for (const side of [0, nz]) {
+    s.tube([p(0, side), p(nx, side)], .06, .05, 6, { colour: WOOD[3], tone: "wood" });
+  }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const px = x + sx * w / 2, pz = z + sz * d / 2, top = y - (sz > 0 ? a.drop : 0), foot = y - 2.6;
-    s.tube([[px + between(r, -.04, .04), foot, pz], [px, top + .12, pz]], .055, .045, 6, { colour: WOOD[1], tone: "wood" });
+    s.tube([[px + between(r, -.04, .04), foot, pz], [px, top + .12, pz]], .073, .055, 6, { colour: WOOD[3], tone: "wood" });
+    s.tube([[px, top - .55, pz], [px - sx * .51, top - .03, pz]], .039, .033, 5, { colour: WOOD[1], tone: "wood" });
   }
 }
 
@@ -284,12 +288,15 @@ function farShore(s: Shape, r: Random) {
   const height = (x: number) => 8 + 58 * hill(x, -56, 82) + 28 * hill(x, 114, 78)
     + 16 * hill(x, -221, 75) + 4 * Math.sin(x * .05) + 2 * Math.sin(x * .21);
   const coast = (x: number) => -265 + 19 * Math.cos(x * .023) + 6 * Math.sin(x * .071);
-  const sections = Array.from({ length: 94 }, (_, i) => {
-    const x = -372 + i * 8, h = height(x), z = coast(x), split = between(r, -.85, 1.1);
+  let cursor = -374;
+  const sections = Array.from({ length: 140 }, () => {
+    const x = cursor, h = height(x), z = coast(x), split = between(r, -1.7, 1.7);
+    cursor += between(r, 2.5, 8.1);
+    const fold = between(r, -2.5, 2.5);
     return [
-      [x, -2, z + 8 + split], [x, h * .17, z + 2 + split],
-      [x, h * .42 + split, z - 1], [x, h * .45 + split, z - 7],
-      [x, h * .76 + split, z - 10], [x, h, z - 21],
+      [x, -2, z + 8 + split], [x, h * .17, z + 2 + split + fold],
+      [x, h * .40 + split + fold, z - 1 + split], [x, h * .43 + split + fold, z - 4],
+      [x, h * .76 + split, z - 10 + fold], [x, h, z - 21 + fold],
       [x, h * .93, z - 53], [x, h * .7, z - 88],
     ] as P[];
   });
