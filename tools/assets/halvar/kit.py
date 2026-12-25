@@ -57,7 +57,7 @@ def tube(mesh, start, finish, radius, weight, uv=lambda u, v: (u, v), sides=12):
               (math.cos(TAU * u) * dx + math.sin(TAU * u) * dz), weight, uv)
 
 
-def prop(mesh, path, transform, weight, uv):
+def prop(mesh, path, transform, weight, uv, keep=lambda face, material: True):
     vertices = []
     for line in path.read_text().splitlines():
         row = line.split()
@@ -67,6 +67,8 @@ def prop(mesh, path, transform, weight, uv):
             material = row[1]
         if row[:1] == ["f"]:
             face = [vertices[int(c.split("/")[0]) - 1] for c in row[1:]]
+            if not keep(face, material):
+                continue
             mesh.add(face, [(0, i + 1, i) for i in range(1, len(face) - 1)],
                      [uv(p, material) for p in face], weight)
 
@@ -93,7 +95,7 @@ def make_kit(root, joint, mail):
         return ring(u, 0, -.030, 1.000 - v * (.276 - slit), .225 + .037 * v + ripple, .161 + .052 * v + ripple)
 
     skirt.grid(72, 16, skirt_point, skirt_weight, lambda u, v: (u, .65 - v * .34))
-    yield "skirt", skirt.row(), (2400, 820, 260)
+    yield "skirt", skirt.row(), (2400, 640, 185)
 
     leather = Mesh()
     # Overlapping belts, padded collar, and two straps across the chest.
@@ -113,10 +115,10 @@ def make_kit(root, joint, mail):
         distance = (chest[:, 0] - x)**2 + (chest[:, 2] - z)**2
         window = np.argpartition(distance, 11)[:12]
         nearby = chest[window, 1]
-        front = np.quantile(nearby, .20)
-        overlap = (.010 if side > 0 else .002) * math.sin(math.pi * u)
+        front = min(nearby)
+        overlap = (.006 if side > 0 else .014) * math.sin(math.pi * u)
         edge = .002 * math.sin(math.pi * v)
-        return x, front - .008 - overlap - edge, z
+        return x, front - .012 - overlap - edge, z
 
     for side in (1, -1):
         leather.grid(34, 5, lambda u, v: strap(u, v, side), torso_weight)
@@ -146,7 +148,7 @@ def make_kit(root, joint, mail):
         for a, b, radius in ((.45, .94, .062), (.44, .52, .066), (.86, .94, .055)):
             tube(leather, elbow + a * (wrist - elbow), elbow + b * (wrist - elbow),
                  lambda v: radius * (1 - .12 * v), forearm, sides=14)
-    yield "leather", leather.row(), (2880, 970, 260)
+    yield "leather", leather.row(), (2880, 900, 235)
     yield "shafts", shafts.row(), (990, 390, 128)
 
     fittings = Mesh()
@@ -176,7 +178,7 @@ def make_kit(root, joint, mail):
                 fittings.grid(6, 2, lambda u, v: (x + v * .005 * math.cos(TAU * u),
                     y - .006 + v * .003, z + v * .005 * math.sin(TAU * u)), skirt_weight)
     yield "panels", panels.row(), (672, 200, 54)
-    yield "fittings", fittings.row(), (900, 365, 85)
+    yield "fittings", fittings.row(), (900, 310, 69)
 
     cape = Mesh()
     def drape(u, v):
@@ -204,13 +206,31 @@ def make_kit(root, joint, mail):
     cape.i = face[~hole]
     yield "cloak", cape.row(), (5000, 1750, 310)
 
+    # Add a stitched front shoulder piece. The existing cape vertices and lift
+    # remain independent of these folds, which are pinned at the collar.
+    mantle = Mesh()
+    for side in (1, -1):
+        def mantle_point(u, v):
+            spread = u**.83
+            fold = math.sin(v * 3 * math.pi - u * 1.3) * math.sin(math.pi * u / 2)
+            x = .133 + side * (.205 if side > 0 else .468) * spread
+            y = -.169 + (.126 if side > 0 else .133) * spread**3 - .036 * v - .010 * fold
+            z = 1.439 - (.097 if side > 0 else .050) * spread + .042 * math.sin(math.pi * u)
+            z += (.023 - .098 * v) * spread + .009 * fold
+            return x, y, z
+
+        mantle.grid(22, 9, mantle_point, upper, lambda u, v: (.58 + v * .25, 1 - u * .62))
+    yield "mantle", mantle.row(), (790, 290, 110)
+
     shield = Mesh()
     shield_centre = np.array((-.027, .211, 1.182))
     def shield_fit(x, y, z):
         dent = .007 * math.sin(x * 66 + y * 41) * math.sin(y * 37)
         return shield_centre + (x * 1.05 + .13 * y, z * .42 + .096 * x + dent, y * 1.07)
     prop(shield, props / "Shield_Wooden.obj", shield_fit, upper, lambda p, material:
-         (.05 + .9 * (p[0] + .415) / .8, .03 + (p[2] - .83) / .72 * .46))
+         (.05 + .9 * (p[0] + .415) / .8, .03 + (p[2] - .83) / .72 * .46),
+         keep=lambda face, material: material != "MI_Trim_Metal_Vertex"
+         or any(math.hypot(p[0] + .027, p[2] - 1.182) > .21 for p in face))
     # Riveted rim and spun boss cover the flat hardware on the source mesh.
     shield.grid(54, 3, lambda u, v: shield_fit(
         (.286 + .022 * v) * math.cos(TAU * u),
@@ -233,7 +253,7 @@ def make_kit(root, joint, mail):
                          (-.08, 1.012, -.021, -.017), (.124, 1.113, .027, .018)):
         y = .281 + .10 * x
         tube(shield, (x, y, z), (x + dx, y + .082, z + dz), lambda v: .007 - .003 * v, upper,
-             lambda u, v: (.67 + u * .09, .53 + .18 * v), sides=7)
+             lambda u, v: (.67 + u * .09, .57 + .13 * v), sides=7)
     yield "shield", shield.row(), (1600, 870, 400)
 
     sword = Mesh()

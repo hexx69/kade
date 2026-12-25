@@ -38,17 +38,17 @@ const props = [
 });
 
 const shots = {
-  front: [[0, 1.29, 3], .92, 38],
-  side: [[3, 1.29, 0], .92, 38],
-  back: [[0, 1.29, -3], .92, 38],
+  front: [[0, 1.29, 3], .92, 41],
+  side: [[3, 1.29, 0], .92, 41],
+  back: [[0, 1.29, -3], .92, 41],
   face: [[.20, 1.77, .98], 1.70, 25],
   mail: [[0, 1.35, 1.5], 1.23, 32],
-  sword: [[1.1, 1.45, 3], 1.13, 42],
-  guard: [[-.8, 1.29, 3], .99, 38],
+  sword: [[1.1, 1.55, 3.25], 1.24, 48],
+  guard: [[-.8, 1.37, 3.1], 1.08, 43],
   run: [[2.4, 1.29, 1.7], .88, 43],
   crouch: [[1.2, 1.18, 2.45], .73, 40],
   far: [[4, 1.6, 14.45], .94, 40],
-  distant: [[0, 1.6, 60], .94, 40],
+  distant: [[-55, 13, 20], .94, 40],
 };
 
 window.halvarFrame = async (name) => {
@@ -66,8 +66,8 @@ window.halvarFrame = async (name) => {
     if (name === "sword" || name === "guard") {
       faceBone("R", "UpperArm", "Forearm", [-.75, name === "sword" ? .7 : -.55, .32]);
       faceBone("R", "Forearm", "Hand", [-.19, .92, .31]);
-      faceBone("L", "UpperArm", "Forearm", [.62, -.56, .59]);
-      faceBone("L", "Forearm", "Hand", [-.49, .44, .75]);
+      faceBone("L", "UpperArm", "Forearm", name === "guard" ? [.62, -.56, .59] : [.90, -.62, .25]);
+      faceBone("L", "Forearm", "Hand", name === "guard" ? [-.49, .44, .75] : [.30, -.61, .49]);
     } else if (name === "crouch") {
       root.position.y -= .29;
       root.updateMatrixWorld(true);
@@ -78,7 +78,7 @@ window.halvarFrame = async (name) => {
       }
     }
     for (const { marker, stowed, held, turn } of props) {
-      held.visible = name === "sword" || name === "guard";
+      held.visible = name === "guard" || (name === "sword" && marker.name === "SwordHand");
       for (const mesh of stowed) mesh.visible = !held.visible;
       if (held.visible) held.quaternion.copy(marker.getWorldQuaternion(new Quaternion()).invert().multiply(turn));
     }

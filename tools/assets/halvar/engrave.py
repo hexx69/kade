@@ -16,7 +16,7 @@ from paint import face_ink, mesh, texture
 OUT = ROOT / "out"
 SLOT = {"mail": (0, 0, 1024), "skirt": (0, 0, 1024), "trousers": (1024, 0, 512),
         "panels": (1024, 1536, 512), "shafts": (1536, 0, 512), "boots": (1536, 0, 512), "leather": (1024, 512, 512), "fittings": (1536, 512, 512),
-        "cloak": (0, 1024, 1024), "shield": (1024, 1024, 512), "sword": (1536, 1024, 512)}
+        "cloak": (0, 1024, 1024), "mantle": (0, 1024, 1024), "shield": (1024, 1024, 512), "sword": (1536, 1024, 512)}
 
 
 def rgb(value):
@@ -63,8 +63,10 @@ def plate(name, size):
                 tone -= .42 * smooth(.041, .027, d)
                 tone += .86 * smooth(.024, .016, d) * smooth(v + .02, v - .008, y)
     if name == "trousers":
-        sweep = np.sin(y * 22 + x * 5 + .8 * np.sin(x * 10))
-        tone -= .22 * smooth(.30, .47, sweep) + .30 * smooth(.95, .99, sweep)
+        for center, slope, length in ((.17, .31, .34), (.46, -.19, .28), (.76, .22, .44)):
+            crease = y - center - slope * (x - .5) - .05 * np.sin(x * 6)
+            tone -= .44 * np.exp(-(crease / .018)**2 - ((x - .53) / length)**4)
+            tone += .13 * np.exp(-((crease - .032) / .020)**2 - ((x - .53) / length)**4)
     if name == "cloak":
         fall = np.cos(x * 44 - (1 - y) * 9) + .53 * np.sin(x * 19 + (1 - y) * 4)
         tone -= .26 * smooth(.17, .39, fall) + .28 * smooth(.96, 1.12, fall)
@@ -76,7 +78,11 @@ def plate(name, size):
         metal = y < .23
         dark = np.where(metal[..., None], rgb("45382b"), dark)
         light = np.where(metal[..., None], rgb("cdb48a"), light)
-        tone = np.where(metal, .57 + .30 * smooth(.15, .055, y) + .18 * np.sin(x * 2 * math.pi), tone)
+        tone = np.where(metal, .49 + .31 * smooth(.15, .055, y) + .11 * np.sin(x * 2 * math.pi), tone)
+        shaft = (y > .30) & (y < .44)
+        dark = np.where(shaft[..., None], rgb("2a1b14"), dark)
+        light = np.where(shaft[..., None], rgb("988261"), light)
+        tone = np.where(shaft, .34 + .22 * np.cos(x * 90) + .25 * smooth(.33, .30, y), tone)
     if name == "sword":
         tone += .19 * smooth(.18, .035, abs(x - .25))
         light = np.where((y < .62)[..., None], rgb("c1ae8c"), light)
@@ -152,7 +158,7 @@ def scalp(head, joint, lod):
     x, y, z = centre.T
     phi = np.arctan2(x, -y - .006)
     recede = np.interp(abs(phi), (0, .45, .93, 1.37, 2.0, 3.15), (1.684, 1.674, 1.663, 1.640, 1.545, 1.535))
-    recede += .004 * np.sin(phi * 16 + 1) + .008 * np.sin(phi * 2)
+    recede += .002 * np.sin(phi * 16 + 1) + .007 * np.sin(phi * 2)
     top = (z > recede) & ((abs(x) < .081) | (z > 1.645))
     front = (y < -.038) & (abs(x) < .079)
     beard_top = 1.548 + .86 * np.maximum(0, abs(x) - .019) + .003 * np.sin(x * 239)
@@ -187,9 +193,11 @@ def scalp(head, joint, lod):
         a = weights @ p[tri]
         normal = weights @ n[tri]
         beard_lock = beard[idx]
-        length = rng.uniform(.006, .021) if beard_lock else rng.uniform(.045, .108)
+        length = rng.uniform(.009, .026) if beard_lock else rng.uniform(.045, .108)
         width = rng.uniform(.0011, .0030) if beard_lock else rng.uniform(.0007, .0037)
-        direction = np.array((np.sign(a[0]) * rng.uniform(.07, .25), -.23 if beard_lock else .37, -.87 if beard_lock else -.48))
+        spread = rng.uniform(.08, .39)
+        direction = np.array((np.sign(a[0]) * spread, -.30 if beard_lock else .37,
+                              rng.uniform(-.93, -.62) if beard_lock else -.48))
         across = np.cross(direction, normal)
         across /= max(np.linalg.norm(across), .001)
         bend = rng.uniform(.002, .008) if beard_lock else rng.uniform(.004, .015)
@@ -249,7 +257,7 @@ def run():
     pieces = np.load(OUT / "tailored.npz")
     atlas = Image.new("RGB", (2048, 2048), "#573d2e")
     for name, (x, y, size) in SLOT.items():
-        if name not in ("skirt", "shafts"):
+        if name not in ("skirt", "shafts", "mantle"):
             atlas.paste(plate(name, size), (x, y))
     texture(OUT, "wardrobe", atlas)
     texture(OUT, "locks", hair_texture())
