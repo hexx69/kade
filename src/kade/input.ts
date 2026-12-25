@@ -4,11 +4,12 @@ import data from "./data/input.json" with { type: "json" };
 import type { Commands } from "./commands.ts";
 import { createPad } from "./pad.ts";
 
-export type Hooks = { playing(): boolean; pause(): void; resume(): void; stats(): void; record(): void; fighting?(): boolean; inWater?(): boolean };
+export type Hooks = { playing(): boolean; pause(): void; resume(): void; stats(): void; record(): void; notebook?(): boolean; bookOpen?(): boolean; fighting?(): boolean; inWater?(): boolean };
 export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
   const down = new Set<string>(), pad = createPad(), keys = data.keys;
   let jump = false, swap = false, film = false, slow = false, dx = 0, dy = 0, locked = false, dragging = false;
   let light = false, heavy = false, guard = false, draw = false, target = false, takedown = false, use = false, leftAt = -1;
+  let bookChord = false;
   const held = (list: string[]) => { for (let i = 0; i < list.length; i++) if (down.has(list[i])) return true; return false; };
   const release = () => { down.clear(); jump = swap = film = false; dx = dy = 0; dragging = light = heavy = guard = draw = target = takedown = use = false; leftAt = -1; };
 
@@ -17,12 +18,16 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (keys.stats.includes(e.code)) { e.preventDefault(); if (!e.repeat) hooks.stats(); return; }
     if (keys.record.includes(e.code)) { e.preventDefault(); if (!e.repeat) hooks.record(); return; }
     if (keys.pause.includes(e.code)) { if (!e.repeat) (hooks.playing() ? hooks.pause : hooks.resume)(); return; }
+    if (keys.notebook.includes(e.code) && hooks.notebook) {
+      if (!e.repeat && hooks.notebook()) e.preventDefault();
+      return;
+    }
     if (!hooks.playing()) return;
     // Tab would move focus and Space would scroll.
     e.preventDefault();
     if (e.repeat) return;
     down.add(e.code);
-    draw ||= e.code === "KeyQ"; target ||= e.code === "KeyT"; takedown ||= e.code === "KeyF"; use ||= e.code === "KeyE";
+    draw ||= e.code === "KeyQ"; target ||= e.code === "KeyT"; takedown ||= e.code === "KeyF"; use ||= keys.use.includes(e.code);
     if (keys.jump.includes(e.code)) jump = true;
     if (keys.switch.includes(e.code)) swap = true;
     if (keys.cinema.includes(e.code)) film = true;
@@ -33,6 +38,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("mousedown", (e) => {
     if (!hooks.playing()) return;
+    if (e.button === data.mouse.use) { e.preventDefault(); use = true; return; }
     if (e.button === 0) leftAt = performance.now();
     if (e.button === 2) guard = true;
     dragging = true; lock();
@@ -62,6 +68,14 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       let device: Gamepad | null = null;
       for (let i = 0; gamepads && i < gamepads.length && !device; i++) device = gamepads[i];
       const stick = pad(device, dt);
+      const combo = !!device && data.pad.notebook.every(button => device.buttons[button]?.pressed);
+      const openBook = combo && !bookChord;
+      bookChord = combo;
+      if (openBook && hooks.notebook?.()) return;
+      if (hooks.bookOpen?.()) {
+        if (stick.pause) hooks.notebook?.();
+        return;
+      }
       if (!hooks.playing()) {
         if (stick.pause || stick.jump) hooks.resume();
         c.moveX = c.moveY = 0; c.run = c.dive = c.ascend = false;
@@ -77,14 +91,15 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (leftAt >= 0 && performance.now() - leftAt >= fightData.hold * 1000) { heavy = true; leftAt = -1; }
       c.run = held(keys.run) || (fighting ? !!device?.buttons[5]?.pressed : stick.run);
       c.walk = slow;
-      c.dive = down.has("KeyC"); c.ascend = held(keys.jump);
+      c.dive = held(keys.dive) || !!device?.buttons[data.pad.dive[0]]?.pressed;
+      c.ascend = held(keys.ascend) || !!device?.buttons[data.pad.ascend[0]]?.pressed;
       // Added, not set: a fast screen may read input several times between two steps.
       c.jump ||= !fighting && (jump || stick.jump); c.dodge ||= fighting && (jump || stick.dodge);
       c.switch ||= swap || (!fighting && stick.switch) || (fighting && stick.draw && stick.guard);
       c.light ||= light || (fighting && stick.light); c.heavy ||= heavy || (fighting && stick.heavy);
       c.guard = guard || stick.guard; c.draw ||= draw || (stick.draw && !stick.guard); c.target ||= target || stick.target; c.cycleTarget ||= stick.cycleTarget;
       c.takedown ||= takedown || (fighting && stick.takedown); c.use ||= use || (!fighting && stick.use);
-      light = heavy = draw = target = takedown = use = false; c.cinema ||= film || stick.cinema;
+      light = heavy = draw = target = takedown = use = false; c.cinema ||= film || (stick.cinema && !combo);
       c.lookX += dx * data.mouse.yaw + stick.yaw; c.lookY += dy * data.mouse.pitch + stick.pitch;
       jump = swap = film = false; dx = dy = 0;
     },

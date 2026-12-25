@@ -15,7 +15,7 @@ const from = (name: Name, label: string, more: Partial<Control> = {}): Control =
 const own = (label: string, codes: string[], pad: number[], more: Partial<Control> = {}): Control => ({ label, codes, pad, ...more });
 
 const NAMES: Record<string, string> = { ShiftLeft: "Shift", ShiftRight: "Shift", Escape: "Esc", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
-const PADS: Record<number, string> = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 8: "View", 9: "Menu", 10: "Left stick click", 11: "Right stick click" };
+const PADS: Record<number, string> = { 0: "A", 1: "B", 2: "X", 3: "Y", 4: "LB", 5: "RB", 6: "LT", 7: "RT", 8: "View", 9: "Menu", 10: "Left stick click", 11: "Right stick click" };
 export function keyName(code: string) { return NAMES[code] ?? code.replace(/^Key/, ""); }
 
 export const CONTROLS: { title: string; rows: Control[] }[] = [
@@ -26,6 +26,8 @@ export const CONTROLS: { title: string; rows: Control[] }[] = [
     from("run", "Run"),
     from("walk", "Walk", { stick: "Push the stick a little" }),
     from("jump", "Jump, vault, climb"),
+    from("dive", "Dive"),
+    from("ascend", "Swim up"),
   ] },
   { title: "Fighting (Halvar)", rows: [
     own("Draw or sheathe", ["KeyQ"], [10]),
@@ -41,7 +43,8 @@ export const CONTROLS: { title: string; rows: Control[] }[] = [
     from("cinema", "Cinematic camera"),
     from("switch", "Switch hero"),
     own("Switch in a fight", keys.switch, [4, 10], { chord: true }),
-    own("Ring the bell", ["KeyE"], [0]),
+    from("use", "Talk, take, or use", { key: "E or middle click" }),
+    from("notebook", "Open or close Kade’s notebook", { chord: true }),
     from("pause", "Pause"),
     from("stats", "Frame numbers"),
     from("record", "Record frames"),

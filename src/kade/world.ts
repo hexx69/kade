@@ -1,3 +1,5 @@
+import { createMission } from "./story/mission.ts";
+import { dialogue } from "./story/dialogue.ts";
 import { waterState } from "./swim.ts";
 import { createLife } from "./life/people.ts";
 // Everything the game knows, with no drawing objects in it, so it can run in a test and be saved.
@@ -35,7 +37,7 @@ function hero(name: Name, physics: Physics, area: Area, guard?: number) {
 }
 export type Hero = ReturnType<typeof hero>;
 
-export async function createWorld(area: Area) {
+export async function createWorld(area: Area, story = false) {
   const list = solids(area);
   if (area.name === "terrace") {
     const [x, y, z] = fightData.bell;
@@ -52,7 +54,7 @@ export async function createWorld(area: Area) {
   return {
     area, solids: list, physics, heroes, active: 0, commands: commands(), place: "", notice: "", noticeTime: 0, steps: 0, switches: 0,
     inside: new Set<string>(),
-    dog, guards, life: createLife(area.name, list), crab: createCrab(), fight: createFight(),
+    dog, guards, speech: dialogue(), story: createMission(story && area.name === "terrace", physics), life: createLife(area.name, list), crab: createCrab(), fight: createFight(),
     cinema: createCinema(),
     /** What the cinema films; refreshed every step from the hero being played. */
     subject: { pos: heroes[0].pos, yaw, speed: 0, height: heroes[0].height, grounded: true, collider: heroes[0].walker.shape } as Subject,

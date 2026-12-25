@@ -1,9 +1,9 @@
 {
   "keys": {
     "forward": ["KeyW", "ArrowUp"], "back": ["KeyS", "ArrowDown"], "left": ["KeyA", "ArrowLeft"], "right": ["KeyD", "ArrowRight"],
-    "run": ["ShiftLeft", "ShiftRight"], "walk": ["KeyC"], "jump": ["Space"], "switch": ["Tab"], "cinema": ["KeyR"], "pause": ["Escape"], "stats": ["F3"], "record": ["F4"]
+    "run": ["ShiftLeft", "ShiftRight"], "walk": ["KeyC"], "jump": ["Space"], "switch": ["Tab"], "cinema": ["KeyR"], "pause": ["Escape"], "stats": ["F3"], "record": ["F4"], "use": ["KeyE"], "notebook": ["KeyB"], "dive": ["KeyC"], "ascend": ["Space"]
   },
-  "pad": { "jump": [0, 2], "switch": [3], "cinema": [8], "run": [1, 5, 10], "pause": [9] },
-  "mouse": { "yaw": 0.0022, "pitch": 0.0018 },
+  "pad": { "jump": [0, 2], "switch": [3], "cinema": [8], "run": [1, 5, 10], "pause": [9], "use": [0], "notebook": [4, 8], "dive": [6], "ascend": [7] },
+  "mouse": { "yaw": 0.0022, "pitch": 0.0018, "use": 1 },
   "stick": { "dead": 0.16, "yaw": 3.0, "pitch": 1.8 }
 }

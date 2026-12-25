@@ -1,3 +1,6 @@
+import { bellNear } from "./fight/round.ts";
+import { createNotebook } from "./story/notebook.ts";
+import { has, interaction, mark } from "./story/mission.ts";
 // Joins the simulation, the devices and the drawing, and owns the menu.
 import type { Area } from "./area.ts";
 import { commands, consume } from "./commands.ts";
@@ -19,7 +22,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 export async function start() {
   const query = new URLSearchParams(location.search), area = terrace as unknown as Area;
-  const world = await createWorld(area), fresh = snapshot(world), saved = load();
+  const world = await createWorld(area, !query.has("capture") || !query.has("free")), fresh = snapshot(world), saved = load();
   if (saved) restore(world, saved);
   const view = await createView(world, query.has("capture"), (got, total) => { $("progress").textContent = `Loading the terrace ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
   $("game").append(view.canvas);
@@ -39,7 +42,8 @@ export async function start() {
   const about = { backend: view.backend, dpr: devicePixelRatio, agent: navigator.userAgent };
   let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, filming = false, last = performance.now();
 
-  const save = () => { if (started) store(world); since = 0; };
+  let progress = world.story.flags;
+  const save = () => { if (started && (!query.has("capture") || !query.has("free"))) store(world); since = 0; };
   const play = $("play"), again = $("fresh");
   const menu = createMenu({ resume: () => resume(), started: () => started });
   // True while input.read runs. It asks to resume on a pad's A too, which in the menu chooses an item instead.
@@ -56,8 +60,22 @@ export async function start() {
     menu.pause();
   };
   // Esc is one step back: out of the controls, then back into a game that has begun.
-  const esc = () => { if (!reading && !menu.back() && started) resume(); };
-  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, stats: stats.toggle, record: stats.record });
+  const esc = () => { if (bookOpen) { toggleBook(); return; } if (!reading && !menu.back() && started) resume(); };
+  let bookOpen = false;
+  const book = createNotebook(world, () => toggleBook());
+  const toggleBook = () => {
+    if (!world.story.enabled || (!playing && !bookOpen)) return false;
+    bookOpen = !bookOpen;
+    consume(c);
+    if (bookOpen) {
+      playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause();
+      hud(false); book.open();
+    } else {
+      book.close(); resume();
+    }
+    return true;
+  };
+  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, notebook: toggleBook, bookOpen: () => bookOpen, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
   again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); menu.hints.reset(); resume(); save(); });
   addEventListener("pagehide", save);
@@ -67,16 +85,29 @@ export async function start() {
   await view.draw(world, 1);
   menu.ready(!!saved);
 
+  const card = $("quay-card"), bell = $("ring-bell");
+  const use = $("story-use"), useLabel = use.querySelector("span")!;
+  const strip = $("speech"), speaker = $("speaker"), spoken = $("spoken"), advance = $("speech-next");
+  const showSpeech = () => {
+    const d = world.speech, line = d.lines[d.line] ?? "";
+    strip.hidden = !playing || !d.speaker || world.cinema.on;
+    if (strip.hidden) return;
+    if (speaker.textContent !== d.speaker) speaker.textContent = d.speaker;
+    if (spoken.textContent !== line) spoken.textContent = line;
+    advance.hidden = d.automatic;
+  };
+
   function frame(now: number) {
     const dt = Math.max(0, (now - last) / 1000); last = now;
     const inMenu = !playing;
     reading = true; input.read(c, dt); reading = false;
-    menu.pad(inMenu && !playing);
+    menu.pad(inMenu && !playing && !bookOpen);
     if (playing) {
       blend = loop.advance(dt, c);
       sound.update();
       if (!fixed && sizes.frame(dt)) resize();
       if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
+      if (world.story.flags !== progress) { progress = world.story.flags; save(); }
       if ((since += dt) >= AUTOSAVE) save();
       menu.help(world, dt);
     }
@@ -84,6 +115,13 @@ export async function start() {
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     hud(playing);
+    if (world.story.enabled && !has(world, mark.regulator)) bell.hidden = true;
+    if (playing && has(world, mark.regulator) && world.fight.cleared < 3 && world.fight.mode === "quiet") bell.hidden = !bellNear(active(world).pos);
+    card.hidden = !playing || world.story.card <= 0;
+    showSpeech();
+    const prompt = playing ? interaction(world) : "";
+    use.hidden = !prompt;
+    if (prompt && useLabel.textContent !== prompt) useLabel.textContent = prompt;
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.
     if (playing) stats.frame(dt, view.stats(info), ratio(), about);
@@ -105,6 +143,7 @@ export async function start() {
       hands(c, n); step(world, c); consume(c); view.pose(1, STEP);
     }
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
+    showSpeech();
     return view.draw(world, 1);
   };
   Object.assign(globalThis, { kade: { sim, world, view, put, captureAudio: query.has("capture") ? sound.capture : undefined, active: () => active(world), get playing() { return playing; } } });

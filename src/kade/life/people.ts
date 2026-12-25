@@ -19,7 +19,7 @@ function resident(spec: typeof config.people[number], solids: Solid[]) {
     pos, prev: { ...pos }, aim: v(), yaw: spec.yaw, prevYaw: spec.yaw, gaze: 0,
     destination: null as import("./ground.ts").Destination | null, pace: 0, stride: 0, clock: spec.phase, hold: Math.max(1, spec.wait - spec.phase),
     index: 0, alarm: 0, gesture: 0, nextGesture: 0, decision: 0,
-    action: spec.job, hidden: false,
+    action: spec.job, hidden: false, respect: 0,
   };
 }
 export function createLife(area: string, solids: Solid[]) {
@@ -59,6 +59,20 @@ export function stepPeople(w: World, danger: boolean) {
     p.alarm = danger ? 1.6 + p.spec.phase * .19 : Math.max(0, p.alarm - STEP);
     const hiding = p.alarm > 0;
     if (hiding) p.hold = 0;
+    if (!hiding && w.speech.person === p) {
+      p.yaw += Math.max(-.075, Math.min(.075, angle(Math.atan2(active.x - p.pos.x, active.z - p.pos.z) - p.yaw)));
+      p.gaze = approach(p.gaze, 0, 3 * STEP);
+      p.pace = approach(p.pace, 0, 9 * STEP);
+      p.action = p.spec.job === "sit" ? "sit" : "idle";
+      continue;
+    }
+    if (!hiding && p.respect > 0) {
+      p.respect -= STEP;
+      p.yaw += Math.max(-.075, Math.min(.075, angle(Math.atan2(active.x - p.pos.x, active.z - p.pos.z) - p.yaw)));
+      p.pace = approach(p.pace, 0, 9 * STEP);
+      p.action = "hide";
+      continue;
+    }
     const child = p.spec.id === "child", dog = w.dog.pos;
     const chasing = !hiding && child && p.clock % 12 < 3.4 && Math.abs(dog.y - p.pos.y) < .2 &&
       distance(dog, p.pos) < 5.5 && p.map.free(dog.x, dog.z);

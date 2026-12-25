@@ -1,0 +1,44 @@
+{
+  "old": {
+    "name": "Orren",
+    "first": ["I've polished that holy wheel for forty years.", "I lent it to the market woman. She said she'd put it by the scale."],
+    "later": ["Tell her to use a clean cloth. The Maker can see fingerprints."],
+    "guards": ["An arrest is no excuse for fingerprints."],
+    "end": ["I'll polish around the teeth from now on."]
+  },
+  "seller": {
+    "name": "Nessa",
+    "first": ["That's my five-ounce weight. I've been selling four ounces all morning.", "The boy has my spool. Bring it back and the wheel is yours."],
+    "later": ["The spool is good ash. The boy can have it when he's paid for it."],
+    "guards": ["Three customers ran off. You can pay for the fish."],
+    "end": ["That roof still owes me for a basket."]
+  },
+  "child": {
+    "name": "Perrin",
+    "first": ["It's a boat. I was about to put the string back.", "You can have it. I wasn't winning."],
+    "later": ["I could make a boat out of a roof tile. Would it swim?"],
+    "guards": ["I saw the guard fall. He was looking right at me."],
+    "end": ["I said it could swim."]
+  },
+  "carrier": {
+    "name": "Ida",
+    "first": ["Keep the stairs clear. I've got two trips left and one good hip."],
+    "later": ["A flat iron bar? We propped the meadow haystack up with one."],
+    "guards": ["If they're lying down, make them lie closer to the wall."],
+    "end": ["I'll go round the roof. My other hip can wait."]
+  },
+  "fisher": {
+    "name": "Tern",
+    "first": ["Watched a brass ring go down. Didn't hear it touch.", "Past the east beach, by the old anchor. Five metres of bad fishing."],
+    "later": ["Take air at the beach. The anchor will still be there."],
+    "guards": ["They heard that bell on the far boat. The fish heard it first."],
+    "end": ["Quiet now. Something might bite."]
+  },
+  "carpenter": {
+    "name": "Bram",
+    "first": ["Bell won't ring. I tried a bigger hammer.", "My table's under the canopy upstairs. Use the end without the split."],
+    "later": ["Lay the brass down gently. That's the flat part of the table."],
+    "guards": ["It rang. I'll put the big hammer away."],
+    "end": ["I'll roof it again. Lower this time."]
+  }
+}
