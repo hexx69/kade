@@ -59,3 +59,5 @@ body.cinema #notice, body.cinema #stats, body.cinema #help, #menu:not([hidden]) 
 #ring-bell, #fight-warning { position: fixed; left: 50%; bottom: 14%; margin: 0; transform: translateX(-50%); font-size: .86rem; background: #211c17ed; color: #ebd8b5; padding: .5em .9em; border: 1px solid #947651; pointer-events: none; }
 #fight-fade { position: fixed; inset: 0; background: #171411; opacity: 0; pointer-events: none; }
 .cinema #ring-bell { display: none; }
+/* A saved game can start with any view behind the title, so the letters bring their own paper edge. */
+#menu h1 { -webkit-text-stroke: 10px #f0e6d8; paint-order: stroke fill; }
