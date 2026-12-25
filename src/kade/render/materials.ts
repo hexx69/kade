@@ -49,8 +49,8 @@ const wind = (amount) => {
  * weathering in large patches. `leaf` keeps the normal of the clump on both sides, `card` cuts leaves out of an
  * atlas, `cloth` turns its normal to whoever looks.
  */
-export function town(tones, { kind = "solid", atlas = null, cliff = null, carved = false } = {}) {
-  const two = kind !== "solid";
+export function town(tones, { kind = "solid", atlas = null, cliff = null, carved = false, roofTrim = false } = {}) {
+  const two = kind !== "solid" || roofTrim;
   const m = new THREE.MeshLambertNodeMaterial({ side: two ? THREE.DoubleSide : THREE.FrontSide });
   // Walls are facings with nothing behind them, so they must throw their shadows from the front.
   m.shadowSide = THREE.DoubleSide;
@@ -80,8 +80,15 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null, carved
   }
   if (atlas) {
     const card = texture(atlas, attribute("uv", "vec2"));
-    tone = card.r;
-    m.maskNode = card.a.greaterThan(.45);
+    const cut = card.a.greaterThan(.45);
+    if (roofTrim) {
+      const ivy = attribute("ivy", "float").greaterThan(.5);
+      tone = select(ivy, card.r, tone);
+      m.maskNode = ivy.not().or(cut);
+    } else {
+      tone = card.r;
+      m.maskNode = cut;
+    }
   }
   m.colorNode = vec3(1);
   m.positionNode = wind(attribute("sway", "float"));

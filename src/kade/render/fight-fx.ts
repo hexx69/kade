@@ -52,6 +52,16 @@ export function fightScenery(f: Fight) {
   };
   return {
     root,
+    bellSight(eye: V, player: V, target?: V) {
+      const crosses = (to: V) => {
+        const dx = to.x - eye.x, dz = to.z - eye.z;
+        const t = ((x + .18 - eye.x) * dx + (z - eye.z) * dz) / (dx * dx + dz * dz || 1);
+        return t > 0 && t < 1 && eye.y + (to.y + 1.15 - eye.y) * t < y + 1.6 &&
+          Math.hypot(eye.x + dx * t - x - .18, eye.z + dz * t - z) < .58;
+      };
+      const visible = f.mode !== "active" || (!crosses(player) && (!target || !crosses(target)));
+      post.visible = arm.visible = bell.visible = clapper.visible = visible;
+    },
     update(target: V | undefined) {
       if (updateMarks !== f.markIndex) {
         updateMarks = f.markIndex; marks.count = 0;

@@ -187,3 +187,23 @@ test("ringing the bell or clicking draws a sheathed sword", async () => {
   run(w, 1, {light: true}); run(w, 44);
   assert.equal(active(w).fight.drawn, true, "a click draws the sword");
 });
+
+test("Halvar's back stays above the cut's lean limit throughout the blend-free pose", async () => {
+  const w = await bout(), h = active(w);
+  const bytes = readFileSync(new URL("../../src/kade/assets/moves.bin", import.meta.url));
+  const moves = readMoves(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  const root = skeleton(moves), pose = createCombatPose(root, moves, h);
+  const neck = root.getObjectByName("Bip01_Neck");
+  const spine = root.getObjectByName("Bip01_Spine");
+  for (const move of [...LIGHTS, "heavy"]) {
+    begin(h.fight, move);
+    const {startup, active, recovery} = cfg.attacks[move];
+    for (let t = 0; t < startup + active + recovery; t += 1 / 120) {
+      h.fight.time = t;
+      pose.update(1);
+      const a = neck.matrixWorld.elements, b = spine.matrixWorld.elements;
+      const lean = Math.atan2(Math.hypot(a[12] - b[12], a[14] - b[14]), a[13] - b[13]);
+      assert.ok(lean <= (move === "heavy" ? Math.PI / 4 : Math.PI / 6), `${move} at ${t.toFixed(2)} s: ${(lean * 180 / Math.PI).toFixed(1)}°`);
+    }
+  }
+});

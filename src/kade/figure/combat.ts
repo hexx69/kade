@@ -1,6 +1,6 @@
 import { Object3D, Quaternion, Vector3 } from "three";
 import cfg from "../data/fight.json" with { type: "json" };
-import { reach } from "./ik.ts";
+import { reach, twist } from "./ik.ts";
 import type { Ground } from "./pose.ts";
 import type { Hero } from "../world.ts";
 import { attackOf, type Blade } from "../fight/state.ts";
@@ -23,8 +23,9 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
   const poses = Object.fromEntries(Object.entries(moves.clips).map(([name, m]) => [name, {
     ...m, samples: m.clip.tracks.map((t) => t.InterpolantFactoryMethodLinear()),
   }]));
-  const saved = bones.map(() => new Quaternion()), hips = new Vector3(), hand = root.getObjectByName("Bip01_R_Hand")!;
+  const hand = root.getObjectByName("Bip01_R_Hand")!;
   const spine = root.getObjectByName("Bip01_Spine")!, shoulder = root.getObjectByName("Bip01_Spine2")!;
+  const neck = root.getObjectByName("Bip01_Neck")!;
   const grip = new Vector3(), direction = new Vector3(), tmp = new Vector3(), tilt = new Quaternion();
   const feet = ["L", "R"].map((side, i) => ({
     thigh: root.getObjectByName(`Bip01_${side}_Thigh`)!,
@@ -35,7 +36,16 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
   const bendAxis = new Vector3(), ankle = new Vector3(), sole = new Vector3(), target = new Vector3();
   let lastMove = hero.fight.move, contact = 0;
   const handOffset = new Vector3(.030, -.009, -.029);
-  let changing = false;
+  const shown = bones.map(() => new Quaternion()), shownHip = new Vector3();
+  const from = bones.map(() => new Quaternion()), fromHip = new Vector3();
+  const chest = new Vector3(), pelvis = new Vector3(), upright = new Vector3(), limitTurn = new Quaternion();
+  const arms = ["L", "R"].map(side => ({
+    upper: root.getObjectByName(`Bip01_${side}_UpperArm`)!,
+    lower: root.getObjectByName(`Bip01_${side}_Forearm`)!,
+    hand: root.getObjectByName(`Bip01_${side}_Hand`)!,
+  }));
+  let blend = 1, played = false;
+  let lastCombat = false;
 
   function weapon(t: number, yaw: number) {
     const s = hero.fight, a = attackOf(s.move);
@@ -45,9 +55,9 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
       if (t < a.startup) {
         const k = ease(t / a.startup); heading = mix(heading, from, k); climb = mix(.68, s.move === "heavy" || s.move === "guardHeavy" ? 1.13 : .48, k);
       } else if (t <= a.startup + a.active) {
-        const k = (t - a.startup) / a.active; heading = mix(from, to, k); climb = mix(.48, -.24, k);
+        const k = (t - a.startup) / a.active; heading = mix(from, to, k); climb = mix(s.move === "heavy" || s.move === "guardHeavy" ? 1.13 : .48, .02, k);
       } else {
-        const k = ease((t - a.startup - a.active) / a.recovery); heading = mix(to, -.56, k); climb = mix(-.24, .68, k);
+        const k = ease((t - a.startup - a.active) / a.recovery); heading = mix(to, -.56, k); climb = mix(.02, .68, k);
       }
       if (s.stopped) { heading = to * .55; climb = .22; }
     } else if (s.move === "takedown") {
@@ -79,22 +89,39 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
       bend.quaternion.premultiply(tilt);
     }
     root.updateMatrixWorld(true);
+    if (s.kind === 1 && (a || s.move === "takedown")) {
+      pelvis.setFromMatrixPosition(spine.matrixWorld);
+      chest.setFromMatrixPosition(neck.matrixWorld).sub(pelvis).normalize();
+      const angle = chest.angleTo(UP), limit = s.move === "heavy" || s.move === "takedown" ? .68 : .44;
+      if (angle > limit) {
+        upright.crossVectors(chest, UP).normalize();
+        twist(spine, limitTurn.setFromAxisAngle(upright, angle - limit));
+      }
+    }
   }
 
   return {
-    update(k: number, ground?: Ground) {
+    update(k: number, ground?: Ground, dt = 1 / 60) {
       const s = hero.fight;
-      if (s.move !== lastMove) { for (const f of feet) f.planted = false; lastMove = s.move; }
-      if (s.move === "idle" && !(s.drawn && hero.action === "idle")) {
-        if (changing) { for (let i = 0; i < bones.length; i++) bones[i].quaternion.copy(saved[i]); bones[0].position.copy(hips); changing = false; }
-        return false;
+      const combat = s.move !== "idle" || (s.drawn && hero.action === "idle");
+      if (ground && played && (s.move !== lastMove || combat !== lastCombat)) {
+        for (let i = 0; i < bones.length; i++) from[i].copy(shown[i]);
+        fromHip.copy(shownHip); blend = 0;
       }
-      if (!changing) { for (let i = 0; i < bones.length; i++) saved[i].copy(bones[i].quaternion); hips.copy(bones[0].position); changing = true; }
+      lastMove = s.move; lastCombat = combat;
       const yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
       root.position.set(mix(hero.prev.x, hero.pos.x, k), mix(hero.prev.y, hero.pos.y, k), mix(hero.prev.z, hero.pos.z, k));
       root.rotation.set(0, yaw, 0);
-      sample(mix(s.previous, s.time, k));
-      if (ground && s.move !== "dodge" && s.move !== "fall") {
+      const t = mix(s.previous, s.time, k);
+      if (combat) sample(t);
+      if (ground && blend < 1) {
+        blend = Math.min(1, blend + dt / .12);
+        const weight = ease(blend);
+        for (let i = 0; i < bones.length; i++) bones[i].quaternion.slerp(from[i], 1 - weight);
+        bones[0].position.lerp(fromHip, 1 - weight);
+        root.updateMatrixWorld(true);
+      }
+      if (ground && combat && s.move !== "dodge" && s.move !== "fall") {
         bendAxis.set(Math.cos(yaw), 0, -Math.sin(yaw));
         for (let i = 0; i < feet.length; i++) {
           const f = feet[i];
@@ -109,12 +136,35 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
           reach(f.thigh, f.calf, f.ankle, target, bendAxis);
         }
       }
-      return true;
+      if (s.move === "takedown") {
+        const weight = ease((t - .30) / .27) * (1 - ease((t - .68) / .48));
+        for (const [i, arm] of arms.entries()) {
+          if (!arm.upper || !arm.lower || !arm.hand) continue;
+          target.set(s.contact.x, s.contact.y, s.contact.z);
+          if (i === 1) target.addScaledVector(weapon(t, yaw), -.47);
+          else target.addScaledVector(bendAxis.set(Math.cos(yaw), 0, -Math.sin(yaw)), .18);
+          tmp.setFromMatrixPosition(arm.hand.matrixWorld);
+          target.lerp(tmp, 1 - weight);
+          bendAxis.set(Math.cos(yaw), 0, -Math.sin(yaw));
+          reach(arm.upper, arm.lower, arm.hand, target, bendAxis);
+        }
+      }
+      if (ground) {
+        for (let i = 0; i < bones.length; i++) shown[i].copy(bones[i].quaternion);
+        shownHip.copy(bones[0].position); played = true;
+        if (!combat) for (const f of feet) f.planted = false;
+      }
     },
     blade(out: Blade, k = 1) {
       const t = mix(hero.fight.previous, hero.fight.time, k), yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
       grip.copy(handOffset).applyMatrix4(hand.matrixWorld);
-      const dir = weapon(t, yaw), long = hero.fight.kind === 0 ? .61 : .759 * root.scale.x;
+      const dir = weapon(t, yaw);
+      if (hero.fight.move === "takedown") {
+        const p = hero.fight.contact, weight = ease((t - .36) / .21) * (1 - ease((t - .67) / .41));
+        tmp.set(p.x, p.y, p.z).sub(grip).normalize();
+        dir.lerp(tmp, weight).normalize();
+      }
+      const long = hero.fight.kind === 0 ? .61 : .759 * root.scale.x;
       out.base.x = grip.x + dir.x * .095; out.base.y = grip.y + dir.y * .095; out.base.z = grip.z + dir.z * .095;
       out.tip.x = grip.x + dir.x * long; out.tip.y = grip.y + dir.y * long; out.tip.z = grip.z + dir.z * long;
       return grip;

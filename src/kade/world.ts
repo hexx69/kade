@@ -4,6 +4,7 @@ import cameraData from "./data/camera.json" with { type: "json" };
 import { solids, type Area } from "./area.ts";
 import { createCinema, type Subject } from "./cinema.ts";
 import { commands } from "./commands.ts";
+import { createCrab } from "./crab/state.ts";
 import { createDog } from "./dog.ts";
 import fightData from "./data/fight.json" with { type: "json" };
 import { createFight, fighter } from "./fight/state.ts";
@@ -48,7 +49,7 @@ export async function createWorld(area: Area) {
   return {
     area, solids: list, physics, heroes, active: 0, commands: commands(), place: "", notice: "", noticeTime: 0, steps: 0, switches: 0,
     inside: new Set<string>(),
-    dog, guards, fight: createFight(),
+    dog, guards, crab: createCrab(), fight: createFight(),
     cinema: createCinema(),
     /** What the cinema films; refreshed every step from the hero being played. */
     subject: { pos: heroes[0].pos, yaw, speed: 0, height: heroes[0].height, grounded: true, collider: heroes[0].walker.shape } as Subject,

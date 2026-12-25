@@ -2,6 +2,8 @@ import type { World } from "../world.ts";
 import type { Sound } from "./state.ts";
 
 const mix: Record<Sound, readonly [number, number, number, number]> = {
+  crabStep: [104, 64, .17, .11], crabClaw: [380, 112, .24, .26],
+  crabTile: [1320, 375, .29, .24], crabBubble: [134, 310, .22, .1],
   bell: [620, 602, .94, .19], draw: [2050, 580, .24, .18], warn: [130, 83, .22, .18],
   swing: [870, 160, .15, .25], body: [119, 46, .19, .43], heavy: [101, 35, .30, .50],
   guard: [590, 145, .23, .36], parry: [1160, 710, .30, .28], stone: [2150, 980, .16, .23],
@@ -62,7 +64,7 @@ export function createFightSound(w: World, setting: HTMLInputElement) {
           voice(at, pan, low, end, seconds, volume * .46, "sine");
           voice(at, pan, low * 2.31, end * 2.31, seconds * .64, volume * .18, "sine");
           voice(at, pan, low * 3.24, end * 3.17, seconds * .37, volume * .12, "triangle");
-        } else if (e.sound === "body" || e.sound === "heavy" || e.sound === "bark" || e.sound === "warn") {
+        } else if (e.sound === "crabStep" || e.sound === "crabClaw" || e.sound === "crabBubble" || e.sound === "body" || e.sound === "heavy" || e.sound === "bark" || e.sound === "warn") {
           voice(at, pan, low, end, seconds, volume * .66, "triangle");
           voice(at + .025, pan, low * 1.56, end * 1.56, seconds * .69, volume * .26, "sawtooth");
         }

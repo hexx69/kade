@@ -4,6 +4,7 @@ import * as THREE from "three/webgpu";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import basisJS from "three/examples/jsm/libs/basis/basis_transcoder.js?url";
 import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
+import crabURL from "../../../lab/public/crab.glb?url";
 import houndURL from "../../../lab/public/hound.glb?url";
 import halvarURL from "../../../lab/public/halvar.glb?url";
 import modelURL from "../../../lab/public/kade.glb?url";
@@ -17,7 +18,7 @@ import { createFigures } from "./figure.ts";
 import { createTown } from "./town.ts";
 
 const coastFiles = import.meta.glob<string>("../assets/coast/*.{glb,webp}", { eager: true, query: "?url", import: "default" });
-export const FILES = { kade: modelURL, halvar: halvarURL, moves: movesURL, hood: hoodURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, ...Object.fromEntries(Object.entries(coastFiles).map(([path, url]) => [path.split("/").pop(), url])) };
+export const FILES = { crab: crabURL, kade: modelURL, halvar: halvarURL, moves: movesURL, hood: hoodURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, ...Object.fromEntries(Object.entries(coastFiles).map(([path, url]) => [path.split("/").pop(), url])) };
 
 export async function loadModels(renderer, world, files) {
   const ktx = new KTX2Loader();

@@ -1,4 +1,7 @@
 import cfg from "../data/fight.json" with { type: "json" };
+import { set } from "../physics.ts";
+import { crabFinish, ringCrab } from "../crab/fight.ts";
+import { crabOn } from "../crab/state.ts";
 import { STEP } from "../loop.ts";
 import { active, say, type Hero, type World } from "../world.ts";
 import { bearing, distance, living, nearest, startRound } from "./round.ts";
@@ -54,9 +57,12 @@ function action(w: World, h: Hero, press: Press) {
   const target = living(w, f.lock) ? w.guards[f.lock] : undefined;
   if (press === "takedown" && s.kind === 1 && s.drawn && f.turn < 0 && target?.fight.move === "broken" && distance(h.pos, target.pos) < 1.7 && visible(w, h, target)) {
     f.finisher = f.lock; begin(s, "takedown"); face(h, bearing(h.pos, target.pos), Math.PI);
-    face(target, bearing(target.pos, h.pos), Math.PI); return true;
+    face(target, bearing(target.pos, h.pos), Math.PI);
+    const yaw = h.yaw;
+    set(s.contact, target.pos.x - Math.sin(yaw) * .18, target.pos.y + 1.04, target.pos.z - Math.cos(yaw) * .18);
+    return true;
   }
-  if (press === "takedown") return false;
+  if (press === "takedown") return crabFinish(w, h);
   // A click with the sword still in its scabbard means "fight": draw it instead of explaining the key.
   if (s.kind === 1 && !s.drawn) { begin(s, "draw"); cue(f, "draw", h.pos); return true; }
   if (press === "heavy" && s.kind === 1) {
@@ -127,11 +133,11 @@ function guards(w: World, h: Hero) {
 
 export function fightDecide(w: World) {
   const f = w.fight, c = w.commands, h = active(w), s = h.fight;
-  if (c.use) startRound(w);
+  if (c.use) { ringCrab(w); startRound(w); }
   if (w.area.name !== "terrace") return;
   s.buffered -= STEP;
   const press = c.dodge || (f.mode === "active" && c.jump) ? "dodge" :
-    c.draw ? "draw" : c.takedown && (!c.heavy || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
+    c.draw ? "draw" : c.takedown && (!c.heavy || crabOn(w.crab) || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
     c.heavy ? "heavy" : c.light ? "light" : null;
   if (press) { s.buffer = press; s.buffered = cfg.buffer; }
   if (s.buffered < -1e-8) s.buffer = null;
@@ -151,7 +157,7 @@ export function fightDecide(w: World) {
     if (f.lock >= 0 && f.step >= f.flickAt && (c.cycleTarget || Math.abs(c.lookX) > .11)) {
       f.lock = nearest(w, h.pos, f.lock); f.flickAt = f.step + 15;
     }
-    guards(w, h);
+    if (f.round) guards(w, h);
   }
   if (h.grounded && !h.move.kind && f.switchSafe <= 0) {
     if (s.buffer && action(w, h, s.buffer)) s.buffer = null;
@@ -173,9 +179,9 @@ export function combatMotion(w: World, h: Hero) {
       const speed = a.step / (a.active + a.startup * .38) * (f.slow > 0 && s.kind === 2 ? .48 : 1);
       h.vel.x = Math.sin(h.yaw) * speed; h.vel.z = Math.cos(h.yaw) * speed;
     }
-    if (s.move === "takedown" && f.finisher >= 0 && s.time < .47) {
+    if (s.move === "takedown" && f.finisher >= 0 && s.time < .49) {
       const g = w.guards[f.finisher], gap = distance(h.pos, g.pos);
-      const speed = Math.max(0, Math.min(2.4, (gap - .94) / STEP));
+      const speed = Math.max(0, Math.min(2.4, (gap - .82) / STEP));
       h.vel.x = Math.sin(h.yaw) * speed; h.vel.z = Math.cos(h.yaw) * speed;
     }
     if (s.move === "dodge") {
@@ -194,6 +200,31 @@ export function combatMotion(w: World, h: Hero) {
 }
 
 export function combatFacing(w: World, h: Hero) {
+  if (crabOn(w.crab) && h === active(w) && h.fight.move === "idle") face(h, bearing(h.pos, w.crab.pos));
   if (w.fight.mode === "active" && h === active(w) && living(w, w.fight.lock) && h.fight.move === "idle")
     face(h, bearing(h.pos, w.guards[w.fight.lock].pos));
+}
+
+/** Reserve room for the off-camera fighter and guards waiting for their turn. */
+export function spaceFighters(w: World) {
+  if (w.fight.mode !== "active" || w.fight.freeze > 0) return;
+  const other = w.heroes[1 - w.active];
+  separate(other, active(w), false);
+  for (let i = 0; i < w.fight.round; i++) {
+    if (!living(w, i)) continue;
+    separate(other, w.guards[i], w.guards[i].fight.move === "idle");
+    for (let j = i + 1; j < w.fight.round; j++) if (living(w, j)) separate(w.guards[j], w.guards[i], w.guards[i].fight.move === "idle");
+  }
+}
+
+function separate(a: Hero, b: Hero, mobile: boolean) {
+  if (Math.abs(a.pos.y - b.pos.y) > .7) return;
+  const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, gap = Math.hypot(dx, dz);
+  if (gap > 1.35) return;
+  const nx = gap > .001 ? dx / gap : 1, nz = gap > .001 ? dz / gap : 0;
+  const closing = (a.vel.x - b.vel.x) * nx + (a.vel.z - b.vel.z) * nz;
+  const correction = Math.max(0, closing - Math.max(-1.4, (gap - 1.1) / STEP));
+  const share = mobile ? .5 : 1;
+  a.vel.x -= nx * correction * share; a.vel.z -= nz * correction * share;
+  if (mobile) { b.vel.x += nx * correction * .5; b.vel.z += nz * correction * .5; }
 }

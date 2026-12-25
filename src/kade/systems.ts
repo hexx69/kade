@@ -2,10 +2,11 @@
 import cinemaData from "./data/cinema.json" with { type: "json" };
 import movementData from "./data/movement.json" with { type: "json" };
 import { glide, look, pose } from "./camera.ts";
+import { crabStep, stayOutsideCrab } from "./crab/fight.ts";
 import { danger, direct, start, steer, stop } from "./cinema.ts";
 import type { Commands } from "./commands.ts";
 import { stepDog } from "./dog.ts";
-import { combatFacing, combatMotion, fightDecide } from "./fight/control.ts";
+import { combatFacing, combatMotion, fightDecide, spaceFighters } from "./fight/control.ts";
 import { fightHits } from "./fight/hits.ts";
 import { fightEvents, swapFight } from "./fight/round.ts";
 import { animate } from "./gait.ts";
@@ -63,6 +64,8 @@ const movement: System = (w) => {
   if (w.fight.mode === "active") for (let i = 0; i < w.fight.round; i++) {
     const h = w.guards[i]; if (h.fight.hp > 0 && !combatMotion(w, h)) walk(w, h);
   }
+  spaceFighters(w);
+  for (const h of w.heroes) if (!h.move.kind) stayOutsideCrab(w, h);
 };
 const physics: System = (w) => {
   if (w.fight.freeze > 0) return;
@@ -74,6 +77,7 @@ const reactions: System = (w) => { if (w.fight.freeze <= 0) { for (const h of w.
   for (let i = 0; i < w.fight.round; i++) animate(w.guards[i].anim, w.guards[i]); } stepDog(w); };
 const events: System = (w) => {
   fightEvents(w);
+  crabStep(w);
   const p = active(w).pos;
   for (const t of w.area.triggers) {
     const inside = Math.abs(p.x - t.at[0]) <= t.size[0] / 2 && Math.abs(p.z - t.at[2]) <= t.size[2] / 2 && p.y >= t.at[1] - .1 && p.y <= t.at[1] + t.size[1];

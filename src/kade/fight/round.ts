@@ -1,4 +1,5 @@
 import cfg from "../data/fight.json" with { type: "json" };
+import { interruptCrab, resetCrab } from "../crab/fight.ts";
 import { STEP } from "../loop.ts";
 import { copy, set, type V } from "../physics.ts";
 import { active, place, say, type Hero, type World } from "../world.ts";
@@ -49,6 +50,7 @@ export function startRound(w: World) {
 
 export function returnToStairs(w: World) {
   clearRound(w);
+  resetCrab(w);
   for (const h of w.heroes) {
     const s = w.area.spawns[h.name];
     place(h, s.at[0], s.at[1], s.at[2], s.yaw);
@@ -91,7 +93,7 @@ export function fightEvents(w: World) {
     if (f.reset >= cfg.reset) { f.mode = "quiet"; f.reset = 0; }
     return;
   }
-  if (f.mode !== "active") return;
+  if (f.mode !== "active" || !f.round) return;
   const h = active(w);
   if (f.step >= f.nextBark) { cue(f, "bark", w.dog.pos); f.nextBark = f.step + 290; }
   if (h.fight.hp <= 0) {
@@ -101,12 +103,13 @@ export function fightEvents(w: World) {
       w.guards.every((g, i) => i >= f.round || (g.fight.move === "fall" && g.fight.time >= .9))) {
     for (let i = 0; i < f.round; i++) w.guards[i].walker.shape.setEnabled(false);
     f.cleared = f.round; f.mode = "quiet"; f.lock = f.turn = f.finisher = -1;
-    say(w, f.cleared === 3 ? "The harbour is quiet" : "Round won · ring the bell again", 3);
+    say(w, f.cleared === 3 ? "Something under the tiles · ring the bell" : "Round won · ring the bell again", 3);
   }
 }
 
 export function swapFight(w: World, from: Hero, to: Hero) {
   if (w.fight.mode !== "active") return;
+  interruptCrab(w);
   w.fight.switchSafe = cfg.switch;
   w.fight.heldGuard = -1;
   // A finishing pair returns to the broken pose if control is handed over before contact.

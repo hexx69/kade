@@ -129,7 +129,8 @@ export async function createFigures(world, files, ktx) {
         at.x = x; at.y = y; at.z = z;
         at.yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
         const grip = ledgeOf(hero, ledge);
-        if (!combat.update(k, ground)) poser.update(at, hero.anim, k, dt, ground, grip);
+        poser.update(at, hero.anim, k, dt, ground, grip);
+        combat.update(k, ground, dt);
         const drawn = hero.fight.drawn || (hero.fight.kind === 0 && hero.fight.move === "tool");
         for (const mesh of sheathed) mesh.visible = !drawn;
         for (const mesh of shields) mesh.visible = !drawn;

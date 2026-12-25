@@ -8,6 +8,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import decor from "../data/town.json" with { type: "json" };
 import { buildTown } from "../town/build.ts";
 import { cliffs, headland, makerSlab, scrub, shoreRocks, talus, temple } from "../town/coast.ts";
+import { ridge, slope } from "../town/masonry.ts";
 import { random, rgb, Shape } from "../town/shape.ts";
 import { gulls, quarry } from "./cliff-works.ts";
 import { SEA } from "./sea.ts";
@@ -75,7 +76,37 @@ export async function createTown(world, files) {
   const materials = {
     solid: townInk(tones), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth" }), card: townInk(tones, { kind: "card", atlas: leaves }),
   };
+  const makeCrabRoof = () => {
+    const shape = new Shape(), r = random(522), wood = { colour: rgb("#6d5038"), tone: "wood" };
+    for (const side of [-1, 1]) {
+      const z = side * .83;
+      slope(shape, r, [-1.16, .22, z], [1.16, .22, z], [-1.16, .69, 0]);
+      for (let n = 0; n < 8; n++) shape.box([-1.07 + n * .296, .10 - r() * .07, z * .88], .08, .15, .29, (r() - .5) * .34, wood, true);
+    }
+    ridge(shape, r, [-1.16, .69, 0], [1.16, .69, 0]);
+    const roofParts = [plain(fromShape(shape), [1, 1, 1, 1])];
+    const ivy = (geometry, flag) => geometry.setAttribute("ivy", new THREE.Float32BufferAttribute(
+      new Float32Array(geometry.attributes.position.count).fill(flag), 1));
+    ivy(roofParts[0], 0);
+    for (const [name, at, scale, spin] of [
+      ["Prop_Chimney2", [.48, .43, -.13], [.37, .32, .37], .14],
+      ["Prop_Vine5", [-.83, .33, .58], [.44, .43, .45], -.38],
+    ]) {
+      const transform = new THREE.Matrix4().compose(new THREE.Vector3(...at),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(.11, spin, -.12)), new THREE.Vector3(...scale));
+      for (const part of parts.get(name) ?? []) {
+        const g = plain(part.geometry.clone().applyMatrix4(transform), [1, 1, 1, 1]);
+        ivy(g, part.kind === "card" ? 1 : 0);
+        roofParts.push(g);
+      }
+    }
+    const group = new THREE.Group();
+    const solid = new THREE.Mesh(mergeGeometries(roofParts), townInk(tones, { atlas: leaves, roofTrim: true }));
+    solid.castShadow = solid.receiveShadow = true; group.add(solid);
+    return group;
+  };
   const group = new THREE.Group(), merged = new Map(), trees = [];
+  group.userData.makeCrabRoof = makeCrabRoof;
   const add = (mesh, cast, receive = true) => { mesh.castShadow = cast; mesh.receiveShadow = receive; group.add(mesh); };
   const into = (key, kind, cast, g) => {
     let m = merged.get(key);

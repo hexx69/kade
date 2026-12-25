@@ -33,10 +33,12 @@
     for (let col = 0; col < timeline.length; col++) {
       const time = timeline[col];
       Object.assign(h.fight, { move, time, previous:time, dodgeClip:"dodgeBack", drawn:true, stopped:false });
-      Object.assign(g.pos, at(h.pos.x-.23,.02,h.pos.z-1.46));
+      Object.assign(g.pos, at(h.pos.x-.23,.02,h.pos.z-(label === "Takedown" && col > 0 ? .87 : 1.46)));
+      Object.assign(h.fight.contact, at(g.pos.x, g.pos.y + 1.04, g.pos.z + .18));
       Object.assign(g.prev,g.pos); g.yaw = g.prevYaw = .07;
       Object.assign(g.fight, {move: label === "Takedown" ? col === 2 ? "fall" : "broken" : col === 2 ? "stagger" : "guardCut",
         time:col === 2 ? .55 : .47, previous:col === 2 ? .55 : .47});
+      view.pose(1, .125);
       await view.draw(w,1);
       const x = row*384, y = col*360;
       ctx.drawImage(source,478,118,970,850,x+3,y+3,378,329);
