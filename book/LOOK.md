@@ -13,6 +13,9 @@ A printed ink illustration you can walk around in. Goal pictures: `lab/concepts/
 7. **Red leads the eye.** Halvar's cloak, Kade's shop rag, the strokes of an attack, flowers. Used on at most 3 % of a picture.
 8. **Machine light** is flat cold white with a hard edge, not a glowing haze. Seen rarely.
 
+9. **Contrast first.** Squint at the picture: one light shape against dark, or one dark against light, must carry it. Hero and enemy always stand against the opposite tone.
+10. **Not the drawings' colours.** The owner finds the concept sheets' colour artificial: too saturated, too even, everything equally sharp. Use them for shape. In the game: sky and red about 15 % less saturated than the sheets, warm and cool stone mixed, dirt, faded paint, far things paler. Saturation, contrast and grain are three sliders in one file, so they can be tuned late.
+
 ## Detail: why the first proof looked generic
 
 Every surface near the player needs four sizes of detail at once. The first proof had one.

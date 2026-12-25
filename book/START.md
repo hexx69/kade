@@ -17,7 +17,7 @@ This book lets one worker, with no lead, pick up the next piece and finish it pr
 ## The loop
 
 1. Open `board/board.json`. Take the first item in the lowest open stage with `status: "todo"` whose `needs` are all `done`. An item in `look` counts as open.
-2. Claim it: set `status: "doing"` and `by` to your model name. One item per worker. Never touch files another `doing` item lists.
+2. Claim it: set `status: "doing"` and `by` to your exact model name; the owner reads it on the page to see which limit is being used. One item per worker. Never touch files another `doing` item lists.
 3. Read the book chapter named in `book`, then the item's `done` line. That line is the contract. If it cannot be met, write why in `note`, set `todo` again and take the next item. Never lower the bar quietly.
 4. Look at the goal picture in `goal` before starting and again before finishing.
 5. Build it. Smallest version that meets the line, in the real game, reachable by a player.
@@ -56,7 +56,7 @@ The maker's own score counts for nothing until a different model has looked at t
 | Medium: single systems, building pieces, screens, plants | GPT-6.1 Terra or Claude Sonnet, medium | Clear goal, one place |
 | Small: data files, small props, tests, clean-up | Claude Haiku, low | Cheap and quick |
 | Concept sheets, drawn textures, faces, ornament | Codex, GPT-6.3 Astra, low, built-in image tool | Draws the ink style; ten sheets on 25 December 2026 |
-| Drafts of lines and signs; simple props with the tested helpers and its own error messages in a loop | Gemma 4 12B on the server | Free. Never in one shot: 0 of 8 scripts ran that way. See the trial note at the end |
+| Drafts of lines and signs; simple props with the tested helpers and its own error messages in a loop | Gemma 4 12B on the server | Free. Never in one shot: 0 of 8 scripts ran that way on 25 December 2026. A second trial with self-correction hung for 12 minutes and blocked the card, so give every request a 120 s limit and hold the lock per request only |
 | Rendering, baking, packing | Blender on the server, processor only, up to four jobs, `nice`, 8 threads each | 32 threads, 31 GB memory, shared with other people |
 | Second look | A different model from the maker | See score |
 
@@ -77,7 +77,7 @@ Anything that costs money, publishing over the live city, changing the story's m
 ## Never
 
 - Characters, names, maps, logos, story or assets from another game, film or comic. Learn how something works, then make our own.
-- Text in the sky, or real scripts and religious text as decoration. Signs are worn copies of Kade's labels in an invented alphabet.
+- Real scripts or religious text as decoration. Text in the sky appears only in an entrance (SYSTEMS.md), never as wallpaper. Signs are worn copies of Kade's labels in an invented alphabet.
 - Rebuilding an owner's reference picture. Ask why it is good (light, detail, mood, scale), then use that for our own story.
 - A smooth default 3D shape as a finished asset. A toy where the book says animal or person.
 - "Done" without a picture. A score for something nobody looked at.

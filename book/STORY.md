@@ -26,6 +26,12 @@ Nothing is in the game because it looked good in a picture. Each thing has a cau
 
 No magic. The people call it magic. Kade calls it "my fault".
 
+## How Kade gets there
+
+The player sees it happen, playing. The machine in his workshop is meant to move a cup four seconds back. He skips the regulator check. The field does not stop at four seconds: it swallows the workshop, tears the machine into six pieces and drops everything along six hundred years, heavy things first. The pieces land early, Mira sixty years before Kade, Kade last, because he was holding the switch at the centre. He falls out of the air onto the terrace of the temple built where his badge was found. We play Kade and Halvar. Mira is never played.
+
+**The title is spoken.** Halvar, on the first evening: "It is the year six hundred and twelve After Kade." "After what?" "After you." Later, people swear by it, date debts by it, argue whether year one was a flood year. In the last chapter someone asks what comes after After Kade.
+
 ## Two heroes
 
 Both are the player. One key switches. See SYSTEMS.md.
@@ -92,6 +98,18 @@ The core is killing its sea. The fight is about getting close, climbing it, and 
 6. It pins Halvar. Switch to Kade: rope, a crane, a bad idea that works.
 7. People kneel. The Harbour Master stamps two hands with four of his own.
 8. Behind him, on an altar, polished every day for six hundred years: the regulator. The one Kade did not check.
+
+## What people say about you
+
+The world talks. Every witnessed deed becomes a rumour with a place, a teller and a mistake in it. It travels with people along roads, about a day per village, and grows: one crab becomes three, then a crab the size of a church. Kade hears songs about things he did wrong. Per region the heroes are *unknown, talked about, feared, loved* in any mix; it changes greetings, prices, who hides, who follows, which guards run. Shown only through people: glances, whispers that stop when you come near, children playing you and Halvar (nobody wants to be Kade).
+
+## Dialogue
+
+- Everyone wants something in every line, and almost never says it.
+- Short. Interruptions, wrong answers, silence. No speeches unless someone is being laughed at.
+- Each voice can be told apart with the names covered. Kade: half sentences, repairs his own words. Halvar: plain, final, five words. Mira: kind questions that hurt. Harbour Master: counts while talking. Abbot: never uses "I".
+- Overheard talk goes on without the player and has an end worth waiting for.
+- Test: read aloud. If any line could be in another game, write it again. Sol or Sonnet write scenes; Gemma only drafts street lines.
 
 ## Tone
 

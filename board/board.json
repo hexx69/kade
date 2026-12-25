@@ -80,7 +80,7 @@
    "group": "Engine",
    "name": "New clean game base",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [],
    "book": "BUILD",
@@ -88,7 +88,8 @@
    "picture": "",
    "files": "kade.html src/kade",
    "done": "kade.html starts, fixed 60 steps, commands, data files, empty terrace, loader with megabytes; no code from the city except the reuse list",
-   "note": ""
+   "note": "",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "floor",
@@ -278,7 +279,7 @@
    "group": "People",
    "name": "Kade",
    "now": 1,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -288,7 +289,8 @@
    "picture": "",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "Drawn. No model yet. Side view stoops too much: build him only slightly bent, chin level."
+   "note": "Drawn. No model yet. Side view stoops too much: build him only slightly bent, chin level.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "walk",
@@ -478,6 +480,42 @@
    "picture": "",
    "files": "",
    "done": "All parts of the hit list in the same frame; recording judged by the owner",
+   "note": ""
+  },
+  {
+   "id": "presence",
+   "stage": 2,
+   "group": "Fight",
+   "name": "Aura: the world fears it first",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "brain"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Three ranks in FIGHT.md can be felt with the enemy off screen; no glow; a stranger says when danger is near",
+   "note": ""
+  },
+  {
+   "id": "ninja",
+   "stage": 2,
+   "group": "Fight",
+   "name": "Moving like a hunter",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "walk"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Vault, slide, beams, climb, drop, roll and ledge takedown flow with no stop over 120 ms; hands and feet touch real edges",
    "note": ""
   },
   {
@@ -720,6 +758,25 @@
    "note": "Old camera work can help."
   },
   {
+   "id": "entrance",
+   "stage": 3,
+   "group": "Story",
+   "name": "Entrances with names in the sky",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "scenes",
+    "presence"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Harbour Master entrance: name stands in the sky as signs, turns into English, falls as dust; own sculpture; owner says wow",
+   "note": ""
+  },
+  {
    "id": "opening",
    "stage": 3,
    "group": "Story",
@@ -777,6 +834,24 @@
    "files": "",
    "done": "Home, work, meal, one wrong thing each; remember a theft for two days",
    "note": "Daily life logic exists in the city."
+  },
+  {
+   "id": "rumours",
+   "stage": 3,
+   "group": "Play",
+   "name": "People talk about you",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "people"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "A witnessed deed reaches the next village in a day, wrong in one detail; greetings, prices and guards change",
+   "note": ""
   },
   {
    "id": "animals",
@@ -911,10 +986,10 @@
    "id": "lines",
    "stage": 3,
    "group": "Story",
-   "name": "Lines and signs for the Quay",
+   "name": "Dialogue for the Quay",
    "now": 0,
    "status": "todo",
-   "who": "Haiku or Gemma",
+   "who": "Sol or Sonnet, Gemma drafts",
    "needs": [
     "people"
    ],
@@ -922,7 +997,7 @@
    "goal": "",
    "picture": "",
    "files": "",
-   "done": "No line repeats within 10 minutes; one in five drafts kept",
+   "done": "Meets the dialogue rules in STORY.md when read aloud; the title is spoken; nothing repeats within 10 minutes",
    "note": ""
   },
   {
@@ -1290,5 +1365,7 @@
    "done": "Name chosen by the owner; no server address or private data in the history",
    "note": ""
   }
- ]
+ ],
+ "lead": "Claude Opus 5.6, low",
+ "limit": "Codex (GPT models): 82 % of the weekly limit used on 25 December, 15:00. Resets Sunday 27 December, 16:56."
 }

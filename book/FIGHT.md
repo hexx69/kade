@@ -101,6 +101,26 @@ Enemies learn within one fight: three of the same move in a row and they answer 
 | **Guard**, human, each region its own | 50 / 40 | Works in threes, can surrender | Any, or talk |
 | **Bell-ringer**, caller | 40 / 25 | Wakes others | First, from above |
 
+## Presence: what others call aura
+
+Nobody glows. A dangerous being changes the world around it **before** it does anything. Strength grows with distance to it and with its rank.
+
+| Rank | Within | What changes |
+|---|---|---|
+| Common | 8 m | Birds leave, the hound growls, grass leans away |
+| Named | 25 m | Insects fall silent, wind stops, cloth hangs toward it, ink shadows on the ground stretch in its direction |
+| Boss | 60 m and more | Colour drains to ink, paper and that being's one colour; the outline around it thickens and trembles; music gone, one low tone; Kade's breath audible, camera sinks 20 cm; Halvar raises his shield by himself |
+
+Each boss bends one law, as its machine piece does. Harbour Master: every shadow points at him. Old Tide: heat, air shivers, sand crawls. Abbot: sound arrives before its cause, bells ring backwards. Sten: dust around him hangs still, then jumps. The Deep: light goes out in steps, far to near.
+
+**Frightening attacks.** Slow, then too fast: long still wind-up, 100 ms strike. Weight: ground answers, things fall over behind you. It looks at the player before it moves. Its silhouette changes shape when it commits. It uses the place: throws a cart, pulls down an arch. Silence of 300 ms before the worst one. Show less: half in shadow, behind cloth, too big for the frame.
+
+Halvar and Kade have presence too: when feared, common guards step back half a step and grips tighten; after a perfect parry the crowd around goes silent.
+
+## Moving like a hunter
+
+For Halvar without mail and for Kade in his own way: low fast walk, running along beams and roof edges, vault, slide, climb with hands that find real edges, drop and roll, hang, disappear in tall grass, crowd or washing lines, takedown from above or from a ledge. No stop between moves: each has an exit into walk, run and crouch within 120 ms. Landing sound depends on speed. The player presses direction and one button; the body picks the move from the edge height.
+
 ## Bosses
 
 Three phases, each asks for one skill the region taught. One arena that changes. No health sponge: 4 to 6 minutes for a first win. Always a checkpoint at the door. The scene before it plays once.

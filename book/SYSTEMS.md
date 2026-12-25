@@ -87,6 +87,18 @@ One JSON per scene in `src/kade/data/scenes`: shots (camera from, to, lens, seco
 
 At least one dry line or one secret per scene, otherwise cut it.
 
+## Entrances
+
+Every important being gets one, once: 6 to 14 s, in the game, skippable.
+
+1. The world reacts first (see Presence in FIGHT.md).
+2. It is shown in parts: a hand, a ring, a footstep. Then whole, from below or far away, in one held picture with the strongest contrast of the chapter.
+3. **Its name is written in the sky**: huge letters in the invented alphabet, one flat colour, standing in space so that heads, horns and clouds pass in front and it throws an ink shadow over land.
+4. The strokes break, turn and close again as English letters: name, then one dry line under it ("OLD TIDE. Still waiting for the sea."). Halvar can read the old signs; that is why it changes.
+5. The letters fall as dust, birds or sand onto the battlefield and stay there as marks.
+
+Behind it stands a sculpture or relief made only for this being, seen earlier in its region without explanation. Each has its own layout, letter movement and sound. Same method, smaller, for new regions. Real 3D strokes, instanced; not a flat overlay.
+
 ## People
 
 First area: eight people with a home, a job, a place to eat and one wrong thing. They greet, remember a theft, run from fights, come back. Lines are short and never repeat within ten minutes.
