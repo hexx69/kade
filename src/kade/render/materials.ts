@@ -73,8 +73,10 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null, carved
     const facing = normalWorld.dot(vec3(...SUN).normalize());
     const undercut = smoothstep(-.43, -.1, facing);
     const facet = smoothstep(.03, .24, facing);
+    const grain = P.x.add(P.z.mul(.61)).add(P.y.mul(.22)).add(stain.mul(1.55)).div(1.16).fract();
+    const toolMarks = smoothstep(.78, .97, grain).mul(smoothstep(.07, .35, patch)).mul(.27);
     base = base.mul(mix(.065, mix(.57, 1, facet), undercut));
-    tone = carved ? paper : paper.mul(seam.oneMinus());
+    tone = carved ? paper : paper.mul(max(seam, toolMarks).oneMinus());
   }
   if (atlas) {
     const card = texture(atlas, attribute("uv", "vec2"));

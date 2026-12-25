@@ -132,9 +132,9 @@ def cut(points, width):
     return 1 - ramp(distance, width * .37, width)
 
 
-fault = cut([(-14, 26), (-13, 18), (-9, 13), (-10, 8), (-12, 5), (-9, -2), (-9, -5), (-6, -9), (-8, -16), (-4, -23)], .40)
-fault = np.maximum(fault, cut([(19, 16), (16, 11), (15, 5), (12, 3), (9, -2), (10, -6), (7, -13), (9, -23)], .32))
-fault = np.maximum(fault, cut([(-8, -16), (-2, -17), (1, -15), (5, -15), (8, -13), (16, -15), (24, -13)], .23))
+fault = cut([(-16, 26), (-14, 19), (-9, 17), (-9, 12), (-6, 9), (-7, 5), (-11, 1), (-10, -4), (-14, -8), (-15, -16), (-19, -23)], .40)
+fault = np.maximum(fault, cut([(21, 16), (18, 12), (18, 7), (15, 3), (12, 1), (10, -4), (7, -6), (6, -10), (2, -14), (2, -18), (0, -24)], .32))
+fault = np.maximum(fault, cut([(-24, -13), (-18, -12), (-14, -8), (-10, -9), (-6, -10), (-2, -9)], .23))
 chip = ramp(.95 - ((x - 8.4) / 3.2) ** 2 - ((y + 6.3 + .24 * x) / 3.2) ** 2 + .2 * np.sin(x * 2 + y * 1.4), .05, .42)
 terraces = np.sin((y + .07 * x + .36 * np.sin(x * .42)) * 5.2) * .018
 # Scalloped blocks follow the crown of the head, with wedge cuts on their lower side.
@@ -145,6 +145,9 @@ lock_cut = ramp(locks, .39, .91) * lock_mask
 nose = np.exp(-((x - .48 + y * .12) / 1.35) ** 2 - ((y + 4.1) / 4.4) ** 4)
 mouth_x = x + .10
 mouth = np.exp(-((y + 12.05 + .035 * mouth_x * mouth_x - .08 * mouth_x) / .28) ** 2 - (mouth_x / 4.55) ** 6)
+brow_l = np.exp(-((y - (3.3 + .056 * open_x ** 2 - open_x * .15)) / .37) ** 2 - (open_x / 3.7) ** 6)
+brow_r = np.exp(-((y - (2.8 + .036 * bx ** 2 + bx * .14)) / .46) ** 2 - (bx / 3.5) ** 6)
+relief += .28 * brow_l + .17 * brow_r
 relief += .70 * nose - .35 * mouth + .33 * lock_mask - .54 * lock_cut
 relief += terraces * plate - fault * .66 - chip * 1.45
 
@@ -165,7 +168,7 @@ strokes = ramp(courses, .79, .985) * ramp(np.sin(x * 2.1 + y * 1.32) + grain * 2
 stain = np.exp(-((x + .21 * y + 1.3 * np.sin(y * .18) - 12) / 1.06) ** 2) * ramp(y, -23, -7)
 iris = np.exp(-((open_x + .16) / .83) ** 4 - ((open_y - .08) / .75) ** 4) * aperture
 open_ink = np.maximum(aperture * .49, np.maximum(rim * .59, iris * .98))
-cuts = np.maximum.reduce([fault, shut * .97, open_ink, mouth * .68, lock_cut * .60])
+cuts = np.maximum.reduce([fault, shut * .97, open_ink, mouth * .68, lock_cut * .60, brow_l * .37, brow_r * .30])
 curl_cuts = ramp(np.sin(x * 1.7 + y * 1.15 + 1.8 * np.sin(y * .86 - x * .43)), .71, .95)
 drawn = shade * (1 - .31 * strokes - .19 * stain - hair_mix * (.14 + curl_cuts * .44)) * (1 - .45 * chip)
 drawn *= 1 - .98 * cuts
