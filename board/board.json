@@ -174,7 +174,7 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "The sea",
-   "now": 6,
+   "now": 7,
    "status": "look",
    "who": "Sol",
    "needs": [
@@ -185,7 +185,7 @@
    "picture": "now-beach",
    "files": "",
    "done": "Swell, short strokes, foam lines around every rock and hull, shallow green near the quay; calm at distance; no repeating",
-   "note": "You can walk in, swim and climb out. Shallow green water, foam at the beach. Open: the foam is a smooth stripe, big dark shapes near the camera.",
+   "note": "Broken foam at the beach, small ripples, clear shallow water.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -211,8 +211,8 @@
    "stage": 1,
    "group": "Living things",
    "name": "Grass, four kinds",
-   "now": 5,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -222,7 +222,7 @@
    "picture": "now-meadow",
    "files": "",
    "done": "Real curved blades in clumps, wind gusts, bends under feet, 60k blades within the speed limit",
-   "note": "Goal is now the wheat field from your film Kevin: a closed, tall, pale field instead of separate tufts.",
+   "note": "A closed wheat field after your film Kevin. Stalks bend around the heroes and the dog. Open: more even and blockier than the film, flat edges show along the path.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -230,8 +230,8 @@
    "stage": 1,
    "group": "Living things",
    "name": "Flowers: bougainvillea, poppy, thyme, squill",
-   "now": 4,
-   "status": "doing",
+   "now": 5,
+   "status": "todo",
    "who": "Terra or Sonnet",
    "needs": [
     "grass"
@@ -241,7 +241,7 @@
    "picture": "now-meadow",
    "files": "",
    "done": "Each species recognised without being told; petals fall and gather in corners",
-   "note": "Poppies and thyme, bougainvillea in the harbour. Open: stems look like wires, too few flowers.",
+   "note": "Poppies and thistles along the path. Too few of them.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -249,18 +249,18 @@
    "stage": 1,
    "group": "Living things",
    "name": "Olive, cypress, pine, fig",
-   "now": 5,
-   "status": "doing",
+   "now": 6,
+   "status": "todo",
    "who": "Sol",
    "needs": [
     "grass"
    ],
    "book": "ASSETS",
    "goal": "goal-quay",
-   "picture": "now-terrace",
+   "picture": "now-meadow",
    "files": "",
    "done": "Sculpted trunks, layered leaves, three of each, crown and twigs move at different speeds",
-   "note": "Cypresses and a first olive tree. The olive is only a black shape and must be redone.",
+   "note": "Olive trees with leaves in light and shade, a full cypress. Trunks are still angular.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -993,8 +993,8 @@
    "stage": 3,
    "group": "Water",
    "name": "Swimming and holding breath",
-   "now": 5,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "sea",
@@ -1005,7 +1005,7 @@
    "picture": "now-dive",
    "files": "",
    "done": "40 s breath without a bar; full 3D moves; climb out anywhere sensible",
-   "note": "Swim, dive, 40 seconds of breath shown as bubbles, fish. Open: the sea floor is nearly empty and too simple.",
+   "note": "Sunken arches, steps, a broken boat, jars, weed and fish. Open: fish are simple, a hard line shows in the distance.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1415,19 +1415,19 @@
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
   {
-   "picture": "now-beach",
-   "time": "25 Dec, 22:59",
-   "text": "The beach. You can walk into the water"
+   "picture": "now-meadow",
+   "time": "25 Dec, 23:24",
+   "text": "The wheat field, after your film Kevin"
   },
   {
    "picture": "now-dive",
-   "time": "25 Dec, 22:59",
-   "text": "Diving"
+   "time": "25 Dec, 23:25",
+   "text": "The sunken place below the beach"
   },
   {
-   "picture": "now-meadow",
+   "picture": "now-beach",
    "time": "25 Dec, 22:59",
-   "text": "The meadow with haystacks and poppies"
+   "text": "The beach, before the new foam"
   }
  ]
 }
