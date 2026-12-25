@@ -329,8 +329,8 @@ const frame = (seconds) => {
   mixer.setTime(seconds % clip.duration);
   model.updateMatrixWorld(true);
   poseFixture();
-  cloak?.update(speeds[view] ?? (view === "stairs" ? 1.1 : 0), false, 1 / 60);
   model.updateMatrixWorld(true);
+  cloak?.update(speeds[view] ?? (view === "stairs" ? 1.1 : 0), false, 1 / 60);
   settleFeet();
   const t = seconds % 4.31;
   const blink = Math.max(0, 1 - Math.abs(t - 2.53) / .096);

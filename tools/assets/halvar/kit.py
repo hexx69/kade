@@ -102,7 +102,7 @@ def make_kit(root, joint):
         leather.grid(48, 5, lambda u, v: ring(u, 0, -.040, height + wide * (v - .5) + .008 * math.cos(TAU * u),
                     rx + .007 * math.sin(math.pi * v), ry + .007 * math.sin(math.pi * v)), bone)
     leather.grid(48, 5, lambda u, v: ring(u, 0, -.048, 1.217 + .194 * math.sin(TAU * u + .3) + .048 * (v - .5),
-                .217 + .034 * math.sin(TAU * u + .3), .147 + .027 * math.sin(TAU * u + .3)), upper)
+                .199 + .034 * math.sin(TAU * u + .3), .130 + .027 * math.sin(TAU * u + .3)), upper)
     prop(leather, props / "Pouch_Large.obj", lambda x, y, z: (x * .77 + .143, -z * .85 - .163, (y - .16) * 1.07 + 1.02),
          pelvis, lambda p, material: ((p[0] + .10) * 2, (p[2] - .82) * 4))
     for side in (-1, 1):
@@ -110,7 +110,14 @@ def make_kit(root, joint):
         for h in (.212, .252, .292, .332):
             leather.grid(28, 3, lambda u, v: ring(u, .113 * side, -.003, h + .039 * (v - .5) + .019 * math.sin(TAU * u),
                          .075 + .005 * math.sin(math.pi * v), .079 + .005 * math.sin(math.pi * v)), calf)
-    yield "leather", leather.row(), (3200, 1300, 390)
+    for side in (-1, 1):
+        forearm = solid(joint(("L" if side > 0 else "R") + "_Forearm"))
+        elbow = np.array((.359 * side, .003, 1.21))
+        wrist = np.array((.524 * side, -.091, 1.063))
+        for a, b, radius in ((.57, .88, .049), (.54, .61, .052), (.85, .94, .046)):
+            tube(leather, elbow + a * (wrist - elbow), elbow + b * (wrist - elbow),
+                 lambda v: radius * (1 - .12 * v), forearm, sides=14)
+    yield "leather", leather.row(), (3450, 1310, 396)
 
     fittings = Mesh()
     def buckle(x, y, z, width, height, bone):
@@ -132,7 +139,7 @@ def make_kit(root, joint):
         a = (u - .5) * 2.38
         top = 1.48 - .115 * abs(math.sin(a))**1.7
         tear = (.019 * math.sin(53 * u) + .042 * math.sin(19 * u + 1)**8) * v**5
-        side_tail = .1 * math.sin(2.9 * u + .05)
+        side_tail = .084 * math.sin(6.1 * u - .8) + .028
         fold = (.012 * math.cos(44 * u - v * 9) + .017 * math.sin(19 * u + 4 * v)) * (.65 + .7 * v)
         x = (.310 + .043 * v) * math.sin(a) + .026 * v * math.sin(v * 4)
         z = top - (.735 + side_tail) * v + tear

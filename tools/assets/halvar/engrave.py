@@ -47,6 +47,12 @@ def plate(name, size):
     if name == "cloak":
         folds += .12 * np.sin(x * 52 - y * 13) + .10 * np.sin(y * 31 + x * 45)
         folds -= .18 * np.exp(-((y - .92) / .08)**2)
+    if name in ("leather", "boots"):
+        # Extract short engraved creases from the CC0 scan; keep the drawn palette.
+        photo = np.asarray(Image.open(KADE / "packs/fabric_leather_02/diff.jpg")
+                           .convert("L").resize((size, size)), dtype=np.float32) / 255
+        grooves = photo - .5 * (np.roll(photo, 2, axis=0) + np.roll(photo, -2, axis=0))
+        grain += .18 * np.tanh(grooves * 11)
     if name == "leather":
         folds += .21 * np.exp(-((abs(y - .5) - .40) / .015)**2)
         folds -= .19 * (np.sin(x * 300) > -.2) * np.exp(-((abs(y - .5) - .34) / .009)**2)
