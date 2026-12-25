@@ -818,8 +818,8 @@
    "stage": 3,
    "group": "Story",
    "name": "Opening: ten minutes",
-   "now": 0,
-   "status": "doing",
+   "now": 5,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "scenes",
@@ -830,10 +830,10 @@
    ],
    "book": "STORY",
    "goal": "",
-   "picture": "",
+   "picture": "now-ending",
    "files": "",
    "done": "All eight beats in STORY.md, first smile before minute 3",
-   "note": "First mission: talk to the harbour people, find the lost parts in meadow, market and sea, repair the bell, beat the crab.",
+   "note": "The first mission plays from start to end: 6 people, 4 lost parts, a repair, one guard, the crab, an end card. Still missing: the other beats of the ten minutes, and bigger scenes with the camera.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -936,18 +936,18 @@
    "stage": 3,
    "group": "Building",
    "name": "Notebook, looking, inventing",
-   "now": 0,
-   "status": "doing",
+   "now": 5,
+   "status": "look",
    "who": "Terra or Sonnet",
    "needs": [
     "engine"
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "now-notebook",
    "files": "",
    "done": "Sketch by looking; principles; first version fails as a joke",
-   "note": "First mission: talk to the harbour people, find the lost parts in meadow, market and sea, repair the bell, beat the crab.",
+   "note": "B opens it: the next step, a sketch, and what is in your pockets. Sketching by looking and inventing are not built.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1029,18 +1029,18 @@
    "stage": 3,
    "group": "Story",
    "name": "Dialogue for the Quay",
-   "now": 0,
-   "status": "doing",
+   "now": 6,
+   "status": "look",
    "who": "Sol or Sonnet, Gemma drafts",
    "needs": [
     "people"
    ],
    "book": "STORY",
    "goal": "",
-   "picture": "",
+   "picture": "now-talk",
    "files": "",
    "done": "Meets the dialogue rules in STORY.md when read aloud; the title is spoken; nothing repeats within 10 minutes",
-   "note": "First mission: talk to the harbour people, find the lost parts in meadow, market and sea, repair the bell, beat the crab.",
+   "note": "Six harbour people talk, and their words change as the mission goes on. Text only, no voices yet. Nobody has read it aloud.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1411,9 +1411,24 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 89 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 91 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
+  {
+   "picture": "now-ending",
+   "time": "25 Dec, 23:31",
+   "text": "The first mission, The Regulator, has an ending"
+  },
+  {
+   "picture": "now-ring",
+   "time": "25 Dec, 23:31",
+   "text": "The dive for the lost brass ring"
+  },
+  {
+   "picture": "now-notebook",
+   "time": "25 Dec, 23:31",
+   "text": "Your notebook: press B"
+  },
   {
    "picture": "now-meadow",
    "time": "25 Dec, 23:24",

@@ -29,7 +29,7 @@
   },
   "fisher": {
     "name": "Tern",
-    "first": ["Watched a brass ring go down. Didn't hear it touch.", "Past the east beach, by the old anchor. Five metres of bad fishing."],
+    "first": ["Watched a brass ring go down. Didn't hear it touch.", "Past the east beach, by the old anchor. Seven metres of bad fishing."],
     "later": ["Take air at the beach. The anchor will still be there."],
     "guards": ["They heard that bell on the far boat. The fish heard it first."],
     "end": ["Quiet now. Something might bite."]

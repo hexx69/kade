@@ -7,7 +7,7 @@
   },
   "tasks": {
     "old": { "note": "Ask the old man on the upper terrace about the wheel beside him.", "hint": "The bench. Under the arches on the upper terrace.", "sketch": "gear" },
-    "seller": { "note": "Take the stairs down. Ask Nessa at the market stall for the gear.", "hint": "Down the big stairs, then left to the awning.", "sketch": "gear" },
+    "seller": { "note": "Take the stairs down. Ask Nessa at the market stall for the gear.", "hint": "Down the big stairs, then right to the awning.", "sketch": "gear" },
     "child": { "note": "Find Perrin on the upper terrace. Nessa needs her wooden spool back.", "hint": "Perrin plays near the head of the stairs.", "sketch": "spool" },
     "trade": { "note": "Bring the spool to Nessa at the market. Get my gear back.", "hint": "Nessa is still by her stall. Good system, stalls.", "sketch": "spool" },
     "lever": { "note": "Search the big haystack west of the upper terrace for the lever.", "hint": "Follow the grass west from the upper terrace. Look low in the hay.", "sketch": "lever" },
