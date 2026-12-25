@@ -61,7 +61,7 @@
    "stage": 1,
    "group": "Engine",
    "name": "Measured on your MacBook",
-   "now": 5,
+   "now": 6,
    "status": "todo",
    "who": "Owner and Terra",
    "needs": [
@@ -72,7 +72,7 @@
    "picture": "",
    "files": "",
    "done": "Average, slowest 1 % and size after 1 and after 10 minutes, read from the owner's Mac; limits in BUILD.md corrected to match",
-   "note": "About 14 ms per picture on your MacBook at 1280 x 800, worst 5 percent 19 ms. 60 a second needs 16.7. Little room left. To be confirmed in a normal browser window."
+   "note": "About 13 ms per picture on your MacBook at 1536 x 960, worst 5 percent 16 to 22 ms. 60 a second needs 16.7. To be confirmed in a normal browser window."
   },
   {
    "id": "engine",
@@ -96,18 +96,18 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Stone floor",
-   "now": 6,
-   "status": "todo",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "look-proof"
    ],
    "book": "LOOK",
    "goal": "goal-quay",
-   "picture": "now-terrace-six",
+   "picture": "now-terrace",
    "files": "",
    "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
-   "note": "Paving with uneven slabs and dark joints. A straight seam still runs through the middle.",
+   "note": "Uneven slabs with dark joints, chips and petals. The straight seam is gone.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -134,7 +134,7 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Cliffs and rocks",
-   "now": 2,
+   "now": 6,
    "status": "doing",
    "who": "Sol",
    "needs": [
@@ -142,10 +142,10 @@
    ],
    "book": "ASSETS",
    "goal": "goal-quay",
-   "picture": "now-quay",
+   "picture": "now-terrace",
    "files": "",
    "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
-   "note": "The far cliff looks like folded paper. Sol is replacing it with scanned rock.",
+   "note": "Real scanned rock with a temple on top. Too grey-green and flat: it must become bright white limestone with deep black cracks.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -154,7 +154,7 @@
    "group": "Surfaces",
    "name": "The face in the cliff",
    "now": 1,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "kade",
@@ -165,7 +165,8 @@
    "picture": "",
    "files": "",
    "done": "Recognisably Kade's badge photo, one eye closed, carved by hand tools, stairs and huts for scale",
-   "note": "Placeholder made from the old model."
+   "note": "Sol carves Kade's face into the cliff.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "sea",
@@ -244,7 +245,7 @@
    "stage": 1,
    "group": "Living things",
    "name": "Olive, cypress, pine, fig",
-   "now": 3,
+   "now": 5,
    "status": "todo",
    "who": "Sol",
    "needs": [
@@ -252,10 +253,11 @@
    ],
    "book": "ASSETS",
    "goal": "goal-quay",
-   "picture": "",
+   "picture": "now-terrace",
    "files": "",
    "done": "Sculpted trunks, layered leaves, three of each, crown and twigs move at different speeds",
-   "note": "Only a cone-shaped cypress."
+   "note": "Cypresses with drawn leaves. Olive, pine and fig are missing.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "birds",
@@ -1391,23 +1393,23 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 85 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 86 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
-   "picture": "now-kade",
-   "time": "25 Dec, 19:46",
-   "text": "Kade in his new clothes, with the dog"
+   "picture": "now-terrace",
+   "time": "25 Dec, 19:58",
+   "text": "Scanned cliffs, new trees and Kade in his new clothes"
   },
   {
-   "picture": "now-terrace",
+   "picture": "now-kade",
    "time": "25 Dec, 19:46",
-   "text": "The view when the game starts"
+   "text": "Kade from close up"
   },
   {
    "picture": "now-terrace-six",
    "time": "25 Dec, 19:35",
-   "text": "Six places in the harbour"
+   "text": "Six places in the harbour, before the new cliffs"
   }
  ]
 }

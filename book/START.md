@@ -72,6 +72,10 @@ Workers in a separate checkout do not edit `board/board.json`: they report id, s
 
 The Mac's disk filled up completely on 25 December 2026. Each worker keeps under 300 MB on it, works on the server, and removes its own test copies when done.
 
+## Shared packages
+
+A linked `node_modules` belongs to the main checkout. `pnpm check` and `pnpm build` may silently reinstall through the link and break it for everybody. Use `npm_config_verify_deps_before_run=false pnpm check`, or call `node_modules/.bin/tsc --noEmit` and `node_modules/.bin/vite build` directly.
+
 ## Server rule: memory
 
 The account on the server has 3 GB of memory for everything, and the tunnel that carries our connection lives in it. On 25 December 2026 six of our jobs at once filled it, the tunnel froze and nobody could log in for two hours. So:
