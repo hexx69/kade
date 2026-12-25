@@ -113,6 +113,8 @@ class Pack:
             name = str(data[f"{id_}_mat"])
             key = (name, any(k.startswith(f"{id_}_m_") for k in data.files))
             batches.setdefault(key, []).append(id_)
+        if tag == "near" and len(batches) > 8:
+            raise ValueError(f"Near LOD needs {len(batches)} draws, above the eight-draw budget")
         group = len(self.nodes)
         self.nodes[0]["children"].append(group)
         self.nodes.append({"name": tag, "children": [], "extras": {"lod": tag, "initiallyHidden": tag != "near"}})

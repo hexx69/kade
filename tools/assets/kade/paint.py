@@ -45,10 +45,19 @@ def bake_cloth(name, row, size, maps=(None, None), details=()):
     palette = list(zip((0, .28, .55, .78), map(rgb, PALETTES[name])))
     folds = getattr(design, name.upper(), None) if details else None
     relief = design.fold_ink(surface.pos, surface.nor, folds) if folds else None
-    value = cloth(surface, {0: (None, None) if relief else maps}, palette, grain=.82, lines=.36, folds=relief)
+    value = cloth(surface, {0: (None, None) if relief is not None else maps},
+                  palette, grain=.74, lines=.42, folds=relief)
     if name == "boots":
-        sole = smooth(.065, .036, surface.pos[:, 2])
-        value += (rgb("362820") - value) * (sole * .66)[:, None]
+        x, y, z = surface.pos.T
+        side = smooth(.16, .56, np.abs(surface.nor[:, 0]) + np.abs(surface.nor[:, 1]) * .3)
+        height = np.where(y < -.105, .021 + .14 * (-y - .105), .017)
+        sole = smooth(.015, -.007, z - height)
+        welt = np.exp(-((z - height) / .0035)**2) * side
+        stitch = np.exp(-((z - height - .007) / .0022)**2) * side
+        stitch *= smooth(.15, .65, np.sin(1140 * y + 880 * np.abs(x)))
+        value += (rgb("312620") - value) * (sole * .79)[:, None]
+        value += (rgb("1e1815") - value) * (welt * .82)[:, None]
+        value += (rgb("ba9975") - value) * (stitch * .72)[:, None]
     if details:
         dark, light = design.seams(surface.pos, surface.nor, details)
         value += (palette[-1][1] - value) * (light * .54)[:, None]
@@ -66,7 +75,9 @@ def face_ink(surface, eye):
     h = z - ez + .002 * np.sign(x)
     # The lids and eyeballs supply the eye boundary. Painted marks stay above or below it.
     brow = front * smooth(-.022, -.013, offset) * smooth(.023, .013, offset)
-    brow *= np.exp(-((h - .016 + .23 * offset + 9 * offset**2) / .0033)**2)
+    brow_arch = h - .015 + .21 * offset + 10 * offset**2
+    brow *= np.exp(-(brow_arch / .0032)**2)
+    brow_hair = smooth(-.6, .75, np.sin(2800 * offset + brow_arch * 1080))
     forehead = front * smooth(.024, .043, h) * smooth(.084, .068, h)
     forehead *= smooth(.077, .017, np.abs(x))
     wrinkle = forehead * smooth(.72, .98, np.sin(h * 405 + np.sin(x * 70) + x * 14))
@@ -84,11 +95,12 @@ def face_ink(surface, eye):
     value = rgb("cfaa86") + (rgb("a57b5e") - rgb("cfaa86")) * middle[:, None]
     value += (rgb("674d3e") - value) * shadow[:, None]
     direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .40)))
-    stack = strokes(surface, surface.flow(direction), smooth(.21, .55, shade), .0018, .010, .00063, 22)
-    beard = strokes(surface, surface.flow(direction), jaw * (.45 + .55 * warmth), .0016, .0037, .00049, 80, angle=1.1)
+    flow = surface.flow(direction)
+    stack = strokes(surface, flow, smooth(.19, .52, shade), .00165, .010, .00052, 22)
+    beard = strokes(surface, flow, jaw * (.45 + .55 * warmth), .0016, .0037, .00049, 80, angle=1.1)
     lip = front * smooth(.032, .023, np.abs(x))
     lip *= np.exp(-((h + .092 + .0018 * np.sign(x) - 2.2 * x**2) / .0021)**2)
-    ink = np.clip(.79 * stack + .62 * beard + .94 * brow * (.66 + .34 * warmth) + .55 * lip, 0, 1)
+    ink = np.clip(.77 * stack + .63 * beard + .95 * brow * (.66 + .34 * brow_hair) + .55 * lip, 0, 1)
     return value + (rgb("32241d") - value) * ink[:, None]
 
 
