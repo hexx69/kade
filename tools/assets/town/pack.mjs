@@ -101,6 +101,8 @@ for (const [group, names] of Object.entries(list.parts)) for (const [name, optio
         n = n.map((v) => v / len);
         const amount = card ? 0 : options.jitter ?? .007, p = at.map((v, a) => v + amount * 2 * noise(at[0] * 7 + a * 31, at[1] * 7, at[2] * 7, seed));
         let uv, colour;
+        // "all" takes the game's colour over every material, for pots.
+        const painted = options.paint === "all" || (options.paint && look.tone === "wood");
         if (card) {
           const t = UV.getElement(i, []), slot = card.slot, inside = (v) => Math.min(.996, Math.max(.004, v));
           uv = [(slot % 2 + inside(t[0])) / 2, (Math.floor(slot / 2) + inside(t[1])) / 2];
@@ -116,9 +118,9 @@ for (const [group, names] of Object.entries(list.parts)) for (const [name, optio
             // The kit's vertex colours are dark for our flat light; lift them towards clay and straw.
             colour = [0, 1, 2].map((a) => Math.min(1, c[a] * 1.7 + .04));
           } else colour = hex(look.colour);
-          if (options.paint && look.tone === "wood") colour = [.78, .78, .78];
+          if (painted) colour = [.78, .78, .78];
         }
-        const pick = [...TONE[look.tone ?? "none"], options.paint && look.tone === "wood" ? 255 : 0];
+        const pick = [...TONE[look.tone ?? "none"], !card && (options.paint === "all" || (options.paint && look.tone === "wood")) ? 255 : 0];
         const vertex = [p.map((v) => Math.round(v * 2000)), n.map((v) => Math.round(v * 127)), uv.map((v) => Math.round(v * 2048)), colour.map((v) => Math.round(v * 255)), pick];
         const key = vertex.join(";");
         let index = sink.keys.get(key);

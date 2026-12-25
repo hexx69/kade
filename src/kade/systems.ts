@@ -4,6 +4,7 @@ import movementData from "./data/movement.json" with { type: "json" };
 import { glide, look, pose } from "./camera.ts";
 import { danger, direct, start, steer, stop } from "./cinema.ts";
 import type { Commands } from "./commands.ts";
+import { stepDog } from "./dog.ts";
 import { animate } from "./gait.ts";
 import { collide, walk } from "./movement.ts";
 import { copy, set, v } from "./physics.ts";
@@ -52,7 +53,7 @@ const decide: System = (w) => {
 };
 const movement: System = (w) => { for (const h of w.heroes) walk(w, h); };
 const physics: System = (w) => { for (const h of w.heroes) collide(w, h); w.physics.world.step(); };
-const reactions: System = (w) => { for (const h of w.heroes) animate(h.anim, h); };
+const reactions: System = (w) => { for (const h of w.heroes) animate(h.anim, h); stepDog(w); };
 const events: System = (w) => {
   const p = active(w).pos;
   for (const t of w.area.triggers) {

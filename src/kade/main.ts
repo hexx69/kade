@@ -18,7 +18,7 @@ export async function start() {
   const query = new URLSearchParams(location.search), area = terrace as unknown as Area;
   const world = await createWorld(area), fresh = snapshot(world), saved = load();
   if (saved) restore(world, saved);
-  const view = await createView(world, query.has("capture"), (got, total) => { $("progress").textContent = `Loading Kade ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
+  const view = await createView(world, query.has("capture"), (got, total) => { $("progress").textContent = `Loading the terrace ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
   $("game").append(view.canvas);
   if (view.backend !== "WebGPU") { $("warn").hidden = false; $("warn").textContent = "This browser has no WebGPU. The game runs on the WebGL fallback, which is not supported: expect it to be slow."; }
 

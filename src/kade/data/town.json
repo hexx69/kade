@@ -1,0 +1,191 @@
+{
+  "note": "What is only seen. Collision is terrace.json alone: anything here that stands in the way also has a box there. `at` is the middle of the underside.",
+  "houses": [
+    {"at": [9.05, 4, 3.35], "size": [1.7, 7.6, 6.4], "wall": "cream", "roof": "z", "rise": 0.8, "patches": 4, "blind": ["+x"], "openings": [
+      {"face": "-x", "u": -1.5, "v": 0, "kind": "door", "paint": "#2f6f7c"},
+      {"face": "-x", "u": 0.9, "v": 1.0, "kind": "window", "shutters": "open", "paint": "#2f6f7c"},
+      {"face": "-x", "u": -1.2, "v": 5.15, "kind": "balcony", "shutters": "open", "paint": "#2f6f7c"},
+      {"face": "-x", "u": 1.5, "v": 5.45, "kind": "window", "shutters": "closed", "paint": "#2f6f7c"},
+      {"face": "-z", "u": 0, "v": 1.1, "kind": "slit"},
+      {"face": "-z", "u": 0, "v": 4.6, "kind": "window", "shutters": "open", "paint": "#2f6f7c"},
+      {"face": "+z", "u": 0, "v": 1.0, "kind": "window", "shutters": "closed", "paint": "#7a4a36"}
+    ]},
+    {"at": [-8.6, 0, -26.2], "size": [5.4, 4.6, 5.6], "wall": "white", "roof": "x", "openings": [
+      {"face": "+z", "u": -1.4, "v": 0, "kind": "door", "paint": "#8c3b2e"},
+      {"face": "+z", "u": 1.0, "v": 1.0, "kind": "window", "shutters": "open", "paint": "#35607a"},
+      {"face": "+z", "u": -1.2, "v": 2.9, "kind": "window", "shutters": "closed", "paint": "#35607a"},
+      {"face": "+z", "u": 1.3, "v": 2.7, "kind": "balcony", "paint": "#35607a"},
+      {"face": "+x", "u": 0, "v": 1.6, "kind": "window", "shutters": "open", "paint": "#35607a"},
+      {"face": "-x", "u": 0.5, "v": 1.6, "kind": "slit"}
+    ]},
+    {"at": [-17.6, 0, -10.5], "size": [4.6, 5.0, 7], "wall": "ochre", "roof": "z", "openings": [
+      {"face": "+x", "u": -1.8, "v": 0, "kind": "door", "paint": "#3f6a48"},
+      {"face": "+x", "u": 1.2, "v": 1.0, "kind": "window", "shutters": "open", "paint": "#3f6a48"},
+      {"face": "+x", "u": -1.5, "v": 3.0, "kind": "window", "shutters": "open", "paint": "#3f6a48"},
+      {"face": "+x", "u": 1.4, "v": 2.75, "kind": "balcony", "paint": "#3f6a48"},
+      {"face": "+z", "u": 0, "v": 1.8, "kind": "window", "shutters": "closed", "paint": "#3f6a48"}
+    ]},
+    {"at": [13, 0, -22], "size": [6, 3.8, 5], "wall": "rose", "roof": "x", "patches": 4, "openings": [
+      {"face": "-x", "u": -0.6, "v": 0, "kind": "door", "paint": "#2f6f7c"},
+      {"face": "+z", "u": -1.3, "v": 1.2, "kind": "window", "shutters": "open", "paint": "#7a4a36"},
+      {"face": "+z", "u": 1.4, "v": 1.2, "kind": "window", "shutters": "closed", "paint": "#7a4a36"},
+      {"face": "-z", "u": 0, "v": 1.4, "kind": "slit"}
+    ]},
+    {"at": [-13, 4, 34.2], "size": [9, 5.4, 6.5], "wall": "ochre", "roof": "x", "blind": ["+z"], "openings": [
+      {"face": "-z", "u": -2.8, "v": 0, "kind": "door", "paint": "#35607a"},
+      {"face": "-z", "u": 0.4, "v": 3.4, "kind": "window", "shutters": "open", "paint": "#35607a"},
+      {"face": "-z", "u": 3.0, "v": 3.4, "kind": "window", "shutters": "closed", "paint": "#35607a"}
+    ]},
+    {"at": [-1.5, 4, 35.6], "size": [10, 7.2, 7], "wall": "cream", "roof": "x", "blind": ["+z"], "openings": [
+      {"face": "-z", "u": -3.2, "v": 3.6, "kind": "window", "shutters": "open", "paint": "#8c3b2e"},
+      {"face": "-z", "u": 0.2, "v": 4.6, "kind": "balcony", "shutters": "open", "paint": "#8c3b2e"},
+      {"face": "-z", "u": 3.4, "v": 3.8, "kind": "window", "shutters": "open", "paint": "#8c3b2e"},
+      {"face": "-z", "u": 1.8, "v": 0, "kind": "door", "paint": "#8c3b2e"}
+    ]},
+    {"at": [11.2, 4, 34.4], "size": [9.5, 4.8, 6.2], "wall": "white", "roof": "x", "blind": ["+z"], "openings": [
+      {"face": "-z", "u": -2.4, "v": 0, "kind": "door", "paint": "#3f6a48"},
+      {"face": "-z", "u": 0.6, "v": 3.0, "kind": "window", "shutters": "closed", "paint": "#3f6a48"},
+      {"face": "-z", "u": 3.0, "v": 2.9, "kind": "window", "shutters": "open", "paint": "#3f6a48"}
+    ]}
+  ],
+  "bases": [
+    {"at": [0, -1.9, 35], "size": [40, 5.9, 9]},
+    {"at": [-4.7, 4, 1.35], "size": [0.4, 3.1, 0.4]}
+  ],
+  "arcade": {"x": 4.75, "y": 4, "z": [0.8, 3.35, 5.9], "height": 2.6, "wall": 8.2},
+  "cypresses": [
+    [-6.8, 4, 1.3, 7.2], [-18.6, 4, 3.2, 6], [-18.9, 4, 6.4, 8],
+    [-4.7, 0, -9.8, 9], [-5.9, 0, -12.2, 7.4], [9.6, 0, -27.2, 6.4]
+  ],
+  "climbers": [
+    {"path": [[-4.55, 4.05, 1.62], [-4.75, 5.6, 1.62], [-4.6, 7.0, 1.4], [-3.9, 7.35, 1.0]], "spread": 0.3, "clumps": 86, "stem": 0.07, "hang": 0.7},
+    {"path": [[-4.7, 7.0, 1.3], [-5.6, 6.4, 0.7], [-6.8, 5.6, 0.35], [-9.5, 4.95, 0.2]], "spread": 0.28, "clumps": 58, "flowers": 0.65, "hang": 0.4},
+    {"path": [[4.35, 4.05, 0.42], [4.4, 6.0, 0.36], [4.3, 7.6, 0.5], [4.25, 8.25, 1.6], [4.2, 8.3, 3.4], [4.25, 8.1, 5.2]], "spread": 0.36, "clumps": 166, "stem": 0.08, "hang": 1.1},
+    {"path": [[3.6, 4.9, 0.25], [5.2, 5.05, 0.22], [7.0, 4.92, 0.25]], "spread": 0.24, "clumps": 32, "flowers": 0.5, "hang": 0.7},
+    {"path": [[13.5, 4.9, 0.2], [16, 5.15, 0.2], [19.5, 4.9, 0.25]], "spread": 0.3, "clumps": 32, "hang": 0.8},
+    {"path": [[-14.9, 0.05, -13.9], [-15.15, 2.8, -13.7], [-15.2, 4.6, -12.4], [-15.2, 5.0, -9.5]], "spread": 0.34, "clumps": 65, "stem": 0.08},
+    {"path": [[-5.75, 0.05, -23.2], [-5.9, 2.6, -23.25], [-7.2, 4.3, -23.25], [-9.8, 4.55, -23.25]], "spread": 0.3, "clumps": 50, "stem": 0.07},
+    {"path": [[-12, 4.05, 23.35], [-12.4, 6.6, 23.3], [-14, 7.3, 22.65], [-16.5, 7.0, 22.65]], "spread": 0.35, "clumps": 50, "stem": 0.08},
+    {"path": [[-7, 4.05, 29.75], [-6.2, 6.4, 29.8], [-4, 7.5, 29.7], [0, 7.5, 29.75]], "spread": 0.4, "clumps": 65, "stem": 0.09},
+    {"path": [[9.45, 4.1, 21.9], [9.4, 6.4, 21.85], [9.0, 7.6, 20], [8.95, 7.75, 17]], "spread": 0.3, "clumps": 43, "stem": 0.06}
+  ],
+  "ivy": [
+    {"from": [-13, 4.86, -0.06], "to": [-8, 4.86, -0.06], "drop": 2.4, "strands": 16},
+    {"from": [7, 4.86, -0.06], "to": [9.5, 4.86, -0.06], "drop": 1.8, "strands": 8},
+    {"from": [-3.52, 4.88, -1.9], "to": [-3.52, 4.88, -0.1], "drop": 1.9, "strands": 7},
+    {"from": [3.52, 2.9, -6], "to": [3.52, 2.9, -4.1], "drop": 1.3, "strands": 6},
+    {"from": [-14.9, 3.3, 14.3], "to": [-12.4, 3.3, 14.3], "drop": 1.2, "strands": 6},
+    {"from": [-10, 7.35, 13.72], "to": [-8.2, 7.35, 13.72], "drop": 2.2, "strands": 8},
+    {"from": [16.55, 7.3, 12.4], "to": [16.55, 7.3, 15], "drop": 1.8, "strands": 9},
+    {"from": [-19.95, 5.2, 8], "to": [-19.95, 5.2, 13], "drop": 0.8, "strands": 10},
+    {"from": [4.3, 8.05, 6.1], "to": [6.8, 8.6, 6.35], "drop": 0.9, "strands": 7}
+  ],
+  "tufts": [
+    {"from": [-20, 4, 0.56], "to": [-3.6, 4, 0.56], "count": 60, "side": 0.06},
+    {"from": [3.6, 4, 0.56], "to": [20, 4, 0.56], "count": 50, "side": 0.06},
+    {"from": [-2.94, 3.5, -1], "to": [-2.94, 0.2, -7.6], "count": 22, "side": 0.05},
+    {"from": [2.94, 3.5, -1], "to": [2.94, 0.2, -7.6], "count": 22, "side": 0.05},
+    {"from": [-19.9, 4, 1], "to": [-19.9, 4, 29.6], "count": 60, "side": 0.12},
+    {"from": [-19.9, 4, 29.85], "to": [19.9, 4, 29.85], "count": 80, "side": 0.1},
+    {"from": [-20, 4, 14.35], "to": [-8, 4, 14.35], "count": 30, "side": 0.08},
+    {"from": [-20, 0, -0.14], "to": [-3.6, 0, -0.14], "count": 40, "side": 0.08},
+    {"from": [-19.9, 0, -29.4], "to": [19.9, 0, -29.4], "count": 50, "side": 0.1},
+    {"from": [3.5, 0, -8], "to": [3.5, 0, -0.4], "count": 14, "side": 0.1},
+    {"from": [-3.5, 0, -8], "to": [-3.5, 0, -0.4], "count": 14, "side": 0.1},
+    {"from": [-1, 4, 12], "to": [2, 4, 27], "count": 14, "side": 1.6}
+  ],
+  "petals": [
+    {"at": [-3.6, 4, 1.6], "radius": 1.1, "count": 150},
+    {"at": [3.9, 4, 1.4], "radius": 1.0, "count": 130},
+    {"at": [1.4, 4, 4.6], "radius": 1.5, "count": 60},
+    {"at": [5.6, 4, 4.6], "radius": 0.9, "count": 40},
+    {"at": [-6.2, 0, -10.5], "radius": 1.8, "count": 60}
+  ],
+  "props": [
+    {"part": "Vase_4", "at": [-3.8, 4, 1.1], "scale": 2.0, "tint": "#d9a06c"},
+    {"part": "Vase_2", "at": [-4.35, 4, 2.5], "scale": 1.25, "tint": "#c98a5e"},
+    {"part": "Vase_4", "at": [4.15, 4, 2.05], "scale": 1.9, "tint": "#d9b48a"},
+    {"part": "Vase_Rubble_Medium", "at": [-4.0, 4, 3.3], "scale": 0.8, "tint": "#c98a5e"},
+    {"part": "Bench", "at": [7.75, 4, 3.4], "yaw": 1.5708, "scale": 0.8},
+    {"part": "Vase_4", "at": [7.6, 4, 1.0], "scale": 1.6, "tint": "#c98a5e"},
+    {"part": "Barrel", "at": [7.55, 4, 5.9]},
+    {"part": "Bag", "at": [7.0, 4, 6.3], "yaw": 0.6},
+    {"part": "Flower_4_Group", "at": [6.9, 4, 0.75], "scale": 0.42},
+    {"part": "Flower_3_Group", "at": [-7.8, 4, 0.9], "scale": 0.5},
+
+    {"part": "Prop_Vine5", "at": [-6.4, 2.1, -0.09], "yaw": 3.14159},
+    {"part": "Prop_Vine1", "at": [-17, 1.9, -0.09], "yaw": 3.14159, "scale": 1.3},
+    {"part": "Prop_Vine2", "at": [12, 1.6, -0.09], "yaw": 3.14159, "scale": 1.2},
+    {"part": "Prop_Vine6", "at": [6.5, 2.4, -0.09], "yaw": 3.14159, "scale": 0.8},
+    {"part": "Prop_Vine2", "at": [-15.26, 2.2, -8.2], "yaw": 1.5708, "scale": 1.2},
+    {"part": "Prop_Vine1", "at": [-5.86, 1.8, -28], "yaw": 1.5708},
+    {"part": "Prop_Vine6", "at": [-9.0, 6.0, 13.72], "yaw": 3.14159, "scale": 0.6},
+    {"part": "Prop_Vine5", "at": [16.55, 5.0, 19], "yaw": -1.5708},
+    {"part": "Prop_Vine1", "at": [10, 4.6, 30], "yaw": 3.14159, "scale": 1.3},
+    {"part": "Prop_Vine2", "at": [-16, 4.4, 30], "yaw": 3.14159, "scale": 1.4},
+
+    {"part": "Stall_Cart_Empty", "at": [5.7, 0, -12.9], "yaw": 0.25, "vary": 1.05},
+    {"part": "Table_Large", "at": [9.6, 0, -11.5], "yaw": -0.12, "scale": 0.68},
+    {"part": "FarmCrate_Empty", "at": [9.5, 0.55, -11.5], "yaw": 0.2},
+    {"part": "Barrel", "at": [10.7, 0, -12.1], "yaw": 0.4},
+    {"part": "Barrel", "at": [11.6, 0, -12.3], "yaw": 2.1, "vary": 0.85},
+    {"part": "Barrel_Apples", "at": [11.1, 0, -13.05], "yaw": 1.2},
+    {"part": "Barrel_Apples", "at": [7.9, 0, -10.8], "yaw": 0.3},
+    {"part": "Bag", "at": [4.7, 0, -14.0], "yaw": 0.2, "scale": 1.1},
+    {"part": "Bag", "at": [5.35, 0, -14.25], "yaw": 2.4},
+    {"part": "Pouch_Large", "at": [5.05, 0, -13.6], "scale": 1.4},
+    {"part": "FarmCrate_Apple", "at": [8.5, 0, -12.6], "yaw": 0.35, "scale": 1.15},
+    {"part": "FarmCrate_Apple", "at": [8.45, 0.29, -12.65], "yaw": 0.1, "scale": 1.05},
+    {"part": "FarmCrate_Empty", "at": [9.4, 0, -13.1], "yaw": -0.4, "scale": 1.15},
+    {"part": "Vase_2", "at": [6.9, 0, -11.2], "scale": 1.1, "tint": "#c98a5e"},
+    {"part": "Vase_4", "at": [7.35, 0, -11.55], "scale": 1.7, "tint": "#d9b48a"},
+    {"part": "Vase_Rubble_Medium", "at": [6.2, 0, -10.6], "tint": "#c98a5e"},
+    {"part": "Rope_1", "at": [3.9, 0, -11.6], "scale": 1.3},
+    {"part": "Rope_2", "at": [8.9, 0, -15.0], "yaw": 1.0},
+    {"part": "Rope_3", "at": [1.6, 0, -28.6], "yaw": 0.7, "scale": 1.2},
+    {"part": "Rope_2", "at": [-13, 1.1, -18.2], "yaw": 2.0},
+    {"part": "Bucket_Wooden_1", "at": [4.6, 0, -12.2]},
+    {"part": "Prop_Wagon", "at": [12.9, 0, -7.6], "yaw": 0.28},
+    {"part": "Bag", "at": [13.0, 0.75, -7.2], "yaw": 1.3},
+    {"part": "Barrel", "at": [12.7, 0.75, -8.0], "scale": 0.8},
+    {"part": "Barrel", "at": [-2.2, 0, -28.7]},
+    {"part": "Barrel", "at": [-3.0, 0, -28.75], "vary": 0.85},
+    {"part": "Crate_Wooden", "at": [-11.4, 0, -22.6], "yaw": 0.3, "scale": 0.9},
+    {"part": "Crate_Wooden", "at": [-4.3, 0, -22.0], "yaw": -0.25, "scale": 0.8},
+    {"part": "Bench", "at": [-15.0, 0, -15.0], "yaw": 0.15, "scale": 0.8},
+
+    {"part": "Table_Large", "at": [14.8, 4, 19.5], "yaw": 1.5708},
+    {"part": "Vase_2", "at": [14.8, 4.8, 18.8], "scale": 0.7, "tint": "#c98a5e"},
+    {"part": "Vase_4", "at": [14.75, 4.8, 20.0], "scale": 0.9, "tint": "#d9b48a"},
+    {"part": "Stool", "at": [13.9, 4, 19.2]},
+    {"part": "Stool", "at": [13.8, 4, 20.6], "yaw": 0.6},
+    {"part": "Barrel", "at": [15.9, 4, 13.1]},
+    {"part": "Barrel", "at": [15.95, 4, 13.95], "yaw": 1.4, "vary": 0.85},
+    {"part": "Rope_1", "at": [15.2, 4, 12.6]},
+    {"part": "Vase_4", "at": [-9.4, 4, 14.75], "scale": 2.0, "tint": "#d9a06c"},
+    {"part": "Vase_2", "at": [-11.4, 4, 14.8], "scale": 1.2, "tint": "#c98a5e"},
+    {"part": "Flower_4_Group", "at": [-17.5, 4, 14.8], "scale": 0.5},
+    {"part": "Flower_3_Group", "at": [3.0, 4, 29.3], "scale": 0.55},
+    {"part": "Fern_1", "at": [-19.2, 4, 28.8], "scale": 0.55},
+    {"part": "Plant_1", "at": [19.2, 4, 28.6], "scale": 1.0},
+    {"part": "Plant_1", "at": [-19.4, 0, -1.0], "scale": 1.2},
+    {"part": "Plant_7", "at": [-2.6, 4, 26], "scale": 0.8},
+    {"part": "Grass_Wispy_Tall", "at": [-3.9, 0, -8.7], "scale": 0.55},
+    {"part": "Grass_Wispy_Short", "at": [3.9, 0, -8.9], "scale": 0.6},
+    {"part": "Grass_Common_Short", "at": [-19.3, 4, 18], "scale": 0.45}
+  ],
+  "awnings": [
+    {"at": [7.2, 2.95, -14.5], "size": [3.6, 2.6], "drop": 0.35, "colour": "#b4432f"},
+    {"at": [-15.0, 2.75, -12.3], "size": [1.4, 1.9], "drop": 0.5, "colour": "#35607a", "posts": false},
+    {"at": [-6.9, 4.45, -23.0], "size": [2.2, 1.1], "drop": 0.45, "colour": "#b4432f", "posts": false}
+  ],
+  "boats": [
+    {"at": [-3.5, -1.2, -36.5], "yaw": 1.9, "length": 7},
+    {"at": [11, -1.2, -47], "yaw": 1.25, "length": 9.5, "sail": true},
+    {"at": [-30, -1.2, -82], "yaw": 2.2, "length": 9, "sail": true}
+  ],
+  "breakwater": [
+    {"from": [24, 0, -26], "to": [24, 0, -58]},
+    {"from": [24, 0, -58], "to": [13, 0, -63]}
+  ]
+}

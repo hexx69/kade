@@ -4,37 +4,12 @@
 import * as THREE from "three/webgpu";
 import { color, dot, mix, smoothstep, texture, vec3 } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import modelURL from "../../../lab/public/kade.glb?url";
-import movesURL from "../assets/moves.bin?url";
-import basisJS from "three/examples/jsm/libs/basis/basis_transcoder.js?url";
-import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
 import movement from "../data/movement.json" with { type: "json" };
 import { readMoves } from "../figure/moves.ts";
 import { createPoser, groundRay, ledgeOf } from "../figure/pose.ts";
 import { skinned } from "./materials.ts";
-
-/** Fetches files while counting, so the loader can say how far it is. */
-async function fetchAll(urls, progress) {
-  let got = 0, total = 0;
-  const responses = await Promise.all(urls.map(async (url) => {
-    const response = await fetch(url);
-    if (!response.ok) throw Error(`${response.status} for ${url}`);
-    total += Number(response.headers.get("content-length")) || 0;
-    return response;
-  }));
-  return Promise.all(responses.map(async (response) => {
-    const parts = [];
-    for (const reader = response.body.getReader();;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      parts.push(value); got += value.length; progress(got, total);
-    }
-    return new Blob(parts).arrayBuffer();
-  }));
-}
 
 /** Ink materials for the model. Halvar wears the same clothes dyed, so the two cannot be confused. */
 function dress(root, dyed, cache) {
@@ -59,14 +34,8 @@ function dress(root, dyed, cache) {
   });
 }
 
-export async function createFigures(renderer, world, progress: (got: number, total: number) => void = () => {}) {
-  const [model, clips] = await fetchAll([modelURL, movesURL], progress);
-  const ktx = new KTX2Loader();
-  ktx.manager = new THREE.LoadingManager().setURLModifier((url) =>
-    url.endsWith("basis_transcoder.js") ? basisJS : url.endsWith("basis_transcoder.wasm") ? basisWasm : url);
-  ktx.detectSupport(renderer);
+export async function createFigures(world, model, clips, ktx) {
   const gltf = await new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder).parseAsync(model, "");
-  ktx.dispose();
   const moves = readMoves(clips), materials = new Map(), ground = groundRay(world.physics);
 
   // Copied before any is dressed, or the copies would inherit the first one's materials.

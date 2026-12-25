@@ -1,0 +1,27 @@
+// @ts-nocheck
+// The models and pictures the game draws, and the one loader for their compressed textures.
+import * as THREE from "three/webgpu";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import basisJS from "three/examples/jsm/libs/basis/basis_transcoder.js?url";
+import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
+import houndURL from "../../../lab/public/hound.glb?url";
+import modelURL from "../../../lab/public/kade.glb?url";
+import leavesURL from "../assets/leaves.webp?url";
+import movesURL from "../assets/moves.bin?url";
+import tonesURL from "../assets/tones.webp?url";
+import townURL from "../assets/town.glb?url";
+import { createDogModel } from "./dog.ts";
+import { createFigures } from "./figure.ts";
+import { createTown } from "./town.ts";
+
+export const FILES = { kade: modelURL, moves: movesURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL };
+
+export async function loadModels(renderer, world, files) {
+  const ktx = new KTX2Loader();
+  ktx.manager = new THREE.LoadingManager().setURLModifier((url) =>
+    url.endsWith("basis_transcoder.js") ? basisJS : url.endsWith("basis_transcoder.wasm") ? basisWasm : url);
+  ktx.detectSupport(renderer);
+  const out = [await createFigures(world, files.kade, files.moves, ktx), await createDogModel(world, files.hound, ktx), await createTown(world, files)];
+  ktx.dispose();
+  return out;
+}

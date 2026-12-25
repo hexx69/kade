@@ -4,13 +4,15 @@ import cameraData from "../data/camera.json" with { type: "json" };
 import cinemaData from "../data/cinema.json" with { type: "json" };
 import quality from "../data/quality.json" with { type: "json" };
 import { pose } from "../camera.ts";
+import { STEP } from "../loop.ts";
 import { set, v, type V } from "../physics.ts";
 import type { World } from "../world.ts";
 import { captureDevice, presenter } from "./capture.ts";
 import { composite } from "./composite.ts";
-import { createFigures } from "./figure.ts";
-import { palette } from "./materials.ts";
-import { level } from "./scene.ts";
+import { fetchAll } from "./assets.ts";
+import { sky as skyInk, SUN, time } from "./materials.ts";
+import { FILES, loadModels } from "./models.ts";
+import { createDrift, createSea } from "./sea.ts";
 
 export type View = Awaited<ReturnType<typeof createView>>;
 export async function createView(world: World, capture = false, progress?: (got: number, total: number) => void) {
@@ -22,19 +24,17 @@ export async function createView(world: World, capture = false, progress?: (got:
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(cameraData.fov, 1, cameraData.near, cameraData.far);
   const sun = new THREE.DirectionalLight(0xffffff, Math.PI);
-  sun.position.set(-.45, .76, .47).normalize().multiplyScalar(100); sun.castShadow = true;
+  sun.position.set(SUN[0], SUN[1], SUN[2]).normalize().multiplyScalar(100); sun.castShadow = true;
   // One map over the whole terrace; a second far map comes with larger areas.
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 20, far: 200 });
   sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize); sun.shadow.bias = -.0003; sun.shadow.normalBias = .04;
   scene.add(sun, sun.target);
 
-  const M = palette();
-  scene.add(...level(world.solids, world.area.tile, M));
-  const sea = new THREE.Mesh(new THREE.CircleGeometry(1500, 48).rotateX(-Math.PI / 2), M.sea); sea.position.y = -1.2;
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), M.sky);
-  scene.add(sea, sky);
-  const figures = await createFigures(renderer, world, progress);
-  scene.add(...figures.map((f: (typeof figures)[number]) => f.root));
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
+  scene.add(createSea(), createDrift(), sky);
+  const files = await fetchAll(FILES, progress ?? (() => {}));
+  const [figures, hound, terrace] = await loadModels(renderer, world, files);
+  scene.add(terrace, hound.root, ...figures.map((f: (typeof figures)[number]) => f.root));
 
   const pipe = composite(renderer, scene, camera, quality.samples);
   const photo = capture && backend === "WebGPU" ? presenter(renderer) : null;
@@ -43,7 +43,7 @@ export async function createView(world: World, capture = false, progress?: (got:
   const mixPoint = (out: V, a: V, b: V, k: number) => set(out, lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k));
 
   /** Poses the heroes for the moment between two steps. Kept apart from drawing so that tools can step the game without it. */
-  const pose3d = (k: number, dt: number) => { for (let i = 0; i < figures.length; i++) figures[i].update(k, dt); };
+  const pose3d = (k: number, dt: number) => { for (let i = 0; i < figures.length; i++) figures[i].update(k, dt); hound.update(k, dt); };
   return {
     figures, pose: pose3d,
     /** For pictures: a fixed eye instead of the game's camera. */
@@ -55,6 +55,8 @@ export async function createView(world: World, capture = false, progress?: (got:
     },
     draw(w: World, k: number, dt = 0) {
       pose3d(k, dt);
+      // The wind keeps the game's own time, so that a pause holds it and pictures can be repeated.
+      time.value = (w.steps + k) * STEP;
       const c = w.camera, p = c.prev;
       shot.pivot.x = lerp(p.pivot.x, c.pivot.x, k); shot.pivot.y = lerp(p.pivot.y, c.pivot.y, k); shot.pivot.z = lerp(p.pivot.z, c.pivot.z, k);
       shot.yaw = lerp(p.yaw, c.yaw, k); shot.pitch = lerp(p.pitch, c.pitch, k); shot.shoulder = lerp(p.shoulder, c.shoulder, k);
@@ -82,6 +84,7 @@ export async function createView(world: World, capture = false, progress?: (got:
         f.visible = i !== w.active || near > (f.visible ? .5 : .6) || over > .6;
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2));
       }
+      hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);
       renderer.info.reset();
       pipe.render();
@@ -96,8 +99,10 @@ export async function createView(world: World, capture = false, progress?: (got:
       const culled: THREE.Object3D[] = [];
       scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
       for (const f of figures) f.warm(true);
+      hound.warm(true);
       this.draw(w, 1);
       for (const f of figures) f.warm(false);
+      hound.warm(false);
       for (const o of culled) o.frustumCulled = true;
     },
     stats(out: { width: number; height: number; draws: number; triangles: number }) {
