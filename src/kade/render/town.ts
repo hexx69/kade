@@ -84,7 +84,10 @@ export async function createTown(world, files) {
       for (let n = 0; n < 8; n++) shape.box([-1.07 + n * .296, .10 - r() * .07, z * .88], .08, .15, .29, (r() - .5) * .34, wood, true);
     }
     ridge(shape, r, [-1.16, .69, 0], [1.16, .69, 0]);
-    const solids = [plain(fromShape(shape), [1, 1, 1, 1])], cards = [];
+    const roofParts = [plain(fromShape(shape), [1, 1, 1, 1])];
+    const ivy = (geometry, flag) => geometry.setAttribute("ivy", new THREE.Float32BufferAttribute(
+      new Float32Array(geometry.attributes.position.count).fill(flag), 1));
+    ivy(roofParts[0], 0);
     for (const [name, at, scale, spin] of [
       ["Prop_Chimney2", [.48, .43, -.13], [.37, .32, .37], .14],
       ["Prop_Vine5", [-.83, .33, .58], [.44, .43, .45], -.38],
@@ -93,18 +96,13 @@ export async function createTown(world, files) {
         new THREE.Quaternion().setFromEuler(new THREE.Euler(.11, spin, -.12)), new THREE.Vector3(...scale));
       for (const part of parts.get(name) ?? []) {
         const g = plain(part.geometry.clone().applyMatrix4(transform), [1, 1, 1, 1]);
-        g.deleteAttribute("sway");
-        g.setAttribute("sway", new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-        (part.kind === "card" ? cards : solids).push(g);
+        ivy(g, part.kind === "card" ? 1 : 0);
+        roofParts.push(g);
       }
     }
     const group = new THREE.Group();
-    const solid = new THREE.Mesh(mergeGeometries(solids), materials.solid);
+    const solid = new THREE.Mesh(mergeGeometries(roofParts), townInk(tones, { atlas: leaves, roofTrim: true }));
     solid.castShadow = solid.receiveShadow = true; group.add(solid);
-    if (cards.length) {
-      const card = new THREE.Mesh(mergeGeometries(cards), materials.card);
-      card.receiveShadow = true; group.add(card);
-    }
     return group;
   };
   const group = new THREE.Group(), merged = new Map(), trees = [];
