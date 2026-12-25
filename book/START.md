@@ -52,8 +52,8 @@ The maker's own score counts for nothing until a different model has looked at t
 
 | Work | Worker | Why |
 |---|---|---|
-| Hard: rendering, fighting, movement, people, animals, bosses | Codex, GPT-6.2 Sol, medium or high | Best results so far |
-| Medium: single systems, building pieces, screens, plants | GPT-6.1 Terra or Claude Sonnet, medium | Clear goal, one place |
+| All heavy work: rendering, fighting, movement, people, animals, places, bosses | Codex, GPT-6.2 Sol, medium or high | Owner's decision, 25 December 2026 |
+| A single added detail or a small, clear addition | Claude Sonnet, medium | Owner's decision, 25 December 2026 |
 | Small: data files, small props, tests, clean-up | Claude Haiku, low | Cheap and quick |
 | Concept sheets, drawn textures, faces, ornament | Codex, GPT-6.3 Astra, low, built-in image tool | Draws the ink style; ten sheets on 25 December 2026 |
 | Drafts of lines and signs; simple props with the tested helpers and its own error messages in a loop | Gemma 4 12B on the server | Free. Never in one shot: 0 of 8 scripts ran that way on 25 December 2026. A second trial with self-correction hung for 12 minutes and blocked the card, so give every request a 120 s limit and hold the lock per request only |
@@ -71,6 +71,14 @@ Workers in a separate checkout do not edit `board/board.json`: they report id, s
 `raw/` (source textures, old models, sounds) is not in git either. It lies in the main checkout: `/Users/zex/.t3/scratch/2026-12-21-https-chatgpt-com-share-6b2997be-393c0bd9/raw`. Read only.
 
 The Mac's disk filled up completely on 25 December 2026. Each worker keeps under 300 MB on it, works on the server, and removes its own test copies when done.
+
+## Server rule: memory
+
+The account on the server has 3 GB of memory for everything, and the tunnel that carries our connection lives in it. On 25 December 2026 six of our jobs at once filled it, the tunnel froze and nobody could log in for two hours. So:
+
+- Start every Blender, bake or browser job with `~/kade-build/after-kade/bin/heavy <command>`. It runs one job at a time for all workers, caps memory at 2 GB and stops the job after 40 minutes (`HEAVY_SECONDS=…` to change).
+- Never start heavy jobs in parallel, never without `heavy`. Lower texture and mesh sizes until a job fits.
+- Before you end or when a command is cut off: check that no job of yours still runs. Stop only your own.
 
 ## Stop and ask the owner
 

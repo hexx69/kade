@@ -53,8 +53,8 @@
    "picture": "now-quay",
    "files": "lab/ink.ts lab/bake.py",
    "done": "Six rules in LOOK.md visible in both test pictures; three detail sizes in any 300 px crop; larger pure black shapes; line width varies; no shimmer in a 10 s camera move",
-   "note": "The picture shows the old version. The new one from scanned stone is half made. Waits for the server.",
-   "by": "Claude Sonnet 5.6"
+   "note": "Half made from scanned stone. Next for Sol, after Kade and the terrace, because the server can run only one heavy job at a time.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "mac-speed",
@@ -107,8 +107,8 @@
    "picture": "now-quay",
    "files": "",
    "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
-   "note": "The picture shows the old version. The new one from scanned stone is half made. Waits for the server.",
-   "by": "Claude Sonnet 5.6"
+   "note": "Half made from scanned stone. Next for Sol, after Kade and the terrace, because the server can run only one heavy job at a time.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "walls",
@@ -145,8 +145,8 @@
    "picture": "now-quay",
    "files": "",
    "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
-   "note": "The picture shows the old version. The new one from scanned stone is half made. Waits for the server.",
-   "by": "Claude Sonnet 5.6"
+   "note": "Half made from scanned stone. Next for Sol, after Kade and the terrace, because the server can run only one heavy job at a time.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "face",
@@ -281,7 +281,7 @@
    "group": "People",
    "name": "Kade",
    "now": 3,
-   "status": "paused",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -291,8 +291,8 @@
    "picture": "now-kade",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "The picture shows the first model. New jacket and trousers fit his body, but have no ink yet. Waits for the server.",
-   "by": "Claude Sonnet 5.6"
+   "note": "New jacket and trousers fit his body. Sol finishes ink, hair, boots and face.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "walk",
@@ -410,8 +410,8 @@
    "picture": "now-quay",
    "files": "book/maps/terrace.svg",
    "done": "All nine map steps in BUILD.md; five views that look like pictures; stairs to the water",
-   "note": "The grey blocks are being replaced with free village parts, and the dog is coming into the game.",
-   "by": "Claude Sonnet 5.6"
+   "note": "Free village parts and the dog are placed. Sol takes over to make it look right.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "halvar",
