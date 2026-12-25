@@ -137,6 +137,15 @@ fault = np.maximum(fault, cut([(19, 16), (16, 11), (15, 5), (12, 3), (9, -2), (1
 fault = np.maximum(fault, cut([(-8, -16), (-2, -17), (1, -15), (5, -15), (8, -13), (16, -15), (24, -13)], .23))
 chip = ramp(.95 - ((x - 8.4) / 3.2) ** 2 - ((y + 6.3 + .24 * x) / 3.2) ** 2 + .2 * np.sin(x * 2 + y * 1.4), .05, .42)
 terraces = np.sin((y + .07 * x + .36 * np.sin(x * .42)) * 5.2) * .018
+# Scalloped blocks follow the crown of the head, with wedge cuts on their lower side.
+hair_bed = y - 12.5 + .028 * (x + .7) ** 2
+locks = np.sin(x * 1.76 + np.sin(hair_bed * .95) * 1.65 + hair_bed * .49)
+lock_mask = ramp(hair_bed, -.75, 2.1) * (1 - ramp(hair_bed, 9.4, 12)) * ramp(13.4 - np.abs(x), .2, 2.3) * plate
+lock_cut = ramp(locks, .39, .91) * lock_mask
+nose = np.exp(-((x - .48 + y * .12) / 1.35) ** 2 - ((y + 4.1) / 4.4) ** 4)
+mouth_x = x + .10
+mouth = np.exp(-((y + 12.05 + .035 * mouth_x * mouth_x - .08 * mouth_x) / .28) ** 2 - (mouth_x / 4.55) ** 6)
+relief += .70 * nose - .35 * mouth + .33 * lock_mask - .54 * lock_cut
 relief += terraces * plate - fault * .66 - chip * 1.45
 
 # The border sinks back into both game LOD shells. No hanging perimeter or isolated bust silhouette.
@@ -156,9 +165,9 @@ strokes = ramp(courses, .79, .985) * ramp(np.sin(x * 2.1 + y * 1.32) + grain * 2
 stain = np.exp(-((x + .21 * y + 1.3 * np.sin(y * .18) - 12) / 1.06) ** 2) * ramp(y, -23, -7)
 iris = np.exp(-((open_x + .16) / .83) ** 4 - ((open_y - .08) / .75) ** 4) * aperture
 open_ink = np.maximum(aperture * .49, np.maximum(rim * .59, iris * .98))
-cuts = np.maximum(fault, np.maximum(shut * .97, open_ink))
+cuts = np.maximum.reduce([fault, shut * .97, open_ink, mouth * .68, lock_cut * .60])
 curl_cuts = ramp(np.sin(x * 1.7 + y * 1.15 + 1.8 * np.sin(y * .86 - x * .43)), .71, .95)
-drawn = shade * (1 - .24 * strokes - .19 * stain - hair_mix * (.14 + curl_cuts * .44)) * (1 - .45 * chip)
+drawn = shade * (1 - .31 * strokes - .19 * stain - hair_mix * (.14 + curl_cuts * .44)) * (1 - .45 * chip)
 drawn *= 1 - .98 * cuts
 tone = scanned * (1 - link) + drawn * link
 Image.fromarray(np.uint8(np.clip(tone[::-1], 0, 1) * 255)).save(output / "maker-tone.webp", quality=76, method=6)

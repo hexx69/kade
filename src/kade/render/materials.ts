@@ -63,7 +63,7 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null, carved
   tone = tone.mul(smoothstep(.27, .33, patch).mul(.13).oneMinus());
   if (cliff) {
     const marks = texture(cliff, attribute("uv", "vec2")).r;
-    const paper = carved ? marks : mix(.76, .91, smoothstep(.32, .50, marks)).add(smoothstep(.61, .82, marks).mul(.09));
+    const paper = carved ? marks : mix(.54, .86, smoothstep(.35, .53, marks)).add(smoothstep(.57, .85, marks).mul(.14));
     const cut = smoothstep(.035, carved ? .17 : .29, marks);
     const distance = length(P.sub(cameraPosition));
     const haze = smoothstep(100, 450, distance).mul(.11);
