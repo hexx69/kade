@@ -49,7 +49,7 @@ function headwear(id: string, x: number, y: number, z: number): Part[] {
   const hair = id === "old" ? "#9a9280" : id === "child" ? "#4e3926" : "#432e23";
   const pieces: Part[] = [[sphere(x, y - .052, z - .022, .092, .064, .103), hair]];
   if (id === "old" || id === "carpenter")
-    pieces.push([sphere(x, y - .222, z + .019, .065, .067, .072), hair]);
+    pieces.push([sphere(x, y - .204, z + .082, .059, .049, .059), hair]);
   return pieces;
 }
 
@@ -80,10 +80,16 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   skin.geometry = skin.geometry.clone();
   skin.material = ink;
   skin.frustumCulled = false;
-  const colours = skin.geometry.getAttribute("color"), dye = new THREE.Color(dyes[p.spec.id]);
+  const colours = skin.geometry.getAttribute("color"), bind = skin.geometry.getAttribute("position");
+  const dye = new THREE.Color(dyes[p.spec.id]), apron = new THREE.Color(p.spec.id === "seller" ? "#b2a083" : "#ac9474");
   for (let i = 0; i < colours.count; i++) {
     const g = colours.getY(i), b = colours.getZ(i);
-    if (b > g + .06) colours.setXYZ(i, dye.r * b, dye.g * b, dye.b * b);
+    if (b <= g + .06) continue;
+    const y = bind.getY(i), x = Math.abs(bind.getX(i)), front = bind.getZ(i);
+    const bib = (p.spec.id === "carpenter" || p.spec.id === "seller") &&
+      y > .97 && y < 1.38 && x < (y > 1.19 ? .105 : .19) && front > .035;
+    const tint = bib ? apron : dye;
+    colours.setXYZ(i, tint.r * b, tint.g * b, tint.b * b);
   }
   const joints = bank.names.map(name => skin.skeleton.getBoneByName(name)!);
   const head = skin.skeleton.getBoneByName("Head")!, hand = skin.skeleton.getBoneByName("hand_r")!;
@@ -98,13 +104,18 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   root.scale.fromArray(p.spec.scale);
   const parts = carried(p.spec.id);
   const prop = parts.length ? new THREE.Mesh(painted(parts), ink) : null;
-  if (prop) hand.add(prop);
+  if (prop) {
+    hand.add(prop);
+    if (p.spec.id === "fisher") prop.rotation.set(.25, 0, -1.34);
+    if (p.spec.id === "carrier") prop.rotation.set(0, 0, .78);
+  }
 
   const hip = joints[bank.clips.idle.pelvis], hipRest = hip.position.clone();
   const axis = new THREE.Vector3().fromArray(bank.clips.idle.axis);
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), look = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0), exit = joints.map(j => j.quaternion.clone());
   const stride = joints.length * 4 + 1;
+  const upper = bank.names.map(name => /clavicle|upperarm|lowerarm|hand/i.test(name));
   let current = "", mix = 1, lastTime = -Infinity, lastDistance = 0, since = 0, exitY = 0, hipY = 0;
   return {
     root,
@@ -121,18 +132,25 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       since += dt;
       const interval = distance > 45 ? .25 : distance > 23 ? .067 : 0;
       if (since >= interval || lastDistance === 0 || compile) {
-        const clip = bank.clips[motion] ?? bank.clips.idle;
+        const holding = motion === "basket";
+        const clip = holding ? bank.clips.idle : bank.clips[motion] ?? bank.clips.idle;
         if (current !== motion) {
           for (let i = 0; i < joints.length; i++) exit[i].copy(joints[i].quaternion);
           current = motion; mix = lastDistance ? 0 : 1; exitY = hipY;
         }
         mix = Math.min(1, mix + since * 6);
         const gait = p.pace > .15 && (motion === "carry" || motion === "run" || motion === "walk");
-        const span = motion === "run" ? 1.98 : 1.22;
+        const span = (motion === "run" ? 1.98 : 1.22) * p.spec.scale[1];
         const clock = gait ? p.stride / span * clip.seconds : p.clock;
         const sample = (clock % clip.seconds) / clip.seconds * (clip.frames - 1);
         const frame = Math.floor(sample), a = clip.offset + frame * stride, b = a + stride, f = sample - frame;
+        const carrySample = bank.clips.carry.offset + Math.floor(bank.clips.carry.frames * .26) * stride;
         for (let i = 0; i < joints.length; i++) {
+          if (holding && upper[i]) {
+            q1.fromArray(frames, carrySample + i * 4).normalize();
+            joints[i].quaternion.copy(exit[i]).slerp(q1, mix);
+            continue;
+          }
           q1.fromArray(frames, a + i * 4).normalize();
           q2.fromArray(frames, b + i * 4).normalize();
           q1.slerp(q2, f);

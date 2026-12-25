@@ -14,7 +14,7 @@ function bird(spec: typeof cfg.birds[number]) {
   const [x, y, z] = spec.perch;
   const b = {
     spec, pos: v(x, y, z), prev: v(x, y, z), start: v(x, y, z), target: v(), yaw: 0, bank: 0, pitch: 0,
-    age: spec.phase, elapsed: 0, speed: 0, flap: 0, fold: 0, scared: 0, tick: 0,
+    age: spec.phase, elapsed: 0, flap: 0, fold: 0, scared: 0,
     mode: (spec.kind === "gull" && spec.phase < 8 ? "perch" : "air") as "air" | "land" | "perch" | "takeoff",
   };
   if (b.mode === "air") orbit(b, b.age, b.pos);
@@ -51,8 +51,10 @@ export function stepBirds(w: World, danger: boolean) {
         b.mode = "land"; b.elapsed = 0; copy(b.start, b.pos);
       }
     } else if (b.mode === "perch") {
-      const hop = Math.max(0, 1 - Math.abs((b.elapsed + b.spec.phase) % 5.7 - .23) / .23);
-      set(b.pos, x + .14 * Math.sin(Math.floor((b.elapsed + b.spec.phase) / 5.7)), y + hop * .105, z);
+      const cycle = b.elapsed / 5.7, leap = Math.min(1, (cycle % 1) * 18);
+      const hop = Math.sin(leap * Math.PI);
+      const next = Math.floor(cycle);
+      set(b.pos, x + .14 * mix(Math.sin(next), Math.sin(next + 1), smooth(leap)), y + hop * .105, z);
       if (busy || b.elapsed > 5 + b.spec.phase % 5) {
         b.mode = "takeoff"; b.elapsed = 0; copy(b.start, b.pos);
       }

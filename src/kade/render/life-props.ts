@@ -88,7 +88,11 @@ export function harbourDetails(root: THREE.Group, ink: THREE.Material) {
     [beam(0, .37, 0, .43, .09, .41), "#705d49"],
   ]), ink);
   chimney.position.set(12.0, 4.28, -22.0);
-  const smoke = new THREE.InstancedMesh(puff, ink, 5), pose = new THREE.Object3D(), end = new THREE.Vector3();
+  const vapor = ink.clone() as THREE.MeshLambertNodeMaterial;
+  vapor.transparent = true;
+  vapor.opacity = .48;
+  vapor.depthWrite = false;
+  const smoke = new THREE.InstancedMesh(puff, vapor, 5), pose = new THREE.Object3D(), end = new THREE.Vector3();
   smoke.frustumCulled = false;
   root.add(boat, cord, chimney, smoke);
   let last = -1;

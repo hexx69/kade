@@ -60,3 +60,31 @@ test("reload reconstructs ambient residents while preserving a cleared round", a
     assert.equal(p.alarm, 0);
   }
 });
+
+test("a nearby stone strike scares a perched gull and the flock returns to ordinary flight", async () => {
+  const w = await createWorld(area), gull = w.life.birds[0];
+  const { cue } = await import("../../src/kade/fight/state.ts");
+  const { stepBirds } = await import("../../src/kade/life/birds.ts");
+  assert.equal(gull.mode, "perch");
+  cue(w.fight, "stone", gull.pos);
+  stepBirds(w, false);
+  assert.equal(gull.mode, "takeoff");
+  assert.equal(gull.scared, 8);
+  for (let i = 0; i < 600; i++) stepBirds(w, false);
+  assert.equal(gull.mode, "air");
+  assert.equal(gull.scared, 0);
+  assert.ok(gull.pos.y > gull.spec.perch[1] + 1);
+});
+
+test("dog wakes the cat and scatters the hens within valid terrain", async () => {
+  const w = await createWorld(area), { cat, hens, yard } = w.life.animals;
+  const { stepAnimals } = await import("../../src/kade/life/animals.ts");
+  Object.assign(w.dog.pos, { x: cat.pos.x - .6, y: 4, z: cat.pos.z + .55 });
+  for (let i = 0; i < 135; i++) stepAnimals(w, false);
+  assert.ok(cat.awake > .9);
+  assert.ok(cat.pos.x > cat.home.x + .6);
+  Object.assign(w.dog.pos, hens[0].home);
+  const before = hens.map(h => ({ ...h.pos }));
+  for (let i = 0; i < 100; i++) stepAnimals(w, false);
+  assert.ok(hens.every((h, i) => distance(h.pos, before[i]) > .55 && yard.free(h.pos.x, h.pos.z)));
+});

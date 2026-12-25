@@ -65,7 +65,7 @@ export async function createView(world: World, capture = false, progress?: (got:
     effects.update(world.fight.lock < 0 ? undefined : world.guards[world.fight.lock].pos);
   };
   return {
-    figures, pose: pose3d,
+    figures, pose: pose3d, harbourLife: capture ? life : null,
     /** For pictures: a fixed eye instead of the game's camera. */
     frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
     canvas: (photo?.canvas ?? renderer.domElement) as HTMLCanvasElement, backend,
