@@ -1,3 +1,5 @@
+import { createNotebook } from "./story/notebook.ts";
+import { has, mark } from "./story/mission.ts";
 // Joins the simulation, the devices and the drawing, and owns the menu.
 import type { Area } from "./area.ts";
 import { commands, consume } from "./commands.ts";
@@ -57,8 +59,22 @@ export async function start() {
     menu.pause();
   };
   // Esc is one step back: out of the controls, then back into a game that has begun.
-  const esc = () => { if (!reading && !menu.back() && started) resume(); };
-  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, stats: stats.toggle, record: stats.record });
+  const esc = () => { if (bookOpen) { toggleBook(); return; } if (!reading && !menu.back() && started) resume(); };
+  let bookOpen = false;
+  const book = createNotebook(world, () => toggleBook());
+  const toggleBook = () => {
+    if (!world.story.enabled || (!playing && !bookOpen)) return false;
+    bookOpen = !bookOpen;
+    consume(c);
+    if (bookOpen) {
+      playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause();
+      hud(false); book.open();
+    } else {
+      book.close(); resume();
+    }
+    return true;
+  };
+  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, notebook: toggleBook, bookOpen: () => bookOpen, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
   again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); menu.hints.reset(); resume(); save(); });
   addEventListener("pagehide", save);
@@ -68,6 +84,7 @@ export async function start() {
   await view.draw(world, 1);
   menu.ready(!!saved);
 
+  const card = $("quay-card"), bell = $("ring-bell");
   const strip = $("speech"), speaker = $("speaker"), spoken = $("spoken"), advance = $("speech-next");
   const showSpeech = () => {
     const d = world.speech, line = d.lines[d.line] ?? "";
@@ -82,7 +99,7 @@ export async function start() {
     const dt = Math.max(0, (now - last) / 1000); last = now;
     const inMenu = !playing;
     reading = true; input.read(c, dt); reading = false;
-    menu.pad(inMenu && !playing);
+    menu.pad(inMenu && !playing && !bookOpen);
     if (playing) {
       blend = loop.advance(dt, c);
       sound.update();
@@ -96,7 +113,8 @@ export async function start() {
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     hud(playing);
-    if (world.story.enabled && (world.story.flags & 2048) === 0) $("ring-bell").hidden = true;
+    if (world.story.enabled) bell.hidden ||= !has(world, mark.repaired) || (world.crab.won && world.fight.cleared < 3);
+    card.hidden = !playing || world.story.card <= 0;
     showSpeech();
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.
@@ -119,6 +137,7 @@ export async function start() {
       hands(c, n); step(world, c); consume(c); view.pose(1, STEP);
     }
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
+    showSpeech();
     return view.draw(world, 1);
   };
   Object.assign(globalThis, { kade: { sim, world, view, put, captureAudio: query.has("capture") ? sound.capture : undefined, active: () => active(world), get playing() { return playing; } } });
