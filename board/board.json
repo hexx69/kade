@@ -860,7 +860,7 @@
    "group": "Living things",
    "name": "Eight people with a day",
    "now": 5,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "quay",
@@ -871,7 +871,7 @@
    "picture": "now-life",
    "files": "",
    "done": "Home, work, meal, one wrong thing each; remember a theft for two days",
-   "note": "Loose work clothes, headscarves, hats and hair. Open: faces are still simple, hands do not hold things properly.",
+   "note": "Being built now: better faces, hair and hands for the six people you talk to.",
    "by": "GPT-6.2 Sol"
   },
   {
