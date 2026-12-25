@@ -16,11 +16,13 @@
     ["Quay jump", [1.4, .01, -28.8, Math.PI], 59, (c, n) => { c.moveY = 1; c.jump = n === 0; }],
     ["Meadow", [-25, 4.46, 4, -2.75], 54, c => { c.moveY = 1; }],
     ["Haystack", [-28.15, 4.73, -3.8, Math.PI], 45, (c, n) => { c.moveY = 1; c.jump = n === 0; }],
+    ["Wheat at 1 m", [-25.15, 4.464, 1.84, -2.75], 1, () => {}],
   ];
   for (let i = 0; i < frames.length; i++) {
     const [label, spot, steps, hands] = frames[i];
     if (spot) {
       put(...spot); world.camera.pitch = i === 4 ? -.12 : -.225;
+      if (i === 8) view.frame = { eye: [-26.2,5.56,2.8], at: [-30.4,5.46,-7.4], fov: 57 };
       await sim(steps, (c, n) => { c.dive = false; hands(c, n); });
     } else await view.draw(world, 1);
     const stats = view.stats({}), hero = kade.active();
@@ -31,13 +33,7 @@
     ctx.fillText(`${label}   ${stats.draws} draws   ${stats.triangles.toLocaleString()} tris`, left + 12, top + 350);
     rows.push({ label, ...stats, mode: hero.water.mode, pos: { ...hero.pos } });
   }
-  const refs = await Promise.all(["goal-quay", "goal-below"].map(async key => {
-    const image = new Image();
-    image.src = `/board/img/${key}.jpg`;
-    await image.decode();
-    return image;
-  }));
-  refs.forEach((image, i) => ctx.drawImage(image, 1280 + i * 320, 720, 320, 360));
+  view.frame = null;
   view.canvas.style.display = "none";
   sheet.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;z-index:100";
   document.body.append(sheet);
