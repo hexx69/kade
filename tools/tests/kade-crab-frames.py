@@ -13,14 +13,15 @@ events = json.loads(result)["events"]
 film = directory / "crab.webm"
 phases = [
     ("entrance", 1550, "Entrance"), ("snap", 490, "Snap wind-up"), ("sweep", 680, "Big claw wind-up"),
-    ("tipped", 520, "Parried"), ("tiles", 860, "Tile throw"), ("roof", 780, "Armoured roof"),
+    ("tipped", 520, "Parried"), ("tiles", 650, "Tile wind-up"), ("roof", 2130, "Roof before the jump"),
     ("jump", 290, "Jump"), ("finish", 580, "Takedown"), ("dead", 1100, "Settled roof"),
 ]
 sheet = Image.new("RGB", (1260, 777), "#211b17")
 draw = ImageDraw.Draw(sheet)
 font = ImageFont.truetype("DejaVuSerif.ttf", 14)
 for i, (phase, offset, label) in enumerate(phases):
-    start = next((event[0] for event in events if event[1] == phase), None)
+    starts = [event[0] for event in events if event[1] == phase]
+    start = (starts[-1] if phase == "jump" else starts[0]) if starts else None
     x, y = i % 3 * 420, i // 3 * 259
     if start is not None:
         time = (start + offset) / 1000

@@ -67,7 +67,7 @@ export async function createView(world: World, capture = false, progress?: (got:
   return {
     figures, pose: pose3d,
     /** For pictures: a fixed eye instead of the game's camera. */
-    frame: null as null | { eye: number[]; at: number[]; fov: number },
+    frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
     canvas: (photo?.canvas ?? renderer.domElement) as HTMLCanvasElement, backend,
     resize(width: number, height: number, ratio: number) {
       renderer.setPixelRatio(ratio); renderer.setSize(width, height);
@@ -86,6 +86,11 @@ export async function createView(world: World, capture = false, progress?: (got:
       shot.arm = lerp(p.arm, c.arm, k); shot.lift = lerp(p.lift, c.lift, k); shot.tilt = lerp(p.tilt, c.tilt, k);
       pose(from, at, shot);
       let fov = cameraData.fov;
+      if (w.crab.move === "entrance") {
+        const frame = Math.min(1, w.crab.time * 4, (3 - w.crab.time) * 5);
+        fov += 11 * frame;
+        at.y += .19 * frame;
+      }
       const film = w.cinema;
       if (film.on && film.shot !== "chase") {
         // A cut copies the new shot into both steps, so nothing is ever blended across it.
@@ -113,7 +118,7 @@ export async function createView(world: World, capture = false, progress?: (got:
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2));
       }
       effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
-      crab.update(k, time.value, camera.position, w.heroes[w.active].pos, compiling);
+      crab.update(k, time.value, camera, w.heroes[w.active].pos, compiling, capture && this.frame?.crabSilhouette);
       terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);

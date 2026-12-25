@@ -1,6 +1,6 @@
 // Third-person camera. The arm is swept as a ball, so the eye and its near plane stay outside walls.
 import data from "./data/camera.json" with { type: "json" };
-import { crabOn } from "./crab/state.ts";
+import { crabFraming, crabOn } from "./crab/state.ts";
 import { living } from "./fight/round.ts";
 import { STEP } from "./loop.ts";
 import { copy, RAPIER, set, v, type V } from "./physics.ts";
@@ -29,7 +29,7 @@ export function glide(w: World, to: Hero) {
   copy(cam.from, p); cam.blend = open ? 1 : 0; cam.cut = !open;
 }
 /** Out to the shoulder, then back from there, so neither leg can pass through a wall. */
-function reach(w: World, cam: World["camera"]) {
+function reach(w: World, cam: World["camera"], extra: number) {
   const step = cam.cut ? Infinity : data.outSpeed * STEP;
   // A short arm brings the camera in over the head, or the hero slides out of the side of the picture.
   const wanted = data.shoulder * Math.min(1, cam.arm / data.squeeze);
@@ -39,16 +39,18 @@ function reach(w: World, cam: World["camera"]) {
   eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, 0);
   eye(dir, side, cam.yaw, cam.pitch, 0, 1);
   set(dir, dir.x - side.x, dir.y - side.y, dir.z - side.z);
-  const target = w.fight.finisher >= 0 ? 2.45 : w.fight.mode === "active" ? data.distance + .45 : data.distance;
+  const target = w.fight.finisher >= 0 ? 2.45 : w.fight.mode === "active" ? data.distance + .45 + extra : data.distance;
   const length = w.physics.sweep(side, dir, target, ball!);
   cam.arm = Math.min(length, cam.cut ? length : cam.arm + step);
 }
 /** How long the arm would be if the view stood at this yaw. */
-function armAt(w: World, cam: World["camera"], yaw: number) {
-  eye(side, cam.pivot, yaw, cam.pitch, cam.shoulder, 0);
-  eye(dir, side, yaw, cam.pitch, 0, 1);
+function armAt(w: World, cam: World["camera"], yaw: number, pitch = cam.pitch, pivot = cam.pivot, arm = data.distance) {
+  set(dir, -Math.cos(yaw), 0, Math.sin(yaw));
+  const shoulder = w.physics.sweep(pivot, dir, cam.shoulder, ball!);
+  eye(side, pivot, yaw, pitch, shoulder, 0);
+  eye(dir, side, yaw, pitch, 0, 1);
   set(dir, dir.x - side.x, dir.y - side.y, dir.z - side.z);
-  return w.physics.sweep(side, dir, data.distance, ball!);
+  return w.physics.sweep(side, dir, arm, ball!);
 }
 const TURNS = [.5, 1, 1.57, 2.1, 2.6];
 /**
@@ -84,16 +86,32 @@ export function look(w: World, seconds: number) {
   }
   set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
   const f = w.fight, focus = f.finisher >= 0 ? f.finisher : f.turn >= 0 ? f.turn : f.lock;
-  if (f.mode === "active" && (living(w, focus) || crabOn(w.crab))) {
-    const target = crabOn(w.crab) ? w.crab.pos : w.guards[focus].pos;
+  const boss = crabOn(w.crab);
+  let extra = 0;
+  ball ??= new RAPIER.Ball(data.radius);
+  if (f.mode === "active" && (living(w, focus) || boss)) {
+    const target = boss ? w.crab.pos : w.guards[focus].pos;
     const dx = target.x - h.pos.x, dz = target.z - h.pos.z;
-    const boss = crabOn(w.crab);
-    const yaw = Math.atan2(dx, dz) + (boss ? -.58 : .56), difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
-    cam.yaw += difference * Math.min(1, 12 * STEP);
-    const pitch = boss ? w.crab.move === "entrance" ? -.105 : -.255 : -.34;
-    cam.pitch += (pitch - cam.pitch) * 6 * STEP;
-    const follow = Math.min(.32, .65 / Math.max(.1, Math.hypot(dx, dz)));
+    const gap = Math.hypot(dx, dz), bearing = Math.atan2(dx, dz);
+    const frame = boss && !w.cinema.on ? crabFraming(w.crab, gap) : 0;
+    const pitch = (boss ? w.crab.move === "entrance" ? -.105 : -.255 : -.34) - frame * .15;
+    const follow = Math.min(.32, .65 / Math.max(.1, gap));
     head.x += dx * follow; head.z += dz * follow;
+    let offset = boss ? -.58 : .56;
+    if (frame > 0) {
+      const flank = w.crab.move === "snap" ? .56 : -.71;
+      offset += (flank - offset) * frame;
+      extra = frame * .93;
+      const arm = data.distance + .45 + extra;
+      if (armAt(w, cam, bearing + offset, pitch, head, arm) < 2.5) {
+        const alternate = -flank * frame;
+        const room = armAt(w, cam, bearing + alternate, pitch, head, arm);
+        if (room > armAt(w, cam, bearing + offset, pitch, head, arm) + .55) offset = alternate;
+      }
+    }
+    const yaw = bearing + offset, difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
+    cam.yaw += difference * Math.min(1, 12 * STEP);
+    cam.pitch += (pitch - cam.pitch) * 6 * STEP;
   }
   if (cam.blend > 0) {
     cam.blend = Math.max(0, cam.blend - STEP / seconds);
@@ -105,11 +123,10 @@ export function look(w: World, seconds: number) {
     if (Math.abs(head.y - h.pos.y - data.pivot) > .5) head.y = h.pos.y + data.pivot;
   }
   copy(cam.pivot, head);
-  ball ??= new RAPIER.Ball(data.radius);
   // A new view has no arm length yet, so it is measured once with the full shoulder first.
-  if (cam.cut) { cam.arm = data.distance; reach(w, cam); cam.still = 0; cam.swing = NaN; }
+  if (cam.cut) { cam.arm = data.distance; reach(w, cam, extra); cam.still = 0; cam.swing = NaN; }
   else if (f.mode !== "active") swing(w, cam);
-  reach(w, cam);
+  reach(w, cam, extra);
   // While the arm has nowhere to go: rise just over his head and keep looking ahead, never down at the floor.
   const squeeze = Math.max(0, 1 - cam.arm / data.squeeze);
   eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, cam.arm);

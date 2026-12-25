@@ -31,7 +31,7 @@
   let settledView = false;
   let previous = "", parried = false, jumped = false, finished = false, snapDodge = false, guarded = -1;
   const encountered = new Set();
-  while (performance.now() - start < 40000) {
+  while (performance.now() - start < 30000) {
     const h = active(), s = h.fight, m = boss.move, t = boss.time;
     const distance = Math.hypot(h.pos.x - boss.pos.x, h.pos.z - boss.pos.z);
     if (m !== previous) {
