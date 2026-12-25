@@ -317,8 +317,8 @@
    "stage": 1,
    "group": "Living things",
    "name": "The hound",
-   "now": 3,
-   "status": "doing",
+   "now": 6,
+   "status": "todo",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -328,8 +328,8 @@
    "picture": "hound",
    "files": "",
    "done": "A stranger says 'hound' at once; real skeleton; walk, trot, gallop, sit, sniff, look up; head and ears always act",
-   "note": "First model reads as a dog but looks like smooth clay. Hind legs, head, muscles, paws and fur are being redone.",
-   "by": "GPT-6.2 Sol, second pass"
+   "note": "Second model reads as a sighthound at once. Stand, sit, sniff, look up, walk, trot and gallop are in. Still open: hard crease behind the shoulder, thin muzzle, paws too flat, coat strokes look like speckles, hip folds in the gallop, not yet proven in WebGPU.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "steps",
