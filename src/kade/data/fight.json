@@ -1,0 +1,21 @@
+{
+  "bell": [1.75, 0, -10.5],
+  "guards": [[0, 0, -15.2], [-2.8, 0, -16.4], [2.8, 0, -17.4]],
+  "health": [80, 120, 50],
+  "balance": [60, 100, 40],
+  "buffer": 0.15, "parry": 0.15, "hold": 0.22,
+  "balanceDelay": 1.2, "balanceRate": 15,
+  "dodge": 0.52, "invulnerable": 0.26, "nearMiss": 0.12, "slow": 0.6,
+  "switch": 0.4, "turnGap": 0.35, "takedown": 1.35,
+  "draw": 0.58, "reach": 1.35, "reset": 2.1,
+  "attacks": {
+    "light1": {"clip":"swordA","startup":0.15,"active":0.07,"recovery":0.22,"damage":10,"balance":8,"stop":0.06,"step":0.23,"cut":[0.30,0.56],"arc":[-1.5,1.12]},
+    "light2": {"clip":"swordB","startup":0.15,"active":0.07,"recovery":0.22,"damage":10,"balance":8,"stop":0.06,"step":0.22,"cut":[0.29,0.58],"arc":[1.5,-1.12]},
+    "light3": {"clip":"swordC","startup":0.15,"active":0.07,"recovery":0.22,"damage":10,"balance":8,"stop":0.06,"step":0.24,"cut":[0.29,0.58],"arc":[-1.5,1.14]},
+    "light4": {"clip":"swordFinish","startup":0.24,"active":0.09,"recovery":0.38,"damage":18,"balance":20,"stop":0.06,"step":0.34,"cut":[0.29,0.58],"arc":[1.66,-1.38]},
+    "heavy": {"clip":"swordHeavy","startup":0.42,"active":0.10,"recovery":0.48,"damage":34,"balance":45,"stop":0.14,"step":0.48,"cut":[0.43,0.75],"arc":[-1.59,1.38]},
+    "tool": {"clip":"swordA","startup":0.15,"active":0.07,"recovery":0.22,"damage":9,"balance":12,"stop":0.06,"step":0.34,"cut":[0.30,0.56],"arc":[-1.45,1.2]},
+    "guardCut": {"clip":"swordA","startup":0.55,"active":0.10,"recovery":0.55,"damage":20,"balance":24,"stop":0.06,"step":0.40,"cut":[0.32,0.57],"arc":[-1.4,1.21]},
+    "guardHeavy": {"clip":"swordHeavy","startup":0.75,"active":0.10,"recovery":0.75,"damage":32,"balance":45,"stop":0.14,"step":0.45,"cut":[0.43,0.75],"arc":[-1.58,1.28]}
+  }
+}

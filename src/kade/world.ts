@@ -5,6 +5,8 @@ import { solids, type Area } from "./area.ts";
 import { createCinema, type Subject } from "./cinema.ts";
 import { commands } from "./commands.ts";
 import { createDog } from "./dog.ts";
+import fightData from "./data/fight.json" with { type: "json" };
+import { createFight, fighter } from "./fight/state.ts";
 import { createGait } from "./gait.ts";
 import { makePhysics, copy, v, type Physics } from "./physics.ts";
 
@@ -17,10 +19,10 @@ export type Traverse = { kind: "" | "vault" | "climb"; t: number; seconds: numbe
 export type Turn = { t: number; seconds: number; from: number; by: number };
 export type Intent = { x: number; z: number; run: boolean; walk: boolean; jump: boolean };
 
-function hero(name: Name, physics: Physics, area: Area) {
-  const size = movement.heroes[name], spawn = area.spawns[name], at = v(spawn.at[0], spawn.at[1], spawn.at[2]);
+function hero(name: Name, physics: Physics, area: Area, guard?: number) {
+  const size = movement.heroes[name], spawn = guard === undefined ? area.spawns[name] : { at: fightData.guards[guard], yaw: 0 }, at = v(spawn.at[0], spawn.at[1], spawn.at[2]);
   return {
-    name, height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
+    name, fight: fighter(guard !== undefined ? 2 : name === "kade" ? 0 : 1), height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
     pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
     action: "idle" as Action, intent: { x: 0, z: 0, run: false, walk: false, jump: false } as Intent,
     turn: { t: 1, seconds: 0, from: 0, by: 0 } as Turn, anim: createGait(size.height / movement.heroes.kade.height),
@@ -31,6 +33,8 @@ export type Hero = ReturnType<typeof hero>;
 
 export async function createWorld(area: Area) {
   const list = solids(area), physics = await makePhysics(list), heroes = HEROES.map((n) => hero(n, physics, area));
+  const guards = fightData.guards.map((_, i) => hero("halvar", physics, area, i));
+  for (const g of guards) g.walker.shape.setEnabled(false);
   // Queries see colliders only after a step.
   physics.world.step();
   const yaw = area.spawns.kade.yaw, p = heroes[0].pos, pitch = area.spawns.kade.pitch ?? cameraData.pitch;
@@ -39,7 +43,7 @@ export async function createWorld(area: Area) {
   return {
     area, solids: list, physics, heroes, active: 0, commands: commands(), place: "", notice: "", noticeTime: 0, steps: 0, switches: 0,
     inside: new Set<string>(),
-    dog,
+    dog, guards, fight: createFight(),
     cinema: createCinema(),
     /** What the cinema films; refreshed every step from the hero being played. */
     subject: { pos: heroes[0].pos, yaw, speed: 0, height: heroes[0].height, grounded: true, collider: heroes[0].walker.shape } as Subject,

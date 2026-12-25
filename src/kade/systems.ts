@@ -5,6 +5,9 @@ import { glide, look, pose } from "./camera.ts";
 import { danger, direct, start, steer, stop } from "./cinema.ts";
 import type { Commands } from "./commands.ts";
 import { stepDog } from "./dog.ts";
+import { combatFacing, combatMotion, fightDecide } from "./fight/control.ts";
+import { fightHits } from "./fight/hits.ts";
+import { fightEvents, swapFight } from "./fight/round.ts";
 import { animate } from "./gait.ts";
 import { collide, walk } from "./movement.ts";
 import { copy, set, v } from "./physics.ts";
@@ -25,15 +28,17 @@ export function endCinema(w: World, blend = true) {
 
 const input: System = (w) => {
   for (const h of w.heroes) { copy(h.prev, h.pos); h.prevYaw = h.yaw; }
-  if (w.commands.cinema) {
+  for (let i = 0; i < w.fight.round; i++) { const g = w.guards[i]; copy(g.prev, g.pos); g.prevYaw = g.yaw; }
+  if (w.commands.cinema && w.fight.mode !== "active") {
     if (w.cinema.on) endCinema(w);
     else start(w.cinema, subject(w), w.camera.yaw, held(w.commands));
   }
   if (!w.commands.switch) return;
   const from = active(w), to = w.heroes[1 - w.active];
-  if (from.move.kind) return;
+  if (from.move.kind || w.fight.mode === "lost" || w.fight.switchSafe > 0) return;
   if (Math.hypot(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z) > movementData.switchRange) return say(w, "Too far apart to switch");
   endCinema(w);
+  swapFight(w, from, to);
   from.vel.x = from.vel.z = 0;
   w.active = 1 - w.active; w.switches++;
   glide(w, to);
@@ -50,11 +55,25 @@ const decide: System = (w) => {
     i.walk = mine && (c.walk || (tilt > 0 && tilt < movementData.walkTilt));
     i.run = mine && c.run; i.jump = mine && c.jump;
   }
+  fightDecide(w);
+  if (w.fight.mode === "active" && w.cinema.on) endCinema(w, false);
 };
-const movement: System = (w) => { for (const h of w.heroes) walk(w, h); };
-const physics: System = (w) => { for (const h of w.heroes) collide(w, h); w.physics.world.step(); };
-const reactions: System = (w) => { for (const h of w.heroes) animate(h.anim, h); stepDog(w); };
+const movement: System = (w) => {
+  for (const h of w.heroes) { if (!combatMotion(w, h)) walk(w, h); combatFacing(w, h); }
+  if (w.fight.mode === "active") for (let i = 0; i < w.fight.round; i++) {
+    const h = w.guards[i]; if (h.fight.hp > 0 && !combatMotion(w, h)) walk(w, h);
+  }
+};
+const physics: System = (w) => {
+  if (w.fight.freeze > 0) return;
+  for (const h of w.heroes) collide(w, h);
+  if (w.fight.mode === "active") for (let i = 0; i < w.fight.round; i++) if (w.guards[i].fight.hp > 0) collide(w, w.guards[i]);
+  w.physics.world.step();
+};
+const reactions: System = (w) => { if (w.fight.freeze <= 0) { for (const h of w.heroes) animate(h.anim, h);
+  for (let i = 0; i < w.fight.round; i++) animate(w.guards[i].anim, w.guards[i]); } stepDog(w); };
 const events: System = (w) => {
+  fightEvents(w);
   const p = active(w).pos;
   for (const t of w.area.triggers) {
     const inside = Math.abs(p.x - t.at[0]) <= t.size[0] / 2 && Math.abs(p.z - t.at[2]) <= t.size[2] / 2 && p.y >= t.at[1] - .1 && p.y <= t.at[1] + t.size[1];
@@ -85,7 +104,7 @@ const later: System = () => {};
 
 export const systems: readonly (readonly [string, System])[] = [
   ["input", input], ["ai", decide], ["movement", movement], ["physics", physics],
-  ["hits", later], ["reactions", reactions], ["events", events], ["camera", camera], ["sound", later],
+  ["hits", fightHits], ["reactions", reactions], ["events", events], ["camera", camera], ["sound", later],
 ];
 export function step(w: World, c: Commands) {
   w.commands = c;
