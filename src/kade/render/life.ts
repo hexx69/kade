@@ -1,3 +1,4 @@
+import { birdModels } from "./life-birds.ts";
 import * as THREE from "three/webgpu";
 import { attribute, float } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -162,10 +163,12 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const ink = material(), people = world.life.people.map(p =>
     figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, ink));
   for (const p of people) root.add(p.root);
+  const birds = birdModels(root, world.life.birds, ink);
   return {
     root,
     update(time: number, blend: number, camera: THREE.Vector3, compile: boolean) {
       for (const p of people) p.update(time, blend, camera, compile);
+      birds(time, blend, camera, compile);
     },
   };
 }
