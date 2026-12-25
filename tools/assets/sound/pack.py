@@ -14,20 +14,22 @@ def ffmpeg(path, *args):
     ).stderr
 
 
-def meter(path, filters):
-    report = ffmpeg(path, "-af", filters + "loudnorm=I=-20:TP=-6:LRA=7:print_format=json", "-f", "null", "-")
+def meter(path, filters, target=-20):
+    report = ffmpeg(path, "-af", filters + f"loudnorm=I={target}:TP=-6:LRA=7:print_format=json", "-f", "null", "-")
     return json.loads(report[report.rindex("{"):])
 
 
-def pack(source, target, start, length, channels):
+def pack(source, target, start, length, channels, loudness=-20, colour=""):
     fade = min(.018, length / 4)
     trim = (
         f"atrim=start={start}:duration={length},asetpts=PTS-STARTPTS,"
         f"aformat=channel_layouts={'mono' if channels == 1 else 'stereo'},"
         f"afade=d={fade},afade=t=out:st={length - fade}:d={fade},"
     )
-    measured = meter(source, trim)
-    normal = "loudnorm=I=-20:TP=-6:LRA=7:linear=true"
+    if colour:
+        trim += colour + ","
+    measured = meter(source, trim, loudness)
+    normal = f"loudnorm=I={loudness}:TP=-6:LRA=7:linear=true"
     for option, key in [
         ("measured_I", "input_i"), ("measured_TP", "input_tp"),
         ("measured_LRA", "input_lra"), ("measured_thresh", "input_thresh"),
@@ -52,11 +54,11 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as staging:
         staged = []
-        for name, (path, start, length, channels) in clips.items():
+        for name, (path, *options) in clips.items():
             if not re.fullmatch(r"[a-z0-9-]+", name):
                 raise ValueError(f"Invalid clip name: {name}")
             target = Path(staging) / f"{name}.m4a"
-            pack(args.source / path, target, start, length, channels)
+            pack(args.source / path, target, *options)
             staged.append(target)
         total = sum(clip.stat().st_size for clip in staged)
         if total > 6_000_000:

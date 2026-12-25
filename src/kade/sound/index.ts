@@ -1,6 +1,7 @@
 import type { World } from "../world.ts";
 import { SEA } from "../swim.ts";
 import type { Sound } from "../fight/state.ts";
+import { placeSound, placeURLs } from "./places.ts";
 import { clipLoader } from "./clips.ts";
 import { chooseVariant, voicePool } from "./voices.ts";
 
@@ -29,6 +30,7 @@ const mix: Record<Sound, readonly [number, number, number, number]> = {
 
 export function createSound(w: World, setting: HTMLInputElement, music: HTMLInputElement) {
   let ctx: AudioContext | undefined, output: GainNode, master: DynamicsCompressorNode;
+  let places: ReturnType<typeof placeSound>;
   let record: MediaStreamAudioDestinationNode | undefined, noise: AudioBuffer, read = 0;
   const routes = {} as Record<Bus, GainNode>;
   const pool = voicePool();
@@ -70,16 +72,20 @@ export function createSound(w: World, setting: HTMLInputElement, music: HTMLInpu
         output = ctx.createGain(); output.gain.value = setting.valueAsNumber;
         master = ctx.createDynamicsCompressor();
         output.connect(master).connect(ctx.destination);
+        const above = ctx.createBiquadFilter(), under = ctx.createGain();
+        above.type = "lowpass"; above.frequency.value = 22_000;
+        above.connect(output);
+        under.connect(output);
         for (const bus of buses) {
           routes[bus] = ctx.createGain();
-          routes[bus].connect(output);
+          routes[bus].connect(above);
         }
         routes.music.gain.value = music.valueAsNumber;
         const c = ctx;
         const load = clipLoader(bytes => c.decodeAudioData(bytes));
-        for (const variants of Object.values(recordings)) {
-          for (const url of variants) void load(url).then(buffer => { if (buffer) decoded.set(url, buffer); });
-        }
+        for (const url of [...Object.values(recordings).flat(), ...placeURLs])
+          void load(url).then(buffer => { if (buffer) decoded.set(url, buffer); });
+        places = placeSound(w, ctx, routes.places, under, above, decoded, pool);
         noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * .5), ctx.sampleRate);
         const samples = noise.getChannelData(0);
         let seed = 2391;
@@ -87,6 +93,7 @@ export function createSound(w: World, setting: HTMLInputElement, music: HTMLInpu
       }
       read = w.fight.serial; lastWater = w.heroes[w.active].water.mode;
       heartAt = splashAt = 0;
+      places.reset();
       playing = true;
       void ctx.resume().catch(() => {});
     },
@@ -106,6 +113,7 @@ export function createSound(w: World, setting: HTMLInputElement, music: HTMLInpu
       const h = w.heroes[w.active];
       const at = c.currentTime, water = h.water.mode;
       const submerged = water === "swim" && h.pos.y + h.height < SEA - .09;
+      places.update(submerged);
       if (submerged && h.water.breath < 10 && at >= heartAt) {
         voice(at, "action", 1, 0, 71, 38, .18, .26, "sine");
         voice(at + .19, "action", 1, 0, 64, 32, .14, .17, "sine");

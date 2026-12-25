@@ -1073,6 +1073,21 @@ and share the game clock and the Quay wind rhythm.
 - `public/kade-audio/parry-2.m4a`: StarNinjas, `sword_clash.3.ogg`, CC0 1.0. [20 sword sound effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)
 - `public/kade-audio/parry-3.m4a`: StarNinjas, `sword_clash.4.ogg`, CC0 1.0. [20 sword sound effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)
 
-From the isolated build directory on the server, run
-`~/kade-build/after-kade/bin/heavy python3 tools/assets/sound/pack.py ~/kade-build/after-kade/free/sounds public/kade-audio`.
-The packer trims, fades and normalizes the selected mono clips to a common target, then checks the true peak of the encoded AAC files. Raw inputs stay on the server.
+- `public/kade-audio/sea-bed-1.m4a` by Thomas Bruderer, CC0 1.0. [Meer_Sand_sanft_Bläschen_Sard.TB.WAV](https://freesound.org/people/Thomas%20Bruderer/sounds/188508/)
+- `public/kade-audio/sea-bed-2.m4a` by richwise, CC0 1.0. [Waves on the rocks](https://freesound.org/people/richwise/sounds/640542/)
+- `public/kade-audio/wave-1.m4a` by jasinski, CC0 1.0. [Beach Ocean Waves, wave 01](https://opengameart.org/content/beach-ocean-waves)
+- `public/kade-audio/wave-2.m4a` by jasinski, CC0 1.0. [Beach Ocean Waves, wave 02](https://opengameart.org/content/beach-ocean-waves)
+- `public/kade-audio/wave-3.m4a` by jasinski, CC0 1.0. [Beach Ocean Waves, wave 03](https://opengameart.org/content/beach-ocean-waves)
+- `public/kade-audio/wind.m4a` by szelestamas, CC0 1.0. [Field ambience 01.wav](https://freesound.org/people/szelestamas/sounds/620099/)
+- `public/kade-audio/wheat.m4a` by Sadiquecat, CC0 1.0. [Walking though grassy field (15cm high grass ish)](https://freesound.org/people/Sadiquecat/sounds/802068/)
+- `public/kade-audio/gull.m4a` by henner1964, CC0 1.0. [Seagull](https://freesound.org/people/henner1964/sounds/699979/)
+- `public/kade-audio/swallow.m4a` by emanuele.caro, CC0 1.0. [Swallow](https://freesound.org/people/emanuele.caro/sounds/393804/)
+- `public/kade-audio/rope.m4a` by Rmutt, CC0 1.0. [Mooring Rope.wav](https://freesound.org/people/Rmutt/sounds/145721/)
+- `public/kade-audio/wood.m4a` by nicotep, CC0 1.0. [Venice_CloseUp_Boat_squeaks](https://freesound.org/people/nicotep/sounds/843241/)
+- `public/kade-audio/market.m4a` by Oscar de Ávila, CC0 1.0. [Market environment.wav](https://freesound.org/people/Oscar%20de%20%C3%81vila/sounds/139981/)
+- `public/kade-audio/underwater.m4a` by avreference, CC0 1.0. [Noise underwater](https://freesound.org/people/avreference/sounds/647349/)
+- `public/kade-audio/bubble.m4a` by bruno.auzet, CC0 1.0. [aquatic photosynthesis](https://freesound.org/people/bruno.auzet/sounds/718565/)
+
+To rebuild on the server, make an input directory with links to the read-only `fs-*` and `oga-*` folders in `~/kade-build/after-kade/free/sounds`. Place the CC0 Swallow preview from Freesound in that directory as `supplement/393804.mp3`. Run `~/kade-build/after-kade/bin/heavy python3 tools/assets/sound/pack.py <input-dir> public/kade-audio` from the isolated build directory.
+
+The packer trims, fades and normalizes the selected clips by group, measures AAC true peak after encoding, and enforces the 6 MB budget. Positional effects are mono and background beds are stereo. Raw inputs stay on the server.

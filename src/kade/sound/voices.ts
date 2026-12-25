@@ -20,7 +20,7 @@ export function voicePool(limit = 32) {
     voice.release();
   }
   return {
-    play(source: Voice, volume: number, cleanup: () => void, at: number, duration?: number) {
+    play(source: Voice, volume: number, cleanup: () => void, at: number, duration?: number, offset = 0) {
       if (active.size >= limit) {
         let quietest: Voice | undefined, level = Infinity;
         for (const [candidate, voice] of active) {
@@ -31,7 +31,8 @@ export function voicePool(limit = 32) {
       }
       active.set(source, { volume, release: cleanup });
       source.onended = () => release(source, false);
-      source.start(at);
+      if (offset && "buffer" in source) (source as AudioBufferSourceNode).start(at, offset);
+      else source.start(at);
       if (duration !== undefined) source.stop(at + duration);
     },
     stop() { for (const source of active.keys()) release(source, true); },
