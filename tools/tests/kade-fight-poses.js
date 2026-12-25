@@ -9,7 +9,7 @@
   document.querySelector("#menu").hidden = true;
   const h = w.heroes[1];
   await kade.sim(1, c => { c.switch = true; });
-  kade.put(1.7, .025, -11, Math.PI);
+  kade.put(-.7, .025, -10.35, Math.PI);
   await kade.sim(44, (c, i) => { c.draw = i === 0; });
   await kade.sim(1, c => { c.use = true; });
   kade.put(.8, .025, -13.1, Math.PI);

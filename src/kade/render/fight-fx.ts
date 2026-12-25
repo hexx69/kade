@@ -1,6 +1,6 @@
 import * as T from "three/webgpu";
 import { color, attribute } from "three/tsl";
-import { unlit } from "./materials.ts";
+import { skinned, unlit } from "./materials.ts";
 import cfg from "../data/fight.json" with { type: "json" };
 import type { Fight } from "../fight/state.ts";
 import type { V } from "../physics.ts";
@@ -8,18 +8,19 @@ import type { V } from "../physics.ts";
 export function fightScenery(f: Fight) {
   const root = new T.Group();
   const [x, y, z] = cfg.bell;
-  const bronze = unlit(color(0x73543c));
-  const dark = unlit(color(0x423932));
+  const bronze = skinned(color(0x997451), color(0xdadada).r, .45);
+  const dark = skinned(color(0x584538), color(0xcfcfcf).r, .3);
   const bell = new T.Mesh(new T.LatheGeometry([
     new T.Vector2(.04, .30), new T.Vector2(.13, .27), new T.Vector2(.16, .08),
     new T.Vector2(.23, .015), new T.Vector2(.235, -.02), new T.Vector2(.183, -.02),
     new T.Vector2(.14, .075), new T.Vector2(.11, .23),
   ], 24), bronze);
-  const post = new T.Mesh(new T.BoxGeometry(.13, 1.73, .13), dark);
+  const post = new T.Mesh(new T.BoxGeometry(.13, 1.41, .13), dark);
   const arm = new T.Mesh(new T.BoxGeometry(.56, .12, .12), dark);
   const clapper = new T.Mesh(new T.SphereGeometry(.043, 8, 6), dark);
-  post.position.set(x + .4, y + .865, z); arm.position.set(x + .17, y + 1.66, z);
-  bell.position.set(x, y + 1.26, z); clapper.position.set(x, y + 1.227, z);
+  post.position.set(x + .4, y + .705, z); arm.position.set(x + .17, y + 1.34, z);
+  bell.position.set(x, y + .94, z); clapper.position.set(x, y + .907, z);
+  for (const mesh of [post, arm, bell, clapper]) mesh.receiveShadow = true;
   root.add(post, arm, bell, clapper);
 
   const stain = new T.CircleGeometry(1, 8).rotateX(-Math.PI / 2);

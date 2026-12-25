@@ -35,7 +35,7 @@
     });
   }
   // The scenario starts at the lower bell. Every action after placement uses the browser's device input.
-  kade.put(1.68,.035,-10.5,Math.PI);
+  kade.put(-.7,.035,-10.35,Math.PI);
   if (mode === "probe") w.fight.cleared = 2;
   recorder?.start(1000);
   const start = performance.now();
@@ -59,7 +59,7 @@
       const windup = guard?.fight.move === "guardHeavy" ? .75 : .55;
       const remaining = windup - (guard?.fight.time ?? 0);
       if (f.mode === "quiet" && f.cleared < 3 && f.cleared > 0) {
-        const dx = 2.75 - h.pos.x, dz = -9.65 - h.pos.z;
+        const dx = -2.15 - h.pos.x, dz = -9.05 - h.pos.z;
         if (Math.hypot(dx, dz) < 1.82) {
           await key("KeyE"); next = now + 300;
         } else {
@@ -79,6 +79,7 @@
         await key("KeyW", 120); next = now + 142;
       } else if (s.move === "idle" && gap <= 1.45 && (lastDodge >= 0 || dt > 10000) && now - lastSwing > 475) {
         const heavy = s.charge >= 1;
+        if (heavy && guard && remaining >= 0 && remaining < .48) { await wait(18); continue; }
         await mouse("left", heavy ? 260 : 47); lastSwing = now; next = now + (heavy ? 720 : 260);
       }
     }

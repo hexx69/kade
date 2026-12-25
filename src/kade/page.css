@@ -24,13 +24,13 @@ body.cinema .bar { display: block; }
 body.cinema #notice, body.cinema #stats { display: none; }
 
 #fight { position: fixed; bottom: 6%; left: 5%; width: clamp(112px, 14vw, 220px); pointer-events: none; }
-#fight meter { display: block; appearance: none; margin-top: 4px; width: 100%; height: 7px; }
+#fight meter { display: block; appearance: none; margin-top: 4px; width: 100%; height: 9px; }
 #fight meter[hidden] { display: none; }
 #fight meter::-webkit-meter-bar { background: #201b19; border: 1px solid #9f8669; border-radius: 0; }
 #fight meter::-webkit-meter-optimum-value { background: #a54d42; }
 #fight #balance { height: 4px; }
 #fight #balance::-webkit-meter-optimum-value { background: #b5a086; }
-#fight #charge { height: 5px; }
+#fight #charge { height: 6px; }
 #fight #charge::-webkit-meter-optimum-value { background: #b58a51; }
 #ring-bell, #fight-warning { position: fixed; left: 50%; bottom: 14%; margin: 0; transform: translateX(-50%); font-size: .86rem; background: #211c17ed; color: #ebd8b5; padding: .5em .9em; border: 1px solid #947651; pointer-events: none; }
 #fight-fade { position: fixed; inset: 0; background: #171411; opacity: 0; pointer-events: none; }

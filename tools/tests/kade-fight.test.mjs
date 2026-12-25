@@ -22,7 +22,7 @@ function run(w, count = 1, fields = {}) {
 async function bout(cleared = 0) {
   const w = await createWorld(area);
   run(w, 1, {switch: true});
-  place(active(w), 1.65, .025, -11.2, Math.PI);
+  place(active(w), -.7, .025, -10.35, Math.PI);
   w.camera.yaw = Math.PI; w.fight.cleared = cleared;
   run(w, 44, {draw: true});
   assert.equal(active(w).fight.drawn, true);
