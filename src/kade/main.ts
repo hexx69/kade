@@ -9,6 +9,7 @@ import { createFightHud } from "./fight/hud.ts";
 import { createFightSound } from "./fight/sound.ts";
 import { createInput } from "./input.ts";
 import { createLoop, STEP } from "./loop.ts";
+import { createLook } from "./look.ts";
 import { createMenu } from "./menu.ts";
 import { createQuality } from "./quality.ts";
 import { createView } from "./render/view.ts";
@@ -36,6 +37,7 @@ export async function start() {
   const resize = () => { view.resize(innerWidth, innerHeight, ratio()); stale = true; };
   addEventListener("resize", resize); resize();
 
+  createLook((look) => { view.look(look); stale = true; });
   const hud = createFightHud(world), sound = createFightSound(world, $<HTMLInputElement>("fight-volume"));
   const c = commands(), loop = createLoop((c) => step(world, c));
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };

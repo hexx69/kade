@@ -21,6 +21,13 @@
     <button id="fresh" type="button" hidden>New game</button>
     <button id="controls-open" type="button" hidden>Controls</button>
     <label for="fight-volume">Sound volume <input id="fight-volume" type="range" min="0" max="1" step=".05" value=".65"></label>
+    <fieldset id="picture" hidden>
+      <legend>Picture</legend>
+      <label for="look-contrast">Contrast <input id="look-contrast" type="range" min=".7" max="1.4" step=".05"></label>
+      <label for="look-saturation">Saturation <input id="look-saturation" type="range" min="0" max="1.6" step=".05"></label>
+      <label for="look-depth">Depth of field <input id="look-depth" type="range" min="0" max="1" step=".1"></label>
+      <button id="look-reset" type="button">Reset picture</button>
+    </fieldset>
     <button id="hints" type="button" hidden>Hints: on</button>
     <p id="warn" hidden></p>
     <a href="/credits.html#after-kade" target="_blank" rel="noopener">Credits</a>

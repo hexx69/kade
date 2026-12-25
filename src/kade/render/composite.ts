@@ -1,7 +1,7 @@
 // @ts-nocheck
 // The print pass, copied from lab/ink.ts: light becomes a few tones, shadows become ink, edges become lines.
 import * as THREE from "three/webgpu";
-import { Fn, abs, float, floor, hash, length, max, mix, mrt, pass, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, vec2, vec3, vec4, output } from "three/tsl";
+import { Fn, abs, clamp, float, floor, hash, length, max, mix, mrt, pass, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, uniform, rtt, luminance, vec2, vec3, vec4, output } from "three/tsl";
 import { UNLIT } from "./materials.ts";
 
 export function composite(renderer, scene, camera, samples) {
@@ -25,9 +25,43 @@ export function composite(renderer, scene, camera, samples) {
     const p = screenCoordinate, grain = hash(floor(p.x).add(floor(p.y).mul(4099))).sub(.5).mul(mix(.13, .055, solid));
     return vec4(max(c.mul(grain.add(1)).add(grain.mul(.006)), 0), 1);
   })();
-  const pipe = new THREE.RenderPipeline(renderer);
-  pipe.outputColorTransform = false;
+  const contrast = uniform(1), saturation = uniform(1), blur = uniform(0), focus = uniform(4);
+  // The player's own taste, applied to the finished picture; 1 and 1 leave it exactly as printed.
+  const finish = (colour) => {
+    const shown = renderOutput(colour, THREE.NoToneMapping, THREE.SRGBColorSpace).rgb;
+    return vec4(clamp(mix(vec3(luminance(shown)), shown, saturation).sub(.5).mul(contrast).add(.5), 0, 1), 1);
+  };
+  const pipeline = (node) => {
+    const pipe = new THREE.RenderPipeline(renderer);
+    pipe.outputColorTransform = false;
+    pipe.outputNode = node;
+    return pipe;
+  };
   // Smooth the ink edge with its depth and normal coverage above. Leave surface strokes intact.
-  pipe.outputNode = renderOutput(print, THREE.NoToneMapping, THREE.SRGBColorSpace);
-  return pipe;
+  const sharp = pipeline(finish(print));
+  // Built only when somebody switches the blur on: it needs the print in a texture and fourteen more reads.
+  let soft = null;
+  const makeSoft = () => {
+    const page = rtt(print);
+    const spread = (z) => max(smoothstep(.35, .97, focus.div(z).oneMinus()), smoothstep(.5, 1.6, focus.div(z).sub(1)));
+    return pipeline(finish(Fn(() => {
+      const q = screenUV, size = spread(far(q)), reach = vec2(screenSize.y.div(screenSize.x), 1).mul(blur).mul(.0085);
+      let sum = page.sample(q).rgb, weight = float(1);
+      for (let i = 0; i < 14; i++) {
+        const r = Math.sqrt((i + .5) / 14), a = i * 2.39996;
+        const p = q.add(reach.mul(size).mul(vec2(Math.cos(a) * r, Math.sin(a) * r)));
+        // A sharp neighbour keeps its colour to itself, or the hero would glow into the background.
+        const w = smoothstep(0, .25, spread(far(p)));
+        sum = sum.add(page.sample(p).rgb.mul(w)); weight = weight.add(w);
+      }
+      return vec4(sum.div(weight), 1);
+    })()));
+  };
+  return {
+    look(l) { contrast.value = l.contrast; saturation.value = l.saturation; blur.value = l.depth; },
+    render(distance) {
+      focus.value = distance;
+      (blur.value > 0 ? soft ??= makeSoft() : sharp).render();
+    },
+  };
 }

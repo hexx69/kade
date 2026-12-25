@@ -148,7 +148,7 @@ export function createMenu(hooks: { resume(): void; started(): boolean }) {
   return {
     hints, back: goBack,
     ready(saved: boolean) {
-      play.hidden = open.hidden = toggle.hidden = false; $("fresh").hidden = !saved;
+      play.hidden = open.hidden = toggle.hidden = $("picture").hidden = false; $("fresh").hidden = !saved;
       if (saved) play.textContent = "Continue";
       play.focus();
     },

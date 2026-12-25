@@ -83,6 +83,8 @@ export async function createView(world: World, capture = false, progress?: (got:
     figures, pose: pose3d, harbourLife: capture ? life : null,
     /** For pictures: a fixed eye instead of the game's camera. */
     frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
+    /** The player's picture settings. */
+    look: pipe.look,
     canvas: (photo?.canvas ?? renderer.domElement) as HTMLCanvasElement, backend,
     resize(width: number, height: number, ratio: number) {
       renderer.setPixelRatio(ratio); renderer.setSize(width, height);
@@ -144,8 +146,11 @@ export async function createView(world: World, capture = false, progress?: (got:
       terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       renderer.info.reset();
-      if (photo) return photo.render(pipe);
-      pipe.render();
+      // Sharp where the player looks: on his hero, or on whatever a fixed picture is aimed at.
+      const hero = w.heroes[w.active], sight = this.frame ? at : hero.pos, chest = this.frame ? 0 : hero.height * .6;
+      const focus = Math.max(.8, Math.hypot(from.x - sight.x, from.y - sight.y - chest, from.z - sight.z));
+      if (photo) return photo.render({ render: () => pipe.render(focus) });
+      pipe.render(focus);
     },
     /**
      * Compiles every material before Play. compileAsync alone builds them for the screen, not for the print
