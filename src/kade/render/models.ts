@@ -17,15 +17,20 @@ import { createDogModel } from "./dog.ts";
 import { createFigures } from "./figure.ts";
 import { createTown } from "./town.ts";
 
+import { createLifeView } from "./life.ts";
+import residentMale from "../assets/life/male.glb?url";
+import residentFemale from "../assets/life/female.glb?url";
+import residentMotion from "../assets/life/motion.bin?url";
+
 const coastFiles = import.meta.glob<string>("../assets/coast/*.{glb,webp}", { eager: true, query: "?url", import: "default" });
-export const FILES = { crab: crabURL, kade: modelURL, halvar: halvarURL, moves: movesURL, hood: hoodURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, ...Object.fromEntries(Object.entries(coastFiles).map(([path, url]) => [path.split("/").pop(), url])) };
+export const FILES = { residentMale, residentFemale, residentMotion, crab: crabURL, kade: modelURL, halvar: halvarURL, moves: movesURL, hood: hoodURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, ...Object.fromEntries(Object.entries(coastFiles).map(([path, url]) => [path.split("/").pop(), url])) };
 
 export async function loadModels(renderer, world, files) {
   const ktx = new KTX2Loader();
   ktx.manager = new THREE.LoadingManager().setURLModifier((url) =>
     url.endsWith("basis_transcoder.js") ? basisJS : url.endsWith("basis_transcoder.wasm") ? basisWasm : url);
   ktx.detectSupport(renderer);
-  const out = [await createFigures(world, files, ktx), await createDogModel(world, files.hound, ktx), await createTown(world, files)] as const;
+  const out = [await createFigures(world, files, ktx), await createDogModel(world, files.hound, ktx), await createTown(world, files), await createLifeView(world, files)] as const;
   ktx.dispose();
   return out;
 }

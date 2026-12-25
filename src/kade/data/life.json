@@ -1,0 +1,10 @@
+{
+  "people": [
+    {"id":"carrier","body":"female","scale":[0.93,0.97,0.95],"yaw":1.1,"job":"carry","route":[[-6.3,0,-22.5],[-1.5,0,-19.4],[6.1,0,-16.6]],"shelter":[-13,0,-22.8],"wait":2.3,"phase":0.2},
+    {"id":"seller","body":"female","scale":[1.06,0.94,1.13],"yaw":0,"job":"goods","route":[[7.7,0,-13.7],[7.8,0,-15.5]],"shelter":[16.9,0,-22.0],"wait":11,"phase":2.4},
+    {"id":"old","body":"male","scale":[0.88,0.91,0.94],"yaw":-1.57,"job":"sit","route":[[7.24,4,3.4]],"shelter":[10.7,4,10.8],"wait":60,"phase":3.4},
+    {"id":"fisher","body":"male","scale":[0.95,0.99,0.89],"yaw":3.12,"job":"fish","route":[[-4.7,0,-29.0],[-4.4,0,-28.1]],"shelter":[-12.2,0,-26.8],"wait":18,"phase":6.7},
+    {"id":"child","body":"male","scale":[0.60,0.64,0.63],"yaw":-1.75,"job":"idle","route":[[2.2,4,4.2],[2.7,4,6.1],[0.6,4,7.4]],"shelter":[-10.5,4,15.5],"wait":3.6,"phase":1.5},
+    {"id":"carpenter","body":"male","scale":[1.17,1.01,1.14],"yaw":1.57,"job":"chop","route":[[13.85,4,19.65],[14.1,4,17.75]],"shelter":[11.6,4,24.1],"wait":20,"phase":8.1}
+  ]
+}

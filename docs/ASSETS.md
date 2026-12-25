@@ -1011,3 +1011,17 @@ From the server’s `~/kade-build/after-kade/crab` build folder:
 ../bin/heavy ../../assets/runtime/blender-4.5.16-linux-x64/blender -b -t 6 --python-exit-code 1 -P tools/assets/crab/build.py -- crab-raw.glb
 ../bin/heavy node tools/assets/crab/pack.mjs crab-raw.glb lab/public/crab.glb
 ```
+
+## After Kade harbour life
+
+The resident tunics, hands and shoes come from Quaternius's Modular Character
+Outfits – Fantasy (Standard). The head geometry comes from Universal Base
+Characters (Standard). Both packs' included licences dedicate these assets to
+the public domain under CC0 1.0. The build pares down the meshes, fits the heads
+to the outfits, and replaces the source images with vertex tones. Resident
+proportions, colours, hats, headscarves, basket and tools are original.
+
+The resident poses use Quaternius's Universal Animation Library 1 and 2
+(CC0 1.0) and Mesh2Motion's human Fishing Reel (CC0 1.0 art). The resident
+bake targets the two outfit skeletons and stores their poses separately
+in `src/kade/assets/life/motion.bin`. The game does not fetch the source packs.
