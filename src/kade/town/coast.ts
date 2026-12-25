@@ -1,3 +1,4 @@
+import maker from "../data/maker.json" with { type: "json" };
 import { between, one, random, rgb, type P, Shape } from "./shape.ts";
 
 type Rock = { scan: string; at: P; size: P; yaw: number; tint: string; roll?: number };
@@ -6,19 +7,21 @@ const bluff = (scan: string, at: P, size: P, yaw: number, tint = "#b5ac99", roll
 const boulder = (at: P, size: P, yaw: number, tint = "#bcb09a"): Rock =>
   ({ scan: "boulder_01", at, size, yaw, tint });
 
+export const makerSlab = bluff("rock_face_01", maker.slab.at as P, maker.slab.size as P, maker.slab.yaw, "#fff2df", maker.slab.roll);
+
 export const cliffs = [
-  bluff("mountainside", [-345, -8, -303], [126, 42, 39], .15, "#a5a998"),
-  bluff("rock_face_02", [-243, -8, -283], [111, 33, 30], -.62, "#aea99a", -.08),
-  bluff("namaqualand_cliff_01", [-168, -8, -252], [79, 40, 32], .62, "#b2a58d", -.26),
-  bluff("mountainside", [-138, -9, -275], [104, 56, 32], -.20, "#9b9786", -.11),
-  bluff("rock_face_02", [-104, -9, -254], [75, 46, 34], .30, "#b6aa94", .16),
-  bluff("rock_face_01", [-44, -8, -267], [84, 70, 29], .13, "#c4b69f", -.035),
-  bluff("namaqualand_cliff_01", [9, -9, -253], [62, 52, 33], -.32, "#a59b87", -.19),
-  bluff("rock_face_02", [57, -8, -278], [88, 48, 37], .30, "#b3a894", -.14),
-  bluff("mountainside", [121, -9, -287], [105, 42, 39], -.49, "#a7a28e", -.16),
-  bluff("rock_face_01", [208, -12, -306], [122, 40, 43], .37, "#aca694", .16),
-  bluff("rock_face_02", [306, -9, -318], [112, 31, 29], -.14, "#aca796", -.11),
-  bluff("mountainside", [372, -7, -333], [51, 17, 16], -.29, "#92917f", -.18),
+  bluff("mountainside", [-345, -8, -303], [126, 42, 39], .15, "#fff2df"),
+  bluff("rock_face_02", [-243, -8, -283], [111, 33, 30], -.62, "#f8eee0", -.08),
+  bluff("namaqualand_cliff_01", [-168, -8, -252], [79, 40, 32], .62, "#f9ead6", -.26),
+  bluff("mountainside", [-138, -9, -275], [104, 56, 32], -.20, "#f4e9d8", -.11),
+  bluff("rock_face_02", [-104, -9, -254], [75, 46, 34], .30, "#fff2e0", .16),
+  makerSlab,
+  bluff("namaqualand_cliff_01", [9, -9, -253], [62, 52, 33], -.32, "#f9ecdb", -.19),
+  bluff("rock_face_02", [57, -8, -278], [88, 48, 37], .30, "#f6e7d4", -.14),
+  bluff("mountainside", [121, -9, -287], [105, 42, 39], -.49, "#f9ebd8", -.16),
+  bluff("rock_face_01", [208, -12, -306], [122, 40, 43], .37, "#faeddf", .16),
+  bluff("rock_face_02", [306, -9, -318], [112, 31, 29], -.14, "#f9eddf", -.11),
+  bluff("mountainside", [372, -7, -333], [51, 17, 16], -.29, "#f3e5d6", -.18),
 ];
 
 export const shoreRocks = [
@@ -52,7 +55,7 @@ export function headland() {
   const s = new Shape(), r = random(5);
   const skyline = [[-410, 14], [-340, 23], [-250, 28], [-185, 35], [-121, 46], [-81, 48], [-55, 57], [-22, 52],
     [12, 36], [63, 35], [117, 33], [169, 25], [226, 20], [295, 15], [382, 3], [411, -6]];
-  const ink = { colour: rgb("#565549"), tone: "stone" as const };
+  const ink = { colour: rgb("#594e43"), tone: "stone" as const };
   const grasses = ["#77785e", "#888772", "#686e57"].map(rgb);
   for (let i = 0; i + 1 < skyline.length; i++) {
     const [a, h] = skyline[i], [b, k] = skyline[i + 1];

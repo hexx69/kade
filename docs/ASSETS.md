@@ -961,3 +961,19 @@ with dyed materials until his own exists.
 | Temple, cypress sprays, deck trestles and planks | Original project geometry | Uses the existing project stone and wood ink tones. Table stock reuses the credited town prop kit. |
 
 To rebuild on the asset server, copy the scripts in `tools/assets/cliff/` to `~/kade-build/after-kade/coast/cliff-work/` and link that directory to the existing build dependencies as `node_modules`. From `cliff-work`, run `../../bin/heavy bash build.sh` and copy only the contents of `game/` to `src/kade/assets/coast/`. The first two scans reuse the original coast bakes when available.
+
+## After Kade carved face
+
+| Asset | Source and licence | Changes |
+|---|---|---|
+| Maker relief and ink plate | Kade's project-owned badge concept and the shipped Kade head. MakeHuman base geometry is CC0. The curls in the source head derive from 04saken's hair, repackaged by punkduck under CC BY 4.0 (credited above). The surrounding Rock Face 01 scan is Poly Haven CC0. | Frontal depth projection preserves the head and curl proportions. The projected surface is flattened into the scan, with a closed eyelid, fractured cheek, tool marks and water stains. A single grey plate carries the cuts and transfers roughness from the surrounding scan. |
+| Stairs, working platforms, ladder, huts and gulls | Original project geometry | The construction sits against the same shell as the relief. The boats reuse the original Quay hull and sail builder. |
+
+Build the cliff scans and tone maps first. On the asset server, keep the face tools and build dependencies under `~/kade-build/after-kade/face`. Use `../bin/heavy` to run these commands from that directory. Pass the in-game Rock Face 01 mesh and its reduced tone map alongside the face layout from `src/kade/data/maker.json`.
+
+```sh
+../bin/heavy node tools/assets/face/project.mjs lab/public/kade.glb rock_face_01.glb source.json
+../bin/heavy ../coast/venv/bin/python tools/assets/face/carve.py source.json rock_face_01-tone.webp maker.json game
+```
+
+Copy `game/maker.glb` and `game/maker-tone.webp` into `src/kade/assets/coast/`.

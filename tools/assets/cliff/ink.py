@@ -57,7 +57,11 @@ def bleed(image, mask):
 
 
 def grey(array, path):
-    Image.fromarray((np.clip(array, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=88, method=6)
+    # These atlases are sampled on the other side of the harbour. Preserve the main
+    # fractures through the resize, and spend fewer bytes on high-frequency scan noise.
+    image = Image.fromarray((np.clip(array, 0, 1) * 255 + .5).astype(np.uint8))
+    image.thumbnail((512, 512), Image.Resampling.LANCZOS)
+    image.save(path, quality=71, method=6)
 
 
 def strokes(x, y, z, up, seed):
@@ -80,7 +84,7 @@ def compose(flat, black, fleck, x, y, z, up, seed):
     need = np.clip((1.02 - flat) * 2.3 + .08, 0, 1)        # shaded stone takes many strokes, lit a few
     tone = flat * (1 - cuts * step(gate, 1 - need - .1, 1 - need + .1) * .84)
     tone = tone * (1 - .74 * fleck)
-    return np.clip(tone, 0, 1) * (1 - .97 * black)
+    return np.clip(tone, 0, 1) * (1 - black)
 
 
 def rock(name, seed):
