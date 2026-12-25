@@ -1,6 +1,6 @@
 # Sound: the work plan
 
-Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today every sound is made by code in `src/kade/fight/sound.ts`: beeps and hiss, no recordings, no steps, no sea, no music. This plan is written so that any worker can stop after any step and another can go on from the last commit.
+Owner, 25 December 2026: "the audio also needs to be worked upon heavily". The game now uses `src/kade/sound/` for recorded ambience and contact sounds. The action bus still synthesizes most combat cues. This plan is written so that any worker can stop after any step and another can go on from the last commit.
 
 ## How to go on after a stop
 
@@ -29,7 +29,7 @@ A title is not proof. Freesound search returns wrong matches: check length, loud
 ## Step 1: engine and files
 
 - New folder `src/kade/sound/`. Move the job out of `fight/sound.ts`; keep its cue list (`cue()` in `fight/state.ts`) as the way the game asks for a sound.
-- Buses: places, steps, action, music, one master with the compressor that exists. One volume slider stays; add a second one for music in the menu, next to it, saved the same way.
+- Buses: places, steps, action, music, one master with the compressor that exists. The master volume slider stays. Add a second one when the music tracks ship.
 - Files: mono for things with a place, stereo for places and music. Trimmed, no clicks at the ends, loudness set per group with ffmpeg `loudnorm`, true peak under -1 dB. Format that plays in Chrome and Safari: AAC in m4a, or Opus with an m4a second choice.
 - Total at most 6 MB, of which at most 1.5 MB before Play. The rest loads after the game has started. A missing file is silent, never an error.
 - At most 32 voices at once; the quietest is dropped first. Stop everything on pause and when the tab is hidden, start again on resume.

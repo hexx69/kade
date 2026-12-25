@@ -12,8 +12,8 @@ export function composite(renderer, scene, camera, samples) {
   // The print shader only reads light below .58, so the upper range may saturate.
   main.getTexture("output").type = THREE.UnsignedByteType;
   const light = main.getTextureNode("output"), albedo = main.getTextureNode("albedo"), shape = main.getTextureNode("shape"), depth = main.getTextureNode("depth");
-  const near = camera.near, end = camera.far;
-  const far = (q) => float(near * end).div(float(end).sub(depth.sample(q).r.mul(end - near)));
+  const near = uniform(camera.near), end = uniform(camera.far);
+  const far = (q) => near.mul(end).div(end.sub(depth.sample(q).r.mul(end.sub(near))));
   const print = Fn(() => {
     const q = screenUV, px = vec2(1).div(screenSize), A = albedo.sample(q), S = shape.sample(q), lit = light.sample(q).r, solid = smoothstep(.2, .5, length(S.xyz)), z = far(q);
     const e = px.mul(1.1), z1 = far(q.add(vec2(e.x, 0))), z2 = far(q.sub(vec2(e.x, 0))), z3 = far(q.add(vec2(0, e.y))), z4 = far(q.sub(vec2(0, e.y)));
@@ -48,7 +48,7 @@ export function composite(renderer, scene, camera, samples) {
     const rim = (q) => smoothstep(.62, 1.25, length(q.sub(.5).mul(2).mul(vec2(1, .92)))).mul(tension);
     const spread = (q) => { const z = far(q); return max(smoothstep(0, .72, sharpTo.div(z).oneMinus()), max(smoothstep(.08, 1.4, sharpFrom.div(z).sub(1)).mul(.55), rim(q).mul(.7))); };
     return pipeline(finish(Fn(() => {
-      const q = screenUV, size = spread(q), reach = vec2(screenSize.y.div(screenSize.x), 1).mul(blur).mul(.0085);
+      const q = screenUV, size = spread(q), reach = vec2(screenSize.y.div(screenSize.x), 1).mul(blur).mul(.005);
       let sum = page.sample(q).rgb, weight = float(1);
       for (let i = 0; i < 14; i++) {
         const r = Math.sqrt((i + .5) / 14), a = i * 2.39996;
@@ -64,6 +64,7 @@ export function composite(renderer, scene, camera, samples) {
     look(l) { contrast.value = l.contrast; saturation.value = l.saturation; depthSetting = l.depth; },
     /** `both` builds the two versions at once, behind the menu. */
     render(lens, both = false) {
+      near.value = camera.near; end.value = camera.far;
       sharpFrom.value = lens.near; sharpTo.value = lens.far; blur.value = lens.blur * depthSetting; tension.value = lens.tension * depthSetting;
       if (both) (soft ??= makeSoft()).render();
       (depthSetting > 0 ? soft ??= makeSoft() : sharp).render();

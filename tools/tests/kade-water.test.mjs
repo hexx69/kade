@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import area from "../../src/kade/data/terrace.json" with { type: "json" };
+import { pose } from "../../src/kade/camera.ts";
 import { commands, consume } from "../../src/kade/commands.ts";
 import { snapshot, restore } from "../../src/kade/save.ts";
 import { SEA } from "../../src/kade/swim.ts";
@@ -140,4 +141,23 @@ test("the drowned landing has a seabed and solid columns with a swim-through ope
   run(w, 2, c => { c.moveY = 1; });
   assert.equal(active(w).water.mode, "swim");
   assert.ok(active(w).pos.z < -60.1, JSON.stringify(active(w).pos));
+});
+
+test("sprint swims down and up along the camera aim, with Space taking precedence", async () => {
+  const w = await createWorld(area);
+  put(w, 18, -2.8, -48, Math.PI);
+  const h = active(w);
+  run(w, .3);
+  const surface = h.pos.y;
+  run(w, 1.75, (c, i) => { c.moveY = 1; c.run = true; if (!i) c.lookY = .64; });
+  assert.ok(h.pos.y < surface - .9 && h.pos.z < -50, JSON.stringify(h.pos));
+  const depth = h.pos.y;
+  run(w, .65, (c, i) => { c.moveY = 1; c.run = true; if (!i) c.lookY = -1.2; });
+  assert.ok(h.pos.y > depth + .35, JSON.stringify(h.pos));
+  run(w, 1.6, (c, i) => { c.moveY = 1; c.run = c.ascend = true; if (!i) c.lookY = 1.5; });
+  assert.ok(Math.abs(h.pos.y - surface) < .13, JSON.stringify(h.pos));
+  run(w, .65, (c, i) => { if (!i) c.lookY = -1.5; });
+  const eye = {}, aim = {};
+  pose(eye, aim, w.camera);
+  assert.ok(eye.y > SEA && aim.y > eye.y, JSON.stringify({ eye, aim }));
 });

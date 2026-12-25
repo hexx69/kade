@@ -18,9 +18,9 @@ export function eye(out: V, pivot: V, yaw: number, pitch: number, shoulder: numb
 type Shot = World["camera"]["prev"];
 /** Where the camera stands and a point it looks through, for a state or a blend of two. */
 export function pose(from: V, to: V, s: Shot) {
-  eye(from, s.pivot, s.yaw, s.pitch, s.shoulder, s.arm);
+  eye(from, s.pivot, s.yaw, s.orbitPitch, s.shoulder, s.arm);
   from.y += s.lift;
-  const pitch = s.pitch + s.tilt, flat = Math.cos(pitch);
+  const pitch = s.pitch + s.tilt + (s.orbitPitch - s.pitch) * .7, flat = Math.cos(pitch);
   set(to, from.x + Math.sin(s.yaw) * flat, from.y + Math.sin(pitch), from.z + Math.cos(s.yaw) * flat);
 }
 /** Swaps to another hero with a short glide, or a cut if a wall stands between them. */
@@ -37,15 +37,15 @@ function reach(w: World, cam: World["camera"], extra: number) {
   set(dir, -Math.cos(cam.yaw), 0, Math.sin(cam.yaw));
   const room = w.physics.sweep(cam.pivot, dir, data.shoulder, ball!);
   cam.shoulder = Math.min(room, wanted, cam.cut ? Infinity : cam.shoulder + step);
-  eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, 0);
-  eye(dir, side, cam.yaw, cam.pitch, 0, 1);
+  eye(side, cam.pivot, cam.yaw, cam.orbitPitch, cam.shoulder, 0);
+  eye(dir, side, cam.yaw, cam.orbitPitch, 0, 1);
   set(dir, dir.x - side.x, dir.y - side.y, dir.z - side.z);
   const target = w.fight.finisher >= 0 ? 2.45 : w.fight.mode === "active" ? data.distance + .45 + extra : data.distance;
   const length = w.physics.sweep(side, dir, target, ball!);
   cam.arm = Math.min(length, cam.cut ? length : cam.arm + step);
 }
 /** How long the arm would be if the view stood at this yaw. */
-function armAt(w: World, cam: World["camera"], yaw: number, pitch = cam.pitch, pivot = cam.pivot, arm = data.distance) {
+function armAt(w: World, cam: World["camera"], yaw: number, pitch = cam.orbitPitch, pivot = cam.pivot, arm = data.distance) {
   set(dir, -Math.cos(yaw), 0, Math.sin(yaw));
   const shoulder = w.physics.sweep(pivot, dir, cam.shoulder, ball!);
   eye(side, pivot, yaw, pitch, shoulder, 0);
@@ -79,7 +79,7 @@ function swing(w: World, cam: World["camera"]) {
 }
 export function look(w: World, seconds: number) {
   const cam = w.camera, c = w.commands, h = active(w), prev = cam.prev;
-  prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; prev.lift = cam.lift; prev.tilt = cam.tilt; copy(prev.pivot, cam.pivot);
+  prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.orbitPitch = cam.orbitPitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; prev.lift = cam.lift; prev.tilt = cam.tilt; copy(prev.pivot, cam.pivot);
   // While the cinema films, the mouse must not turn the unseen play camera.
   if (!w.cinema.on) {
     cam.yaw -= c.lookX;
@@ -88,7 +88,6 @@ export function look(w: World, seconds: number) {
   const below = Math.max(0, Math.min(1, (SEA - h.pos.y - h.height * .94 - .04) * 3));
   const pivotHeight = swimming(h) ? h.height * .88 + .26 - below * .75 : data.pivot;
   set(head, h.pos.x, h.pos.y + pivotHeight, h.pos.z);
-  if (swimming(h) && h.pos.y + h.height < SEA - .3) cam.pitch = Math.max(-.18, cam.pitch);
   const f = w.fight, focus = f.finisher >= 0 ? f.finisher : f.turn >= 0 ? f.turn : f.lock;
   const boss = crabOn(w.crab);
   let extra = 0;
@@ -126,16 +125,20 @@ export function look(w: World, seconds: number) {
     head.y = cam.pivot.y + (head.y - cam.pivot.y) * Math.min(1, data.riseSpeed * STEP);
     if (Math.abs(head.y - h.pos.y - pivotHeight) > .5) head.y = h.pos.y + pivotHeight;
   }
+  // Keep the orbit close to the swimmer's depth as the player aims through the surface.
+  cam.orbitPitch = swimming(h)
+    ? Math.min(.04, cam.pitch + Math.max(0, -.08 - cam.pitch) * below)
+    : cam.pitch;
   copy(cam.pivot, head);
   // A new view has no arm length yet, so it is measured once with the full shoulder first.
   if (cam.cut) { cam.arm = data.distance; reach(w, cam, extra); cam.still = 0; cam.swing = NaN; }
-  else if (f.mode !== "active") swing(w, cam);
+  else if (!swimming(h) && f.mode !== "active") swing(w, cam);
   reach(w, cam, extra);
   // While the arm has nowhere to go: rise just over his head and keep looking ahead, never down at the floor.
   const squeeze = Math.max(0, 1 - cam.arm / data.squeeze);
-  eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, cam.arm);
+  eye(side, cam.pivot, cam.yaw, cam.orbitPitch, cam.shoulder, cam.arm);
   const want = squeeze * data.rise, headroom = want > 0 ? w.physics.sweep(side, up, want, small ??= new RAPIER.Ball(data.radius * .8)) : 0;
   cam.lift = Math.min(headroom, cam.cut ? want : cam.lift + Math.max(-data.liftSpeed * STEP, Math.min(data.liftSpeed * STEP, want - cam.lift)));
   cam.tilt = Math.min(0, data.squeezePitch - cam.pitch) * (data.rise ? cam.lift / data.rise : 0);
-  if (cam.cut) { prev.lift = cam.lift; prev.tilt = cam.tilt; prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; copy(prev.pivot, cam.pivot); cam.cut = false; }
+  if (cam.cut) { prev.lift = cam.lift; prev.tilt = cam.tilt; prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.orbitPitch = cam.orbitPitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; copy(prev.pivot, cam.pivot); cam.cut = false; }
 }

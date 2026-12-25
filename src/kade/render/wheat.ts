@@ -4,6 +4,7 @@ import { attribute, color, length, max, mix, positionLocal, sin, smoothstep, tex
 import { random } from "../town/shape.ts";
 import type { World } from "../world.ts";
 import { time, unlit } from "./materials.ts";
+import { detailCoverage, detailMask, showDetail } from "./detail.ts";
 import { noise } from "./noise.ts";
 
 const tau = Math.PI * 2;
@@ -46,7 +47,8 @@ export function wheatField(
   material.maskNode = card.a.greaterThan(.32);
   material.positionNode = origin.add(vec3(x.add(lean.x.mul(bend)), height, z.add(lean.y.mul(bend))));
 
-  const points: { mesh: THREE.Mesh; bounds: THREE.Sphere; near: THREE.InstancedBufferGeometry; far: THREE.InstancedBufferGeometry }[] = [];
+  const nearMaterial = detailMask(material.clone(), true), farMaterial = detailMask(material, false);
+  const points: { near: THREE.Mesh; far: THREE.Mesh; bounds: THREE.Sphere }[] = [];
   for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) {
     const sizeX = depth / 3, sizeZ = width / 4;
     const x0 = east - (i + 1) * sizeX, z0 = north + j * sizeZ;
@@ -78,11 +80,11 @@ export function wheatField(
       mesh.boundingSphere = bounds;
       return mesh;
     };
-    const near = make(.42,.59,2), far = make(.82,1.08,2);
-    const mesh = new THREE.Mesh(far,material);
-    root.add(mesh); points.push({ mesh,bounds,near,far });
+    const near = new THREE.Mesh(make(.42, .59, 2), nearMaterial);
+    const far = new THREE.Mesh(make(.82, 1.08, 2), farMaterial);
+    root.add(near, far); points.push({ near, far, bounds });
   }
-  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean) {
+  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean, range: number) {
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i], last = cursor[i];
       feet[i].value.set(a.x,a.y,a.z);
@@ -94,12 +96,12 @@ export function wheatField(
       track.mark.value.set(a.x,0,a.z,1);
     }
     for (const { mark, until } of tracks) mark.value.w = Math.min(1,Math.max(0,(until - time.value) / 4));
-    for (const { mesh,bounds,near,far } of points) {
-      const d = bounds.distanceToPoint(camera.position);
-      mesh.visible = compiling || d < 31;
-      const useNear = d < (mesh.geometry === near ? 8.5 : 7.5);
-      mesh.geometry = useNear ? near : far;
-      mesh.renderOrder = Math.floor(d);
+    for (const { bounds, near, far } of points) {
+      const distance = bounds.distanceToPoint(camera.position);
+      const coverage = detailCoverage(distance, 13 * range);
+      showDetail(near, coverage, true, compiling);
+      showDetail(far, coverage, false, compiling);
+      near.renderOrder = far.renderOrder = Math.floor(distance);
     }
   } };
 }

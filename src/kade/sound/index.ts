@@ -30,7 +30,7 @@ const mix: Record<Sound, readonly [number, number, number, number]> = {
   dodge: [550, 115, .25, .14], bark: [257, 111, .19, .27],
 };
 
-export function createSound(w: World, moves: Moves, setting: HTMLInputElement, music?: HTMLInputElement) {
+export function createSound(w: World, moves: Moves, setting: HTMLInputElement) {
   let ctx: AudioContext | undefined, output: GainNode, master: DynamicsCompressorNode;
   let places: ReturnType<typeof placeSound>;
   let record: MediaStreamAudioDestinationNode | undefined, noise: AudioBuffer, read = 0;
@@ -42,9 +42,6 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
   volumeSetting(setting, "afterkade.fight.volume", level => {
     if (ctx) output.gain.setTargetAtTime(level, ctx.currentTime, .035);
   });
-  if (music) volumeSetting(music, "afterkade.music.volume", level => {
-    if (ctx) routes.music.gain.setTargetAtTime(level, ctx.currentTime, .035);
-  });
 
   function position(c: AudioContext, bus: Bus, level: number, pan: number) {
     const gain = c.createGain(), panner = c.createStereoPanner();
@@ -55,13 +52,14 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
   function sample(c: AudioContext, group: string, variants: readonly string[], bus: Bus, level: number, pan: number, rate = 1) {
     const chosen = chooseVariant(variants.length, previous.get(group));
     const buffer = decoded.get(variants[chosen]);
-    if (!buffer) return;
+    if (!buffer) return false;
     previous.set(group, chosen);
     const source = c.createBufferSource(), route = position(c, bus, level, pan);
     source.buffer = buffer;
     source.playbackRate.value = rate;
     source.connect(route.gain);
     pool.play(source, level * .2, route.disconnect, c.currentTime);
+    return true;
   }
 
   const feet = footContacts(w, moves, (hero, foot, impact) => {
@@ -123,7 +121,7 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
           routes[bus] = ctx.createGain();
           routes[bus].connect(above);
         }
-        routes.music.gain.value = music?.valueAsNumber ?? .35;
+        routes.music.gain.value = .35;
         const c = ctx;
         const load = clipLoader(bytes => c.decodeAudioData(bytes));
         for (const url of [...Object.values(recordings).flat(), ...placeURLs, ...footstepURLs])
@@ -157,29 +155,22 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
       feet.tick();
       nearby.tick();
     },
-    update() {
+    update(underwater = false) {
       const f = w.fight, c = ctx;
       if (!playing || !c || c.state !== "running") return;
       const h = w.heroes[w.active];
       const at = c.currentTime, water = h.water.mode;
       const submerged = water === "swim" && h.pos.y + h.height < SEA - .09;
-      places.update(submerged);
+      places.update(underwater);
       if (submerged && h.water.breath < 10 && at >= heartAt) {
         voice(at, "action", 1, 0, 71, 38, .18, .26, "sine");
         voice(at + .19, "action", 1, 0, 64, 32, .14, .17, "sine");
         heartAt = at + .54 + h.water.breath * .045;
       }
-      if (water && !submerged && (water !== lastWater || (water === "swim" && h.anim.speed > .4 && at >= splashAt))) {
-        const source = c.createBufferSource(), filter = c.createBiquadFilter(), envelope = c.createGain();
-        const entry = water !== lastWater, tail = entry ? .34 : .19;
-        source.buffer = noise; filter.type = "bandpass"; filter.Q.value = .52;
-        filter.frequency.setValueAtTime(entry ? 1350 : 880, at);
-        filter.frequency.exponentialRampToValueAtTime(285, at + tail);
-        envelope.gain.setValueAtTime(entry ? .26 : .10, at);
-        envelope.gain.exponentialRampToValueAtTime(.001, at + tail);
-        source.connect(filter).connect(envelope).connect(routes.steps);
-        pool.play(source, entry ? .26 : .10, () => { filter.disconnect(); envelope.disconnect(); }, at, tail);
-        splashAt = at + (water === "swim" ? .53 : .35);
+      if (water && !underwater && (water !== lastWater || (water === "swim" && Math.hypot(h.vel.x, h.vel.y, h.vel.z) > .55 && at >= splashAt))) {
+        const entry = water !== lastWater;
+        sample(c, "water", footstepVariants.water, "steps", entry ? .48 : .22, 0, entry ? .88 : 1.06);
+        splashAt = at + .54 + Math.random() * .19;
       }
       lastWater = water;
       for (read = Math.max(read, f.serial - f.cue.length); read < f.serial; read++) {
@@ -188,10 +179,7 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
         const pan = Math.max(-.8, Math.min(.8, (-x * Math.cos(w.camera.yaw) + z * Math.sin(w.camera.yaw)) / 4));
         const level = 1 / (1 + Math.hypot(x, z) * .12);
         const variants = recordings[e.sound];
-        if (variants) {
-          sample(c, e.sound, variants, "action", level, pan);
-          continue;
-        }
+        if (variants && sample(c, e.sound, variants, "action", level, pan)) continue;
         if (e.sound === "bell" || e.sound === "parry" || e.sound === "guard" || e.sound === "stone") {
           voice(at, "action", level, pan, low, end, seconds, volume * .46, "sine");
           voice(at, "action", level, pan, low * 2.31, end * 2.31, seconds * .64, volume * .18, "sine");

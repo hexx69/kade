@@ -235,11 +235,11 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   let current = "", mix = 1, lastTime = -Infinity, lastDistance = 0, since = 0, exitY = 0, hipY = 0;
   return {
     root,
-    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum | null, compile: boolean, speaker: World["speech"], hero: World["heroes"][number]) {
+    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum | null, compile: boolean, speaker: World["speech"], hero: World["heroes"][number], detail: number) {
       const x = THREE.MathUtils.lerp(p.prev.x, p.pos.x, blend), z = THREE.MathUtils.lerp(p.prev.z, p.pos.z, blend);
       const distance = Math.hypot(camera.x - x, camera.y - p.pos.y - .85, camera.z - z);
       bounds.center.set(x, p.pos.y + .85, z);
-      root.visible = compile || (distance <= 65 && (!frustum || frustum.intersectsSphere(bounds)));
+      root.visible = compile || (distance <= 65 * detail && (!frustum || frustum.intersectsSphere(bounds)));
       if (!root.visible) return;
       const dt = Math.max(0, Math.min(.1, time - lastTime));
       lastTime = time;
@@ -260,7 +260,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
         face.blink.value = Math.sin(Math.PI * blinkAge / blinkLength) ** .6;
       const motion = residentMotion(p, addressed);
       since += dt;
-      const interval = distance > 45 ? .25 : distance > 23 ? .067 : 0;
+      const interval = distance > 45 * detail ? .25 : distance > 23 * detail ? .067 : 0;
       if (since >= interval || lastDistance === 0 || compile) {
         const holding = motion === "basket";
         const clip = holding ? bank.clips.idle : bank.clips[motion] ?? bank.clips.idle;
@@ -340,13 +340,13 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const animals = world.life.animals && animalModels(root, world.life.animals, ink);
   return {
     root,
-    update(time: number, blend: number, eye: THREE.Vector3, compile: boolean, camera?: THREE.PerspectiveCamera) {
+    update(time: number, blend: number, eye: THREE.Vector3, compile: boolean, camera?: THREE.PerspectiveCamera, detail = 1) {
       if (camera) {
         camera.updateMatrixWorld();
         projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         frustum.setFromProjectionMatrix(projection, camera.coordinateSystem);
       }
-      for (const p of people) p.update(time, blend, eye, camera ? frustum : null, compile, world.speech, world.heroes[world.active]);
+      for (const p of people) p.update(time, blend, eye, camera ? frustum : null, compile, world.speech, world.heroes[world.active], detail);
       birds(time, blend, eye, compile);
       details(time, eye, compile);
       animals?.(time, blend, eye, compile);

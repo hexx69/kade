@@ -43,7 +43,7 @@ export async function start() {
     view.look(look); view.shadows(quality.shadow); stale = true;
     if (held !== quality.ratio) { held = quality.ratio; resize(); }
   });
-  const hud = createFightHud(world), sound = createSound(world, view.moves, $<HTMLInputElement>("fight-volume"), $<HTMLInputElement>("music-volume"));
+  const hud = createFightHud(world), sound = createSound(world, view.moves, $<HTMLInputElement>("fight-volume"));
   const c = commands(), simulateStep = (c: ReturnType<typeof commands>) => { step(world, c); sound.tick(); };
   const loop = createLoop(simulateStep);
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
@@ -112,7 +112,6 @@ export async function start() {
     menu.pad(inMenu && !playing && !bookOpen);
     if (playing) {
       blend = loop.advance(dt, c);
-      sound.update();
       if (!fixed && !held && sizes.frame(dt)) resize();
       if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
       if (world.story.flags !== progress) { progress = world.story.flags; save(); }
@@ -120,6 +119,7 @@ export async function start() {
       menu.help(world, dt);
     }
     if (playing || stale) { view.draw(world, blend, playing ? dt : 0); stale = false; }
+    if (playing) sound.update(view.underwater);
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     hud(playing);
@@ -149,12 +149,14 @@ export async function start() {
   // Steps the game by hand, for pictures on a slow machine: `hands` sets the commands of each step.
   const sim = (steps: number, hands: (commands: typeof c, n: number) => void = () => {}) => {
     for (let n = 0; n < steps; n++) {
-      c.moveX = c.moveY = 0; c.run = c.walk = false;
-      hands(c, n); simulateStep(c); sound.update(); consume(c); view.pose(1, STEP);
+      c.moveX = c.moveY = 0; c.run = c.walk = c.dive = c.ascend = false;
+      hands(c, n); simulateStep(c); consume(c); view.pose(1, STEP);
     }
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     showSpeech();
-    return view.draw(world, 1);
+    const picture = view.draw(world, 1);
+    sound.update(view.underwater);
+    return picture;
   };
   Object.assign(globalThis, { kade: { sim, world, view, put, captureAudio: query.has("capture") ? sound.capture : undefined, active: () => active(world), get playing() { return playing; } } });
 }

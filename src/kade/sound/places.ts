@@ -30,7 +30,7 @@ export function levelsAt(x: number, y: number, z: number, submerged: boolean) {
   return {
     sea: .34 * falloff(seaDistance, 39),
     wave: .55 * falloff(beachDistance, 16),
-    wind: .08 + .23 * clamp(y / 6),
+    wind: .14 + .29 * clamp(y / 6),
     wheat: .36 * falloff(Math.hypot(x + 32, y - 5, z + 4), 23),
     market: .17 * falloff(Math.hypot(x - market[0], (y - .5) * 2, z - market[2]), 14),
     boat: .43 * falloff(boatDistance, 10),

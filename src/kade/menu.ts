@@ -26,8 +26,8 @@ export const CONTROLS: { title: string; rows: Control[] }[] = [
     from("run", "Run"),
     from("walk", "Walk", { stick: "Push the stick a little" }),
     from("jump", "Jump, vault, climb"),
-    from("dive", "Dive"),
-    from("ascend", "Swim up"),
+    from("dive", "Dive", { key: "C or Shift + W and aim down" }),
+    from("ascend", "Swim up", { key: "Space or Shift + W and aim up" }),
   ] },
   { title: "Fighting (Halvar)", rows: [
     own("Draw or sheathe", ["KeyQ"], [10]),

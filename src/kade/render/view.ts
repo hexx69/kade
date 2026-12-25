@@ -7,6 +7,7 @@ import cameraData from "../data/camera.json" with { type: "json" };
 import cinemaData from "../data/cinema.json" with { type: "json" };
 import quality from "../data/quality.json" with { type: "json" };
 import { pose } from "../camera.ts";
+import { DETAIL, LOOK, type Look } from "../look.ts";
 import { STEP } from "../loop.ts";
 import { set, v, type V } from "../physics.ts";
 import type { World } from "../world.ts";
@@ -60,13 +61,13 @@ export async function createView(world: World, capture = false, progress?: (got:
   scene.add(story.root);
   scene.add(life.root, terrace, hound.root, effects.root, crab.root);
   for (const f of figures) scene.add(f.root, f.mounted);
-  let compiling = false;
+  let compiling = false, detail = DETAIL[LOOK.distance].range;
 
   const pipe = composite(renderer, scene, camera, quality.samples);
   const attend = createAttention(), glass = createLens(), chest = v();
   let seen = attend(world, 0), shot3d = "";
   const photo = capture && backend === "WebGPU" ? presenter(renderer) : null;
-  const shot = { yaw: 0, pitch: 0, pivot: v(), shoulder: 0, arm: 0, lift: 0, tilt: 0 }, from = v(), at = v(), size = new THREE.Vector2();
+  const shot = { yaw: 0, pitch: 0, orbitPitch: 0, pivot: v(), shoulder: 0, arm: 0, lift: 0, tilt: 0 }, from = v(), at = v(), size = new THREE.Vector2();
   const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
   const mixPoint = (out: V, a: V, b: V, k: number) => set(out, lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k));
 
@@ -88,7 +89,8 @@ export async function createView(world: World, capture = false, progress?: (got:
     /** For pictures: a fixed eye instead of the game's camera. */
     frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
     /** The player's picture settings. */
-    look: pipe.look,
+    look(settings: Look) { pipe.look(settings); detail = DETAIL[settings.distance].range; },
+    get underwater() { return camera.position.y < SEA; },
     /** What the lens is doing, for tests and pictures. */
     get lens() { return { ...glass.lens, kind: seen.kind }; },
     shadows(size: number) { if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.needsUpdate = true; } },
@@ -106,6 +108,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       const c = w.camera, p = c.prev;
       shot.pivot.x = lerp(p.pivot.x, c.pivot.x, k); shot.pivot.y = lerp(p.pivot.y, c.pivot.y, k); shot.pivot.z = lerp(p.pivot.z, c.pivot.z, k);
       shot.yaw = lerp(p.yaw, c.yaw, k); shot.pitch = lerp(p.pitch, c.pitch, k); shot.shoulder = lerp(p.shoulder, c.shoulder, k);
+      shot.orbitPitch = lerp(p.orbitPitch, c.orbitPitch, k);
       shot.arm = lerp(p.arm, c.arm, k); shot.lift = lerp(p.lift, c.lift, k); shot.tilt = lerp(p.tilt, c.tilt, k);
       pose(from, at, shot);
       let fov = cameraData.fov;
@@ -137,21 +140,21 @@ export async function createView(world: World, capture = false, progress?: (got:
       sky.visible = !underwater;
       submergedSky.visible = !sky.visible || compiling; submergedSky.position.copy(camera.position);
       sea.update(); waterEffects.update(camera, time.value);
-      beach.update(camera, time.value, compiling);
-      meadow.update(camera, compiling);
+      beach.update(camera, time.value, compiling, detail);
+      meadow.update(camera, compiling, detail);
       for (let i = 0; i < w.heroes.length; i++) {
         const h = w.heroes[i], f = figures[i].root;
         // Right over or inside his head there is nothing to show of him but the inside of it.
         const near = Math.hypot(from.x - f.position.x, from.z - f.position.z), over = from.y - f.position.y - h.height;
         f.visible = i !== w.active || near > (f.visible ? .5 : .6) || over > .6;
         figures[i].mounted.visible = f.visible;
-        figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2), fov);
+        figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2) / Math.sqrt(detail), fov);
       }
       effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
       crab.update(k, time.value, camera, w.heroes[w.active].pos, compiling, capture && this.frame?.crabSilhouette);
-      life.update(time.value, k, camera.position, compiling, camera);
-      terrace.userData.detail(camera);
-      hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
+      life.update(time.value, k, camera.position, compiling, camera, detail);
+      terrace.userData.detail(camera, detail, compiling);
+      hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z) / Math.sqrt(detail));
       renderer.info.reset();
       // Sharp where the player looks: on his hero, or on whatever a fixed picture is aimed at.
       const hero = w.heroes[w.active], cut = (film.on ? film.shot : "") + w.active;

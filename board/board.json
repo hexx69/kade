@@ -182,10 +182,10 @@
    ],
    "book": "LOOK",
    "goal": "goal-quay",
-   "picture": "now-beach",
+   "picture": "sea-detail",
    "files": "",
    "done": "Swell, short strokes, foam lines around every rock and hull, shallow green near the quay; calm at distance; no repeating",
-   "note": "Broken foam at the beach, small ripples, clear shallow water.",
+   "note": "Directional ripples and sparse pale crests move through the same blue sea, with shoreline foam and the existing boats.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -365,17 +365,17 @@
    "group": "Sound",
    "name": "Footsteps and cloth",
    "now": 1,
-   "status": "doing",
+   "status": "look",
    "who": "Terra or Sonnet",
    "needs": [
     "walk"
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "harbour-footsteps",
    "files": "",
    "done": "Recorded steps for stone, sand, wood, grass, water, six each foot, old step fades; a person has listened",
-   "note": "Free recordings are being collected. Step 3 of the sound plan.",
+   "note": "The live game plays recorded surface and clothing sounds from foot contacts. The mix awaits a listening pass.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -384,17 +384,17 @@
    "group": "Sound",
    "name": "Wind, sea, gulls, rope",
    "now": 2,
-   "status": "doing",
+   "status": "look",
    "who": "Haiku or Gemma",
    "needs": [
     "engine"
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "sea-detail",
    "files": "",
    "done": "Recorded, change with place and hour, no audible loop in 5 minutes",
-   "note": "Free recordings of sea, wind and gulls are being collected. Step 2 of the sound plan.",
+   "note": "The live game plays recorded inland, coast and underwater beds. Place transitions are recorded and the mix awaits a listening pass.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1005,10 +1005,10 @@
    ],
    "book": "SYSTEMS",
    "goal": "goal-below",
-   "picture": "now-dive",
+   "picture": "diving-controls",
    "files": "",
    "done": "40 s breath without a bar; full 3D moves; climb out anywhere sensible",
-   "note": "Sunken arches, steps, a broken boat, jars, weed and fish. Open: fish are simple, a hard line shows in the distance.",
+   "note": "Shift and forward steer through the camera aim and Space surfaces the swimmer and camera. The underwater distance line remains visible.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1063,7 +1063,7 @@
    "picture": "now-settings",
    "files": "",
    "done": "Terrace live behind the title; map is the drawn notebook; keys and pad",
-   "note": "Start screen, pause, controls page, hints, and sliders for contrast, saturation and depth of field. The map is missing.",
+   "note": "Settings separates detail distance from resolution and shadows. Depth of field is opt-in. The map is still open.",
    "by": "Claude Sonnet 5.6"
   },
   {

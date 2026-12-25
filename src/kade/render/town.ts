@@ -13,6 +13,7 @@ import { random, rgb, Shape } from "../town/shape.ts";
 import { gulls, quarry } from "./cliff-works.ts";
 import { SEA } from "./sea.ts";
 import { attribute, positionLocal, positionWorld, sin, vec3 } from "three/tsl";
+import { detailCoverage, detailMask, showDetail } from "./detail.ts";
 import { time, town as townInk, unlit } from "./materials.ts";
 
 const SURFACES = ["", "paving", "block", "rubble", "plaster", "tile", "wood", "pottery", "cloth", "iron"];
@@ -206,6 +207,12 @@ export async function createTown(world, files) {
     return mesh;
   };
   const major = /^(Stall|Table)/;
+  const treeMaterials = new Map();
+  const treeMaterial = (kind, near) => {
+    const key = kind + near;
+    if (!treeMaterials.has(key)) treeMaterials.set(key, detailMask(materials[kind].clone(), near));
+    return treeMaterials.get(key);
+  };
   for (const [key, { name, center, list }] of groups) {
     for (const { kind, geometry: g } of parts.get(name)) {
       const cast = kind === "solid" && major.test(name);
@@ -213,6 +220,7 @@ export async function createTown(world, files) {
         const near = instance(g, kind, list);
         near.visible = false;
         const far = instance(parts.get("cypressFar")[0].geometry, kind, list);
+        near.material = treeMaterial(kind, true); far.material = treeMaterial(kind, false);
         trees.push({ center, near, far });
         add(near, false); add(far, false);
       } else if (list.length < 18 && !built.parts[name]) {
@@ -229,14 +237,15 @@ export async function createTown(world, files) {
     add(new THREE.Mesh(g, materials[kind]), cast);
   }
   const coast = await createCoast(group, tones, materials.solid, files);
-  group.userData.detail = (camera) => {
+  group.userData.detail = (camera, range, compiling) => {
     for (const { center, near, far } of trees) {
       const { x, z } = camera.position;
       const distance = Math.hypot(x - center[0], z - center[2]);
-      near.visible = distance < (near.visible ? 6.5 : 5.8);
-      far.visible = !near.visible;
+      const coverage = detailCoverage(distance, 11 * range);
+      showDetail(near, coverage, true, compiling);
+      showDetail(far, coverage, false, compiling);
     }
-    coast(camera);
+    coast(camera, range, compiling);
   };
   group.traverse((o) => { o.matrixAutoUpdate = false; });
   return group;
@@ -266,7 +275,7 @@ async function createCoast(group, tones, solid, files) {
     ]);
     const material = townInk(tones, { cliff: map });
     const sources = Object.fromEntries(model.scene.children.map((mesh) => [mesh.name, mesh.geometry]));
-    const far = [], near = [], nearShore = [];
+    const chunks = new Map(), fixed = [];
     for (const rock of rocks) {
       const shoreRock = shoreRocks.includes(rock), fallen = talus.includes(rock);
       const build = (lod) => {
@@ -297,12 +306,17 @@ async function createCoast(group, tones, solid, files) {
       };
       const low = build("far");
       if (shoreRock) {
-        nearShore.push(build(rock.at[2] > -31 ? "near" : "far"));
+        fixed.push(build(rock.at[2] > -31 ? "near" : "far"));
         continue;
       }
-      far.push(low);
       if (rock === makerSlab) makerWall = low;
-      near.push(fallen ? low : build("near"));
+      if (fallen || scan === "boulder_01") fixed.push(low);
+      else {
+        const key = `${Math.floor(rock.at[0] / 45)},${Math.floor(rock.at[2] / 45)}`;
+        if (!chunks.has(key)) chunks.set(key, { low: [], high: [] });
+        const chunk = chunks.get(key);
+        chunk.low.push(low); chunk.high.push(build("near"));
+      }
       const pos = low.attributes.position;
       const crest = new Map(), tide = new Map(), step = fallen ? 2.8 : 4;
       for (let i = 0; i < pos.count; i++) {
@@ -337,16 +351,19 @@ async function createCoast(group, tones, solid, files) {
           [q[0], q[1], q[2] + 2.35], [p[0] + step * .57, p[1], p[2] + 2.65], foamPaint, [0, 1, 0]);
       }
     }
-    const merged = (list) => {
+    const merged = (list, ink) => {
       if (!list.length) return null;
       const g = mergeGeometries(list);
-      const mesh = new THREE.Mesh(g, material);
+      g.computeBoundingBox();
+      const mesh = new THREE.Mesh(g, ink);
       group.add(mesh);
       return mesh;
     };
-    const distant = merged(far), detailed = scan === "boulder_01" ? null : merged(near);
-    merged(nearShore);
-    if (detailed) lods.push([distant, detailed]);
+    merged(fixed, material);
+    if (chunks.size) {
+      const distant = detailMask(material.clone(), false), detailed = detailMask(material.clone(), true);
+      for (const { low, high } of chunks.values()) lods.push([merged(low, distant), merged(high, detailed)]);
+    }
   }
   const [carving, plate] = await Promise.all([
     new GLTFLoader().parseAsync(files["maker.glb"], ""),
@@ -366,11 +383,13 @@ async function createCoast(group, tones, solid, files) {
   const whitewater = unlit(attribute("color", "vec3"));
   whitewater.positionNode = positionLocal.add(vec3(0, 0, sin(time.mul(1.2).add(positionWorld.x.mul(.38))).mul(.34)));
   put(foam, whitewater);
-  return (camera) => {
-    const detailed = camera.fov < 30 || camera.position.z < -125;
+  return (camera, range, compiling) => {
+    const zoom = 55 / camera.fov;
     for (const [far, near] of lods) {
-      far.visible = !detailed;
-      near.visible = detailed;
+      const distance = near.geometry.boundingBox.distanceToPoint(camera.position);
+      const coverage = detailCoverage(distance, 75 * range * zoom);
+      showDetail(near, coverage, true, compiling);
+      showDetail(far, coverage, false, compiling);
     }
   };
 }

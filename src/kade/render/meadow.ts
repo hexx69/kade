@@ -6,6 +6,7 @@ import { one, random, rgb, shade, Shape, unit, type P } from "../town/shape.ts";
 import { shapeGeometry } from "./beach.ts";
 import { ink, time, unlit } from "./materials.ts";
 import { wheatField, fieldGround } from "./wheat.ts";
+import { detailCoverage, detailMask, showDetail } from "./detail.ts";
 import { noise } from "./noise.ts";
 
 const ground = (x: number) => 4 + (-x - 20) * .09;
@@ -161,12 +162,19 @@ function verge() {
 }
 
 function wildflowers() {
-  const s = new Shape(), r = random(1024), stem = paint("#4d5832"), inkCentre = paint("#201b18");
+  const patches = new Map<number, Shape>();
+  const patch = (x: number) => {
+    const key = Math.floor(x / 8);
+    if (!patches.has(key)) patches.set(key, new Shape());
+    return patches.get(key)!;
+  };
+  const r = random(1024), stem = paint("#4d5832"), inkCentre = paint("#201b18");
   const reds = ["#a33a32", "#c74d3b", "#d36651", "#8a302b"].map(paint);
   // Poppies follow open soil on the path edge. Thyme fills the sheltered cracks along the wall.
   for (let i = 0; i < 125; i++) {
     const drift = i % 7, x = -22.4-drift*3.22 + (r()-.5)*1.86;
     const z = path(x)+(drift%3 ? -1 : 1)*(.77+r()*.83), y = ground(x);
+    const s = patch(x);
     const h = .27 + r() * .41, a = r() * 6.28, stage = i % 7, w = stage === 0 ? .023 : stage === 1 ? .043 : .06 + r() * .025;
     const top: P = [x + .065, y + h, z + .027];
     s.quad([x, y, z], [x + .013, y, z], [top[0] + .009, top[1], top[2]], top, { ...stem, sway: [0, 0, .054, .054] });
@@ -187,7 +195,7 @@ function wildflowers() {
   }
   const thyme = ["#6c7252", "#ab8294", "#c5a2af", "#8e738f"].map(paint);
   for (let i = 0; i < 35; i++) {
-    const cx = -31 - r() * 17, cz = -13.43 + r() * .68;
+    const cx = -31 - r() * 17, cz = -13.43 + r() * .68, s = patch(cx);
     for (let j = 0; j < 8; j++) {
       const a = j * 2.4, d = .04 + r() * .27, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = ground(x);
       const h = .11 + r() * .18, top: P = [x, y + h, z], base: P = [cx, ground(cx), cz];
@@ -201,6 +209,7 @@ function wildflowers() {
   }
   for (let j = 0; j < 34; j++) {
     const x = -25.2 - (j%5)*3.7 + (r()-.5)*1.34, z = path(x)+(j%3 ? 1 : -1)*(.95+r()*.72), y = ground(x);
+    const s = patch(x);
     const thistle = j % 3 === 0, h = .69 + r()*.47;
     const root: P = [x,y,z], tip: P = [x-.09,y+h,z+.058];
     s.tube([root,[x+.04,y+h*.52,z],tip],.012,.004,4,stem);
@@ -222,6 +231,7 @@ function wildflowers() {
   // Raised ears along the track have parallax when an actor brushes them.
   for (let i = 0; i < 318; i++) {
     const x = -20.6-r()*28, z = path(x)+(i%2 ? 1 : -1)*(.98+r()*.56), y = ground(x);
+    const s = patch(x);
     const h = .74+r()*.31, dx = (r()-.25)*.21, dz = (r()-.5)*.19;
     const at = (t: number,v=0): P => [x+t*t*dx+v,y+h*t,z+t*t*dz];
     const stem = paint("#a8956e"), straw = paint("#d2c0a0");
@@ -232,7 +242,7 @@ function wildflowers() {
       s.tri(at(t,-.006*side),at(t+.028,.018*side),at(t+.137,.023*side),{...straw,sway:.067},[0,1,.45]);
     }
   }
-  return s;
+  return [...patches.values()];
 }
 
 async function printTexture(bytes: ArrayBuffer, repeat = false) {
@@ -303,22 +313,29 @@ export async function createMeadow(world: World, wheat: ArrayBuffer, stubble: Ar
   const marker = new THREE.Mesh(shapeGeometry(verge()), objects);
   marker.receiveShadow = true;
   root.add(dressingMesh, marker);
-  const flowers = new THREE.Mesh(shapeGeometry(wildflowers()), objects);
-  flowers.receiveShadow = true; root.add(flowers);
-  flowers.geometry.computeBoundingSphere();
+  const flowerInk = detailMask(objects.clone(), true);
+  const flowers = wildflowers().map(shape => {
+    const mesh = new THREE.Mesh(shapeGeometry(shape), flowerInk);
+    mesh.geometry.computeBoundingBox();
+    mesh.receiveShadow = true;
+    root.add(mesh);
+    return mesh;
+  });
 
   const insects = meadowInsects();
   root.add(insects.mesh);
   const field = wheatField(world,atlas,ground,path,x,front,w,d);
   root.add(field.root);
-  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean) {
-    const eye = camera.position;
+  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean, range: number) {
     camera.updateMatrixWorld();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     viewFrustum.setFromProjectionMatrix(viewProjection, camera.coordinateSystem);
     dressingMesh.visible = compiling || viewFrustum.intersectsBox(dressingMesh.geometry.boundingBox!);
-    flowers.visible = compiling || eye.distanceToSquared(flowers.geometry.boundingSphere!.center) < 35 ** 2;
-    field.update(camera,compiling);
+    for (const mesh of flowers) {
+      const distance = mesh.geometry.boundingBox!.distanceToPoint(camera.position);
+      showDetail(mesh, detailCoverage(distance, 35 * range), true, compiling);
+    }
+    field.update(camera, compiling, range);
     insects.update(camera,compiling);
   } };
 }

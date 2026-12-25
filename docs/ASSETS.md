@@ -974,6 +974,8 @@ The cart’s fish, loaves, tray and counter cloth are original geometry packed b
 | Cloth | [Denim Fabric](https://polyhaven.com/a/denim_fabric), Rob Tuytel |
 | Iron | [Rusty Metal Sheet](https://polyhaven.com/a/rusty_metal_sheet), Amal Kumar |
 
+- The sea’s travelling strokes and pale crests are original shader work in `src/kade/render/sea.ts`. The supplied coast illustrations guided the spacing and colour of the wave marks.
+
 ## After Kade cliffs
 
 | Asset | Source and licence | Changes |

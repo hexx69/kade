@@ -53,16 +53,26 @@ export function swim(w: World, h: Hero, amount: number) {
     return;
   }
   if (s.breath <= 0) s.spent = true;
+  const pitch = i.run && mine ? w.camera.pitch : 0;
+  const forward = mine ? Math.max(0, w.commands.moveY) : 0;
   if (up || s.spent || !mine) s.target = surface;
   else if (w.commands.dive) s.target -= cfg.vertical * STEP;
-  // Keep the target just above the bed so that releasing C after contact cannot leave a backlog of depth.
+  else if (forward && pitch) {
+    const climb = Math.sin(pitch) * forward * cfg.fast;
+    // A reversal should change direction promptly, even when the target led the body.
+    if ((s.target - h.pos.y) * climb < 0) s.target = h.pos.y;
+    s.target += climb * STEP;
+  }
+  // Keep the target just above the bed so that steering into it cannot leave a backlog of depth.
   s.target = Math.min(surface, Math.max(SEA - s.depth + .05, s.target));
-  const speed = i.run ? cfg.fast : cfg.speed, n = amount > .01 ? speed / amount : 0;
+  const speed = i.run ? cfg.fast : cfg.speed;
+  const shorten = forward * (1 - Math.cos(pitch));
+  const x = i.x - shorten * Math.sin(w.camera.yaw), z = i.z - shorten * Math.cos(w.camera.yaw);
   const oz = h.pos.z - cfg.currentCentreZ, range = Math.hypot(h.pos.x, oz);
   const current = Math.min(cfg.fast + 1, Math.max(0, (range - cfg.currentStart) * .32)) / Math.max(1, range);
   const drag = Math.min(1, STEP * 5);
-  h.vel.x += (i.x * n - h.pos.x * current - h.vel.x) * drag;
-  h.vel.z += (i.z * n - oz * current - h.vel.z) * drag;
+  h.vel.x += (x * speed - h.pos.x * current - h.vel.x) * drag;
+  h.vel.z += (z * speed - oz * current - h.vel.z) * drag;
   const bob = Math.sin(w.steps * STEP * 2.4) * .045;
   const ahead = amount > .1 && s.target >= surface - .15
     ? SEA - w.physics.ray(h.pos.x + dx * .65, SEA, h.pos.z + dz * .65, 0, -1, 0, cfg.floorDepth + 1)

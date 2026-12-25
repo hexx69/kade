@@ -2,6 +2,7 @@
 import * as THREE from "three/webgpu";
 import { attribute, color, mix, positionWorld, smoothstep, texture, vec2 } from "three/tsl";
 import type { World } from "../world.ts";
+import { detailCoverage, detailMask, showDetail } from "./detail.ts";
 import { SEA } from "../swim.ts";
 import { beachHeight, beachSurface } from "../physics.ts";
 import { random, rgb, one, Shape, type P } from "../town/shape.ts";
@@ -127,7 +128,7 @@ export async function createBeach(world: World, bytes: ArrayBuffer, rockBytes: A
   sand.position.y = .008; sand.receiveShadow = true;
   root.add(sand);
 
-  const detail = new THREE.Mesh(shapeGeometry(shoreDressing(x, z, w, d, ground)), ink(attribute("color", "vec3")));
+  const detail = new THREE.Mesh(shapeGeometry(shoreDressing(x, z, w, d, ground)), detailMask(ink(attribute("color", "vec3")), true));
   detail.receiveShadow = true;
   const crabs = beachCrabs(world,ground);
   root.add(crabs.mesh);
@@ -143,10 +144,10 @@ export async function createBeach(world: World, bytes: ArrayBuffer, rockBytes: A
   const foot = world.heroes.map(() => ({ x: 0, z: 0, left: false }));
   let cursor = 0;
   const bayCentre = new THREE.Vector3(x, y + h / 2, z + d / 2);
-  return { root, update(camera: THREE.PerspectiveCamera, now: number, compiling: boolean) {
+  return { root, update(camera: THREE.PerspectiveCamera, now: number, compiling: boolean, range: number) {
     const submerged = camera.position.y < SEA - .09;
     const beachDistance = camera.position.distanceToSquared(bayCentre);
-    detail.visible = compiling || beachDistance < 62 ** 2;
+    showDetail(detail, detailCoverage(Math.sqrt(beachDistance), 62 * range), true, compiling);
     detail.castShadow = beachDistance < 23 ** 2;
     seaLife.update(now, submerged, camera.position, compiling);
     crabs.update(now,camera,compiling);

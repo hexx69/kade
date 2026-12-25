@@ -12,7 +12,7 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const far = (a: V, b: V) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** How deep the sharp zone is behind its subject, how strong the blur is, and how fast the lens turns (per second). */
 const LENS: Record<Kind, { behind: number; blur: number; speed: number }> = {
-  walk: { behind: 2.6, blur: .5, speed: 4 }, rest: { behind: 60, blur: .3, speed: 1.6 }, talk: { behind: 1.14, blur: 1, speed: 5 },
+  walk: { behind: 2.6, blur: .25, speed: 4 }, rest: { behind: 60, blur: .25, speed: 1.6 }, talk: { behind: 1.14, blur: 1, speed: 5 },
   thing: { behind: 1.3, blur: .75, speed: 5 }, fight: { behind: 1.3, blur: .6, speed: 9 }, threat: { behind: 1.12, blur: .8, speed: 13 },
   reveal: { behind: 1.25, blur: 1, speed: 3.6 }, lost: { behind: 1.05, blur: 1, speed: 3 }, film: { behind: 1.5, blur: .9, speed: 6 },
 };

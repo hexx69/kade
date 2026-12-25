@@ -59,8 +59,8 @@ export async function createWorld(area: Area, story = false) {
     /** What the cinema films; refreshed every step from the hero being played. */
     subject: { pos: heroes[0].pos, yaw, speed: 0, height: heroes[0].height, grounded: true, collider: heroes[0].walker.shape } as Subject,
     camera: {
-      yaw, pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
-      prev: { yaw, pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
+      yaw, pitch, orbitPitch: pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
+      prev: { yaw, pitch, orbitPitch: pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
       from: v(), blend: 0, cut: true,
       // With his back to a wall: seconds since the player last turned the view, and the yaw it swings round to.
       still: 0, swing: NaN,
