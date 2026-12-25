@@ -6,12 +6,16 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import kadeURL from "./public/kade.glb?url";
+import halvarURL from "./public/halvar.glb?url";
+import { createCloak } from "../src/kade/render/cloak.ts";
 import basisJS from "three/examples/jsm/libs/basis/basis_transcoder.js?url";
 import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
 
 const query = new URLSearchParams(location.search);
 const status = document.querySelector("#fps");
 const silhouette = query.has("silhouette");
+const halvar = location.pathname.endsWith("/halvar.html");
+const compare = halvar && query.has("pair");
 document.body.classList.toggle("plate", query.has("plate"));
 const powerPreference = "high-performance";
 async function coreDevice() {
@@ -100,7 +104,9 @@ ktx.manager = new THREE.LoadingManager().setURLModifier((url) => {
   return url;
 });
 ktx.detectSupport(renderer);
-const glb = await new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder).loadAsync(kadeURL);
+const loader = new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
+const glb = await loader.loadAsync(halvar ? halvarURL : kadeURL);
+const second = compare ? await loader.loadAsync(kadeURL) : null;
 ktx.dispose();
 const model = glb.scene;
 const bones = new Map();
@@ -108,9 +114,9 @@ const faces = [];
 const lods = new Map();
 const soles = new Map();
 const materials = new Map();
-model.traverse((o) => {
-  if (o.isBone) bones.set(o.name.replace(/^Bip01_/, ""), o);
-  if (o.userData.lod) lods.set(o.userData.lod, o);
+function dress(o, primary) {
+  if (primary && o.isBone) bones.set(o.name.replace(/^Bip01_/, ""), o);
+  if (primary && o.userData.lod) lods.set(o.userData.lod, o);
   if (!o.isSkinnedMesh) return;
   const s = o.material;
   if (!materials.has(s)) {
@@ -129,7 +135,7 @@ model.traverse((o) => {
   o.material = materials.get(s);
   o.castShadow = o.receiveShadow = true;
   o.frustumCulled = false;
-  if (s.name === "Boots") {
+  if (primary && s.name === "Boots") {
     const p = o.geometry.getAttribute("position");
     let min = Infinity;
     for (let i = 0; i < p.count; i++) min = Math.min(min, p.getY(i));
@@ -139,9 +145,26 @@ model.traverse((o) => {
     }
     soles.set(o.parent.userData.lod, { mesh: o, contacts });
   }
-  if (o.morphTargetDictionary) faces.push(o);
-});
+  if (primary && o.morphTargetDictionary) faces.push(o);
+}
+model.traverse((o) => dress(o, true));
 scene.add(model);
+const cloak = createCloak(model);
+let secondMixer;
+if (second) {
+  second.scene.traverse((o) => {
+    dress(o, false);
+    if (o.userData.lod) o.visible = o.userData.lod === "far";
+  });
+  second.scene.position.x = -.47;
+  secondMixer = new THREE.AnimationMixer(second.scene);
+  secondMixer.clipAction(second.animations.find((c) => c.name === "idle")).play();
+  scene.add(second.scene);
+}
+if (halvar) {
+  model.scale.setScalar(1.86 / 1.75);
+  sun.shadow.normalBias = .0035;
+}
 
 const main = pass(scene, camera, { samples: 0 });
 main.setMRT(mrt({ output, albedo: vec4(1), shape: emptyShape }));
@@ -183,6 +206,9 @@ const views = {
   side: [[3, 1.22, 0], [0, .88, 0], 38],
   back: [[-.08, 1.26, -3], [0, .88, 0], 38],
   far: [[3.8, 1.62, 14.5], [0, 1.05, 0], 40],
+  distant: [[0, 1.62, 60], [0, .95, 0], 40],
+  stairs: [[2.5, 1.48, 2], [0, .91, 0], 40],
+  cloak: [[.2, 1.32, -1.51], [0, 1.11, -.07], 32],
   walk: [[2.3, 1.23, 2], [0, .87, 0], 39],
   run: [[2.6, 1.22, 1.65], [0, .87, 0], 40],
   crouch: [[2.1, 1.15, 2.15], [0, .69, 0], 35],
@@ -247,13 +273,14 @@ function show(next, requestedLod) {
   const [position, aim, fov] = views[view] ?? views.front;
   origin.fromArray(position);
   target.fromArray(aim);
+  if (halvar && view.startsWith("face")) { origin.y += .10; target.y += .10; }
   camera.fov = fov;
   camera.updateProjectionMatrix();
   seat.visible = !silhouette && view === "sit";
-  level = requestedLod ?? (view === "far" ? "far" : (view.startsWith("face") || view === "jacket" || view === "boots") ? "near" : "middle");
+  level = requestedLod ?? (["far", "distant"].includes(view) ? "far" : (view.startsWith("face") || view === "jacket" || view === "boots" || view === "cloak") ? "near" : "middle");
   for (const [tag, group] of lods) group.visible = tag === level;
   action?.stop();
-  clip = glb.animations.find((c) => c.name === view) ?? glb.animations.find((c) => c.name === "idle");
+  clip = glb.animations.find((c) => c.name === (view === "stairs" ? "walk" : view)) ?? glb.animations.find((c) => c.name === "idle");
   action = mixer.clipAction(clip).reset().play();
 }
 show(view, query.get("lod") ?? undefined);
@@ -287,7 +314,8 @@ const first = performance.now();
 let shown = 0;
 const frame = (seconds) => {
   const shift = (speeds[view] ?? 0) * seconds;
-  model.position.set(0, 0, shift);
+  model.position.set(compare ? .47 : 0, 0, shift);
+  secondMixer?.setTime(seconds);
   sun.position.z = sunZ + shift;
   sun.target.position.z = shift;
   camera.position.copy(origin);
@@ -298,6 +326,7 @@ const frame = (seconds) => {
   mixer.setTime(seconds % clip.duration);
   model.updateMatrixWorld(true);
   poseFixture();
+  cloak?.update(speeds[view] ?? (view === "stairs" ? 1.1 : 0), false, 1 / 60);
   model.updateMatrixWorld(true);
   settleFeet();
   const t = seconds % 4.31;

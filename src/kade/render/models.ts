@@ -6,6 +6,7 @@ import basisJS from "three/examples/jsm/libs/basis/basis_transcoder.js?url";
 import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
 import cliffURL from "../../../lab/public/cliff-strata.webp?url";
 import houndURL from "../../../lab/public/hound.glb?url";
+import halvarURL from "../../../lab/public/halvar.glb?url";
 import modelURL from "../../../lab/public/kade.glb?url";
 import leavesURL from "../assets/leaves.webp?url";
 import movesURL from "../assets/moves.bin?url";
@@ -15,14 +16,14 @@ import { createDogModel } from "./dog.ts";
 import { createFigures } from "./figure.ts";
 import { createTown } from "./town.ts";
 
-export const FILES = { kade: modelURL, moves: movesURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, cliff: cliffURL };
+export const FILES = { kade: modelURL, halvar: halvarURL, moves: movesURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, cliff: cliffURL };
 
 export async function loadModels(renderer, world, files) {
   const ktx = new KTX2Loader();
   ktx.manager = new THREE.LoadingManager().setURLModifier((url) =>
     url.endsWith("basis_transcoder.js") ? basisJS : url.endsWith("basis_transcoder.wasm") ? basisWasm : url);
   ktx.detectSupport(renderer);
-  const out = [await createFigures(world, files.kade, files.moves, ktx), await createDogModel(world, files.hound, ktx), await createTown(world, files)];
+  const out = [await createFigures(world, files, ktx), await createDogModel(world, files.hound, ktx), await createTown(world, files)];
   ktx.dispose();
   return out;
 }
