@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 import design
 import hair
-from ink import Surface, cloth, mips, noise, normalize, pad, smooth, strokes
+from ink import Surface, cloth, mips, noise, normalize, pad, sculpt, smooth, strokes
 
 LEVELS = ("near", "middle", "far")
 PALETTES = {
@@ -109,7 +109,7 @@ def face_ink(surface, eye, weathered=False):
     fold = h - .039 - .006 * (x / .05)**2 + .0015 * np.sin(x * 110)
     wrinkles = (line(fold, .0012) + .56 * line(fold - .011, .00092))
     wrinkles *= front * smooth(.058, .014, abs(x)) * smooth(.27, .46, shade)
-    lip = h + .081 + .0015 * side - 2.2 * x**2
+    lip = h + .081 + .0016 * np.tanh(x / .009) - 2.2 * x**2
     mouth = front * smooth(.029, .020, abs(x)) * line(lip, .00155)
     lip_plane = front * smooth(.026, .013, abs(x)) * line(lip + .0040, .0048)
     inside = smooth(.105, .079, -y) * smooth(.021, .012, abs(x)) * line(lip, .016)
@@ -127,7 +127,7 @@ def face_ink(surface, eye, weathered=False):
 
 def bake_skin(out, data):
     print("Baking skin", flush=True)
-    surface = Surface([rest_face(mesh(data, "headnear"), data["eyes_at"]), mesh(data, "armsnear")], 3584, dtype=np.float32)
+    surface = Surface([rest_face(data, "headnear"), mesh(data, "armsnear")], 3584, dtype=np.float32)
     values = face_ink(surface, data["eyes_at"])
     image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=24)
     del surface, values
@@ -202,14 +202,22 @@ def transform_uv(row, rect, size):
     row["u"] = (np.clip(row["u"], 0, 1) * (w - 1, h - 1) + (x + .5, size - y - h + .5)) / size
 
 
-def rest_face(row, eye):
-    p = row["p"].copy()
+def rest_face(data, key):
+    row = mesh(data, key)
+    p = row["p"]
+    if key + "_m" in data:
+        names = list(data["shape_names"])
+        p = p + .070 * data[key + "_m"][names.index("JawOpen")]
+    return sculpt({**row, "p": p}, lambda points: face_planes(points, data["eyes_at"][0, 2]))
+
+
+def face_planes(p, eye_height):
     x, y, z = p.T
     front = smooth(.063, .108, -y)
-    mouth = front * np.exp(-((z - (eye[0, 2] - .091)) / .020)**2)
+    mouth = front * np.exp(-((z - (eye_height - .081)) / .020)**2)
     corner = np.exp(-((abs(x) - .024) / .009)**2)
     p[:, 2] += mouth * corner * np.where(x > 0, .0029, -.0013)
-    cheek = front * np.exp(-((z - (eye[0, 2] - .046)) / .029)**2 - ((abs(x) - .042) / .014)**2)
+    cheek = front * np.exp(-((z - (eye_height - .046)) / .029)**2 - ((abs(x) - .042) / .014)**2)
     p[:, 1] -= cheek * np.where(x > 0, .0034, .0017)
     jaw = front * np.exp(-((z - 1.519) / .027)**2)
     p[:, 0] *= 1 - .066 * jaw
@@ -220,7 +228,7 @@ def rest_face(row, eye):
     ridge = front * np.exp(-((z - 1.639 + .0021 * np.sign(x)) / .007)**2
                            - ((abs(x) - .032) / .022)**2)
     p[:, 1] -= ridge * np.where(x > 0, .0037, .0021)
-    return {**row, "p": p}
+    return p
 
 
 def lighten_boot_toes(row):
@@ -291,7 +299,7 @@ def run(root, out):
                     rows[f"{k}_m_{key}"] = np.float32(displacement[:, [0, 2, 1]] * (1, 1, -1))
 
         head = "head" + lod
-        add("Head", "Skin", rest_face(mesh(data, head), data["eyes_at"]),
+        add("Head", "Skin", rest_face(data, head),
             data[head + "_m"] if head + "_m" in data else None)
         add("Hands", "Skin", mesh(data, "arms" + lod))
         add("Curls", "Hair", curls)

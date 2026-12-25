@@ -77,6 +77,18 @@ def raster(uv, tri, size):
     return owner, bary
 
 
+def sculpt(row, deform):
+    """Keep the authored smoothing while bending the skin around the new forms."""
+    p, n = row["p"], row["n"]
+    axis = np.eye(3)[np.argmin(np.abs(n), axis=1)]
+    tangent = normalize(np.cross(axis, n)) * .0002
+    across = np.cross(n, tangent)
+    du = deform(p + tangent) - deform(p - tangent)
+    dv = deform(p + across) - deform(p - across)
+    normal = normalize(np.cross(du, dv))
+    return {**row, "p": deform(p.copy()), "n": normal}
+
+
 def weld(p):
     _, ids = np.unique(np.round(p * 2e4).astype(np.int64), axis=0, return_inverse=True)
     return ids.ravel()
