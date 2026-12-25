@@ -91,13 +91,18 @@ function carried(id: string): Part[] {
     for (let i = 0; i < 3; i++) basket.push([sphere(.065 * (i - 1), -.07, .018 * (i % 2), .05, .059, .046), "#79835b"]);
     return basket;
   }
+  if (id === "seller") return [
+    [new THREE.CylinderGeometry(.012, .014, .15, 8).rotateX(Math.PI / 2), "#76583c"],
+    [sphere(0, 0, .115, .046, .017, .063), "#9b784b"],
+    [sphere(0, .01, .115, .036, .011, .054), "#5f482f"],
+  ];
   if (id === "carpenter") return [
-    [new THREE.CylinderGeometry(.016, .021, .37, 7).translate(0, -.11, 0), "#755637"],
-    [new THREE.BoxGeometry(.17, .067, .063).translate(0, -.29, 0), "#39392d"],
+    [new THREE.CylinderGeometry(.016, .019, .35, 7).translate(0, -.10, 0).rotateX(Math.PI / 2), "#755637"],
+    [new THREE.BoxGeometry(.15, .060, .054).translate(0, -.255, 0).rotateX(Math.PI / 2), "#454740"],
   ];
   if (id === "fisher") return [
-    [new THREE.CylinderGeometry(.007, .021, 1.55, 5).translate(0, -.73, 0), "#685634"],
-    [new THREE.CylinderGeometry(.004, .007, .46, 5).translate(.035, -1.69, 0), "#9b8661"],
+    [new THREE.CylinderGeometry(.009, .016, 1.57, 7).translate(0, -.68, 0).rotateX(-Math.PI / 2), "#685634"],
+    [new THREE.CylinderGeometry(.003, .009, .46, 5).translate(.005, -1.695, 0).rotateX(-Math.PI / 2), "#9b8661"],
   ];
   return [];
 }
@@ -118,7 +123,15 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const dye = new THREE.Color(dyes[id]), apron = new THREE.Color(id === "seller" ? "#b2a083" : "#ac9474");
   const complexion = new THREE.Color({ carrier: "#d4a47b", seller: "#dc9a79", carpenter: "#ba805d",
     fisher: "#b78867", child: "#e5b68a", old: "#caa087" }[id] ?? "#d4a47b");
-  const pigment = new THREE.Color("#cf9e78"), leather = new THREE.Color("#66523d");
+  const pigment = new THREE.Color("#cf9e78"), leather = new THREE.Color("#4b382d");
+  const trousers = new THREE.Color({ carrier: "#504b44", seller: "#524052", old: "#4d463a",
+    fisher: "#424d4b", child: "#4b505b", carpenter: "#51453a" }[id] ?? "#51453a");
+  const binding = dye.clone().multiplyScalar(.55);
+  const jointIndices = skin.geometry.getAttribute("skinIndex"), weights = skin.geometry.getAttribute("skinWeight");
+  const dominant = skin.skeleton.bones.map(bone => bone.name);
+  const arms = dominant.map(name => /upperarm|lowerarm/.test(name));
+  const palms = dominant.map(name => /hand|thumb|index|middle|ring|pinky/.test(name));
+  const footwear = dominant.map(name => /foot|ball|toe/.test(name));
   for (let i = 0; i < colours.count; i++) {
     const r = colours.getX(i), g = colours.getY(i), b = colours.getZ(i);
     const y = bind.getY(i), px = bind.getX(i), x = Math.abs(px), front = bind.getZ(i);
@@ -130,8 +143,25 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       colours.setXYZ(i, complexion.r * tone, complexion.g * tone, complexion.b * tone);
       continue;
     }
-    if (b <= g + .06) {
-      if ((y > 1.48 || x > .31 && y > .75) && r > .35) {
+    const joints = [jointIndices.getX(i), jointIndices.getY(i), jointIndices.getZ(i), jointIndices.getW(i)];
+    const bone = joints[weights.getComponent(i, 1) > weights.getComponent(i, 0) ? 1 : 0];
+    if (y < .92 && x < .25) {
+      const tint = y < .09 || footwear[bone] && y < .17 ? leather : trousers;
+      const crease = .87 + .11 * Math.cos(px * 49 + front * 18 + y * 12);
+      colours.setXYZ(i, tint.r * crease, tint.g * crease, tint.b * crease);
+      continue;
+    }
+    if (arms[bone] && x > (p.spec.body === "female" ? .25 : .23)) {
+      const limit = p.spec.body === "female" ? .49 : .39;
+      if (x < limit) {
+        const tint = x > limit - .035 ? binding : dye;
+        const crease = .87 + .13 * Math.cos(front * 51 + y * 41 + px * 28);
+        colours.setXYZ(i, tint.r * crease, tint.g * crease, tint.b * crease);
+        continue;
+      }
+    }
+    if (palms[bone] || b <= g + .06) {
+      if ((y > 1.48 || palms[bone] || x > .31 && y > .75) && r > .35) {
         const cheek = .99 + .06 * Math.sin(px * 37 + y * 94) * Math.max(0, front * 5);
         colours.setXYZ(i, r * (.51 + .7 * complexion.r) * cheek, g * (.74 + .8 * complexion.g), b * (.80 + complexion.b));
       } else if (y < .16 && (id === "fisher" || id === "child" || id === "carrier")) {
@@ -170,13 +200,22 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const prop = parts.length ? new THREE.Mesh(painted(parts), ink) : null;
   if (prop) {
     hand.add(prop);
-    if (p.spec.id === "fisher") prop.rotation.set(.25, 0, -1.34);
-    if (p.spec.id === "carrier") prop.rotation.set(0, 0, .78);
+    prop.position.set(-.039, p.spec.body === "female" ? .096 : .116, 0);
+    if (id === "carrier") prop.rotation.y = Math.PI / 2;
   }
 
   const hip = joints[bank.clips.idle.pelvis], hipRest = hip.position.clone();
   const axis = new THREE.Vector3().fromArray(bank.clips.idle.axis);
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), look = new THREE.Quaternion();
+  const fingers = joints.flatMap((joint, index) => {
+    const match = /^(index|middle|ring|pinky|thumb)_0([123])_r$/.exec(joint.name);
+    if (!match) return [];
+    const digit = Number(match[2]);
+    const curl = match[1] === "thumb" ? [.26, .46, .41][digit - 1] : [.93, 1.31, .82][digit - 1];
+    return [{ index, closed: joint.quaternion.clone().multiply(new THREE.Quaternion()
+      .setFromAxisAngle(new THREE.Vector3(1, 0, 0), curl)) }];
+  });
+  let grip = 0;
   const bounds = new THREE.Sphere(new THREE.Vector3(), p.spec.id === "fisher" ? 2.1 : 1.45);
   const up = new THREE.Vector3(0, 1, 0), exit = joints.map(j => j.quaternion.clone());
   const stride = joints.length * 4 + 1;
@@ -222,6 +261,9 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
           q1.slerp(q2, f);
           joints[i].quaternion.copy(exit[i]).slerp(q1, mix);
         }
+        grip = THREE.MathUtils.lerp(grip, prop && (p.action === p.spec.job || p.action === "carry") ? 1 : 0,
+          Math.min(1, since * 12));
+        for (const { index, closed } of fingers) joints[index].quaternion.slerp(closed, grip);
         hipY = THREE.MathUtils.lerp(exitY, THREE.MathUtils.lerp(frames[a + stride - 1], frames[b + stride - 1], f) / 1000, mix);
         hip.position.copy(hipRest).addScaledVector(axis, hipY);
         // Convert the world-up glance to the head's parent coordinates.
@@ -232,7 +274,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       lastDistance = distance;
       const seated = p.spec.id === "old" && current === "sit" ? mix : 0;
       root.position.set(x + .42 * seated, p.pos.y + .035 * seated, z);
-      if (prop) prop.visible = p.action === p.spec.job;
+      if (prop) prop.visible = grip > .18;
     },
   };
 }
