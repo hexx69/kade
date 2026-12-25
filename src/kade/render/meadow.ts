@@ -1,6 +1,6 @@
 // Stubble and straw on a walkable terrace. Only nearby clumps have individual curved blades.
 import * as THREE from "three/webgpu";
-import { attribute, color, mix, positionLocal, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
+import { attribute, color, mix, normalWorld, positionLocal, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
 import type { World } from "../world.ts";
 import { one, random, rgb, shade, Shape, unit, type P } from "../town/shape.ts";
 import { shapeGeometry } from "./beach.ts";
@@ -234,18 +234,52 @@ async function printTexture(bytes: ArrayBuffer, repeat = false) {
   return scan;
 }
 
+// The sea-facing lip keeps the walkable terrace profile, then steps down in broken beds.
+function headland(bank: Shape, east: number, west: number, crest: number) {
+  const r = random(948), stripes = ["#999384","#79776d","#aea18b","#8f8574","#665f58"].map(paint);
+  const cells = 19;
+  const widths = Array.from({length:cells+1},(_,i) => east+(west-east)*i/cells+(i>0&&i<cells ? (r()-.5)*.96 : 0));
+  const nose = widths.map((x,i) => 1.4 + Math.sin(i*.94)*.67 + Math.sin(x*.24)*.64);
+  const point = (i: number,j: number): P => {
+    const x = widths[i], depth = [1.93,1.55,1.05,.66,.42,-.08][j];
+    const slip = (j < 5 ? Math.sin(i*2.97+j*.83)*.31 : 0);
+    const height = [-2.3,-.8,1.35,2.26,3.1,4][j];
+    return [x+slip,j===5 ? ground(x) : height+(ground(x)-4)*j*.18 + Math.sin(i*2.2+j)*.22,crest-depth*nose[i]];
+  };
+  for (let i = 0; i < cells; i++) for (let j = 0; j < 5; j++) {
+    const a = point(i,j), b = point(i+1,j), c = point(i+1,j+1), d = point(i,j+1);
+    const c0 = stripes[(j+i%3)%stripes.length], c1 = stripes[(j+1+i%3)%stripes.length];
+    bank.tri(a,b,c,c0,[0,0,-1]);
+    bank.tri(a,c,d,c1,[0,0,-1]);
+    if (j===1 || j===3) {
+      const length = c[0]-d[0], y = d[1]-.046;
+      bank.tri([d[0],y,d[2]-.035],[c[0],c[1]-.028,c[2]-.044],[d[0]+length*.81,y-.14,d[2]+(c[2]-d[2])*.8],stripes[4],[0,0,-1]);
+    }
+  }
+  for (const i of [0,cells]) for (let j = 0; j < 5; j++) {
+    const a = point(i,j), b = point(i,j+1);
+    bank.quad(a,b,[b[0],b[1],crest+.04],[a[0],a[1],crest+.04],stripes[(j+2)%5],[i ? -1 : 1,0,0]);
+  }
+  for (let i = 0; i < 130; i++) {
+    const x = east+(west-east)*r(), z = crest+r()*.49, y = ground(x);
+    const root: P = [x,y-.065,z], h = .13+r()*.22, w = .04+r()*.048;
+    bank.tri(root,[x+w,y-.045,z],[x+w*.84,y+h,z-.14],paint(i%3 ? "#9c9568" : "#716e4d"),[0,1,-1]);
+  }
+}
+
 export async function createMeadow(world: World, wheat: ArrayBuffer, stubble: ArrayBuffer) {
   const root = new THREE.Group(), land = world.area.pieces.find(p => p.material === "meadow");
   if (!land) return { root, update() {} };
   const [atlas, surface] = await Promise.all([printTexture(wheat),printTexture(stubble,true)]);
   const bank = new Shape(), [x, , z] = land.at, [w, , d] = land.size, front = z - w / 2, back = z + w / 2;
   bank.quad([x, ground(x), front], [x - d, ground(x - d), front], [x - d, ground(x - d), back], [x, ground(x), back], paint("#897e4b"), [0, 1, 0]);
-  for (const edge of [front, back]) bank.quad([x, -1, edge], [x - d, -1, edge], [x - d, ground(x - d), edge], [x, ground(x), edge], paint("#78684e"), [0, 0, Math.sign(edge - z)]);
+  headland(bank,x,x-d,front);
+  for (const edge of [back]) bank.quad([x, -1, edge], [x - d, -1, edge], [x - d, ground(x - d), edge], [x, ground(x), edge], paint("#78684e"), [0, 0, Math.sign(edge - z)]);
   bank.quad([x - d, -1, front], [x - d, -1, back], [x - d, ground(x - d), back], [x - d, ground(x - d), front], paint("#675d46"), [-1, 0, 0]);
   const p = positionWorld, track = p.z.sub(p.x.add(20).mul(.28).sin().mul(2.7).add(5).sub(p.x.add(25).negate().max(0).mul(.44))).abs();
   const stain = noise(p.xz.mul(.35));
   const earthy = fieldGround(surface,vec2(p.x,p.z),stain,track);
-  const groundMesh = new THREE.Mesh(shapeGeometry(bank), ink(mix(attribute("color", "vec3"), earthy, smoothstep(3.95, 4.01, p.y))));
+  const groundMesh = new THREE.Mesh(shapeGeometry(bank), ink(mix(attribute("color", "vec3"), earthy, smoothstep(.75,.92,normalWorld.y).mul(smoothstep(3.95,4.01,p.y)))));
   groundMesh.receiveShadow = true; root.add(groundMesh);
   const objects = ink(attribute("color", "vec3"));
   objects.side = THREE.DoubleSide;

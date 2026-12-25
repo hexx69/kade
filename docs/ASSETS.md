@@ -1063,3 +1063,5 @@ and share the game clock and the Quay wind rhythm.
 - The wheat and meadow cypress adapt the owner’s Juneit film *Kevin*. The owner supplied the reference and source under permission to reuse. The wheat bake in tools/assets/beach/wheat.py projects Kevin’s stalk proportions into cutout cards. The path-side ears, olive and fig forms, hay and insects use original geometry.
 
 - Beach baskets, cork floats, coiled rope, crab tracks and the two shore crabs use original geometry. The wash and wet line share one animated distance function across sea and sand.
+
+- The seaward edge of the meadow uses original stepped rock beds and a straw-fringed lip, drawn in the existing meadow ground batch.
