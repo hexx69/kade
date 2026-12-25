@@ -1,4 +1,5 @@
 import type { World } from "../world.ts";
+import { SEA } from "../swim.ts";
 import type { Sound } from "./state.ts";
 
 const mix: Record<Sound, readonly [number, number, number, number]> = {
@@ -17,6 +18,7 @@ export function createFightSound(w: World, setting: HTMLInputElement) {
     if (ctx && output) output.gain.setTargetAtTime(setting.valueAsNumber, ctx.currentTime, .035);
     try { localStorage.setItem("afterkade.fight.volume", setting.value); } catch { /* The live setting still works. */ }
   });
+  let lastWater = "", splashAt = 0, heartAt = 0;
   function voice(at: number, route: AudioNode, from: number, to: number, length: number, volume: number, type: OscillatorType) {
     const c = ctx!, oscillator = c.createOscillator(), envelope = c.createGain();
     oscillator.type = type;
@@ -40,7 +42,7 @@ export function createFightSound(w: World, setting: HTMLInputElement) {
         let seed = 2391;
         for (let i = 0; i < samples.length; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; samples[i] = seed / 2147483648 - 1; }
       }
-      read = w.fight.serial;
+      read = w.fight.serial; lastWater = w.heroes[w.active].water.mode;
       void ctx.resume();
     },
     pause() { void ctx?.suspend(); },
@@ -53,6 +55,26 @@ export function createFightSound(w: World, setting: HTMLInputElement) {
       const f = w.fight, c = ctx;
       if (!c || c.state !== "running") return;
       const h = w.heroes[w.active];
+      const at = c.currentTime, water = h.water.mode;
+      const submerged = water === "swim" && h.pos.y + h.height < SEA - .09;
+      if (submerged && h.water.breath < 10 && at >= heartAt) {
+        voice(at, output, 71, 38, .18, .26, "sine");
+        voice(at + .19, output, 64, 32, .14, .17, "sine");
+        heartAt = at + .54 + h.water.breath * .045;
+      }
+      if (water && !submerged && (water !== lastWater || (h.anim.speed > .4 && at >= splashAt))) {
+        const source = c.createBufferSource(), filter = c.createBiquadFilter(), envelope = c.createGain();
+        const entry = water !== lastWater, tail = entry ? .34 : .19;
+        source.buffer = noise; filter.type = "bandpass"; filter.Q.value = .52;
+        filter.frequency.setValueAtTime(entry ? 1350 : 880, at);
+        filter.frequency.exponentialRampToValueAtTime(285, at + tail);
+        envelope.gain.setValueAtTime(entry ? .26 : .10, at);
+        envelope.gain.exponentialRampToValueAtTime(.001, at + tail);
+        source.connect(filter).connect(envelope).connect(output);
+        source.start(at); source.stop(at + tail);
+        splashAt = at + (water === "swim" ? .53 : .35);
+      }
+      lastWater = water;
       for (read = Math.max(read, f.serial - f.cue.length); read < f.serial; read++) {
         const e = f.cue[read % f.cue.length], [low, end, seconds, volume] = mix[e.sound];
         const at = c.currentTime, pan = c.createStereoPanner(), gain = c.createGain();

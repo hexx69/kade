@@ -109,6 +109,17 @@ function bladeClump(near: boolean) {
   return shapeGeometry(s);
 }
 
+function verge() {
+  const s = new Shape(), r = random(67);
+  for (let i = 0; i < 4; i++) straw(s, -3.55 - i * .28, .57 + (i % 2) * .54, 4, .18, .57 + .12 * (i % 3), 72, 961 + i);
+  for (let i = 0; i < 100; i++) {
+    const x = -3.71 - r() * 2.31, z = .17 + r() * .59, h = .12 + r() * .29;
+    s.quad([x, 4.02, z], [x + .021, 4.02, z + .02], [x + .055, 4 + h * .65, z - .018],
+      [x + .13, 4 + h, z - .07], { ...paint(one(r, ["#767649", "#aa9e61", "#c1ae75"])), sway: [0, 0, .021, .044] });
+  }
+  return s;
+}
+
 function wildflowers() {
   const s = new Shape(), r = random(1024), stem = paint("#4d5832"), inkCentre = paint("#201b18");
   const reds = ["#a33a32", "#c74d3b", "#d36651", "#8a302b"].map(paint);
@@ -167,7 +178,12 @@ export function createMeadow(world: World) {
   objects.side = THREE.DoubleSide;
   objects.positionNode = positionLocal.add(vec3(sin(time.mul(1.4).add(positionLocal.z.mul(.45))).mul(attribute("sway", "float")), 0, 0));
   const dressingMesh = new THREE.Mesh(shapeGeometry(dressing(world)), objects);
-  dressingMesh.castShadow = true; dressingMesh.receiveShadow = true; root.add(dressingMesh);
+  dressingMesh.receiveShadow = true;
+  dressingMesh.geometry.computeBoundingBox();
+  const viewFrustum = new THREE.Frustum(), viewProjection = new THREE.Matrix4();
+  const marker = new THREE.Mesh(shapeGeometry(verge()), objects);
+  marker.receiveShadow = true;
+  root.add(dressingMesh, marker);
   const flowers = new THREE.Mesh(shapeGeometry(wildflowers()), objects);
   flowers.receiveShadow = true; root.add(flowers);
   flowers.geometry.computeBoundingSphere();
@@ -209,11 +225,15 @@ export function createMeadow(world: World) {
       g.boundingSphere = new THREE.Sphere(centre, Math.hypot(d / 4 + 1, w / 6 + 1, 2));
       return g;
     };
-    const full = scatter(near, 3), simple = scatter(far, 1), mesh = new THREE.Mesh(simple, material);
+    const full = scatter(near, .67), simple = scatter(far, .24), mesh = new THREE.Mesh(simple, material);
     root.add(mesh); chunks.push({ mesh, simple, full, centre });
   }
   return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean) {
     const eye = camera.position;
+    camera.updateMatrixWorld();
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    viewFrustum.setFromProjectionMatrix(viewProjection, camera.coordinateSystem);
+    dressingMesh.visible = compiling || viewFrustum.intersectsBox(dressingMesh.geometry.boundingBox!);
     flowers.visible = compiling || eye.distanceToSquared(flowers.geometry.boundingSphere!.center) < 35 ** 2;
     for (let i = 0; i < actors.length; i++) {
       const a = i < 2 ? world.heroes[i].pos : world.dog.pos;
@@ -221,8 +241,8 @@ export function createMeadow(world: World) {
     }
     for (const { mesh, simple, full, centre } of chunks) {
       const square = eye.distanceToSquared(centre);
-      mesh.visible = compiling || square < 54 ** 2;
-      mesh.geometry = square < 19 ** 2 ? full : simple;
+      mesh.visible = compiling || square < 36 ** 2;
+      mesh.geometry = square < 15 ** 2 ? full : simple;
     }
   } };
 }

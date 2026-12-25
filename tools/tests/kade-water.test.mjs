@@ -94,3 +94,37 @@ test("the upper terrace leads onto the meadow and the haystack can be entered an
   run(w, 2, (c, i) => { c.moveY = 1; c.jump = i === 0; });
   assert.ok(active(w).pos.z > -3.8 && active(w).pos.y < 5, JSON.stringify(active(w).pos));
 });
+
+test("the open-water approaches each lead out at the bay or quay", async () => {
+  const w = await createWorld(area);
+  const paths = [
+    { from: [-12, -38], via: [-4, -37], exit: [-4, -29], pull: true },
+    { from: [19, -57], via: [19, -48], exit: [19, -33] },
+    { from: [38, -54], via: [37, -47], exit: [37, -33] },
+  ];
+  function toward(goal, c) {
+    const h = active(w), dx = goal[0] - h.pos.x, dz = goal[1] - h.pos.z;
+    w.camera.yaw = Math.atan2(dx, dz);
+    c.moveY = Math.min(1, Math.hypot(dx, dz) * 2);
+  }
+  for (const route of paths) {
+    put(w, route.from[0], -5, route.from[1], 0);
+    run(w, 6, c => { c.ascend = true; toward(route.via, c); });
+    const h = active(w);
+    assert.equal(h.water.mode, "swim", JSON.stringify(h.pos));
+    run(w, 9, (c, i) => { toward(route.exit, c); c.jump = !!route.pull && i % 36 === 0; });
+    assert.equal(h.water.mode, "", JSON.stringify(h.pos));
+  }
+});
+
+test("weapon and attack commands are ignored while treading water", async () => {
+  const w = await createWorld(area);
+  w.active = 1;
+  put(w, 8, -2.9, -56, Math.PI);
+  run(w, 1.4, c => { c.light = c.heavy = c.draw = c.guard = c.use = true; });
+  const h = active(w);
+  assert.equal(h.water.mode, "swim");
+  assert.equal(h.fight.move, "idle");
+  assert.equal(h.fight.drawn, false);
+  assert.equal(w.fight.mode, "quiet");
+});

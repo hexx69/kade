@@ -10,6 +10,7 @@ import { shoreRocks } from "../town/coast.ts";
 
 import type { World } from "../world.ts";
 import { SEA } from "../swim.ts";
+export { SEA };
 /** Rectangles of stone that stand in the water: centre x, z, half width, half depth. */
 const LAND = [[0, 4.6, 20.5, 34.7], [43, -43.5, .85, 14.5], [37.5, -60.5, 5.6, 1.1]];
 
@@ -46,9 +47,10 @@ export function createSea(world: World) {
     edge = min(edge, length(span).sub(1).max(0).mul(Math.min(w, d) * .39));
   }
   const far = length(P.sub(cameraPosition));
-  const beachSide = smoothstep(5.3, 6.2, q.x).mul(smoothstep(40.3, 39.4, q.x));
-  const shore = -30 - (-SEA / .17);
-  const shoal = smoothstep(shore - 11, shore - .4, q.y).mul(beachSide);
+  const beachSide = smoothstep(3.4, 4.3, q.x).mul(smoothstep(40.3, 39.4, q.x));
+  const end = smoothstep(5.6, 0, q.x.sub(3.4)).max(smoothstep(6.6, 0, float(40.3).sub(q.x)));
+  const shore = float(-30 - (-SEA / .17)).add(end.mul(6.1));
+  const shoal = smoothstep(shore.sub(11), shore.sub(.4), q.y).mul(beachSide);
   const wash = abs(q.y.sub(shore).add(sin(q.x.mul(.25).add(time.mul(1.2)))));
   const swash = smoothstep(.36, .04, abs(wash.sub(.32))).mul(beachSide);
   // Waves: lines that run across the view, broken into strokes and bent by the noise.
@@ -70,10 +72,10 @@ export function createSea(world: World) {
   c = mix(c, color(0xd0dfcc), swash);
   const swimmers = world.heroes.map(() => uniform(new THREE.Vector4()));
   for (const h of swimmers) {
-    const gap = length(q.sub(h.xy));
-    const ripple = smoothstep(.82, .96, fract(gap.mul(2.8).sub(time.mul(1.9))));
+    const offset = q.sub(h.xy), gap = length(offset.mul(vec2(.92, 1.18)));
+    const ripple = smoothstep(.82, .96, fract(gap.mul(2.8).sub(time.mul(1.9)).add(noise(q.mul(4.0)).mul(.26))));
     const wake = smoothstep(1.65, .1, gap).mul(smoothstep(.19, .43, gap));
-    c = mix(c, color(0xc1dfcd), ripple.mul(wake).mul(h.z));
+    c = mix(c, color(0xc1dfcd), ripple.mul(wake).mul(h.z).mul(smoothstep(-.36, .23, noise(offset.mul(2.7)))));
   }
   // Far water pales into the sky.
   c = mix(c, color(0x40669f), smoothstep(150, 900, far));

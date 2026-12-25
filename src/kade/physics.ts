@@ -21,6 +21,11 @@ export async function makePhysics(list: Solid[]) {
   const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   for (const s of list) {
     if (!s.solid) continue;
+    if (s.material === "beach") {
+      const surface = beachSurface(s.x, s.y - s.hy, s.z - s.hz, s.hx * 2, s.hy * 2, s.hz * 2);
+      world.createCollider(RAPIER.ColliderDesc.trimesh(surface.vertices, surface.indices), fixed);
+      continue;
+    }
     const desc = s.shape === "wedge" ? RAPIER.ColliderDesc.convexHull(new Float32Array(wedge(s)))! : RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz);
     world.createCollider(desc.setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.turn / 2), z: 0, w: Math.cos(s.turn / 2) }), fixed);
   }
@@ -70,3 +75,28 @@ export async function makePhysics(list: Solid[]) {
   };
 }
 export type Physics = Awaited<ReturnType<typeof makePhysics>>;
+
+const smooth = (t: number) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
+
+/** The beach loses height at its two rocky ends. The plain shoulder still joins the quay flush. */
+export function beachHeight(left: number, right: number, foot: number, top: number, low: number, high: number, x: number, z: number) {
+  const height = low + (z - foot) / (top - foot) * (high - low);
+  const ends = 1 - smooth(Math.min((x - left) / 5.6, (right - x) / 6.6));
+  return Math.max(low, height - ends * smooth((top - z) / 2.3) * 1.39);
+}
+
+/** Same indexed triangles for the sand people see and for the sand they stand on. */
+export function beachSurface(x: number, y: number, z: number, w: number, h: number, d: number) {
+  const columns = 42, rows = 26;
+  const vertices = new Float32Array((columns + 1) * (rows + 1) * 3);
+  const indices = new Uint32Array(columns * rows * 6);
+  const left = x - w / 2, right = x + w / 2;
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
+    const a = j * (columns + 1) + i, px = left + i * w / columns, pz = z + j * d / rows;
+    vertices.set([px, beachHeight(left, right, z, z + d, y, y + h, px, pz), pz], a * 3);
+    if (i === columns || j === rows) continue;
+    const b = a + columns + 1;
+    indices.set([a, b, a + 1, a + 1, b, b + 1], (j * columns + i) * 6);
+  }
+  return { vertices, indices };
+}

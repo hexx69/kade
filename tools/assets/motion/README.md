@@ -29,3 +29,11 @@ What the script does with each take:
 
 The combat timings and cut segments are in `src/kade/data/fight.json`. Sword_Dash supplies the fourth
 cut, the first cut from Sword_Heavy_Combo supplies the heavy, and Idle_Shield_Loop supplies the ready pose.
+
+To refresh only the two swim clips while keeping the current land and combat poses:
+
+```sh
+node tools/assets/motion/bake.mjs <downloads> --swim-only --append-to src/kade/assets/moves.bin --out src/kade/assets/moves.bin
+```
+
+The bake aligns the swim poses to the hero capsule's waterline. The forward stroke is pitched slightly upward so the head clears the surface while the boots stay below it.

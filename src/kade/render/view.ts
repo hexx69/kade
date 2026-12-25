@@ -1,5 +1,7 @@
 // The one door to drawing. The game hands over a world and a blend between two steps; nothing here changes the world.
 import * as THREE from "three/webgpu";
+import { color } from "three/tsl";
+import { SEA } from "../swim.ts";
 import cameraData from "../data/camera.json" with { type: "json" };
 import cinemaData from "../data/cinema.json" with { type: "json" };
 import quality from "../data/quality.json" with { type: "json" };
@@ -11,7 +13,7 @@ import { createCrabModel } from "./crab.ts";
 import { captureDevice, presenter } from "./capture.ts";
 import { composite } from "./composite.ts";
 import { fetchAll } from "./assets.ts";
-import { sky as skyInk, SUN, time } from "./materials.ts";
+import { sky as skyInk, SUN, time, unlit } from "./materials.ts";
 import { createMeadow } from "./meadow.ts";
 import { fightScenery } from "./fight-fx.ts";
 import { FILES, loadModels } from "./models.ts";
@@ -40,6 +42,9 @@ export async function createView(world: World, capture = false, progress?: (got:
   let shadowTime = -1;
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
+  const submergedSky = new THREE.Mesh(sky.geometry, unlit(color(0x1c403b), { side: THREE.BackSide, depthWrite: false }));
+  submergedSky.scale.setScalar(.02);
+  scene.add(submergedSky);
   const sea = createSea(world), waterEffects = createWaterEffects(world);
   scene.add(sea.mesh, waterEffects.root, createDrift(), sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
@@ -113,8 +118,12 @@ export async function createView(world: World, capture = false, progress?: (got:
         from.y += offset; at.y += offset * .25;
       }
       if (this.frame) { set(from, this.frame.eye[0], this.frame.eye[1], this.frame.eye[2]); set(at, this.frame.at[0], this.frame.at[1], this.frame.at[2]); fov = this.frame.fov; }
-      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
+      const underwater = from.y < SEA;
+      const far = underwater ? 35 : cameraData.far;
+      if (camera.fov !== fov || camera.far !== far) { camera.fov = fov; camera.far = far; camera.updateProjectionMatrix(); }
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
+      sky.visible = !underwater;
+      submergedSky.visible = !sky.visible || compiling; submergedSky.position.copy(camera.position);
       sea.update(); waterEffects.update(camera, time.value);
       beach.update(camera, time.value, compiling);
       meadow.update(camera, compiling);
@@ -131,8 +140,8 @@ export async function createView(world: World, capture = false, progress?: (got:
       life.update(time.value, k, camera.position, compiling);
       terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
-      if (photo) return photo.render(pipe);
       renderer.info.reset();
+      if (photo) return photo.render(pipe);
       pipe.render();
     },
     /**

@@ -1,4 +1,4 @@
-import { SEA, senseWater } from "./swim.ts";
+import { SEA, senseWater, shoreIntent } from "./swim.ts";
 import { stepAnimals } from "./life/animals.ts";
 import { stepBirds } from "./life/birds.ts";
 import { crabOn } from "./crab/state.ts";
@@ -61,6 +61,7 @@ const decide: System = (w) => {
     const tilt = Math.hypot(c.moveX, c.moveY);
     i.walk = mine && (c.walk || (tilt > 0 && tilt < movementData.walkTilt));
     i.run = mine && c.run; i.jump = mine && c.jump;
+    if (!mine) shoreIntent(w.heroes[n]);
   }
   fightDecide(w);
   if (active(w).water.mode) {

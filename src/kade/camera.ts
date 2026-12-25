@@ -85,7 +85,8 @@ export function look(w: World, seconds: number) {
     cam.yaw -= c.lookX;
     cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
   }
-  const pivotHeight = swimming(h) ? h.height * .88 + .26 : data.pivot;
+  const below = Math.max(0, Math.min(1, (SEA - h.pos.y - h.height * .94 - .04) * 3));
+  const pivotHeight = swimming(h) ? h.height * .88 + .26 - below * .75 : data.pivot;
   set(head, h.pos.x, h.pos.y + pivotHeight, h.pos.z);
   if (swimming(h) && h.pos.y + h.height < SEA - .3) cam.pitch = Math.max(-.18, cam.pitch);
   const f = w.fight, focus = f.finisher >= 0 ? f.finisher : f.turn >= 0 ? f.turn : f.lock;

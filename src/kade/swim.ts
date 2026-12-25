@@ -29,6 +29,18 @@ export function senseWater(w: World, h: Hero) {
   s.breath = submerged ? Math.max(0, s.breath - STEP) : Math.min(cfg.breath, s.breath + STEP * 16);
 }
 
+/** The companion heads for a strand of water they can walk out of after a swap. */
+export function shoreIntent(h: Hero) {
+  if (!h.water.mode) return;
+  const i = h.intent, p = h.pos;
+  const approach = p.z < -50 || p.x < 6.1 || p.x > 39.3;
+  const x = p.x < 6.1 ? 7.5 : Math.min(38.7, p.x);
+  const dx = approach ? x - p.x : 0;
+  const dz = approach && Math.abs(dx) > 1.1 ? Math.min(0, -48 - p.z) : -34 - p.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance > .09) { i.x = dx / distance; i.z = dz / distance; }
+}
+
 /** Press Space toward the bank to pull up, or in open water to ascend. */
 export function swim(w: World, h: Hero, amount: number) {
   const s = h.water, i = h.intent, surface = surfaceFeet(h);

@@ -1039,4 +1039,4 @@ and share the game clock and the Quay wind rhythm.
 - `Swim_Idle_Loop` and `Swim_Fwd_Loop` are from [Quaternius Universal Animation Library Standard](https://quaternius.itch.io/universal-animation-library) (CC0), retargeted with `tools/assets/motion/bake.mjs`.
 - The pulled-up boat uses the existing harbour clinker kit. The stones along the surf reuse the existing Poly Haven shore scans listed above. The shells, driftwood, nets, kelp and fish are original geometry.
 - The dry-stone wall, straw piles, tied sheaves, hay cart and twisted olive are original geometry. The walkable land and entry to the haystack are defined in `src/kade/data/terrace.json`.
-- The meadow poppies and thyme use original bent petals and stems. Poppies have buds, open cups and spent blooms. The grass uses seeded clumps with original blade and seed-head geometry.
+- The meadow poppies, thyme and beach squill use original bent petals and stems. Poppies have buds, open cups and spent blooms. The grass uses seeded clumps with original blade and seed-head geometry.
