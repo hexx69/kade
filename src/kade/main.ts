@@ -123,6 +123,8 @@ export async function start() {
     showSpeech();
     const prompt = playing ? interaction(world) : "";
     use.hidden = !prompt;
+    // One thing at the foot of the screen: a hint waits behind whoever is speaking.
+    if (!strip.hidden) $("help").hidden = true;
     if (prompt && useLabel.textContent !== prompt) useLabel.textContent = prompt;
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.

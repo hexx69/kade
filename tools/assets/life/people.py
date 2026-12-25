@@ -110,6 +110,36 @@ def attach_head(obj, rig, donor, cutoff=None):
             mod.object = rig
 
 
+def bare_arms(obj, rig, donor, start):
+    """The free men's outfit ends below the elbow, so the base body lends its forearms and hands."""
+    import bmesh
+    arms = obj.copy()
+    arms.data = obj.data.copy()
+    bpy.context.collection.objects.link(arms)
+    arms.name = "Bare_Arms"
+    if arms.data.shape_keys:
+        arms.shape_key_clear()
+    matrix = arms.matrix_world.copy()
+    bm = bmesh.new()
+    bm.from_mesh(arms.data)
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if abs((matrix @ v.co).x) < start], context='VERTS')
+    bm.to_mesh(arms.data)
+    bm.free()
+    shift = {side: rig.matrix_world @ rig.data.bones['hand_' + side].head_local -
+             donor.matrix_world @ donor.data.bones['hand_' + side].head_local for side in 'lr'}
+    left = (donor.matrix_world @ donor.data.bones['hand_l'].head_local).x > 0
+    for vertex in arms.data.vertices:
+        p = matrix @ vertex.co
+        vertex.co = matrix.inverted() @ (p + shift['l' if (p.x > 0) == left else 'r'])
+    print("ARMS", len(arms.data.vertices), shift, [g.name for g in arms.vertex_groups if 'hand' in g.name])
+    arms.parent = rig
+    arms.matrix_world = matrix
+    for mod in arms.modifiers:
+        if mod.type == 'ARMATURE':
+            mod.object = rig
+    return arms
+
+
 for body in ('male', 'female'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     ink = bpy.data.materials.new("Quay ink")
@@ -124,6 +154,11 @@ for body in ('male', 'female'):
     for obj in parts:
         simplify(obj, 675 if 'Body' in obj.name else 400)
         tint(obj)
+    if body == 'male':
+        arms = bare_arms(next(o for o in donor_meshes if 'superhero' in o.name.lower()), rig, donor, .47)
+        simplify(arms, 760)
+        tint(arms)
+        parts.append(arms)
     for obj in donor_meshes:
         main = 'superhero' in obj.name.lower()
         attach_head(obj, rig, donor, (1.56 if body == 'male' else 1.49) if main else None)

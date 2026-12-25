@@ -11,6 +11,7 @@ This book lets one worker, with no lead, pick up the next piece and finish it pr
 | [BUILD.md](BUILD.md) | Engine, speed limits, how a map is built |
 | [FIGHT.md](FIGHT.md) | Fighting, enemies, bosses, dying |
 | [SYSTEMS.md](SYSTEMS.md) | Growth, making things, boats, water, dragons, cutscenes, animals, saves, screens, sound |
+| [SOUND.md](SOUND.md) | The six steps for sound, how to go on after a stop, allowed sources |
 | [ASSETS.md](ASSETS.md) | How models, faces, animals, movement and textures are made and accepted |
 | `../board/board.json` | The checklist. The only place that says what is done |
 

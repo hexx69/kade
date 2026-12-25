@@ -365,7 +365,7 @@
    "group": "Sound",
    "name": "Footsteps and cloth",
    "now": 1,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "walk"
@@ -375,7 +375,8 @@
    "picture": "",
    "files": "",
    "done": "Recorded steps for stone, sand, wood, grass, water, six each foot, old step fades; a person has listened",
-   "note": "Recorded steps are still in the project history."
+   "note": "Free recordings are being collected. Step 3 of the sound plan.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "ambience",
@@ -383,7 +384,7 @@
    "group": "Sound",
    "name": "Wind, sea, gulls, rope",
    "now": 2,
-   "status": "todo",
+   "status": "doing",
    "who": "Haiku or Gemma",
    "needs": [
     "engine"
@@ -393,7 +394,8 @@
    "picture": "",
    "files": "",
    "done": "Recorded, change with place and hour, no audible loop in 5 minutes",
-   "note": ""
+   "note": "Free recordings of sea, wind and gulls are being collected. Step 2 of the sound plan.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "terrace",
@@ -728,7 +730,7 @@
    "group": "Sound",
    "name": "Blades, stone, bodies, music",
    "now": 1,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "impact"
@@ -738,7 +740,8 @@
    "picture": "",
    "files": "",
    "done": "Material pairs, three versions each; music enters and leaves with the fight; a person has listened",
-   "note": ""
+   "note": "Today only computer-made beeps. Real steel, wood and bell recordings come next. Step 4 of the sound plan.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "workshop",
@@ -859,8 +862,8 @@
    "stage": 3,
    "group": "Living things",
    "name": "Eight people with a day",
-   "now": 5,
-   "status": "doing",
+   "now": 6,
+   "status": "look",
    "who": "Terra or Sonnet",
    "needs": [
     "quay",
@@ -868,10 +871,10 @@
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "now-life",
+   "picture": "now-people",
    "files": "",
    "done": "Home, work, meal, one wrong thing each; remember a theft for two days",
-   "note": "Being built now: better faces, hair and hands for the six people you talk to.",
+   "note": "New faces, hair, scarves and hands for the six people. They look at you, blink and move an arm when you talk. Open: Orren's beard is one lump, Bram's grip on the hammer is hard to read. The men had no forearms at all; they have now.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1057,10 +1060,10 @@
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "now-title",
+   "picture": "now-settings",
    "files": "",
    "done": "Terrace live behind the title; map is the drawn notebook; keys and pad",
-   "note": "Start screen, pause, controls page and short hints. Map and more settings are missing.",
+   "note": "Start screen, pause, controls page, hints, and sliders for contrast, saturation and depth of field. The map is missing.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -1069,7 +1072,7 @@
    "group": "Sound",
    "name": "Music for the Quay",
    "now": 1,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [],
    "book": "SYSTEMS",
@@ -1077,7 +1080,8 @@
    "picture": "",
    "files": "",
    "done": "One instrument; quiet by default; a person has listened",
-   "note": "360 free music pieces are on the server. The medieval ones come first. Nobody has listened to them yet."
+   "note": "360 free pieces are on the server. You will choose by ear from a page with play buttons. Step 5 of the sound plan.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "desert",
@@ -1411,9 +1415,19 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 91 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 92 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
+  {
+   "picture": "now-settings",
+   "time": "25 Dec, 23:50",
+   "text": "New sliders: contrast, saturation, depth of field"
+  },
+  {
+   "picture": "now-people",
+   "time": "25 Dec, 23:50",
+   "text": "The harbour people have new faces and hair"
+  },
   {
    "picture": "now-ending",
    "time": "25 Dec, 23:31",
