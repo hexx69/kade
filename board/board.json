@@ -279,7 +279,7 @@
    "stage": 1,
    "group": "People",
    "name": "Kade",
-   "now": 1,
+   "now": 3,
    "status": "doing",
    "who": "Sol",
    "needs": [
@@ -287,11 +287,11 @@
    ],
    "book": "ASSETS",
    "goal": "goal-kade",
-   "picture": "",
+   "picture": "now-kade",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "Drawn. No model yet. Side view stoops too much: build him only slightly bent, chin level.",
-   "by": "GPT-6.2 Sol"
+   "note": "First 3D model. The face is a start and the joints hold. Clothes look like blurry camouflage, boots are plain shoes, the hair is a cap. Second pass running.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "walk",
