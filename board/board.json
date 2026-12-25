@@ -489,7 +489,7 @@
    "picture": "now-fight",
    "files": "",
    "done": "Chain, heavy, guard, parry, dodge with the times in FIGHT.md; three forms; weapon path a clean arc",
-   "note": "Light chain, heavy, guard, parry, dodge, finishing move, three rounds of guards. Open: finishing move does not fit exactly, feet jump between some moves, poses lean very low.",
+   "note": "Guards, chain, heavy, parry, dodge, finishing move. Cuts are more upright and the finishing move touches the guard now. Open: small foot slips.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -607,7 +607,7 @@
    "stage": 2,
    "group": "Creatures",
    "name": "Crab under a roof",
-   "now": 0,
+   "now": 6,
    "status": "doing",
    "who": "Sol",
    "needs": [
@@ -616,10 +616,10 @@
    ],
    "book": "FIGHT",
    "goal": "goal-overlaps",
-   "picture": "",
+   "picture": "now-crab",
    "files": "",
    "done": "Reads as crab and as roof; hides as a roof; comes apart when beaten",
-   "note": "First monster: a big crab that carries a house roof.",
+   "note": "He pretends to be a roof, opens his eyes and stands up. Snaps, sweeps, throws tiles, can be tipped on his back. Open: claws and legs look like smooth pebbles, Halvar hides the snap from view.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -793,7 +793,7 @@
    "stage": 3,
    "group": "Story",
    "name": "Entrances with names in the sky",
-   "now": 0,
+   "now": 3,
    "status": "todo",
    "who": "Sol",
    "needs": [
@@ -802,10 +802,11 @@
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "now-crab-roof",
    "files": "",
    "done": "Harbour Master entrance: name stands in the sky as signs, turns into English, falls as dust; own sculpture; owner says wow",
-   "note": ""
+   "note": "The crab's name appears in big ink letters behind him.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "opening",
@@ -1398,23 +1399,23 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 88 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 89 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
+   "picture": "now-crab",
+   "time": "25 Dec, 21:08",
+   "text": "The first monster: the roof crab"
+  },
+  {
+   "picture": "now-crab-roof",
+   "time": "25 Dec, 21:07",
+   "text": "The moment he opens his eyes"
+  },
+  {
    "picture": "now-fight",
    "time": "25 Dec, 20:43",
-   "text": "The first fight: ring the bell on the lower terrace"
-  },
-  {
-   "picture": "now-halvar",
-   "time": "25 Dec, 20:37",
-   "text": "Halvar, second version, beside Kade"
-  },
-  {
-   "picture": "now-terrace",
-   "time": "25 Dec, 20:15",
-   "text": "The giant face and white cliffs"
+   "text": "The first fight with the harbour guards"
   }
  ]
 }
