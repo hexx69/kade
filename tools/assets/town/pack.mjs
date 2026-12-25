@@ -12,6 +12,7 @@ import { MeshoptEncoder } from "meshoptimizer";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { stallStock } from "./stock.mjs";
 
 const list = JSON.parse(readFileSync(new URL("parts.json", import.meta.url), "utf8"));
 const PARTS = ".cache/town/parts", FETCHED = ".cache/town/home/kade-build/after-kade/free", OUT = "src/kade/assets";
@@ -87,7 +88,10 @@ for (const [group, names] of Object.entries(list.parts)) for (const [name, optio
     const m = node.getWorldMatrix();
     const point = (v, w) => [0, 1, 2].map((a) => m[a] * v[0] + m[4 + a] * v[1] + m[8 + a] * v[2] + m[12 + a] * w);
     for (const primitive of mesh.listPrimitives()) {
-      const material = primitive.getMaterial().getName(), look = list.colours[material];
+      const material = primitive.getMaterial().getName();
+      let look = list.colours[material];
+      if (name === "Pouch_Large" && look?.colour === "vertex") look = { colour: "#a18a66", tone: "plaster" };
+      if (name === "Stall_Cart_Empty" && material === "MI_Trim_Metal") look = { colour: "#78634d", tone: "wood" };
       if (!look) throw Error(`${name}: no colour for material ${material}`);
       const card = list.cards[material], sink = card ? sinks.card : sinks.solid;
       const P = primitive.getAttribute("POSITION"), N = primitive.getAttribute("NORMAL"), UV = primitive.getAttribute("TEXCOORD_0"), C = primitive.getAttribute("COLOR_0");
@@ -132,6 +136,18 @@ for (const [group, names] of Object.entries(list.parts)) for (const [name, optio
       }
     }
   }
+  if (name === "Stall_Cart_Empty") {
+    const shape = stallStock(), sink = sinks.solid;
+    for (let i = 0; i < shape.position.length / 3; i++) {
+      sink.index.push(sink.position.length / 3);
+      sink.position.push(...shape.position.slice(i * 3, i * 3 + 3));
+      sink.normal.push(...shape.normal.slice(i * 3, i * 3 + 3).map(n => Math.round(n * 127)), 0);
+      sink.uv.push(...shape.uv.slice(i * 2, i * 2 + 2));
+      sink.colour.push(...shape.color.slice(i * 3, i * 3 + 3).map(v => Math.round(v * 255)), 255);
+      sink.pick.push(...shape.pick.slice(i * 4, i * 4 + 4).map(v => v * 255));
+      sink.keys.set(`stock-${i}`, sink.keys.size);
+    }
+  }
   const mesh = out.createMesh(name);
   for (const [kind, sink] of Object.entries(sinks)) {
     if (!sink.index.length) continue;
@@ -157,6 +173,8 @@ await MeshoptEncoder.ready;
 out.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 mkdirSync(OUT, { recursive: true });
 await new NodeIO().registerExtensions([EXTMeshoptCompression]).registerDependencies({ "meshopt.encoder": MeshoptEncoder }).write(`${OUT}/town.glb`, out);
+
+if (process.argv.includes("--geometry-only")) process.exit(0);
 
 // The leaf, flower and grass cards share one atlas: tone in grey, shape in alpha.
 const SIZE = 512, atlas = Buffer.alloc(SIZE * SIZE * 16);

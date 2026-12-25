@@ -15,6 +15,53 @@ import { SEA } from "./sea.ts";
 import { attribute, positionLocal, positionWorld, sin, vec3 } from "three/tsl";
 import { time, town as townInk, unlit } from "./materials.ts";
 
+const SURFACES = ["", "paving", "block", "rubble", "plaster", "tile", "wood", "pottery", "cloth", "iron"];
+const PAINT = Object.fromEntries(SURFACES.map((name, layer) => [name, layer]));
+
+// Assemble one array texture so every stone, tile and prop can share the same draw and sampler.
+async function inkSheets(files) {
+  const size = 1024, stride = size * size * 4;
+  const layers = new Uint8Array(stride * SURFACES.length).fill(255);
+  const canvas = new OffscreenCanvas(size, size), ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw Error("The town ink sheets need a 2D canvas.");
+  for (let layer = 1; layer < SURFACES.length; layer++) {
+    const name = SURFACES[layer], bitmap = await createImageBitmap(new Blob([files[`${name}-ink.webp`]]),
+      { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    try {
+      if (bitmap.width !== size || bitmap.height !== size) throw Error(`Wrong ink sheet size: ${name}`);
+      ctx.drawImage(bitmap, 0, 0);
+      layers.set(ctx.getImageData(0, 0, size, size).data, layer * stride);
+    } finally { bitmap.close(); }
+  }
+  const texture = new THREE.DataArrayTexture(layers, size, size, SURFACES.length);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function assignSurface(g, kind = "solid", part = "") {
+  const pick = g.attributes.pick, normal = g.attributes.normal, color = g.attributes.color;
+  const surface = new Float32Array(pick.count);
+  const override = kind === "cloth" || /^(Bag|Pouch)/.test(part) ? PAINT.cloth
+    : /^Vase/.test(part) ? PAINT.pottery : 0;
+  const step = 3;
+  for (let i = 0; i < pick.count; i += step) {
+    const red = color.getX(i), green = color.getY(i), blue = color.getZ(i);
+    // Brown-red roof faces carry the original plaster channel in the procedural kit.
+    const firedClay = red > green * 2 && green > blue * 1.45;
+    const darkIron = /^(Door|Prop_Door|Barrel)/.test(part) && !pick.getX(i) && !pick.getY(i) && red < .16 && red < blue * 1.5;
+    const layer = override || (pick.getZ(i) ? PAINT.wood : pick.getY(i) ? (firedClay ? PAINT.tile : PAINT.plaster)
+      : pick.getX(i) ? (normal.getY(i) > .62 ? PAINT.paving : (red < .38 ? PAINT.rubble : PAINT.block))
+        : darkIron ? PAINT.iron : 0);
+    surface.fill(layer, i, i + step);
+  }
+  return g.setAttribute("surface", new THREE.BufferAttribute(surface, 1));
+}
+
 const LINEAR = new THREE.Color();
 
 /** Any attribute, as plain floats of `size`, so that everything can be merged. */
@@ -29,10 +76,10 @@ function geometry(position, normal, uv, color, pick, sway) {
   g.setAttribute("color", color); g.setAttribute("pick", pick); g.setAttribute("sway", sway);
   return g;
 }
-const fromShape = (s) => geometry(
+const fromShape = (s, kind) => assignSurface(geometry(
   new THREE.Float32BufferAttribute(s.position, 3), new THREE.Float32BufferAttribute(s.normal, 3), new THREE.Float32BufferAttribute(s.uv, 2),
   new THREE.Float32BufferAttribute(s.color, 3), new THREE.Float32BufferAttribute(s.pick, 4), new THREE.Float32BufferAttribute(s.sway, 1),
-);
+), kind);
 const plain = (g, tint) => {
   const n = g.attributes.position.count, out = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) out.set(tint, i * 4);
@@ -60,7 +107,8 @@ async function kit(buffer) {
       const g = geometry(floats(a.position, 3), floats(a.normal, 3), floats(a.uv, 2), floats(a.color, 3), floats(a._pick, 4), floats(a.position, 1));
       g.attributes.sway.array.fill(0);
       g.setIndex(o.geometry.index);
-      list.push({ kind: o.material.name === "card" ? "card" : "solid", geometry: g.toNonIndexed() });
+      const name = node.userData.name ?? node.name;
+      list.push({ kind: o.material.name === "card" ? "card" : "solid", geometry: assignSurface(g.index ? g.toNonIndexed() : g, "solid", name) });
     });
     parts.set(node.userData.name ?? node.name, list);
   }
@@ -68,13 +116,13 @@ async function kit(buffer) {
 }
 
 export async function createTown(world, files) {
-  const [tones, leaves, parts] = await Promise.all([image(files.tones), image(files.leaves), kit(files.town)]);
+  const [tones, leaves, parts, sheets] = await Promise.all([image(files.tones), image(files.leaves), kit(files.town), inkSheets(files)]);
   tones.wrapS = tones.wrapT = THREE.RepeatWrapping;
   const built = buildTown(world.area, decor);
   for (const [name, shape] of Object.entries(built.parts)) parts.set(name, [{ kind: "leaf", geometry: fromShape(shape) }]);
 
   const materials = {
-    solid: townInk(tones), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth" }), card: townInk(tones, { kind: "card", atlas: leaves }),
+    solid: townInk(tones, { sheets }), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth", sheets }), card: townInk(tones, { kind: "card", atlas: leaves }),
   };
   const makeCrabRoof = () => {
     const shape = new Shape(), r = random(522), wood = { colour: rgb("#6d5038"), tone: "wood" };
@@ -101,7 +149,7 @@ export async function createTown(world, files) {
       }
     }
     const group = new THREE.Group();
-    const solid = new THREE.Mesh(mergeGeometries(roofParts), townInk(tones, { atlas: leaves, roofTrim: true }));
+    const solid = new THREE.Mesh(mergeGeometries(roofParts), townInk(tones, { atlas: leaves, roofTrim: true, sheets }));
     solid.castShadow = solid.receiveShadow = true; group.add(solid);
     return group;
   };
@@ -115,7 +163,7 @@ export async function createTown(world, files) {
   };
   for (const [key, chunk] of built.chunks) {
     if (!chunk.shape.position.length) continue;
-    const g = plain(fromShape(chunk.shape), [1, 1, 1, 1]);
+    const g = plain(fromShape(chunk.shape, chunk.kind), [1, 1, 1, 1]);
     into(key, chunk.kind === "cloth" ? chunk.kind : "solid", chunk.kind === "solid" || chunk.kind === "cloth", g);
   }
 

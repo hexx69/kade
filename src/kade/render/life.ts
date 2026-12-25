@@ -2,7 +2,7 @@ import { harbourDetails } from "./life-props.ts";
 import { animalModels } from "./life-animals.ts";
 import { birdModels } from "./life-birds.ts";
 import * as THREE from "three/webgpu";
-import { attribute, float } from "three/tsl";
+import { attribute, float, vec3 } from "three/tsl";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -34,23 +34,92 @@ const sphere = (x: number, y: number, z: number, a: number, b: number, c: number
   new THREE.SphereGeometry(1, 12, rings).scale(a, b, c).translate(x, y, z);
 
 function headwear(id: string, x: number, y: number, z: number): Part[] {
-  if (id === "fisher") return [
-    [sphere(x, y - .09, z, .178, .021, .149), "#83734a"],
-    [sphere(x, y - .058, z - .019, .101, .062, .105), "#af9a62"],
-    [sphere(x, y - .083, z - .017, .106, .024, .108), "#494330"],
-  ];
-  if (id === "carrier" || id === "seller") {
-    const scarf = id === "carrier" ? "#c9bd9b" : "#8c847f";
+  if (id === "fisher") {
+    const braid = new THREE.TorusGeometry(.138, .009, 5, 20).rotateX(Math.PI / 2)
+      .scale(1.16, 1, 1).translate(x, y - .092, z);
     return [
-      [sphere(x, y - .093, z - .039, .105, .115, .103), scarf],
-      [sphere(x + .031, y - .23, z - .073, .063, .083, .056), scarf],
+      [sphere(x, y - .09, z, .181, .021, .153).rotateZ(-.02), "#83734a"],
+      [sphere(x, y - .057, z - .021, .101, .064, .105), "#af9a62"],
+      [sphere(x, y - .083, z - .017, .106, .023, .108), "#494330"],
+      [braid, "#bca76f"],
     ];
   }
-  const hair = id === "old" ? "#9a9280" : id === "child" ? "#4e3926" : "#432e23";
-  const pieces: Part[] = [[sphere(x, y - .052, z - .022, .092, .064, .103), hair]];
-  if (id === "old" || id === "carpenter")
-    pieces.push([sphere(x, y - .204, z + .082, .059, .049, .059), hair]);
+  if (id === "carrier" || id === "seller") {
+    const scarf = id === "carrier" ? "#c9bd9b" : "#8c847f";
+    const tails = new THREE.PlaneGeometry(.095, .19, 3, 7), vertices = tails.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      const u = vertices.getX(i), v = vertices.getY(i);
+      vertices.setXYZ(i, x + .044 + u + v * .28, y - .205 + v, z - .104 - .48 * v * v + .013 * Math.cos(u * 90));
+    }
+    tails.computeVertexNormals();
+    return [
+      [sphere(x, y - .074, z - .016, .114, .113, .110), scarf],
+      [sphere(x + .047, y - .162, z - .099, .044, .036, .03), scarf],
+      [tails, scarf],
+      [sphere(x - .076, y - .13, z + .029, .024, .057, .023), "#4c3f32"],
+    ];
+  }
+  const hair = id === "old" ? "#8c867a" : id === "child" ? "#4c3525" : "#3f2d23";
+  const pieces: Part[] = [[sphere(x, y - .048, z - .028, .091, .062, .103), hair]];
+  for (let i = 0; i < 7; i++) {
+    const a = (i - 3) * .34;
+    const lock = sphere(0, 0, 0, .022, .039 + .008 * Math.cos(i * 2), .05, 4)
+      .rotateZ(.28 - a * .38).translate(x + Math.sin(a) * .083, y - .057 - i * .004, z + Math.cos(a) * .059);
+    pieces.push([lock, i % 3 === 0 ? (id === "old" ? "#b3a591" : "#674732") : hair]);
+  }
+  if (id === "old" || id === "carpenter") {
+    pieces.push([sphere(x + .007, y - .202, z + .059, .061, .038, .041), hair]);
+    for (let i = 0; i < 4; i++)
+      pieces.push([sphere(x + (i - 1.4) * .022, y - .224 + i * .003, z + .065, .018, .041, .023, 4), hair]);
+  }
   return pieces;
+}
+
+// The hem follows both thighs, with the upper band held at the waist.
+function overskirt(skin: THREE.SkinnedMesh, id: string, dye: THREE.Color) {
+  const apron = id === "carpenter", rings = 3, sections = apron ? 8 : 20;
+  const joints = ["pelvis", "thigh_l", "thigh_r"].map(name =>
+    skin.skeleton.bones.findIndex(bone => bone.name === name));
+  if (joints.includes(-1)) return skin.geometry;
+  const vertices = [], colors = [], indices = [], weights = [], triangles = [];
+  for (let row = 0; row < rings; row++) for (let i = 0; i <= sections; i++) {
+    const drop = row / (rings - 1), a = apron ? (i / sections - .5) * 1.8 : i / sections * Math.PI * 2;
+    const fold = 1 + Math.cos(a * (apron ? 12 : 10)) * (.025 + .085 * drop);
+    const x = Math.sin(a) * (.161 + drop * (apron ? .071 : .122)) * fold;
+    const y = 1.095 - drop * (id === "seller" ? .44 : .34) + Math.sin(a * 3) * .021 * drop;
+    const z = Math.cos(a) * (.156 + drop * .052) * fold - .017;
+    vertices.push(x, y, z);
+    const shade = (.69 + .15 * fold) * (row === rings - 1 ? .77 : 1);
+    colors.push(dye.r * shade, dye.g * shade, dye.b * shade, 1);
+    const sway = drop * .77, left = (1 + Math.sin(a)) * .5;
+    indices.push(...joints, 0);
+    weights.push(1 - sway, sway * left, sway * (1 - left), 0);
+    if (i && row) {
+      const here = row * (sections + 1) + i, high = here - sections - 1;
+      triangles.push(high - 1, here - 1, high, here - 1, here, high);
+    }
+  }
+  const hem = new THREE.BufferGeometry();
+  hem.setIndex(triangles);
+  hem.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  hem.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
+  hem.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
+  hem.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  hem.computeVertexNormals();
+  const original = skin.geometry.index ? skin.geometry.toNonIndexed() : skin.geometry.clone();
+  for (const name of ["color", "skinWeight"]) {
+    const a = original.getAttribute(name), floats = new Float32Array(a.count * 4);
+    for (let i = 0; i < a.count; i++) {
+      floats.set([a.getX(i), a.getY(i), a.getZ(i), a.itemSize === 4 ? a.getW(i) : 1], i * 4);
+    }
+    original.setAttribute(name, new THREE.BufferAttribute(floats, 4));
+  }
+  const oldIndices = original.getAttribute("skinIndex");
+  original.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(oldIndices.array, 4));
+  const hemFaces = hem.toNonIndexed();
+  const geometry = mergeGeometries([original, hemFaces]);
+  original.dispose(); hem.dispose(); hemFaces.dispose();
+  return geometry ?? skin.geometry;
 }
 
 function carried(id: string): Part[] {
@@ -81,15 +150,38 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   skin.material = ink;
   skin.frustumCulled = false;
   const colours = skin.geometry.getAttribute("color"), bind = skin.geometry.getAttribute("position");
-  const dye = new THREE.Color(dyes[p.spec.id]), apron = new THREE.Color(p.spec.id === "seller" ? "#b2a083" : "#ac9474");
+  const id = p.spec.id;
+  const dye = new THREE.Color(dyes[id]), apron = new THREE.Color(id === "seller" ? "#b2a083" : "#ac9474");
+  const complexion = new THREE.Color({ carrier: "#d4a47b", seller: "#dc9a79", carpenter: "#ba805d",
+    fisher: "#b78867", child: "#e5b68a", old: "#caa087" }[id] ?? "#d4a47b");
+  const pigment = new THREE.Color("#cf9e78"), leather = new THREE.Color("#66523d");
   for (let i = 0; i < colours.count; i++) {
-    const g = colours.getY(i), b = colours.getZ(i);
-    if (b <= g + .06) continue;
-    const y = bind.getY(i), x = Math.abs(bind.getX(i)), front = bind.getZ(i);
-    const bib = (p.spec.id === "carpenter" || p.spec.id === "seller") &&
-      y > .97 && y < 1.38 && x < (y > 1.19 ? .105 : .19) && front > .035;
+    const r = colours.getX(i), g = colours.getY(i), b = colours.getZ(i);
+    const y = bind.getY(i), px = bind.getX(i), x = Math.abs(px), front = bind.getZ(i);
+    if (b <= g + .06) {
+      if ((y > 1.48 || x > .31 && y > .75) && r > .35) {
+        const cheek = .99 + .06 * Math.sin(px * 37 + y * 94) * Math.max(0, front * 5);
+        colours.setXYZ(i, r * (.51 + .7 * complexion.r) * cheek, g * (.74 + .8 * complexion.g), b * (.80 + complexion.b));
+        if (y > 1.56) bind.setX(i, px * (1 + (id === "old" ? -.055 : .035) * Math.sin(y * 13)));
+      } else if (y < .16 && (id === "fisher" || id === "child" || id === "carrier")) {
+        const strap = y < .021 || Math.abs(front + .032 + px * .21) < .019 || Math.abs(front - .035 - px * .24) < .012;
+        const tint = strap ? leather : pigment;
+        colours.setXYZ(i, tint.r, tint.g, tint.b);
+      }
+      continue;
+    }
+    const bib = (id === "carpenter" || id === "seller") && y > .97 && y < 1.38 &&
+      x < (y > 1.19 ? .105 : .19) && front > .035;
+    const loose = Math.max(0, 1 - Math.abs(y - 1.12) / .26);
+    if (x < .25) bind.setXYZ(i, px * (1 + loose * .11), y, front * (1 + loose * .17));
     const tint = bib ? apron : dye;
-    colours.setXYZ(i, tint.r * b, tint.g * b, tint.b * b);
+    const fold = .92 + .08 * Math.sin(px * 48 + y * 11);
+    colours.setXYZ(i, tint.r * b * fold, tint.g * b * fold, tint.b * b * fold);
+  }
+  if (id === "seller" || id === "carrier" || id === "carpenter") {
+    const prior = skin.geometry;
+    skin.geometry = overskirt(skin, id, id === "carrier" ? dye : apron);
+    if (skin.geometry !== prior) prior.dispose();
   }
   const joints = bank.names.map(name => skin.skeleton.getBoneByName(name)!);
   const head = skin.skeleton.getBoneByName("Head")!, hand = skin.skeleton.getBoneByName("hand_r")!;
@@ -113,16 +205,18 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const hip = joints[bank.clips.idle.pelvis], hipRest = hip.position.clone();
   const axis = new THREE.Vector3().fromArray(bank.clips.idle.axis);
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), look = new THREE.Quaternion();
+  const bounds = new THREE.Sphere(new THREE.Vector3(), p.spec.id === "fisher" ? 2.1 : 1.45);
   const up = new THREE.Vector3(0, 1, 0), exit = joints.map(j => j.quaternion.clone());
   const stride = joints.length * 4 + 1;
   const upper = bank.names.map(name => /clavicle|upperarm|lowerarm|hand/i.test(name));
   let current = "", mix = 1, lastTime = -Infinity, lastDistance = 0, since = 0, exitY = 0, hipY = 0;
   return {
     root,
-    update(time: number, blend: number, camera: THREE.Vector3, compile: boolean) {
+    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum | null, compile: boolean) {
       const x = THREE.MathUtils.lerp(p.prev.x, p.pos.x, blend), z = THREE.MathUtils.lerp(p.prev.z, p.pos.z, blend);
       const distance = Math.hypot(camera.x - x, camera.y - p.pos.y - .85, camera.z - z);
-      root.visible = compile || distance <= 65;
+      bounds.center.set(x, p.pos.y + .85, z);
+      root.visible = compile || (distance <= 65 && (!frustum || frustum.intersectsSphere(bounds)));
       if (!root.visible) return;
       const dt = Math.max(0, Math.min(.1, time - lastTime));
       lastTime = time;
@@ -178,19 +272,27 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const bank: Data = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, bytes)));
   const frames = new Int16Array(data, 4 + bytes);
   const [male, female] = await Promise.all([loader.parseAsync(files.residentMale, ""), loader.parseAsync(files.residentFemale, "")]);
-  const ink = material(), people = world.life.people.map(p =>
-    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, ink));
+  const ink = material(), residentInk = material();
+  residentInk.emissiveNode = vec3(.135);
+  const people = world.life.people.map(p =>
+    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, residentInk));
   for (const p of people) root.add(p.root);
+  const frustum = new THREE.Frustum(), projection = new THREE.Matrix4();
   const details = harbourDetails(root, ink);
   const birds = birdModels(root, world.life.birds, ink);
   const animals = world.life.animals && animalModels(root, world.life.animals, ink);
   return {
     root,
-    update(time: number, blend: number, camera: THREE.Vector3, compile: boolean) {
-      for (const p of people) p.update(time, blend, camera, compile);
-      birds(time, blend, camera, compile);
-      details(time, camera, compile);
-      animals?.(time, blend, camera, compile);
+    update(time: number, blend: number, eye: THREE.Vector3, compile: boolean, camera?: THREE.PerspectiveCamera) {
+      if (camera) {
+        camera.updateMatrixWorld();
+        projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        frustum.setFromProjectionMatrix(projection, camera.coordinateSystem);
+      }
+      for (const p of people) p.update(time, blend, eye, camera ? frustum : null, compile);
+      birds(time, blend, eye, compile);
+      details(time, eye, compile);
+      animals?.(time, blend, eye, compile);
     },
   };
 }

@@ -1,16 +1,16 @@
 // @ts-nocheck
 // The print pass, copied from lab/ink.ts: light becomes a few tones, shadows become ink, edges become lines.
 import * as THREE from "three/webgpu";
-import { Fn, abs, float, floor, hash, length, max, mix, mrt, pass, renderOutput, rtt, screenCoordinate, screenSize, screenUV, smoothstep, vec2, vec3, vec4, output } from "three/tsl";
-import { fxaa } from "three/addons/tsl/display/FXAANode.js";
+import { Fn, abs, float, floor, hash, length, max, mix, mrt, pass, renderOutput, screenCoordinate, screenSize, screenUV, smoothstep, vec2, vec3, vec4, output } from "three/tsl";
 import { UNLIT } from "./materials.ts";
-import { noise } from "./noise.ts";
 
 export function composite(renderer, scene, camera, samples) {
   const main = pass(scene, camera, { samples });
   main.setMRT(mrt({ output, albedo: vec4(1), shape: UNLIT }));
   // A normal and a hatch value need no more than a byte each.
   main.getTexture("shape").type = THREE.UnsignedByteType;
+  // The print shader only reads light below .58, so the upper range may saturate.
+  main.getTexture("output").type = THREE.UnsignedByteType;
   const light = main.getTextureNode("output"), albedo = main.getTextureNode("albedo"), shape = main.getTextureNode("shape"), depth = main.getTextureNode("depth");
   const near = camera.near, end = camera.far;
   const far = (q) => float(near * end).div(float(end).sub(depth.sample(q).r.mul(end - near)));
@@ -22,12 +22,12 @@ export function composite(renderer, scene, camera, samples) {
     const day = smoothstep(.10, .17, lit), half = smoothstep(.58, .22, lit), t = A.a, h = S.a;
     const lightSide = A.rgb.mul(mix(.10, 1.04, t)).mul(half.mul(h).mul(.70).oneMinus()), ground = A.rgb.mul(.034).add(vec3(.0035, .0036, .0085)), scratch = A.rgb.mul(.15).mul(h).mul(smoothstep(.35, .9, t)), dark = max(ground.mul(t.mul(.9).add(.35)), scratch);
     const inked = mix(mix(dark, lightSide, day), vec3(.006, .005, .012), line.mul(.94)), c = mix(A.rgb, inked, solid);
-    const p = screenCoordinate, g1 = hash(floor(p.x).add(floor(p.y).mul(4099))).sub(.5), g2 = noise(p.div(1.7)), g3 = noise(p.div(5).add(vec2(11.3, 4.7))), grain = g1.mul(.09).add(g2.mul(.13)).add(g3.mul(.05)).mul(mix(1.25, .62, solid));
+    const p = screenCoordinate, grain = hash(floor(p.x).add(floor(p.y).mul(4099))).sub(.5).mul(mix(.13, .055, solid));
     return vec4(max(c.mul(grain.add(1)).add(grain.mul(.006)), 0), 1);
   })();
   const pipe = new THREE.RenderPipeline(renderer);
   pipe.outputColorTransform = false;
-  // The finished picture is already in screen colours, so FXAA's copy of it can be 8 bit.
-  pipe.outputNode = fxaa(rtt(renderOutput(print, THREE.NoToneMapping, THREE.SRGBColorSpace), null, null, { type: THREE.UnsignedByteType }));
+  // Smooth the ink edge with its depth and normal coverage above. Leave surface strokes intact.
+  pipe.outputNode = renderOutput(print, THREE.NoToneMapping, THREE.SRGBColorSpace);
   return pipe;
 }

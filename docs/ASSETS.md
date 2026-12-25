@@ -958,6 +958,23 @@ blade, body, shield, voice, stone, dog and bell cues in Web Audio.
 - The RGB tone tile combines the project's engraved scans and original ink sheets from the quay lab with [Weathered Planks](https://polyhaven.com/a/weathered_planks), Poly Haven, CC0. `tools/assets/town/tones.mjs` extracts the plank grain and quantizes the surface marks. Linear channels retain the mean tone in mipmaps. The headlands also use the quay lab’s original `cliff-strata.webp` ink sheet.
 - The terrace walls, arches, stone and plaster house shells, tiles, paving, cloth, ships, headlands, sea and foam are original procedural work in `src/kade`. The companion uses the original hound asset credited above.
 
+The 1K town ink sheets are derived from these Poly Haven scans (CC0 1.0).
+`tools/assets/town/engrave.py` extracts relief and local contrast, thresholds the cuts into flat ink tones
+and packs three grain variants per sheet. The game blends them in slow weathering patches.
+The cart’s fish, loaves, tray and counter cloth are original geometry packed by `tools/assets/town/stock.mjs`.
+
+| Surface | Source |
+|---|---|
+| Paving | [Worn Tile Floor](https://polyhaven.com/a/worn_tile_floor), Dimitrios Savva |
+| Dressed stone | [Rough Block Wall](https://polyhaven.com/a/rough_block_wall), Rob Tuytel |
+| Rubble | [Rustic Stone Wall](https://polyhaven.com/a/rustic_stone_wall), Dimitrios Savva |
+| Plaster | [Rough Plaster Broken](https://polyhaven.com/a/rough_plaster_broken), Rob Tuytel |
+| Roof | [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), Amal Kumar |
+| Wood | [Weathered Planks](https://polyhaven.com/a/weathered_planks), Dario Barresi and Dimitrios Savva |
+| Pottery | [Planter Pot Clay](https://polyhaven.com/a/planter_pot_clay), Amal Kumar |
+| Cloth | [Denim Fabric](https://polyhaven.com/a/denim_fabric), Rob Tuytel |
+| Iron | [Rusty Metal Sheet](https://polyhaven.com/a/rusty_metal_sheet), Amal Kumar |
+
 ## After Kade cliffs
 
 | Asset | Source and licence | Changes |
@@ -1019,7 +1036,7 @@ Outfits – Fantasy (Standard). The head geometry comes from Universal Base
 Characters (Standard). Both packs' included licences dedicate these assets to
 the public domain under CC0 1.0. The build pares down the meshes, fits the heads
 to the outfits, and replaces the source images with vertex tones. Resident
-proportions, colours, hats, headscarves, basket and tools are original.
+proportions, colours, hats, headscarves, hair, beard, folded hems, basket and tools are original.
 
 The resident poses use Quaternius's Universal Animation Library 1 and 2
 (CC0 1.0) and Mesh2Motion's human Fishing Reel (CC0 1.0 art). The resident
