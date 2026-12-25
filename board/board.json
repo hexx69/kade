@@ -265,7 +265,7 @@
    "group": "Living things",
    "name": "Gulls and swallows",
    "now": 1,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "engine"
@@ -275,7 +275,8 @@
    "picture": "",
    "files": "",
    "done": "Beat, glide, land, fold; ride the wind at the cliff; rise after noise and come back",
-   "note": ""
+   "note": "First harbour people, gulls and small animals are being built from free models and movements.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "kade",
@@ -607,8 +608,8 @@
    "stage": 2,
    "group": "Creatures",
    "name": "Crab under a roof",
-   "now": 6,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "brain",
@@ -619,7 +620,7 @@
    "picture": "now-crab",
    "files": "",
    "done": "Reads as crab and as roof; hides as a roof; comes apart when beaten",
-   "note": "He pretends to be a roof, opens his eyes and stands up. Snaps, sweeps, throws tiles, can be tipped on his back. Open: claws and legs look like smooth pebbles, Halvar hides the snap from view.",
+   "note": "Toothed claws, jointed legs, cracked shell, moving mouth with bubbles, name in the sky. Open: joints are a bit blocky, the small claw's attack is harder to read.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -793,7 +794,7 @@
    "stage": 3,
    "group": "Story",
    "name": "Entrances with names in the sky",
-   "now": 3,
+   "now": 6,
    "status": "todo",
    "who": "Sol",
    "needs": [
@@ -802,10 +803,10 @@
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "now-crab-roof",
+   "picture": "now-crab",
    "files": "",
    "done": "Harbour Master entrance: name stands in the sky as signs, turns into English, falls as dust; own sculpture; owner says wow",
-   "note": "The crab's name appears in big ink letters behind him.",
+   "note": "The crab's name in large ink letters over the harbour.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -854,7 +855,7 @@
    "group": "Living things",
    "name": "Eight people with a day",
    "now": 2,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "quay",
@@ -865,7 +866,8 @@
    "picture": "",
    "files": "",
    "done": "Home, work, meal, one wrong thing each; remember a theft for two days",
-   "note": "Daily life logic exists in the city."
+   "note": "First harbour people, gulls and small animals are being built from free models and movements.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "rumours",
@@ -891,7 +893,7 @@
    "group": "Living things",
    "name": "Goats, cats, hens, donkeys, lizards",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "hound"
@@ -901,7 +903,8 @@
    "picture": "",
    "files": "",
    "done": "Own gaits and a day; goats climb",
-   "note": ""
+   "note": "First harbour people, gulls and small animals are being built from free models and movements.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "harbourmaster",
@@ -1404,19 +1407,19 @@
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
+   "picture": "now-crab",
+   "time": "25 Dec, 21:19",
+   "text": "The roof crab with real claws, and his name in the sky"
+  },
+  {
+   "picture": "now-crab-views",
+   "time": "25 Dec, 21:18",
+   "text": "The crab from all sides, beside the drawing"
+  },
+  {
    "picture": "now-halvar",
    "time": "25 Dec, 21:14",
    "text": "New faces, hair and beard for both men"
-  },
-  {
-   "picture": "now-crab",
-   "time": "25 Dec, 21:08",
-   "text": "The first monster: the roof crab"
-  },
-  {
-   "picture": "now-crab-roof",
-   "time": "25 Dec, 21:07",
-   "text": "The moment he opens his eyes"
   }
  ]
 }
