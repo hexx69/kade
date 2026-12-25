@@ -1,0 +1,113 @@
+// Still pictures of the terrace with software drawing only (SwiftShader), for machines whose graphics card must
+// not be touched. It builds kade.html alone, serves it, drives headless Chrome and saves a few views.
+//   node tools/assets/town/shot.mjs <out-dir> [shot names]      KADE_SIZE=960x540  KADE_NOBUILD=1
+// Run from the repository root. It stops if the adapter is not SwiftShader, or if the processes pass the
+// memory cap (KADE_MEMORY_MB). It proves nothing about speed.
+import { execFileSync, spawn } from "node:child_process";
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import path from "node:path";
+
+const [out = ".cache/town/shots", ...only] = process.argv.slice(2);
+const DIST = path.resolve(".cache/town/dist"), PROFILE = path.resolve(".cache/town/chrome");
+const [width, height] = (process.env.KADE_SIZE ?? "960x540").split("x").map(Number);
+const CAP = Number(process.env.KADE_MEMORY_MB ?? 2000);
+const CHROME = process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
+if (!process.env.KADE_NOBUILD) execFileSync(process.execPath, ["--input-type=module", "-e",
+  `import { build } from "vite"; await build({ configFile: false, logLevel: "error", build: { target: "esnext", chunkSizeWarningLimit: 6000, outDir: ${JSON.stringify(DIST)}, emptyOutDir: true, copyPublicDir: false, rollupOptions: { input: "kade.html" } } });`,
+], { stdio: "inherit" });
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm" };
+const server = http.createServer((request, response) => {
+  if (request.url === "/blank") return response.writeHead(200, { "content-type": "text/html" }).end("<!doctype html>");
+  const file = path.join(DIST, path.normalize(new URL(request.url, "http://x").pathname));
+  if (!file.startsWith(DIST) || !existsSync(file) || !statSync(file).isFile()) return response.writeHead(404).end();
+  response.writeHead(200, { "content-type": TYPES[path.extname(file)] ?? "application/octet-stream", "content-length": statSync(file).size });
+  createReadStream(file).pipe(response);
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+rmSync(PROFILE, { recursive: true, force: true });
+mkdirSync(PROFILE, { recursive: true });
+const chrome = spawn("nice", [CHROME, "--headless=new", `--user-data-dir=${PROFILE}`, "--remote-debugging-port=0", `--window-size=${width},${height}`,
+  // Software everywhere: WebGL, WebGPU, raster and compositing.
+  "--use-angle=swiftshader", "--use-webgpu-adapter=swiftshader", "--enable-unsafe-swiftshader", "--enable-unsafe-webgpu",
+  "--disable-gpu-compositing", "--disable-gpu-rasterization", "--disable-accelerated-2d-canvas",
+  "--in-process-gpu", "--renderer-process-limit=1", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+  "--disable-background-networking", "--disable-component-update", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank",
+], { stdio: "ignore" });
+
+let peak = 0;
+const memory = () => {
+  const rows = execFileSync("ps", ["-axo", "rss=,command="]).toString().split("\n");
+  const sum = rows.filter((row) => row.includes(PROFILE)).reduce((total, row) => total + parseInt(row, 10), 0) / 1024 + process.memoryUsage().rss / 1e6;
+  peak = Math.max(peak, sum);
+  return sum;
+};
+const stop = () => { chrome.kill("SIGKILL"); try { execFileSync("pkill", ["-9", "-f", PROFILE]); } catch { /* none left */ } server.close(); };
+const watch = setInterval(() => { if (memory() > CAP) { console.error(`Stopped: ${memory().toFixed(0)} MB is over ${CAP} MB`); stop(); process.exit(2); } }, 500);
+process.on("SIGINT", () => { stop(); process.exit(1); });
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+try {
+  const portFile = path.join(PROFILE, "DevToolsActivePort");
+  for (let i = 0; !existsSync(portFile); i++) { if (i > 200) throw Error("Chrome did not start"); await sleep(100); }
+  await sleep(300);
+  const port = readFileSync(portFile, "utf8").split("\n")[0];
+  const page = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === "page");
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  let id = 0;
+  const waiting = new Map();
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.id) { const [resolve, reject] = waiting.get(message.id); waiting.delete(message.id); return message.error ? reject(Error(message.error.message)) : resolve(message.result); }
+    if (message.method === "Runtime.exceptionThrown") console.error("page:", message.params.exceptionDetails.exception?.description?.slice(0, 600));
+    if (message.method === "Runtime.consoleAPICalled" && ["error", "warning", "warn"].includes(message.params.type)) console.error("page:", message.params.args.map((a) => a.value ?? a.description).join(" ").slice(0, 600));
+  };
+  const send = (method, params = {}) => new Promise((resolve, reject) => { waiting.set(++id, [resolve, reject]); socket.send(JSON.stringify({ id, method, params })); });
+  const run = async (expression) => {
+    const result = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  };
+  await send("Runtime.enable"); await send("Page.enable");
+  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+
+  // Refuse to draw anything on a real card.
+  await send("Page.navigate", { url: `${origin}/blank` });
+  await sleep(500);
+  const adapter = await run(`navigator.gpu.requestAdapter().then((a) => a ? [a.info.vendor, a.info.architecture, a.info.device, a.info.description, a.info.isFallbackAdapter].join(" | ") : "none")`);
+  console.log("adapter:", adapter);
+  if (!/swiftshader/i.test(adapter)) throw Error("The adapter is not SwiftShader; stopping before anything is drawn.");
+
+  await send("Page.navigate", { url: `${origin}/kade.html?capture&res=1` });
+  for (let i = 0; ; i++) {
+    if (await run(`!!globalThis.kade && !document.querySelector("#play").hidden`).catch(() => false)) break;
+    if (i > 900) throw Error("the game did not start: " + await run(`document.querySelector("#progress")?.textContent`));
+    await sleep(1000);
+  }
+  await run(`localStorage.clear(); document.querySelector("#menu").hidden = true; document.querySelector("#notice").hidden = true; true`);
+
+  const shots = JSON.parse(readFileSync(new URL("shots.json", import.meta.url), "utf8"));
+  mkdirSync(out, { recursive: true });
+  for (const shot of shots) {
+    if (only.length && !only.includes(shot.name)) { if (shot.always) await run(shot.run); continue; }
+    const info = await run(`(async () => { ${shot.run}; return JSON.stringify(kade.view.stats({})); })()`);
+    const { data } = await send("Page.captureScreenshot", { format: "png" });
+    const file = path.join(out, `${shot.name}.png`);
+    writeFileSync(file, Buffer.from(data, "base64"));
+    console.log(shot.name, info, path.resolve(file));
+  }
+  socket.close();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  clearInterval(watch);
+  console.log(`peak memory of browser and this script: ${peak.toFixed(0)} MB`);
+  stop();
+  rmSync(PROFILE, { recursive: true, force: true });
+}
