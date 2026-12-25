@@ -1,7 +1,7 @@
 // Movement decides what each hero wants to do this step; physics below says how far it really got.
 import movement from "./data/movement.json" with { type: "json" };
 import { STEP } from "./loop.ts";
-import { LEVEL, v } from "./physics.ts";
+import { BODIES, v } from "./physics.ts";
 import { follow, traverse } from "./traverse.ts";
 import { place, type Hero, type World } from "./world.ts";
 
@@ -32,8 +32,10 @@ export function collide(w: World, h: Hero) {
   if (h.move.kind) return;
   const { walk: controller, shape, body } = h.walker;
   desired.x = h.vel.x * STEP; desired.y = h.vel.y * STEP; desired.z = h.vel.z * STEP;
-  controller.computeColliderMovement(shape, desired, LEVEL);
+  controller.computeColliderMovement(shape, desired, BODIES);
   controller.computedMovement(moved);
+  // Whoever stands still stays put: the controller would otherwise let the other hero shove him away.
+  if (h.grounded && !desired.x && !desired.z) moved.x = moved.z = 0;
   h.grounded = controller.computedGrounded() && h.vel.y <= 0;
   if (h.vel.y > 0 && moved.y < desired.y * .5) h.vel.y = 0;
   body.translation(centre);

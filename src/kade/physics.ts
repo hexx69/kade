@@ -8,8 +8,10 @@ export type V = { x: number; y: number; z: number };
 export const v = (x = 0, y = 0, z = 0): V => ({ x, y, z });
 export const set = (a: V, x: number, y: number, z: number) => { a.x = x; a.y = y; a.z = z; return a; };
 export const copy = (a: V, b: V) => set(a, b.x, b.y, b.z);
-/** Queries ask only about the level, never about the heroes. */
+/** Camera and ledge rays ask only about the level, never about the heroes. */
 export const LEVEL = RAPIER.QueryFilterFlags.ONLY_FIXED;
+/** What stops a body: the level and the other hero, who is a kinematic capsule. */
+export const BODIES = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
 
 export async function makePhysics(list: Solid[]) {
   await RAPIER.init();
@@ -46,7 +48,10 @@ export async function makePhysics(list: Solid[]) {
       const hit = world.castShape(from, still, dir, ball, 0, far, true, LEVEL);
       return hit ? hit.time_of_impact : far;
     },
-    blocked(at: V, capsule: InstanceType<typeof RAPIER.Capsule>) { return !!world.intersectionWithShape(at, still, capsule, LEVEL); },
+    /** Is anything where this capsule would stand, apart from its own collider? */
+    blocked(at: V, capsule: InstanceType<typeof RAPIER.Capsule>, self: InstanceType<typeof RAPIER.Collider>) {
+      return !!world.intersectionWithShape(at, still, capsule, BODIES, undefined, self);
+    },
   };
 }
 export type Physics = Awaited<ReturnType<typeof makePhysics>>;

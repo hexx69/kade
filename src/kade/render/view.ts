@@ -56,8 +56,9 @@ export async function createView(world: World, capture = false) {
         const h = w.heroes[i], f = figures[i];
         f.position.set(lerp(h.prev.x, h.pos.x, k), lerp(h.prev.y, h.pos.y, k), lerp(h.prev.z, h.pos.z, k));
         f.rotation.y = h.prevYaw + Math.atan2(Math.sin(h.yaw - h.prevYaw), Math.cos(h.yaw - h.prevYaw)) * k;
-        // Under a low ceiling the camera cannot rise; better no hero than the inside of his head.
-        f.visible = i !== w.active || Math.hypot(from.x - f.position.x, from.y - f.position.y - h.height + h.radius, from.z - f.position.z) > cameraData.hideHeroUnder;
+        // Right over or inside his head there is nothing to show of him but the inside of it.
+        const near = Math.hypot(from.x - f.position.x, from.z - f.position.z), over = from.y - f.position.y - h.height;
+        f.visible = i !== w.active || near > (f.visible ? .5 : .6) || over > .6;
       }
       if (photo) return photo.render(pipe);
       renderer.info.reset();

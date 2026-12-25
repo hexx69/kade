@@ -130,15 +130,47 @@ test("the camera never ends up inside a solid", async () => {
       assert.ok(!hit, `eye ${JSON.stringify(out)} inside ${JSON.stringify(hit)} from hero ${JSON.stringify(h.pos)}`);
     });
   }
-  stand(w, -15, 4, 22.3, Math.PI);
-  run(w, .3);
-  assert.ok(w.camera.arm < .5, `back to the wall, arm ${w.camera.arm}`);
+});
+
+/** How far the view looks down, and how far off its axis the top of his head is, in degrees. */
+function shot(w) {
+  const h = active(w), out = { x: 0, y: 0, z: 0 }, to = { x: 0, y: 0, z: 0 };
   pose(out, to, w.camera);
-  assert.ok(out.y - h.pos.y > h.height + .7, `rises over the head: ${out.y - h.pos.y}`);
-  // The top of his head must be on screen: its angle from the view axis is inside half the vertical field of view.
   const view = [to.x - out.x, to.y - out.y, to.z - out.z], head = [h.pos.x - out.x, h.pos.y + h.height - out.y, h.pos.z - out.z];
   const angle = Math.acos(view.reduce((sum, a, i) => sum + a * head[i], 0) / Math.hypot(...view) / Math.hypot(...head));
-  assert.ok(angle < 55 / 2 * Math.PI / 180, `head ${(angle * 180 / Math.PI).toFixed(1)} degrees off the view axis`);
+  return { down: -Math.asin(view[1] / Math.hypot(...view)) * 180 / Math.PI, head: angle * 180 / Math.PI };
+}
+
+test("with his back to a wall the view swings round and still shows him and the world", async () => {
+  const w = await make();
+  stand(w, -15, 4, 22.3, Math.PI);
+  assert.ok(w.camera.arm < .5, `back to the wall, arm ${w.camera.arm}`);
+  assert.ok(shot(w).down < 30, `looks at the floor: ${shot(w).down}`);
+  run(w, 3);
+  assert.ok(w.camera.arm > 1.5, `swung out along the wall, arm ${w.camera.arm}`);
+  assert.ok(shot(w).head < 55 / 2 && shot(w).down < 30, JSON.stringify(shot(w)));
+  const yaw = w.camera.yaw;
+  run(w, 2);
+  assert.equal(w.camera.yaw, yaw, "and then holds still");
+});
+
+test("held keys or a moving mouse stop the view from swinging", async () => {
+  const w = await make();
+  stand(w, -15, 4, 22.3, Math.PI);
+  const yaw = w.camera.yaw;
+  run(w, 2, (c) => { c.moveY = -1; });
+  assert.equal(w.camera.yaw, yaw);
+  assert.ok(shot(w).down < 30, `looks at the floor: ${shot(w).down}`);
+});
+
+test("one hero cannot walk through the other", async () => {
+  const w = await make(), [kade, halvar] = w.heroes;
+  stand(w, halvar.pos.x, 4, halvar.pos.z + 3, Math.PI);
+  let near = 9;
+  const stood = { ...halvar.pos };
+  run(w, 2, (c) => { forward(c); near = Math.min(near, Math.hypot(kade.pos.x - halvar.pos.x, kade.pos.z - halvar.pos.z)); });
+  assert.ok(near > kade.radius + halvar.radius - .03, `overlapped: ${near}`);
+  assert.ok(Math.hypot(halvar.pos.x - stood.x, halvar.pos.z - stood.z) < .01, "and does not push him");
 });
 
 test("save keeps both heroes and survives a round trip", async () => {

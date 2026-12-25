@@ -35,6 +35,8 @@ export async function createWorld(area: Area) {
       yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
       prev: { yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
       from: v(), blend: 0, cut: true,
+      // With his back to a wall: seconds since the player last turned the view, and the yaw it swings round to.
+      still: 0, swing: NaN,
     },
   };
 }
