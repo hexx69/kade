@@ -4,6 +4,7 @@ from itertools import pairwise
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
@@ -172,3 +173,114 @@ def sample_path(points, samples=6):
         for i in range(samples):
             yield a.lerp(b, i / samples)
     yield points[-1]
+
+
+def occlusion(obj, rays=56, reach=.03):
+    """Per-vertex openness. The drawing puts its ink where a surface folds in on itself."""
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    tree = BVHTree.FromPolygons([v.co.copy() for v in mesh.vertices],
+                                [t.vertices[:] for t in mesh.loop_triangles], all_triangles=True)
+    golden = math.pi * (3 - 5 ** .5)
+    k = np.arange(rays)
+    z = (k + .5) / rays
+    r = np.sqrt(1 - z * z)
+    local = [Vector(d) for d in np.column_stack((r * np.cos(golden * k), r * np.sin(golden * k), z))]
+    result = []
+    for v in mesh.vertices:
+        n = v.normal.copy()
+        frame = n.to_track_quat("Z", "Y")
+        start = v.co + n * .0006
+        hits = 0.0
+        for d in local:
+            hit = tree.ray_cast(start, frame @ d, reach)
+            if hit[0] is not None:
+                hits += 1 - hit[3] / reach * .5
+        result.append(1 - hits / rays)
+    return np.array(result, dtype=np.float32)
+
+
+def clone(original, name):
+    obj = original.copy()
+    obj.data = original.data.copy()
+    obj.name = name
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def triangles_of(obj):
+    obj.data.calc_loop_triangles()
+    return len(obj.data.loop_triangles)
+
+
+def decimate(obj, ratio, keep_morphs=False):
+    if ratio >= 1:
+        return
+    keys = obj.data.shape_keys
+    if keys and keep_morphs:
+        mesh = obj.data
+        mesh.calc_loop_triangles()
+        source = [v.co.copy() for v in mesh.vertices]
+        triangles = [t.vertices[:] for t in mesh.loop_triangles]
+        tree = BVHTree.FromPolygons(source, triangles, all_triangles=True)
+        basis = np.array([v.co[:] for v in keys.key_blocks[0].data])
+        shapes = [(k.name, np.array([v.co[:] for v in k.data]) - basis) for k in list(keys.key_blocks)[1:]]
+    if keys:
+        obj.shape_key_clear()
+    mod = obj.modifiers.new("LOD reduction", "DECIMATE")
+    mod.ratio = ratio
+    mod.use_collapse_triangulate = True
+    apply(obj, mod)
+    if not keys or not keep_morphs:
+        return
+    ids, weights = [], []
+    for v in obj.data.vertices:
+        p, _, face, _ = tree.find_nearest(v.co)
+        tri = triangles[face]
+        abc = barycentric_transform(p, *(source[i] for i in tri),
+                                    Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)))
+        ids.append(tri)
+        weights.append(abc[:])
+    obj.shape_key_add(name="Basis", from_mix=False)
+    for name, shape in shapes:
+        key = obj.shape_key_add(name=name, from_mix=False)
+        delta = np.einsum("ij,ijk->ik", weights, shape[ids])
+        for v, d in zip(obj.data.vertices, delta):
+            key.data[v.index].co = v.co + Vector(d)
+
+
+def table(obj, weights, extra=None):
+    """Loop-split arrays in Blender coordinates. `weights` holds (joint, weight) pairs per mesh vertex."""
+    mesh = obj.data
+    mesh.calc_loop_triangles()
+    uv = mesh.uv_layers.active.data
+    keys = mesh.shape_keys.key_blocks if mesh.shape_keys else []
+    seen, source, uvs, indices = {}, [], [], []
+    for triangle in mesh.loop_triangles:
+        for loop in triangle.loops:
+            vi = mesh.loops[loop].vertex_index
+            s = uv[loop].uv
+            key = (vi, round(s.x, 5), round(s.y, 5))
+            if key not in seen:
+                seen[key] = len(source)
+                source.append(vi)
+                uvs.append((s.x, s.y))
+            indices.append(seen[key])
+    joint = np.zeros((len(source), 4), np.uint8)
+    skin = np.zeros((len(source), 4), np.float32)
+    for row, vi in enumerate(source):
+        for k, pair in enumerate(weights[vi][:4]):
+            joint[row, k], skin[row, k] = pair[0], pair[1]
+    out = dict(
+        p=np.array([mesh.vertices[i].co[:] for i in source], np.float32),
+        n=np.array([mesh.vertices[i].normal[:] for i in source], np.float32),
+        u=np.array(uvs, np.float32),
+        i=np.array(indices, np.uint32).reshape(-1, 3),
+        j=joint, w=skin,
+    )
+    if len(keys) > 1:
+        basis = keys[0]
+        out["m"] = np.array([[(k.data[i].co - basis.data[i].co)[:] for i in source] for k in list(keys)[1:]], np.float32)
+    if extra is not None:
+        out["ao"] = extra[source]
+    return out

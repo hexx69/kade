@@ -1,0 +1,259 @@
+"""Bake Kade's ink maps and assemble the skinned meshes at each detail level."""
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+import design
+import hair
+from ink import Surface, cloth, mips, noise, normalize, pad, smooth, strokes
+
+LEVELS = ("near", "middle", "far")
+PALETTES = {
+    "jacket": ("211916", "524237", "725d4e", "a48971"),
+    "shirt": ("1d1918", "393030", "51413a", "756355"),
+    "trousers": ("24221c", "42382f", "615142", "927c64"),
+    "boots": ("1c1614", "44342b", "6e5240", "97765c"),
+    "rag": ("351615", "783026", "ad4738", "c9765e"),
+}
+SWATCHES = {
+    "Belt": "#32271e", "Metal": "#9c876e", "Cord": "#3a3025", "Card": "#c1a47b",
+    "Lace": "#978066", "Watch": "#524b44", "Teeth": "#bba48c",
+}
+
+
+def rgb(hex_):
+    return np.array([int(hex_[i:i + 2], 16) for i in (0, 2, 4)])
+
+
+def texture(out, name, image):
+    image.save(out / f"{name}.png")
+    for i, level in enumerate(mips(image)):
+        level.save(out / "mips" / f"{name}-{i}.png")
+
+
+def mesh(data, prefix):
+    return {k: data[f"{prefix}_{k}"] for k in ("p", "n", "u", "i", "j", "w", "ao")
+            if f"{prefix}_{k}" in data}
+
+
+def bake_cloth(name, row, size, maps=(None, None), details=()):
+    print(f"Baking {name}", flush=True)
+    surface = Surface([row], size)
+    palette = list(zip((0, .28, .55, .78), map(rgb, PALETTES[name])))
+    folds = getattr(design, name.upper(), None) if details else None
+    relief = design.fold_ink(surface.pos, surface.nor, folds) if folds else None
+    value = cloth(surface, {0: (None, None) if relief is not None else maps},
+                  palette, grain=.74, lines=.42, folds=relief)
+    if name == "boots":
+        x, y, z = surface.pos.T
+        side = smooth(.16, .56, np.abs(surface.nor[:, 0]) + np.abs(surface.nor[:, 1]) * .3)
+        height = np.where(y < -.105, .021 + .14 * (-y - .105), .017)
+        sole = smooth(.015, -.007, z - height)
+        welt = np.exp(-((z - height) / .0035)**2) * side
+        stitch = np.exp(-((z - height - .007) / .0022)**2) * side
+        stitch *= smooth(.15, .65, np.sin(1140 * y + 880 * np.abs(x)))
+        value += (rgb("312620") - value) * (sole * .79)[:, None]
+        value += (rgb("1e1815") - value) * (welt * .82)[:, None]
+        value += (rgb("ba9975") - value) * (stitch * .72)[:, None]
+    if details:
+        dark, light = design.seams(surface.pos, surface.nor, details)
+        value += (palette[-1][1] - value) * (light * .54)[:, None]
+        value += (palette[0][1] - value) * (dark * .90)[:, None]
+    pixels = pad(surface.image(value, fill=np.median(value, axis=0)), surface.mask, rounds=18)
+    return Image.fromarray(np.uint8(np.clip(pixels, 0, 255)))
+
+
+def face_ink(surface, eye):
+    x, y, z = surface.pos.T
+    _, ny, nz = surface.nor.T
+    ex, ey, ez = eye[0]
+    front = smooth(.18, .67, -ny) * smooth(.061, .101, -y)
+    offset = np.abs(x) - ex
+    h = z - ez + .002 * np.sign(x)
+    # The lids and eyeballs supply the eye boundary. Painted marks stay above or below it.
+    brow = front * smooth(-.022, -.013, offset) * smooth(.023, .013, offset)
+    brow_arch = h - .015 + .21 * offset + 10 * offset**2
+    brow *= np.exp(-(brow_arch / .0032)**2)
+    brow_hair = smooth(-.6, .75, np.sin(2800 * offset + brow_arch * 1080))
+    forehead = front * smooth(.024, .043, h) * smooth(.084, .068, h)
+    forehead *= smooth(.077, .017, np.abs(x))
+    wrinkle = forehead * smooth(.72, .98, np.sin(h * 405 + np.sin(x * 70) + x * 14))
+    wrinkle *= smooth(.36, .74, noise(surface.pos, .013, 23))
+    temple = front * smooth(.025, .055, np.abs(x)) * smooth(-.018, .041, h)
+    philtrum = front * np.exp(-(x / .011)**2 - ((h + .071) / .013)**2)
+    tired = front * np.exp(-((offset - .004) / .023)**4 - ((h + .013 + 7 * offset**2) / .006)**2)
+    jaw = smooth(-.120, -.084, h) * smooth(-.027, -.056, h) * smooth(.032, .088, -y)
+    cheeks = front * np.exp(-((np.abs(x) - .041 - (h + .041) * .28) / .013)**2 - ((h + .048) / .030)**2)
+    warmth = noise(surface.pos, .023, 42)
+    shade = .61 * (1 - surface.open) + .19 * (1 - nz) + .23 * tired + .15 * cheeks + .13 * jaw
+    shade += .14 * temple + .12 * wrinkle + .20 * philtrum
+    middle = smooth(.26, .31, shade)
+    shadow = smooth(.51, .57, shade) * .8
+    value = rgb("cfaa86") + (rgb("a57b5e") - rgb("cfaa86")) * middle[:, None]
+    value += (rgb("674d3e") - value) * shadow[:, None]
+    direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .40)))
+    flow = surface.flow(direction)
+    stack = strokes(surface, flow, smooth(.19, .52, shade), .00165, .010, .00052, 22)
+    beard = strokes(surface, flow, jaw * (.45 + .55 * warmth), .0016, .0037, .00049, 80, angle=1.1)
+    lip = front * smooth(.032, .023, np.abs(x))
+    lip *= np.exp(-((h + .092 + .0018 * np.sign(x) - 2.2 * x**2) / .0021)**2)
+    ink = np.clip(.77 * stack + .63 * beard + .95 * brow * (.66 + .34 * brow_hair) + .55 * lip, 0, 1)
+    return value + (rgb("32241d") - value) * ink[:, None]
+
+
+def bake_skin(out, data):
+    print("Baking skin", flush=True)
+    surface = Surface([mesh(data, "headnear"), mesh(data, "armsnear")], 1024)
+    values = face_ink(surface, data["eyes_at"])
+    image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=18)
+    texture(out, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
+
+
+def bake_eyes(out):
+    size = 128
+    y, x = np.mgrid[-1:1:complex(size), -1:1:complex(size)]
+    radius = np.hypot(x + .02, y + .03)
+    iris = smooth(.43, .37, radius)
+    pupil = smooth(.22, .18, radius)
+    fibres = .5 + .5 * np.cos(37 * np.arctan2(y, x) + 9 * radius)
+    value = rgb("a99a88") + (rgb("51402c") - rgb("a99a88")) * iris[..., None]
+    value += (fibres * iris * 14)[..., None]
+    value += (rgb("1b1714") - value) * pupil[..., None]
+    value += (rgb("e0d6bd") - value) * smooth(.055, .032, np.hypot(x + .12, y + .14))[..., None]
+    texture(out, "eyes", Image.fromarray(value.astype(np.uint8)))
+
+
+def bake_hair(out, obj):
+    source = Image.open(obj.with_suffix(".png")).convert("RGBA").resize((512, 512))
+    rgba = np.asarray(source)
+    grey = np.array(source.convert("L"), np.float32)
+    tone = smooth(22, 133, grey)
+    colour = rgb("271e19") + (rgb("886f53") - rgb("271e19")) * tone[..., None]
+    atlas = Image.new("RGBA", (1024, 512), "#31251cff")
+    atlas.paste(Image.fromarray(np.dstack((colour.astype(np.uint8), rgba[..., 3]))), (0, 0))
+    draw = ImageDraw.Draw(atlas)
+    rng = np.random.default_rng(68)
+    for _ in range(4500):
+        x, y = rng.uniform((516, 0), (1023, 511))
+        length = rng.uniform(3, 19)
+        draw.arc((x, y, min(x + length, 1023), y + length), 20, 270,
+                 fill=("#4e3a2b", "#221913", "#634937")[rng.integers(3)], width=1)
+    texture(out, "hair", atlas)
+
+
+def assembled_hair(data, obj):
+    near = mesh(data, "headnear")
+    scalp = hair.Scalp(near["p"], near["i"])
+    uv = hair.read_obj_uv(obj)
+    joint = list(data["joints"]).index("Bip01_Head")
+    for lod, count in zip(LEVELS, (208, 60, 0)):
+        head = mesh(data, "head" + lod)
+        p, n, u, i = hair.cap(head["p"], head["n"], head["i"])
+        u = np.tile((.75, .52), (len(p), 1)) + p[:, [0, 2]] * (2.3, 2.7) - (0, 4.51)
+        u[:, 0] = np.clip(u[:, 0], .52, .98)
+        if count:
+            cp, cn, cu, ci = hair.curls(data["hair_p"], data["hair_f"], uv, scalp, count,
+                                        .044, .023, 52, scale=1.07, gap=.0065)
+            i = np.concatenate((i, ci + len(p)))
+            p, n, u = np.concatenate((p, cp)), np.concatenate((n, cn)), np.concatenate((u, cu * (.5, 1)))
+        j = np.zeros((len(p), 4), np.uint8)
+        w = np.zeros((len(p), 4), np.float32)
+        j[:, 0], w[:, 0] = joint, 1
+        yield dict(p=p, n=n, u=u, i=i, j=j, w=w)
+
+
+def transform_uv(row, rect, size):
+    x, y, w, h = rect
+    row["u"] = (np.clip(row["u"], 0, 1) * (w - 1, h - 1) + (x + .5, size - y - h + .5)) / size
+
+
+def run(root, out):
+    (out / "mips").mkdir(parents=True, exist_ok=True)
+    data = np.load(out / "body.npz")
+    spec = json.loads((root / "pieces.json").read_text())
+    specs = {p["name"]: p for p in spec["pieces"]}
+    obj = (root / spec["hair"]["file"]).with_suffix(".obj")
+    wardrobe = Image.new("RGB", (2048, 2048), "#48382d")
+    slots = {"jacket": (0, 0, 1024, 1024), "trousers": (1024, 0, 1024, 1024),
+             "shirt": (0, 1024, 512, 512), "rag": (512, 1024, 512, 512),
+             "cuff": (1024, 1024, 256, 256)}
+    for name in ("jacket", "trousers", "shirt", "boots", "rag"):
+        prefix = "prop_Rag_7_near" if name == "rag" else f"piece_{name}_0_near"
+        maps = specs.get(name, {}).get("maps", {})
+        # Boot panel construction and cargo seams also live in the source maps.
+        plates = tuple(Image.open(root / maps[k]).convert("RGB").resize((1024, 1024)) if k in maps else None
+                       for k in ("normal", "colour"))
+        details = getattr(design, name.upper() + "_SEAMS", ())
+        size = slots[name][2] if name in slots else 1024
+        image = bake_cloth(name, mesh(data, prefix), size, plates, details)
+        if name == "boots":
+            texture(out, "boots", image)
+        else:
+            wardrobe.paste(image, slots[name][:2])
+    wardrobe.paste(bake_cloth("jacket", mesh(data, "piece_jacket_1_near"), 256), slots["cuff"][:2])
+    draw = ImageDraw.Draw(wardrobe)
+    for k, (name, color) in enumerate(SWATCHES.items()):
+        slots[name] = (k * 128, 1664, 128, 128)
+        x, y, w, h = slots[name]
+        draw.rectangle((x, y, x + w - 1, y + h - 1), fill=color)
+        if name == "Card":
+            draw.rectangle((x + 10, y + 10, x + 117, y + 117), outline="#5f4b3e", width=4)
+            draw.rectangle((x + 40, y + 27, x + 88, y + 69), outline="#655044", width=4)
+            draw.line((x + 45, y + 61, x + 74, y + 35, x + 81, y + 59), fill="#655044", width=5)
+            for length, height in ((69, 84), (47, 95), (57, 105)):
+                draw.line((x + 26, y + height, x + 26 + length, y + height), fill="#776252", width=3)
+    texture(out, "wardrobe", wardrobe)
+    bake_skin(out, data)
+    bake_eyes(out)
+    bake_hair(out, obj)
+
+    for lod, curls in zip(LEVELS, assembled_hair(data, obj)):
+        rows = {}
+        def add(name, material, row, morph=None):
+            k = str(len([k for k in rows if k.endswith("_name")]))
+            rows[f"{k}_name"], rows[f"{k}_mat"] = name, material
+            for attr in ("p", "n", "u", "i", "j", "w"):
+                a = row[attr]
+                if attr in ("p", "n"):
+                    a = a[:, [0, 2, 1]] * (1, 1, -1)
+                if attr == "u":
+                    a = a * (1, -1) + (0, 1)
+                dtype = {"j": "uint8", "i": "uint32"}.get(attr, "float32")
+                rows[f"{k}_{attr}"] = a.astype(dtype)
+            if morph is not None:
+                for key, displacement in zip(data["shape_names"], morph):
+                    rows[f"{k}_m_{key}"] = np.float32(displacement[:, [0, 2, 1]] * (1, 1, -1))
+
+        head = "head" + lod
+        add("Head", "Skin", mesh(data, head), data[head + "_m"] if head + "_m" in data else None)
+        add("Hands", "Skin", mesh(data, "arms" + lod))
+        add("Curls", "Hair", curls)
+        if lod != "far":
+            add("Eyes", "Eyes", mesh(data, "eyes"))
+        if lod == "near":
+            teeth = mesh(data, "teeth")
+            transform_uv(teeth, slots["Teeth"], 2048)
+            add("Teeth", "Wardrobe", teeth)
+        for key in data.files:
+            if not key.endswith(f"_{lod}_p") or not key.startswith(("piece_", "prop_")):
+                continue
+            kind, name, index, _ = key[:-2].split("_")
+            row = mesh(data, key[:-2])
+            if name == "boots":
+                add(name, "Boots", row)
+            else:
+                slot = "cuff" if name == "jacket" and index != "0" else ("rag" if name == "Rag" else name)
+                transform_uv(row, slots[slot], 2048)
+                add(name, "Wardrobe", row)
+        budget = dict(zip(LEVELS, (65000, 22000, 5000)))[lod]
+        triangles = sum(len(v) for k, v in rows.items() if k.endswith("_i"))
+        if triangles > budget:
+            raise ValueError(f"{lod}: {triangles} triangles exceeds {budget}")
+        np.savez_compressed(out / f"{lod}.npz", **rows)
+
+
+if __name__ == "__main__":
+    run(*(Path(arg) for arg in sys.argv[1:]))

@@ -25,5 +25,5 @@ doc.createExtension(EXTMeshoptCompression).setRequired(true)
   .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 await io.write(target, doc);
 const bytes = statSync(target).size;
-if (bytes > 6_000_000) throw new Error(`Kade is ${bytes} bytes, above the 6 MB budget`);
+if (bytes > 8_000_000) throw new Error(`Kade is ${bytes} bytes, above the 8 MB budget`);
 console.log(`Kade is ${bytes} bytes`);

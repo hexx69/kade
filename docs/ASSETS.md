@@ -903,11 +903,23 @@ The Water Street exploration scene adds original cobbled paving along Brooklyn B
 
 ## After Kade hero study
 
-- [MPFB2](https://github.com/makehumancommunity/mpfb2) and the [MakeHuman system assets](https://github.com/makehumancommunity/makehuman-assets), MakeHuman Community, CC0 geometry and targets. Kade uses a male human base, speech and eyelid targets, high-poly eyeballs, base teeth, male casual suit 05 and boots 03. The credited authors of the MakeHuman component files are Data Collection AB, Joel Palmius and Jonas Hauquier. The base was reshaped, trimmed and weighted. The garment components were separated and reshaped with extra folds, pockets, rolled edges, fittings and a rag.
+- [MPFB2](https://github.com/makehumancommunity/mpfb2) and the [MakeHuman system assets](https://github.com/makehumancommunity/makehuman-assets), MakeHuman Community, CC0 geometry and targets. Kade uses a male human base, speech and eyelid targets, high-poly eyeballs, base teeth and the jacket from male casual suit 05. The first pass also used boots 03. The credited authors of the MakeHuman component files are Data Collection AB, Joel Palmius and Jonas Hauquier. The base was reshaped, trimmed and weighted. The garment components were separated and reshaped with extra folds, pockets, rolled edges, fittings and a rag.
 - The Bip01 hierarchy and bind matrices come from Vera’s existing MIT Rocketbox rig credited above. Kade reuses the existing motion takes packed for that rig. See [the motion licences and credits](../public/credits.html) and the source notices under `raw/hero/` for 100STYLE (Ian Mason, CC BY 4.0) and CMU motion capture where applicable.
-- The face, profile and fabric projection plates were made for this study with OpenAI ImageGen. The Kade concept sheet is original project reference art. Curl geometry, prop meshes, projected key points, iris detail and texture assembly were authored for After Kade. The build inputs stay on the render server under `~/kade-build/after-kade/kade/inputs/`. [Build and review scripts](../tools/assets/kade/).
+- The first-pass face, profile and fabric projection plates were made for this study with OpenAI ImageGen. The Kade concept sheet is original project reference art. Curl geometry, prop meshes, projected key points, iris detail and texture assembly were authored for After Kade. The build inputs stay on the render server under `~/kade-build/after-kade/kade/inputs/`. [Build and review scripts](../tools/assets/kade/).
 
-The CPU build uses Blender 4.5.16 and the MPFB2 extension from the Juneit Athena workspace. In the render folder, `build.sh` rebuilds the meshes, plates and KTX2 images. Locally, `compress.mjs` takes the unpacked GLB, its KTX2 directory and an output path. The lab reads the three LOD groups by their `extras.lod` labels and activates one group per view.
+The CPU build uses Blender 4.5.16 and the MPFB2 extension from the Juneit Athena workspace. In the dedicated render folder, `build.sh` rebuilds the meshes, plates and KTX2 images through the shared memory-capped queue. `build.sh paint` reuses the fitted Blender meshes. The lab reads the three LOD groups by their `extras.lod` labels and activates one group per view.
+
+Second pass of `lab/public/kade.glb`. The base and suit jacket are carried forward from the CC0 MakeHuman geometry above. The original ink atlas adds folds, pocket welts, stubble and engraved strokes. Cloth, skin, hair and the boot maps use linear-light mipmaps in KTX2. The skinned meshes use meshopt and the original Bip01 bind with the same three `extras.lod` groups. The source archives live on the render server under `~/kade-build/after-kade/kade2/`.
+
+| Piece | Author | Source | Licence | Changes so far |
+| --- | --- | --- | --- | --- |
+| Cargo trousers `cortu_cargo_pants` | Cortu (Cortu Johnstone) | [MakeHuman pants01](https://files.makehumancommunity.org/asset_packs/pants01/pants01_cc0.zip), [asset page](http://www.makehumancommunity.org/node/2798) | CC0 | Subdivided, waist raised, folds added, gathered above the boots |
+| Curly hair `o4saken_curly01` | 04saken, repackaged by punkduck | [MakeHuman hair03](https://files.makehumancommunity.org/asset_packs/hair03/hair03_ccby.zip), [asset page](http://www.makehumancommunity.org/node/1466) | CC BY 4.0, credit required | Strand ends replanted as short curls over a textured scalp core |
+| Boots `mindfront_shoes_biker_boots_male` | Mindfront (Sweden) | [MakeHuman shoes03](https://files.makehumancommunity.org/asset_packs/shoes03/shoes03_ccby.zip) | CC BY 4.0, credit required | Cut to ankle height, laces added |
+| Digital Wrist Watch | Adrian C | [Poly Haven](https://polyhaven.com/a/digital_wrist_watch) | CC0 | Wrapped round the left wrist |
+| Denim Fabric, Fabric Leather 02 (downloaded, unused) | Rob Tuytel | [denim](https://polyhaven.com/a/denim_fabric), [leather](https://polyhaven.com/a/fabric_leather_02) | CC0 | None |
+
+Not usable, although they sit in packs named CC BY: `punkduck_alpha7_curly`, `punkduck_alpha7_curly2`, `maciekg_leather_boots` and `scailman_low-heeled_boots` declare AGPL3 in their own files.
 
 ## After Kade hound
 

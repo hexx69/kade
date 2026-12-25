@@ -11,11 +11,29 @@ import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
 
 const query = new URLSearchParams(location.search);
 const status = document.querySelector("#fps");
+const silhouette = query.has("silhouette");
 document.body.classList.toggle("plate", query.has("plate"));
-const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" });
+const powerPreference = "high-performance";
+async function coreDevice() {
+  try {
+    // Chromium on the capture host exposes the core adapter before its compatibility adapter.
+    const adapter = await navigator.gpu?.requestAdapter({ powerPreference });
+    if (adapter) return await adapter.requestDevice({
+      requiredFeatures: [...adapter.features].filter((name) =>
+        ["texture-compression-bc", "texture-compression-etc2", "texture-compression-astc", "float32-filterable"].includes(name)),
+    });
+  } catch (error) {
+    console.warn("Core WebGPU adapter unavailable", error);
+  }
+}
+const device = query.has("webgl") ? undefined : await coreDevice();
+device?.lost.then((info) => console.error("WebGPU device lost", info.reason, info.message));
+device?.addEventListener("uncapturederror", ({ error }) => console.error(error.message));
+const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference, device,
+  forceWebGL: query.has("webgl") });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !silhouette;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.append(renderer.domElement);
 await renderer.init();
@@ -24,10 +42,14 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc5bdaa);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .05, 80);
 const sun = new THREE.DirectionalLight(0xfff5e8, Math.PI);
-const hour = query.get("light");
-sun.position.set(...(hour === "evening" ? [-4, 1.5, 2] : hour === "night" ? [2, 3, 2] : [-3.6, 3.4, 5]));
+const hours = { day: [-3.6, 3.4, 5], evening: [-4, 1.5, 2], night: [2, 3, 2] };
+let sunZ;
+function setLight(hour) {
+  sun.position.set(...(hours[hour] ?? hours.day));
+  sunZ = sun.position.z;
+}
+setLight(query.get("light"));
 sun.target.position.y = 1;
-const sunZ = sun.position.z;
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: .1, far: 16 });
 sun.shadow.mapSize.set(2048, 2048);
@@ -44,6 +66,7 @@ skyMaterial.mrtNode = mrt({ albedo: vec4(skyTone, 1), shape: emptyShape });
 const backdrop = new THREE.Mesh(new THREE.SphereGeometry(68, 24, 12), skyMaterial);
 backdrop.renderOrder = -1;
 scene.add(backdrop);
+backdrop.visible = !silhouette;
 
 const hatch = Fn(([p, n, dist]) => {
   const a = abs(n), q = select(a.y.greaterThan(.62), p.xz, select(a.x.greaterThan(a.z), p.zy, p.xy));
@@ -68,6 +91,7 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 120), ink(color(0xc5b
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+ground.visible = !silhouette;
 
 const ktx = new KTX2Loader();
 ktx.manager = new THREE.LoadingManager().setURLModifier((url) => {
@@ -93,8 +117,13 @@ model.traverse((o) => {
     const c = s.map ? texture(s.map).rgb.mul(color(s.color)) : color(s.color);
     const l = dot(c, vec3(.3, .6, .1));
     const face = s.name === "Skin";
-    const m = ink(mix(vec3(l), c, .84), smoothstep(.015, .28, l).mul(.14).add(.86), face ? .22 : .73);
+    const m = silhouette ? new THREE.MeshBasicNodeMaterial({ color: 0x151210 }) :
+      ink(mix(vec3(l), c, .84), smoothstep(.015, .28, l).mul(.14).add(.86), face ? .22 : .73);
     m.side = s.side;
+    if (s.alphaTest > 0 && s.map) {
+      m.opacityNode = texture(s.map).a;
+      m.alphaTest = s.alphaTest;
+    }
     materials.set(s, m);
   }
   o.material = materials.get(s);
@@ -114,7 +143,7 @@ model.traverse((o) => {
 });
 scene.add(model);
 
-const main = pass(scene, camera, { samples: 4 });
+const main = pass(scene, camera, { samples: 0 });
 main.setMRT(mrt({ output, albedo: vec4(1), shape: emptyShape }));
 const light = main.getTextureNode("output"), albedo = main.getTextureNode("albedo");
 const shape = main.getTextureNode("shape"), depth = main.getTextureNode("depth");
@@ -131,7 +160,7 @@ const print = Fn(() => {
     .mul(smoothstep(70, 28, z));
   const day = smoothstep(.075, .16, lit), half = smoothstep(.65, .17, lit);
   const lightSide = a.rgb.mul(a.a).mul(half.mul(s.a).mul(.48).oneMinus());
-  const dark = a.rgb.mul(.11).add(vec3(.0055, .0048, .0044)).add(a.rgb.mul(s.a).mul(.11));
+  const dark = a.rgb.mul(.22).add(vec3(.0055, .0048, .0044)).add(a.rgb.mul(s.a).mul(.15));
   const inked = mix(mix(dark, lightSide, day), vec3(.010, .008, .007), line.mul(.86));
   const c = mix(a.rgb, inked, solid);
   const grain = hash(floor(screenCoordinate.x).add(floor(screenCoordinate.y).mul(4099))).sub(.5);
@@ -147,6 +176,8 @@ const views = {
   facefront: [[0, 1.62, 1.18], [0, 1.563, .07], 22],
   faceside: [[1.10, 1.61, .05], [0, 1.57, .05], 22],
   faceangle: [[.64, 1.62, .94], [0, 1.57, .07], 22],
+  jacket: [[.08, 1.28, 1.58], [0, 1.25, .08], 28],
+  boots: [[.58, .38, 1.10], [0, .23, .08], 28],
   front: [[0, 1.29, 3], [0, .88, 0], 38],
   threequarter: [[1.63, 1.26, 2.50], [0, .88, 0], 38],
   side: [[3, 1.22, 0], [0, .88, 0], 38],
@@ -161,7 +192,7 @@ const views = {
 const origin = new THREE.Vector3(), target = new THREE.Vector3();
 let level, clip, action;
 let repaint = true;
-let lastRenderTime;
+let lastRenderTime, lastDrawCalls = 0;
 addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
@@ -218,8 +249,8 @@ function show(next, requestedLod) {
   target.fromArray(aim);
   camera.fov = fov;
   camera.updateProjectionMatrix();
-  seat.visible = view === "sit";
-  level = requestedLod ?? (view === "far" ? "far" : view.startsWith("face") ? "near" : "middle");
+  seat.visible = !silhouette && view === "sit";
+  level = requestedLod ?? (view === "far" ? "far" : (view.startsWith("face") || view === "jacket" || view === "boots") ? "near" : "middle");
   for (const [tag, group] of lods) group.visible = tag === level;
   action?.stop();
   clip = glb.animations.find((c) => c.name === view) ?? glb.animations.find((c) => c.name === "idle");
@@ -277,10 +308,12 @@ const frame = (seconds) => {
   shapeWeight("BlinkRight", blink * .97);
   shapeWeight("JawOpen", query.has("speech") ? Math.max(0, Math.sin(seconds * 13)) * .72 : 0);
   shapeWeight("Viseme_O", query.has("speech") ? Math.max(0, Math.sin(seconds * 6)) * .47 : 0);
-  pipe.render();
+  if (silhouette) renderer.render(scene, camera);
+  else pipe.render();
 };
 globalThis.kadeReview = {
   freeze(seconds) { frozen = seconds; },
+  light(hour) { setLight(hour); repaint = true; },
   show(next, time = .37, lod) { show(next, lod); frozen = time; },
   async record(seconds) {
     const stream = renderer.domElement.captureStream(30);
@@ -307,17 +340,19 @@ globalThis.kadeReview = {
       reader.readAsDataURL(new Blob(chunks, { type: recorder.mimeType }));
     });
   },
+  get ready() { return lastDrawCalls > 0; },
   backend: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2 fallback",
 };
 renderer.setAnimationLoop((now) => {
   const seconds = frozen ?? (now - first) / 1000;
   if (repaint || seconds !== lastRenderTime) {
     frame(seconds);
+    lastDrawCalls = renderer.info.render.drawCalls;
     repaint = false;
     lastRenderTime = seconds;
   }
   if (now - shown > 500) {
     shown = now;
-    status.textContent = `${view} · ${level} · ${globalThis.kadeReview.backend} · ${renderer.info.render.drawCalls} draws`;
+    status.textContent = `${view} · ${level} · ${globalThis.kadeReview.backend} · ${lastDrawCalls} scene draws`;
   }
 });

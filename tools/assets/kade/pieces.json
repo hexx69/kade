@@ -1,0 +1,187 @@
+{
+ "pieces": [
+  {
+   "name": "jacket",
+   "source": "mhclo",
+   "file": "inputs/clothes/male_casualsuit05/male_casualsuit05.mhclo",
+   "islands": [
+    1659,
+    277
+   ],
+   "material": "Jacket",
+   "maps": {
+    "normal": "inputs/clothes/male_casualsuit05/male_casualsuit05_normal.png",
+    "colour": "inputs/clothes/male_casualsuit05/male_casualsuit05_diffuse.png"
+   },
+   "subdivide": 2,
+   "sleeves": {
+    "fraction": 0.36
+   },
+   "hem": {
+    "from": 1.13,
+    "z": 0.98,
+    "cinch": 0.12
+   },
+   "close": {
+    "below": 1.27
+   },
+   "profile": [
+    [
+     0.95,
+     0.97,
+     0.9
+    ],
+    [
+     1.12,
+     0.94,
+     0.86
+    ],
+    [
+     1.26,
+     0.95,
+     0.88
+    ],
+    [
+     1.38,
+     1.0,
+     0.96
+    ],
+    [
+     1.48,
+     1.0,
+     1.0
+    ]
+   ],
+   "triangles": [
+    15500,
+    5000,
+    1200
+   ],
+   "folds": "JACKET",
+   "lift": [
+    [
+     0.98,
+     0.98
+    ],
+    [
+     1.07,
+     1.105
+    ],
+    [
+     1.14,
+     1.2
+    ],
+    [
+     1.23,
+     1.295
+    ],
+    [
+     1.36,
+     1.385
+    ],
+    [
+     1.5,
+     1.5
+    ]
+   ]
+  },
+  {
+   "name": "shirt",
+   "source": "mhclo",
+   "file": "inputs/clothes/male_casualsuit05/male_casualsuit05.mhclo",
+   "islands": [
+    373
+   ],
+   "material": "Shirt",
+   "maps": {
+    "normal": "inputs/clothes/male_casualsuit05/male_casualsuit05_normal.png",
+    "colour": "inputs/clothes/male_casualsuit05/male_casualsuit05_diffuse.png"
+   },
+   "hem": {
+    "from": 1.13,
+    "z": 0.99,
+    "cinch": 0.14
+   },
+   "profile": [
+    [
+     0.95,
+     0.94,
+     0.86
+    ],
+    [
+     1.12,
+     0.91,
+     0.82
+    ],
+    [
+     1.26,
+     0.93,
+     0.85
+    ],
+    [
+     1.38,
+     0.97,
+     0.93
+    ],
+    [
+     1.48,
+     1.0,
+     1.0
+    ]
+   ],
+   "triangles": [
+    900,
+    500,
+    150
+   ],
+   "subdivide": 1
+  },
+  {
+   "name": "trousers",
+   "source": "mhclo",
+   "file": "packs/pants01_cc0/clothes/cortu_cargo_pants/cortu_cargo_pants.mhclo",
+   "material": "Trousers",
+   "maps": {
+    "normal": "packs/pants01_cc0/clothes/cortu_cargo_pants/cargo_pants_norm.png",
+    "colour": "packs/pants01_cc0/clothes/cortu_cargo_pants/cargo_pants_diff.png"
+   },
+   "subdivide": 4,
+   "raise": {
+    "from": 0.86,
+    "by": 0.045
+   },
+   "ease": 0.008,
+   "triangles": [
+    11500,
+    3300,
+    850
+   ],
+   "folds": "TROUSERS",
+   "gather": {
+    "from": 0.36,
+    "z": 0.178,
+    "flare": 1.22
+   }
+  },
+  {
+   "name": "boots",
+   "source": "mhclo",
+   "file": "packs/shoes03_ccby/clothes/mindfront_shoes_biker_boots_male/mindfront_shoes_biker_boots_male.mhclo",
+   "material": "Boots",
+   "maps": {
+    "normal": "packs/shoes03_ccby/clothes/mindfront_shoes_biker_boots_male/Shoes_Biker_Boots_NRM.png",
+    "colour": "packs/shoes03_ccby/clothes/mindfront_shoes_biker_boots_male/Shoes_Biker_Boots.png"
+   },
+   "top": 0.228,
+   "triangles": [
+    4800,
+    1600,
+    450
+   ]
+  }
+ ],
+ "watch": "packs/digital_wrist_watch/watch.gltf",
+ "hair": {
+  "file": "packs/hair03_ccby/hair/o4saken_curly01/o4saken_curly01.mhclo"
+ }
+}

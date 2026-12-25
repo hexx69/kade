@@ -6,6 +6,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 
+TORSO = {"pelvis": -.024, "spine_01": -.012, "spine_02": -.004, "spine_03": .006, "neck_01": .022, "head": .034}
+
+
 def read_glb(path):
     b = path.read_bytes()
     length = struct.unpack_from("<I", b, 12)[0]
@@ -66,9 +69,12 @@ class Bind:
                 orient = d.rotation_difference(b.normalized()).to_matrix() @ (orient + along * (scale - 1))
             elif name.startswith(("thumb", "index", "middle", "ring", "pinky", "ball")):
                 orient = self.transforms[bone.parent.name].to_3x3()
-            if name.startswith(("pelvis", "spine", "clavicle", "neck", "head")):
-                # Preserve a continuous torso and the measured chin level across the distributed spine weights.
-                self.transforms[name] = Matrix.Translation(Vector((0, .078, -.048)))
+            if name in TORSO:
+                # One height for the whole torso keeps it continuous; the depth follows each joint, so the
+                # trunk sits over the spine and the head carries slightly forward.
+                self.transforms[name] = Matrix.Translation(Vector((0, TORSO[name], -.048)))
+            elif name.startswith("clavicle"):
+                self.transforms[name] = Matrix.Translation(Vector((0, .012, -.048)))
             else:
                 self.transforms[name] = Matrix.Translation(q) @ orient.to_4x4() @ Matrix.Translation(-p)
         self.transforms["eye_l"] = self.transforms["head"]
