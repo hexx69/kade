@@ -25,25 +25,26 @@ attempts=(1 3)
 if [[ ${KADE_SOFTWARE:-0} == 1 ]]; then attempts=(2 3); fi
 for attempt in "${attempts[@]}"; do
     export CHROME_FLAGS="$gpu_flags"
-    if [[ $attempt == 2 && ${KADE_SOFTWARE:-0} == 1 ]]; then
+    if [[ $attempt == 2 || $attempt == 3 ]]; then
         unset VK_ICD_FILENAMES VK_DRIVER_FILES
         CHROME_FLAGS="--use-angle=swiftshader --use-webgpu-adapter=swiftshader --disable-dev-shm-usage --enable-unsafe-swiftshader --no-sandbox"
     else
         export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
         export VK_DRIVER_FILES="$VK_ICD_FILENAMES"
     fi
+    capture_query=$query
+    if [[ $attempt == 3 ]]; then capture_query="$query&webgl"; fi
     preflight=()
     if [[ $attempt != 3 ]]; then
-        preflight=(--do 'if (kadeReview.backend !== "WebGPU") throw Error("WebGL2 fallback")')
+        preflight=(--do 'if (kadeReview.backend !== "WebGPU" || !kadeReview.ready) throw Error("WebGPU frame unavailable")')
     fi
     code=0
     flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 50 taskset -c 16-23 node scripts/shot.mjs \
-        "http://localhost:$port/kade.html?${query}" "pictures/$name.png" --size 1920x1080 --wait 4700 \
+        "http://localhost:$port/kade.html?${capture_query}" "pictures/$name.png" --size 1920x1080 --wait 4700 \
         "${preflight[@]}" "$@" \
-        --eval '({backend: kadeReview.backend, status: document.querySelector("#fps").textContent})' \
+        --eval '({ready: kadeReview.ready, backend: kadeReview.backend, status: document.querySelector("#fps").textContent})' \
         >"pictures/$name.log" 2>&1 || code=$?
-    if [[ $code == 0 ]] && grep -q '"backend":"WebGPU"' "pictures/$name.log" &&
-        ! grep -qi 'WebGL2 fallback' "pictures/$name.log"; then
+    if [[ $code == 0 ]] && grep -q '"ready":true' "pictures/$name.log"; then
         tail -3 "pictures/$name.log"
         exit 0
     fi

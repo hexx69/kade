@@ -72,5 +72,33 @@ def compare(directory, reference):
     board(poses, (260, 327), 5, directory / "poses.jpg")
 
 
+def round_sheet(directory, reference, name):
+    """Collect one capture strip in three compact contact sheets."""
+    sheet = Image.open(reference).convert("RGB")
+    sheet = sheet.resize((1600, 960), Image.Resampling.LANCZOS)
+
+    def frame(index, box):
+        return Image.open(directory / f"{name}-{index}.png").convert("RGB").crop(box)
+
+    body = []
+    for i, (view, ref) in enumerate((
+        ("Front", (671, 12, 954, 942)),
+        ("Side", (987, 17, 1261, 946)),
+        ("Back", (1267, 11, 1597, 943)),
+    ), start=1):
+        body.extend(((view, frame(i, (680, 65, 1240, 1020))), ("Drawing", sheet.crop(ref))))
+    board(body, (196, 460), 6, directory / f"{name}-turnaround.jpg")
+    details = [("Face · 1 m", frame(4, (620, 80, 1300, 840))),
+               ("Jacket · 1.5 m", frame(5, (500, 30, 1420, 1030))),
+               ("Boots", frame(6, (560, 235, 1360, 975)))]
+    board(details, (360, 385), 3, directory / f"{name}-details.jpg")
+    poses = [(view, frame(i, (535, 40, 1385, 1040))) for i, view in enumerate(
+        ("Run", "Crouch", "Arms up", "Sit", "15 m"), start=7)]
+    board(poses, (213, 260), 5, directory / f"{name}-poses.jpg")
+
+
 if __name__ == "__main__":
-    compare(Path(sys.argv[1]), Path(sys.argv[2]))
+    if len(sys.argv) == 4:
+        round_sheet(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+    else:
+        compare(Path(sys.argv[1]), Path(sys.argv[2]))

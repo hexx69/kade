@@ -12,7 +12,24 @@ import basisWasm from "three/examples/jsm/libs/basis/basis_transcoder.wasm?url";
 const query = new URLSearchParams(location.search);
 const status = document.querySelector("#fps");
 document.body.classList.toggle("plate", query.has("plate"));
-const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance" });
+const powerPreference = "high-performance";
+async function coreDevice() {
+  try {
+    // Chromium on the capture host exposes the core adapter before its compatibility adapter.
+    const adapter = await navigator.gpu?.requestAdapter({ powerPreference });
+    if (adapter) return await adapter.requestDevice({
+      requiredFeatures: [...adapter.features].filter((name) =>
+        ["texture-compression-bc", "texture-compression-etc2", "texture-compression-astc", "float32-filterable"].includes(name)),
+    });
+  } catch (error) {
+    console.warn("Core WebGPU adapter unavailable", error);
+  }
+}
+const device = query.has("webgl") ? undefined : await coreDevice();
+device?.lost.then((info) => console.error("WebGPU device lost", info.reason, info.message));
+device?.addEventListener("uncapturederror", ({ error }) => console.error(error.message));
+const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference, device,
+  forceWebGL: query.has("webgl") });
 renderer.setPixelRatio(1);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -95,6 +112,10 @@ model.traverse((o) => {
     const face = s.name === "Skin";
     const m = ink(mix(vec3(l), c, .84), smoothstep(.015, .28, l).mul(.14).add(.86), face ? .22 : .73);
     m.side = s.side;
+    if (s.alphaTest > 0 && s.map) {
+      m.opacityNode = texture(s.map).a;
+      m.alphaTest = s.alphaTest;
+    }
     materials.set(s, m);
   }
   o.material = materials.get(s);
@@ -114,7 +135,7 @@ model.traverse((o) => {
 });
 scene.add(model);
 
-const main = pass(scene, camera, { samples: 4 });
+const main = pass(scene, camera, { samples: 0 });
 main.setMRT(mrt({ output, albedo: vec4(1), shape: emptyShape }));
 const light = main.getTextureNode("output"), albedo = main.getTextureNode("albedo");
 const shape = main.getTextureNode("shape"), depth = main.getTextureNode("depth");
@@ -147,6 +168,8 @@ const views = {
   facefront: [[0, 1.62, 1.18], [0, 1.563, .07], 22],
   faceside: [[1.10, 1.61, .05], [0, 1.57, .05], 22],
   faceangle: [[.64, 1.62, .94], [0, 1.57, .07], 22],
+  jacket: [[.08, 1.28, 1.58], [0, 1.25, .08], 28],
+  boots: [[.58, .38, 1.10], [0, .23, .08], 28],
   front: [[0, 1.29, 3], [0, .88, 0], 38],
   threequarter: [[1.63, 1.26, 2.50], [0, .88, 0], 38],
   side: [[3, 1.22, 0], [0, .88, 0], 38],
@@ -219,7 +242,7 @@ function show(next, requestedLod) {
   camera.fov = fov;
   camera.updateProjectionMatrix();
   seat.visible = view === "sit";
-  level = requestedLod ?? (view === "far" ? "far" : view.startsWith("face") ? "near" : "middle");
+  level = requestedLod ?? (view === "far" ? "far" : (view.startsWith("face") || view === "jacket" || view === "boots") ? "near" : "middle");
   for (const [tag, group] of lods) group.visible = tag === level;
   action?.stop();
   clip = glb.animations.find((c) => c.name === view) ?? glb.animations.find((c) => c.name === "idle");
@@ -307,6 +330,7 @@ globalThis.kadeReview = {
       reader.readAsDataURL(new Blob(chunks, { type: recorder.mimeType }));
     });
   },
+  get ready() { return renderer.info.render.drawCalls > 0; },
   backend: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2 fallback",
 };
 renderer.setAnimationLoop((now) => {

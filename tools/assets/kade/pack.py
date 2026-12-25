@@ -13,23 +13,9 @@ def read_glb(path):
 MAT = {
     "Skin": ("skin", "#ffffff"),
     "Eyes": ("eyes", "#ffffff"),
-    "Teeth": (None, "#bbac93"),
-    "Jacket": ("fabric", "#ffffff"),
-    "Collar": ("fabric", "#dfd6c7"),
-    "Shirt": ("fabric", "#998d80"),
-    "Trousers": ("fabric", "#ffffff"),
+    "Wardrobe": ("wardrobe", "#ffffff"),
     "Boots": ("boots", "#ffffff"),
-    "Thread": (None, "#71634f"),
-    "Cord": (None, "#39352d"),
-    "Metal": (None, "#968575"),
-    "Card case": (None, "#383332"),
-    "Card": (None, "#bfb092"),
-    "Dial": (None, "#5b6260"),
-    "Rag": ("fabric", "#ffffff"),
-    "Hair core": ("hair", "#ffffff"),
-    "Hair": (None, "#302620"),
-    "Hair warm": (None, "#46382d"),
-    "Hair light": (None, "#554334"),
+    "Hair": ("hair", "#ffffff"),
 }
 
 
@@ -89,9 +75,11 @@ class Pack:
                 self.textures.append({"source": len(self.images) - 1, "sampler": 0})
                 self.texture_id[texture] = len(self.textures) - 1
             pbr["baseColorTexture"] = {"index": self.texture_id[texture]}
-        self.materials.append({"name": name, "pbrMetallicRoughness": pbr, "doubleSided": name in {
-            "Jacket", "Collar", "Shirt", "Trousers", "Rag", "Thread", "Card", "Cord",
-        }})
+        material = {"name": name, "pbrMetallicRoughness": pbr,
+                    "doubleSided": name in {"Wardrobe", "Hair"}}
+        if name == "Hair":
+            material.update(alphaMode="MASK", alphaCutoff=.45)
+        self.materials.append(material)
         self.material_id[name] = len(self.materials) - 1
         return self.material_id[name]
 
@@ -104,7 +92,7 @@ class Pack:
         for i in rows:
             indices.append(data[f"{i}_i"].astype("uint32") + start)
             start += len(data[f"{i}_p"])
-        indices = np.concatenate(indices).astype("uint16" if start <= 65535 else "uint32")
+        indices = np.concatenate(indices).reshape(-1).astype("uint16" if start <= 65535 else "uint32")
         prim = {"attributes": attr, "indices": self.access(indices, "SCALAR", 34963), "material": material}
         mesh = {"name": str(data[f"{rows[0]}_name"]), "primitives": [prim]}
         names = [k.split("_m_", 1)[1] for k in data.files if k.startswith(f"{rows[0]}_m_")]
@@ -169,7 +157,7 @@ class Pack:
 
 
 if __name__ == "__main__":
-    source, directory, output = (Path(p) for p in sys.argv[1:])
+    directory, source, output = (Path(p) for p in sys.argv[1:])
     bundle = Pack(source / "vera.glb")
     for lod in ("near", "middle", "far"):
         bundle.add_lod(lod, directory)
