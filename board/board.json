@@ -420,8 +420,8 @@
    "stage": 2,
    "group": "People",
    "name": "Halvar, the knight",
-   "now": 5,
-   "status": "doing",
+   "now": 6,
+   "status": "todo",
    "who": "Sol",
    "needs": [
     "kade"
@@ -431,7 +431,7 @@
    "picture": "now-halvar",
    "files": "",
    "done": "Broad, broken nose, beard, mail, russet cloak, round shield; told from Kade at 60 m; survives fight poses",
-   "note": "Second pass: stronger body, sharp ink, real chain mail, better beard and boots.",
+   "note": "Clear chain mail, crossed straps, studded skirt and tall buckled boots. Open: beard is one block, trousers are plain, cloak folds are stiff, sword hilt is hard to see.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1396,23 +1396,23 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 87 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 88 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
+   "picture": "now-halvar",
+   "time": "25 Dec, 20:37",
+   "text": "Halvar, second version, beside Kade"
+  },
+  {
    "picture": "now-terrace",
    "time": "25 Dec, 20:15",
-   "text": "The giant face and white cliffs, live on this MacBook"
+   "text": "The giant face and white cliffs"
   },
   {
    "picture": "now-face",
    "time": "25 Dec, 20:15",
    "text": "The face from close up"
-  },
-  {
-   "picture": "now-halvar",
-   "time": "25 Dec, 20:12",
-   "text": "Kade and Halvar from the front"
   }
  ]
 }
