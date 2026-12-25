@@ -80,7 +80,7 @@ export async function start() {
   const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, notebook: toggleBook, bookOpen: () => bookOpen, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
   again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); menu.hints.reset(); resume(); save(); });
-  addEventListener("pagehide", () => { save(); sound.pause(); });
+  addEventListener("pagehide", () => { if (playing) pause(); else save(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause(); });
 
   await view.compile(world);

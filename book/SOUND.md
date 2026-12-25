@@ -11,7 +11,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 
 | Step | What | State | Commit |
 |---|---|---|---|
-| 1 | Choose and pack recordings, sound engine | unfinished | Mixer, settings and unit tests. Packing and browser checks pending. |
+| 1 | Choose and pack recordings, sound engine | done | Sound step 1: ship the mixer and first recordings |
 | 2 | Places: sea, wind, gulls, harbour, meadow, under water | todo | |
 | 3 | Footsteps and cloth | todo | |
 | 4 | Fights, bell, crab, dog | todo | |

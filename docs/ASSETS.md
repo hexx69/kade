@@ -1066,3 +1066,13 @@ and share the game clock and the Quay wind rhythm.
 - Beach baskets, cork floats, coiled rope, crab tracks and the two shore crabs use original geometry. The wash and wet line share one animated distance function across sea and sand.
 
 - The seaward edge of the meadow uses original stepped rock beds and a straw-fringed lip, drawn in the existing meadow ground batch.
+
+## After Kade sound
+
+- `public/kade-audio/parry-1.m4a`: StarNinjas, `sword_clash.2.ogg`, CC0 1.0. [20 sword sound effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)
+- `public/kade-audio/parry-2.m4a`: StarNinjas, `sword_clash.3.ogg`, CC0 1.0. [20 sword sound effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)
+- `public/kade-audio/parry-3.m4a`: StarNinjas, `sword_clash.4.ogg`, CC0 1.0. [20 sword sound effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)
+
+From the isolated build directory on the server, run
+`~/kade-build/after-kade/bin/heavy python3 tools/assets/sound/pack.py ~/kade-build/after-kade/free/sounds public/kade-audio`.
+The packer trims, fades and normalizes the selected mono clips to a common target, then checks the true peak of the encoded AAC files. Raw inputs stay on the server.

@@ -4,7 +4,9 @@ import type { Sound } from "../fight/state.ts";
 import { clipLoader } from "./clips.ts";
 import { chooseVariant, voicePool } from "./voices.ts";
 
-const recordings: Partial<Record<Sound, readonly string[]>> = {};
+const recordings: Partial<Record<Sound, readonly string[]>> = {
+  parry: ["/kade-audio/parry-1.m4a", "/kade-audio/parry-2.m4a", "/kade-audio/parry-3.m4a"],
+};
 const buses = ["places", "steps", "action", "music"] as const;
 type Bus = typeof buses[number];
 
@@ -28,7 +30,6 @@ const mix: Record<Sound, readonly [number, number, number, number]> = {
 export function createSound(w: World, setting: HTMLInputElement, music: HTMLInputElement) {
   let ctx: AudioContext | undefined, output: GainNode, master: DynamicsCompressorNode;
   let record: MediaStreamAudioDestinationNode | undefined, noise: AudioBuffer, read = 0;
-  let load: ReturnType<typeof clipLoader>;
   const routes = {} as Record<Bus, GainNode>;
   const pool = voicePool();
   const decoded = new Map<string, AudioBuffer>();
@@ -75,7 +76,7 @@ export function createSound(w: World, setting: HTMLInputElement, music: HTMLInpu
         }
         routes.music.gain.value = music.valueAsNumber;
         const c = ctx;
-        load = clipLoader(bytes => c.decodeAudioData(bytes));
+        const load = clipLoader(bytes => c.decodeAudioData(bytes));
         for (const variants of Object.values(recordings)) {
           for (const url of variants) void load(url).then(buffer => { if (buffer) decoded.set(url, buffer); });
         }
