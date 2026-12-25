@@ -111,3 +111,14 @@ export function stepPeople(w: World, danger: boolean) {
     p.clock += STEP;
   }
 }
+
+/** The distance-driven part of the resident's pose clock is shared with footstep contacts. */
+export function residentCycles(person: Resident, motion: string) {
+  if (person.pace <= .15 || (motion !== "carry" && motion !== "run" && motion !== "walk")) return -1;
+  return person.stride / ((motion === "run" ? 1.98 : 1.22) * person.spec.scale[1]);
+}
+
+export function residentMotion(person: Resident, addressed: boolean) {
+  if ((person.action === "carry" && person.pace < .15) || (addressed && person.spec.id === "carrier")) return "basket";
+  return person.action === "goods" && person.clock % 12 > 8 ? "call" : person.action;
+}

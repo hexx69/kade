@@ -8,10 +8,13 @@ import tempfile
 
 
 def ffmpeg(path, *args):
-    return subprocess.run(
+    result = subprocess.run(
         ["ffmpeg", "-nostdin", "-hide_banner", "-i", str(path), *args],
-        capture_output=True, text=True, check=True,
-    ).stderr
+        capture_output=True, text=True,
+    )
+    if result.returncode:
+        raise RuntimeError(result.stderr)
+    return result.stderr
 
 
 def meter(path, filters, target=-20):
@@ -28,7 +31,9 @@ def pack(source, target, start, length, channels, loudness=-20, colour=""):
     )
     if colour:
         trim += colour + ","
-    measured = meter(source, trim, loudness)
+    # Integrated loudness is measured in blocks of at least 400 ms.
+    pad = "apad=whole_dur=0.42," if length < .42 else ""
+    measured = meter(source, trim + pad, loudness)
     normal = f"loudnorm=I={loudness}:TP=-6:LRA=7:linear=true"
     for option, key in [
         ("measured_I", "input_i"), ("measured_TP", "input_tp"),
@@ -36,10 +41,10 @@ def pack(source, target, start, length, channels, loudness=-20, colour=""):
         ("offset", "target_offset"),
     ]:
         normal += f":{option}={measured[key]}"
-    ffmpeg(source, "-y", "-af", trim + normal, "-ar", "44100",
+    ffmpeg(source, "-y", "-af", trim + pad + normal + f",atrim=duration={length}", "-ar", "44100",
            "-c:a", "aac", "-b:a", "80k" if channels == 1 else "112k",
            "-movflags", "+faststart", str(target))
-    encoded = meter(target, "")
+    encoded = meter(target, pad)
     if float(encoded["input_tp"]) >= -1:
         raise ValueError(f"{target.name} exceeds the true peak limit: {encoded['input_tp']} dBTP")
     print(f"{target.name}: {length:.3f} s, {target.stat().st_size} bytes, {encoded['input_i']} LUFS, {encoded['input_tp']} dBTP")

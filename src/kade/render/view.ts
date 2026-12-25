@@ -52,7 +52,7 @@ export async function createView(world: World, capture = false, progress?: (got:
   const beach = await createBeach(world, files.sand, files["boulder_01.glb"]);
   const meadow = await createMeadow(world, files.wheat, files.stubble);
   scene.add(beach.root, meadow.root);
-  const [figures, hound, terrace, life] = await loadModels(renderer, world, files);
+  const [{ figures, moves }, hound, terrace, life] = await loadModels(renderer, world, files);
   const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());
   const effects = fightScenery(world.fight);
   const story = createStoryProps(world, figures, files.moves);
@@ -80,7 +80,7 @@ export async function createView(world: World, capture = false, progress?: (got:
     effects.update(world.fight.lock < 0 ? undefined : world.guards[world.fight.lock].pos);
   };
   return {
-    figures, pose: pose3d, harbourLife: capture ? life : null,
+    figures, moves, pose: pose3d, harbourLife: capture ? life : null,
     /** For pictures: a fixed eye instead of the game's camera. */
     frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
     /** The player's picture settings. */

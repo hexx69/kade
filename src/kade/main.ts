@@ -38,8 +38,9 @@ export async function start() {
   addEventListener("resize", resize); resize();
 
   createLook((look) => { view.look(look); stale = true; });
-  const hud = createFightHud(world), sound = createSound(world, $<HTMLInputElement>("fight-volume"), $<HTMLInputElement>("music-volume"));
-  const c = commands(), loop = createLoop((c) => step(world, c));
+  const hud = createFightHud(world), sound = createSound(world, view.moves, $<HTMLInputElement>("fight-volume"), $<HTMLInputElement>("music-volume"));
+  const c = commands(), simulateStep = (c: ReturnType<typeof commands>) => { step(world, c); sound.tick(); };
+  const loop = createLoop(simulateStep);
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
   const about = { backend: view.backend, dpr: devicePixelRatio, agent: navigator.userAgent };
   let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, filming = false, last = performance.now();
@@ -144,7 +145,7 @@ export async function start() {
   const sim = (steps: number, hands: (commands: typeof c, n: number) => void = () => {}) => {
     for (let n = 0; n < steps; n++) {
       c.moveX = c.moveY = 0; c.run = c.walk = false;
-      hands(c, n); step(world, c); sound.update(); consume(c); view.pose(1, STEP);
+      hands(c, n); simulateStep(c); sound.update(); consume(c); view.pose(1, STEP);
     }
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     showSpeech();
