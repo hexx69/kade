@@ -908,3 +908,16 @@ The Water Street exploration scene adds original cobbled paving along Brooklyn B
 - The face, profile and fabric projection plates were made for this study with OpenAI ImageGen. The Kade concept sheet is original project reference art. Curl geometry, prop meshes, projected key points, iris detail and texture assembly were authored for After Kade. The build inputs stay on the render server under `~/kade-build/after-kade/kade/inputs/`. [Build and review scripts](../tools/assets/kade/).
 
 The CPU build uses Blender 4.5.16 and the MPFB2 extension from the Juneit Athena workspace. In the render folder, `build.sh` rebuilds the meshes, plates and KTX2 images. Locally, `compress.mjs` takes the unpacked GLB, its KTX2 directory and an output path. The lab reads the three LOD groups by their `extras.lod` labels and activates one group per view.
+
+Second pass, in progress (not yet in the shipped `kade.glb`). Downloaded to the render server only:
+
+| Piece | Author | Source | Licence | Changes so far |
+| --- | --- | --- | --- | --- |
+| Cargo trousers `cortu_cargo_pants` | Cortu (Cortu Johnstone) | [MakeHuman pants01](https://files.makehumancommunity.org/asset_packs/pants01/pants01_cc0.zip), [asset page](http://www.makehumancommunity.org/node/2798) | CC0 | Subdivided, waist raised, folds added, gathered above the boots |
+| Curly hair `o4saken_curly01` | 04saken, repackaged by punkduck | [MakeHuman hair03](https://files.makehumancommunity.org/asset_packs/hair03/hair03_ccby.zip), [asset page](http://www.makehumancommunity.org/node/1466) | CC BY 4.0, credit required | To be cut to short curls (`hair.py`) |
+| Boots `mindfront_shoes_biker_boots_male` | Mindfront (Sweden) | [MakeHuman shoes03](https://files.makehumancommunity.org/asset_packs/shoes03/shoes03_ccby.zip) | CC BY 4.0, credit required | Cut to ankle height, laces added |
+| Digital Wrist Watch | Adrian C | [Poly Haven](https://polyhaven.com/a/digital_wrist_watch) | CC0 | Wrapped round the left wrist |
+| Denim Fabric, Fabric Leather 02 (downloaded, not yet used) | Rob Tuytel | [denim](https://polyhaven.com/a/denim_fabric), [leather](https://polyhaven.com/a/fabric_leather_02) | CC0 | None |
+
+Not usable, although they sit in packs named CC BY: `punkduck_alpha7_curly`, `punkduck_alpha7_curly2`, `maciekg_leather_boots` and `scailman_low-heeled_boots` declare AGPL3 in their own files.
+
