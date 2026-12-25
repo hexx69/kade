@@ -2,15 +2,39 @@
 html, body { height: 100%; margin: 0; overflow: hidden; background: #efe6d8; color: #14101c; font: 16px/1.5 Georgia, "Times New Roman", serif; }
 #game canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
 [hidden] { display: none !important; }
-#menu { position: fixed; top: 0; bottom: 0; left: 0; box-sizing: border-box; width: min(430px, 100%); padding: 32px; display: flex; flex-direction: column; justify-content: center; gap: 10px; background: #efe6d8; border-right: 3px solid #14101c; overflow: auto; }
-h1 { margin: 0; font-size: 48px; line-height: 1; letter-spacing: -.02em; }
+/* The first page: the harbour, the name in ink on its sky, and one sheet of paper. */
+#menu { position: fixed; inset: 0; box-sizing: border-box; padding: 24px 32px 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; overflow: auto; }
+h1 { align-self: flex-end; margin: 0; font-size: clamp(44px, 6.6vw, 132px); line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+h2 { margin: 0; font-size: 28px; line-height: 1.2; }
 p { margin: 0; }
-.sub { font-style: italic; }
-.keys { margin-top: 20px; font-size: 14px; opacity: .75; }
+.sheet { box-sizing: border-box; background: #efe6d8; border: 2px solid #14101c; }
+/* Auto margins, not alignment, so that a low window can still scroll to the top. */
+#front { margin-top: auto; flex: none; width: min(300px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+#menu.paused h1, #menu.reading h1 { display: none; }
+#menu.paused #front { margin-block: auto; }
+#progress, #warn { font-size: 14px; font-style: italic; }
+#warn { border-top: 2px solid #c81d1a; padding-top: 8px; font-style: normal; }
 progress { width: 100%; height: 8px; accent-color: #c81d1a; }
-button { font: inherit; font-size: 22px; padding: 10px 20px; text-align: left; cursor: pointer; border: 2px solid #14101c; background: #14101c; color: #efe6d8; }
-button#fresh { background: transparent; color: #14101c; font-size: 16px; }
-button:focus-visible { outline: 3px solid #c81d1a; outline-offset: 3px; }
+button { font: inherit; padding: 6px 12px; text-align: left; cursor: pointer; border: 1px solid #14101c; background: transparent; color: #14101c; }
+button:hover { background: #14101c14; }
+button#play { font-size: 24px; padding: 10px 12px; border-width: 2px; background: #14101c; color: #efe6d8; }
+button:focus-visible, input:focus-visible { outline: 3px solid #c81d1a; outline-offset: 2px; }
+#front label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
+#fight-volume { flex: 1; min-width: 0; accent-color: #14101c; }
+#controls { margin: auto; flex: none; width: min(1120px, 100%); padding: 20px 24px; }
+#controls header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+#tables { columns: 2 440px; column-gap: 40px; }
+table { width: 100%; margin-bottom: 16px; border-collapse: collapse; break-inside: avoid; table-layout: fixed; font-size: 15px; line-height: 1.35; }
+caption { text-align: left; font-size: 19px; font-weight: bold; padding-bottom: 4px; border-bottom: 2px solid #14101c; }
+th, td { text-align: left; vertical-align: top; padding: 3px 8px 3px 0; border-bottom: 1px solid #14101c33; font-weight: normal; }
+th { font-size: 13px; font-style: italic; }
+#help { position: fixed; bottom: 2.5%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 2px 12px; font-size: 14px; background: #efe6d8; border: 1px solid #14101c; pointer-events: none; }
+@media (max-width: 600px) {
+  #menu { padding: 16px; }
+  #front { align-self: center; }
+  #controls { padding: 12px; }
+  table { font-size: 13px; }
+}
 #notice { position: fixed; bottom: 8%; left: 50%; transform: translateX(-50%); padding: 4px 16px; background: #efe6d8; border: 2px solid #14101c; white-space: nowrap; }
 #notice:empty { display: none; }
 #stats { position: fixed; top: 12px; right: 12px; width: 300px; padding: 10px 12px; background: #14101ce0; color: #efe6d8; font: 13px/1.5 ui-monospace, monospace; }
@@ -21,7 +45,7 @@ button:focus-visible { outline: 3px solid #c81d1a; outline-offset: 3px; }
 .bar.top { top: 0; }
 .bar.bottom { bottom: 0; }
 body.cinema .bar { display: block; }
-body.cinema #notice, body.cinema #stats { display: none; }
+body.cinema #notice, body.cinema #stats, body.cinema #help, #menu:not([hidden]) ~ #notice { display: none; }
 
 #fight { position: fixed; bottom: 6%; left: 5%; width: clamp(112px, 14vw, 220px); pointer-events: none; }
 #fight meter { display: block; appearance: none; margin-top: 4px; width: 100%; height: 9px; }
@@ -34,5 +58,4 @@ body.cinema #notice, body.cinema #stats { display: none; }
 #fight #charge::-webkit-meter-optimum-value { background: #b58a51; }
 #ring-bell, #fight-warning { position: fixed; left: 50%; bottom: 14%; margin: 0; transform: translateX(-50%); font-size: .86rem; background: #211c17ed; color: #ebd8b5; padding: .5em .9em; border: 1px solid #947651; pointer-events: none; }
 #fight-fade { position: fixed; inset: 0; background: #171411; opacity: 0; pointer-events: none; }
-#fight-volume { vertical-align: middle; accent-color: #ae9169; }
 .cinema #ring-bell { display: none; }

@@ -13,15 +13,21 @@
 <div class="bar top"></div><div class="bar bottom"></div>
 <div id="menu">
   <h1>After Kade</h1>
-  <p class="sub">The harbour terrace</p>
-  <p id="progress" role="status">Loading…</p>
-  <progress id="bar" max="1" value="0"></progress>
-  <button id="play" type="button" hidden>Play</button>
-  <button id="fresh" type="button" hidden>Start again</button>
-  <p class="keys">Move WASD or left stick · Look mouse or right stick · Sprint Shift or RB · Walk C or a light push<br>Jump, vault, climb Space or A · Switch hero Tab or Y · Cinematic camera R or View · Pause Esc or Menu · Frames F3, record F4</p>
-  <p class="keys">Ring harbour bell E or A · Draw / sheathe Q · Lock T or right stick click<br>Light left-click or X · Heavy hold left-click or Y · Guard / parry right-click or LB · Dodge Space or B · Finish / lever F or Y<br>In a fight, switch hero with Tab or LB + left stick click</p>
-  <label class="keys" for="fight-volume">Fight volume <input id="fight-volume" type="range" min="0" max="1" step=".05" value=".65"></label>
-  <p id="warn" hidden></p>
+  <div id="front" class="sheet">
+    <h2 id="paused" hidden>Paused</h2>
+    <p id="progress" role="status">Loading…</p>
+    <progress id="bar" max="1" value="0"></progress>
+    <button id="play" type="button" hidden>Play</button>
+    <button id="fresh" type="button" hidden>New game</button>
+    <button id="controls-open" type="button" hidden>Controls</button>
+    <label for="fight-volume">Sound volume <input id="fight-volume" type="range" min="0" max="1" step=".05" value=".65"></label>
+    <button id="hints" type="button" hidden>Hints: on</button>
+    <p id="warn" hidden></p>
+  </div>
+  <div id="controls" class="sheet" role="region" aria-labelledby="controls-title" hidden>
+    <header><h2 id="controls-title">Controls</h2><button id="controls-back" type="button">Back</button></header>
+    <div id="tables"></div>
+  </div>
 </div>
 <div id="fight" hidden>
   <meter id="health" min="0" max="120" aria-label="Health"></meter>
@@ -32,6 +38,7 @@
 <p id="ring-bell" hidden>E / A · Ring harbour bell</p>
 <div id="fight-fade" aria-hidden="true"></div>
 <p id="notice" role="status"></p>
+<p id="help" role="status" hidden></p>
 <div id="stats" hidden><pre id="numbers"></pre><textarea id="line" readonly rows="6" aria-label="Recorded frame line" hidden></textarea></div>
 <script type="module" src="/src/kade/boot.ts"></script>
 </body>
