@@ -62,7 +62,7 @@
    "group": "Engine",
    "name": "Measured on your MacBook",
    "now": 5,
-   "status": "todo",
+   "status": "doing",
    "who": "Owner and Terra",
    "needs": [
     "look-proof"
@@ -72,7 +72,8 @@
    "picture": "",
    "files": "",
    "done": "Average, slowest 1 % and size after 1 and after 10 minutes, read from the owner's Mac; limits in BUILD.md corrected to match",
-   "note": "With people and animals: about 15 ms per picture on your MacBook at 1280 x 800, worst 5 percent about 23 ms. 60 a second needs 16.7. Must get cheaper."
+   "note": "Being made faster first, so that there is room for more detail.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "engine",
@@ -97,7 +98,7 @@
    "group": "Surfaces",
    "name": "Stone floor",
    "now": 7,
-   "status": "look",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -107,7 +108,7 @@
    "picture": "now-terrace",
    "files": "",
    "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
-   "note": "Uneven slabs with dark joints, chips and petals. The straight seam is gone.",
+   "note": "Sharper stone with more detail is being made.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -116,7 +117,7 @@
    "group": "Surfaces",
    "name": "Walls, steps, arches, columns",
    "now": 6,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -126,7 +127,7 @@
    "picture": "now-terrace",
    "files": "",
    "done": "Kit of 24 pieces on a 0.5 m grid, three versions of common ones, carved capitals from drawn sheets, chipped edges in the silhouette",
-   "note": "Stone walls, stairs, tiled roofs and shutters from free parts, in our ink.",
+   "note": "New separate textures for stone, plaster, roof, wood and pottery are being made.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -174,7 +175,7 @@
    "group": "Surfaces",
    "name": "The sea",
    "now": 4,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -184,7 +185,8 @@
    "picture": "",
    "files": "",
    "done": "Swell, short strokes, foam lines around every rock and hull, shallow green near the quay; calm at distance; no repeating",
-   "note": "Best part of the test, but no foam and no depth."
+   "note": "Sol adds a way into the water: wading, swimming, diving and climbing out.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "sky",
@@ -210,7 +212,7 @@
    "group": "Living things",
    "name": "Grass, four kinds",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -220,7 +222,8 @@
    "picture": "",
    "files": "",
    "done": "Real curved blades in clumps, wind gusts, bends under feet, 60k blades within the speed limit",
-   "note": ""
+   "note": "A meadow with tall dry grass, haystacks and wind is being built beside the harbour.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "flowers",
@@ -228,7 +231,7 @@
    "group": "Living things",
    "name": "Flowers: bougainvillea, poppy, thyme, squill",
    "now": 1,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "grass"
@@ -238,7 +241,8 @@
    "picture": "",
    "files": "",
    "done": "Each species recognised without being told; petals fall and gather in corners",
-   "note": "Red leaf balls at the moment."
+   "note": "Poppies and thyme come with the meadow.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "trees",
@@ -855,7 +859,7 @@
    "group": "Living things",
    "name": "Eight people with a day",
    "now": 4,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "quay",
@@ -866,7 +870,7 @@
    "picture": "now-life",
    "files": "",
    "done": "Home, work, meal, one wrong thing each; remember a theft for two days",
-   "note": "Six people work, rest, step aside and hide at the bell. Open: they look like game dolls with bald grey heads and tight suits, not like harbour people; the basket and tools do not sit right in their hands.",
+   "note": "New hair, clothes and faces are being made.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -988,7 +992,7 @@
    "group": "Water",
    "name": "Swimming and holding breath",
    "now": 2,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "sea",
@@ -999,7 +1003,8 @@
    "picture": "",
    "files": "",
    "done": "40 s breath without a bar; full 3D moves; climb out anywhere sensible",
-   "note": ""
+   "note": "Swimming and diving are being built.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "voices",
@@ -1404,7 +1409,7 @@
  ],
  "lead": "Claude Opus 5.6, low",
  "limit": "Codex (GPT models): 89 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
- "play": "http://127.0.0.1:4199/",
+ "play": "https://kade-one.vercel.app/kade.html",
  "news": [
   {
    "picture": "now-life",
