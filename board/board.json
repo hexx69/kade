@@ -44,13 +44,13 @@
    "stage": 1,
    "group": "Look",
    "name": "Ink look running live",
-   "now": 7,
+   "now": 8,
    "status": "look",
    "who": "Sol",
    "needs": [],
    "book": "LOOK",
    "goal": "goal-quay",
-   "picture": "now-terrace-six",
+   "picture": "now-terrace",
    "files": "lab/ink.ts lab/bake.py",
    "done": "Six rules in LOOK.md visible in both test pictures; three detail sizes in any 300 px crop; larger pure black shapes; line width varies; no shimmer in a 10 s camera move",
    "note": "The printed look works in the real game.",
@@ -72,7 +72,7 @@
    "picture": "",
    "files": "",
    "done": "Average, slowest 1 % and size after 1 and after 10 minutes, read from the owner's Mac; limits in BUILD.md corrected to match",
-   "note": "About 13 ms per picture on your MacBook at 1536 x 960, worst 5 percent 16 to 22 ms. 60 a second needs 16.7. To be confirmed in a normal browser window."
+   "note": "About 10 to 13 ms per picture on your MacBook; 60 a second needs 16.7. Single slow pictures up to 45 ms were seen in a hidden tab. To be confirmed in a normal browser window."
   },
   {
    "id": "engine",
@@ -134,8 +134,8 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Cliffs and rocks",
-   "now": 6,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -145,7 +145,7 @@
    "picture": "now-terrace",
    "files": "",
    "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
-   "note": "Real scanned rock with a temple on top. Too grey-green and flat: it must become bright white limestone with deep black cracks.",
+   "note": "White limestone with black cracks. Some blocks still look stacked; a brown patch on the right needs rock.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -153,8 +153,8 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "The face in the cliff",
-   "now": 1,
-   "status": "doing",
+   "now": 6,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "kade",
@@ -162,10 +162,10 @@
    ],
    "book": "STORY",
    "goal": "goal-quay",
-   "picture": "",
+   "picture": "now-face",
    "files": "",
    "done": "Recognisably Kade's badge photo, one eye closed, carved by hand tools, stairs and huts for scale",
-   "note": "Sol carves Kade's face into the cliff.",
+   "note": "45 metres high, one eye closed. Good up close. From the terrace it is too small and too faint, and not yet clearly Kade.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -421,7 +421,7 @@
    "group": "People",
    "name": "Halvar, the knight",
    "now": 5,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "kade"
@@ -431,7 +431,7 @@
    "picture": "now-halvar",
    "files": "",
    "done": "Broad, broken nose, beard, mail, russet cloak, round shield; told from Kade at 60 m; survives fight poses",
-   "note": "His own body, beard, mail, torn cloak, sword and shield. Very good from behind. Open: too round and soft, mail too smooth, blurry dark ink, beard like a block, thin short boots.",
+   "note": "Second pass: stronger body, sharp ink, real chain mail, better beard and boots.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1396,23 +1396,23 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 86 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 87 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
    "picture": "now-terrace",
-   "time": "25 Dec, 20:13",
-   "text": "Halvar, Kade and the dog when the game starts"
+   "time": "25 Dec, 20:15",
+   "text": "The giant face and white cliffs, live on this MacBook"
+  },
+  {
+   "picture": "now-face",
+   "time": "25 Dec, 20:15",
+   "text": "The face from close up"
   },
   {
    "picture": "now-halvar",
    "time": "25 Dec, 20:12",
    "text": "Kade and Halvar from the front"
-  },
-  {
-   "picture": "now-kade",
-   "time": "25 Dec, 19:46",
-   "text": "Kade in his new clothes"
   }
  ]
 }
