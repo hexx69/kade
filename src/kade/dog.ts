@@ -16,7 +16,7 @@ export function createDog(at: number[], yaw: number) {
   const pos = v(at[0], at[1], at[2]), weight = new Float32Array(DOG_CLIPS.length);
   weight[STAND] = 1;
   return {
-    pos, prev: v(pos.x, pos.y, pos.z), yaw, prevYaw: yaw, speed: 0, pitch: 0, mood: "stand" as Mood,
+    pos, prev: v(pos.x, pos.y, pos.z), yaw, prevYaw: yaw, speed: 0, pitch: 0, prevPitch: 0, mood: "stand" as Mood,
     /** Seconds in this mood, and seconds the hero has been standing. */
     since: 0, still: 0, clock: 0, phase: 0, sit: 0, side: 1,
     weight, wasWeight: Float32Array.from(weight), time: new Float32Array(DOG_CLIPS.length), wasTime: new Float32Array(DOG_CLIPS.length),
@@ -77,7 +77,7 @@ export function warp(w: World, dog: Dog) {
   dog.pos.x = x; dog.pos.z = z; dog.pos.y = ground(w.physics, x, z, h.pos.y + .7);
   if (!Number.isFinite(dog.pos.y)) dog.pos.y = h.pos.y;
   copy(dog.prev, dog.pos); copy(dog.hero, h.pos);
-  dog.yaw = dog.prevYaw = h.yaw; dog.speed = 0; dog.mood = "stand"; dog.since = dog.still = dog.stuck = 0; dog.best = Infinity; dog.trail.length = 0;
+  dog.yaw = dog.prevYaw = h.yaw; dog.speed = 0; dog.pitch = dog.prevPitch = 0; dog.sit = 0; dog.mood = "stand"; dog.since = dog.still = dog.stuck = 0; dog.best = Infinity; dog.trail.length = 0;
 }
 
 function set(dog: Dog, mood: Mood) {
@@ -162,7 +162,7 @@ function move(w: World, dog: Dog, h: Hero) {
 
 export function stepDog(w: World) {
   const dog = w.dog, h = active(w);
-  copy(dog.prev, dog.pos); dog.prevYaw = dog.yaw; dog.wasWeight.set(dog.weight); dog.wasTime.set(dog.time);
+  copy(dog.prev, dog.pos); dog.prevYaw = dog.yaw; dog.prevPitch = dog.pitch; dog.wasWeight.set(dog.weight); dog.wasTime.set(dog.time);
   dog.clock += STEP; dog.since += STEP;
   // A hero put somewhere else in one step: go with them.
   if (Math.hypot(h.pos.x - dog.hero.x, h.pos.y - dog.hero.y, h.pos.z - dog.hero.z) > 2.5) warp(w, dog);

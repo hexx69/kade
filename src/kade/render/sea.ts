@@ -85,11 +85,11 @@ export function createDrift() {
   g.setAttribute("position", new THREE.Float32BufferAttribute([-.035, 0, 0, 0, 0, -.022, .035, .006, 0, 0, 0, .022], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute("seed", new THREE.InstancedBufferAttribute(new Float32Array(seeds), 4));
-  g.setAttribute("from", new THREE.InstancedBufferAttribute(new Float32Array(from), 3));
+  g.setAttribute("driftOrigin", new THREE.InstancedBufferAttribute(new Float32Array(from), 3));
   g.setAttribute("colour", new THREE.InstancedBufferAttribute(new Float32Array(tone), 3));
   g.instanceCount = seeds.length / 4;
 
-  const s = attribute("seed", "vec4"), start = attribute("from", "vec3");
+  const s = attribute("seed", "vec4"), start = attribute("driftOrigin", "vec3");
   const life = fract(time.mul(s.y.mul(.04).add(.05)).add(s.x));
   const spin = time.mul(s.z.mul(3).add(1.5)).add(s.w.mul(6.28)), tumble = spin.mul(.73);
   const p = positionLocal.mul(s.w.mul(.5).add(.75));

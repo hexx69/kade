@@ -3,7 +3,7 @@
   { "name": "stairs-up", "run": "kade.put(0, 0, -14, 0); await kade.sim(100, (c) => {})" },
   { "name": "stairs-mid", "run": "kade.put(0.4, 2, -4.2, 0.12); kade.world.camera.pitch = -0.02; await kade.sim(60)" },
   { "name": "houses", "run": "kade.put(-2, 0, -11, 2.55); kade.world.camera.pitch = 0.04; await kade.sim(90)" },
-  { "name": "market", "run": "kade.put(3.2, 0, -8.6, 2.45); kade.world.camera.pitch = -0.1; await kade.sim(90)" },
+  { "name": "market", "run": "kade.put(4.2, 0, -10.05, 2.12); kade.world.camera.pitch = -0.06; await kade.sim(90)" },
   { "name": "quay", "run": "kade.put(-4, 0, -12, 3.5); kade.world.camera.pitch = -0.02; await kade.sim(90)" },
   { "name": "terrace-back", "run": "kade.put(1, 4, 12, 0.25); kade.world.camera.pitch = 0.02; await kade.sim(90)" },
   { "name": "dog", "run": "kade.put(0.6, 4, 5, 3.14159); await kade.sim(400); const d = kade.world.dog.pos, p = kade.world.heroes[0].pos; const mx = (d.x + p.x) / 2, mz = (d.z + p.z) / 2, a = Math.atan2(d.x - p.x, d.z - p.z) + Math.PI / 2; let ex = Math.sin(a), ez = Math.cos(a); if (ez < 0) { ex = -ex; ez = -ez; } kade.view.frame = { eye: [mx + ex * 3, 4 + 1.25, mz + ez * 3], at: [mx, 4.65, mz], fov: 45 }; await kade.sim(1); kade.view.frame = null" },

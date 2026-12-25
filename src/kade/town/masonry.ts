@@ -6,7 +6,7 @@ import { add, between, cross, one, rgb, shade, unit, type P, type Random, Shape 
 export const STONE = ["#e0d0b6", "#d8c6a8", "#cdc2b0", "#e8dbc4", "#c3b094", "#d3ccc0", "#dccbae"].map(rgb);
 export const PAVING = ["#ecdec6", "#e4d3b8", "#d9cdbc", "#f0e4d2", "#d2c3aa", "#e7dac4"].map(rgb);
 export const TILES = ["#b4603c", "#a5523a", "#bf7448", "#96492f", "#c2825a", "#a96a4c"].map(rgb);
-export const JOINT = rgb("#4c4136");
+export const JOINT = rgb("#302a26");
 
 /** A flat face: `o` is its lower left corner seen from outside, `u` runs along it, `n` points out. */
 export type Face = { o: P; u: P; v: P; n: P };
@@ -134,14 +134,16 @@ export function paving(s: Shape, r: Random, x0: number, x1: number, z0: number, 
       let w = size * between(r, .7, 1.75);
       if (x1 - x - w < size * .6) w = x1 - x;
       let colour = shade(one(r, PAVING), between(r, .93, 1.05));
+      const lane = Math.abs(x + w / 2 - 1.7 * Math.sin(z * .15)) < 1.55;
       if (r() < .07) colour = shade(colour, .8);
+      else if (lane) colour = shade(colour, 1.06);
       const gap = between(r, .016, .045);
       // A few are cracked in two and settled differently.
       if (r() < .09 && w > size) {
         const k = between(r, .35, .65);
         slab(s, r, [x + w * k / 2, y - .075 + between(r, -.008, .008), z + d / 2], w * k - gap, .072, d - gap, between(r, -.02, .02), colour, false);
         slab(s, r, [x + w * (1 + k) / 2, y - .08, z + d / 2], w * (1 - k) - gap * .6, .072, d - gap, between(r, -.03, .03), shade(colour, .92), false);
-      } else slab(s, r, [x + w / 2, y - .072 + between(r, -.01, .006), z + d / 2], w - gap, .072, d - gap, between(r, -.008, .008), colour);
+      } else slab(s, r, [x + w / 2, y - .072 + between(r, -.01, .006), z + d / 2], w - gap, .072, d - gap, between(r, -.008, .008), colour, false);
       x += w;
     }
     z += d;

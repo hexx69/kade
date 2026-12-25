@@ -2,9 +2,9 @@
 // drawn, and town.json adds what only has to be seen. Pure data in, triangles and places out, so it runs in a test.
 import type { Area, Piece } from "../area.ts";
 import { house, type House, type Place } from "./house.ts";
-import { arch, ashlar, column, coping, face, paving, ridge, slab, slope, stairs, STONE, PAVING, wall } from "./masonry.ts";
+import { arch, ashlar, column, coping, face, paving, ridge, slope, stairs, STONE, PAVING, wall } from "./masonry.ts";
 import { climber, cypress, ivy, plantParts, tufts } from "./plants.ts";
-import { add, between, one, random, rgb, shade, type P, type Random, Shape } from "./shape.ts";
+import { add, between, cross, one, random, rgb, shade, unit, type P, type Random, Shape } from "./shape.ts";
 
 /** solid casts shadows; face is drawn only (paving, the dressed front of walls); cloth moves; far is the other shore. */
 export type Kind = "face" | "solid" | "cloth" | "far";
@@ -232,9 +232,15 @@ function awning(shape: Shapes, r: Random, a: Decor["awnings"][number]) {
   for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) {
     cloth.quad(p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1), { colour: Math.floor(i / 2) % 2 ? pale : colour, tone: "plaster", sway: [loose(i, k), loose(i + 1, k), loose(i + 1, k + 1), loose(i, k + 1)] }, [0, 1, 0]);
   }
+  // The loose hem makes the canopy read from underneath, even across the square.
+  for (let i = 0; i < nx; i++) {
+    const a0 = p(i, nz), a1 = p(i + 1, nz);
+    const lip = (v: P, n: number): P => [v[0], v[1] - .22 + .055 * (n % 2), v[2] + .045];
+    cloth.quad(a0, a1, lip(a1, i + 1), lip(a0, i), { colour: Math.floor(i / 2) % 2 ? pale : colour, tone: "plaster", sway: [.035, .035, .09, .09] }, [0, 0, 1]);
+  }
   if (a.posts === false) return;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    const px = x + sx * w / 2, pz = z + sz * d / 2, top = y - (sz > 0 ? a.drop : 0), foot = top - (y - a.at[1]) - 2.3;
+    const px = x + sx * w / 2, pz = z + sz * d / 2, top = y - (sz > 0 ? a.drop : 0), foot = y - 2.6;
     s.tube([[px + between(r, -.04, .04), foot, pz], [px, top + .12, pz]], .055, .045, 6, { colour: WOOD[1], tone: "wood" });
   }
 }
@@ -270,36 +276,41 @@ function boat(s: Shape, cloth: Shape, r: Random, b: Decor["boats"][number]) {
   for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) cloth.quad(q(i, k), q(i + 1, k), q(i + 1, k + 1), q(i, k + 1), { colour: shade(canvas, i % 2 ? .95 : 1.03), tone: "plaster", sway: b.sail ? .03 * Math.sin(i / n * 3.14) : 0 }, [sn, 0, c]);
 }
 
-/** The far side of the bay: white cliffs in upright slabs, dark gullies, a ruin and trees on top. Paler than near stone. */
+/** Continuous headlands with stepped bedding, recesses and a hazy ridge behind. */
 function farShore(s: Shape, r: Random) {
-  const rock = ["#d9d3cb", "#cfc8c0", "#c4bfbc", "#e2dbd0"].map(rgb), green = rgb("#5d7158");
-  const height = (x: number) => 20 + 22 * Math.max(0, Math.sin(x * .011 + 2.1)) + 14 * Math.max(0, Math.sin(x * .031 + .7)) + 5 * Math.sin(x * .13);
-  for (let layer = 0; layer < 3; layer++) {
-    const base = -250 - layer * 34, tall = .55 + layer * .42;
-    let x = -340;
-    while (x < 340) {
-      const w = between(r, 5, 15), h = height(x + layer * 71) * tall * between(r, .82, 1.1), z = base - 10 * Math.sin(x * .02 + layer) + between(r, -5, 5);
-      const colour = shade(one(r, rock), 1 - layer * .03), lean = between(r, -1.6, 1.6), jut = between(r, 2, 6);
-      const a: P = [x, -2, z], b: P = [x + w, -2, z], c: P = [x + w + lean, h * between(r, .88, 1), z - 3], d: P = [x + lean, h, z - 3], nose: P = [x + w * between(r, .25, .75), h * between(r, .4, .8), z + jut];
-      for (const [p0, p1] of [[a, b], [b, c], [c, d], [d, a]]) s.tri(p0, p1, nose, { colour, tone: "stone", uv: [r(), r()] }, [0, .3, 1]);
-      s.quad(d, c, [c[0], c[1] - 3, z - 34], [d[0], d[1] - 3, z - 34], { colour: r() < .45 ? green : colour, tone: "plaster" }, [0, 1, 0]);
-      // Trees as dark flames along the ledges.
-      for (let i = 0; i < 3; i++) if (r() < .5) {
-        const tx = x + r() * w, ty = r() < .6 ? h - 1 : h * r() * .7, size = between(r, 2, 5);
-        for (let k = 0; k < 3; k++) {
-          const t = k * 2.09;
-          s.tri([tx + Math.cos(t) * size * .2, ty, z + jut + Math.sin(t) * size * .2], [tx + Math.cos(t + 2.09) * size * .2, ty, z + jut + Math.sin(t + 2.09) * size * .2], [tx, ty + size, z + jut], { colour: rgb("#31473b"), tone: "none" }, [Math.cos(t + 1), .4, Math.sin(t + 1)]);
-        }
-      }
-      x += w * .93;
+  const limestone = ["#b6b4ab", "#c6c4b8", "#a4a6a3", "#d1cabc"].map(rgb);
+  const scrub = ["#737e70", "#8b9180", "#637367"].map(rgb);
+  const hill = (x: number, middle: number, radius: number) => Math.exp(-(((x - middle) / radius) ** 2));
+  const height = (x: number) => 8 + 58 * hill(x, -56, 82) + 28 * hill(x, 114, 78)
+    + 16 * hill(x, -221, 75) + 4 * Math.sin(x * .05) + 2 * Math.sin(x * .21);
+  const coast = (x: number) => -265 + 19 * Math.cos(x * .023) + 6 * Math.sin(x * .071);
+  const sections = Array.from({ length: 94 }, (_, i) => {
+    const x = -372 + i * 8, h = height(x), z = coast(x), split = between(r, -.85, 1.1);
+    return [
+      [x, -2, z + 8 + split], [x, h * .17, z + 2 + split],
+      [x, h * .42 + split, z - 1], [x, h * .45 + split, z - 7],
+      [x, h * .76 + split, z - 10], [x, h, z - 21],
+      [x, h * .93, z - 53], [x, h * .7, z - 88],
+    ] as P[];
+  });
+  for (let i = 0; i + 1 < sections.length; i++) {
+    const a = sections[i], b = sections[i + 1];
+    for (let j = 0; j + 1 < a.length; j++) {
+      const normal = unit(cross([b[j][0] - a[j][0], b[j][1] - a[j][1], b[j][2] - a[j][2]],
+        [a[j + 1][0] - a[j][0], a[j + 1][1] - a[j][1], a[j + 1][2] - a[j][2]]));
+      const colour = j >= 5 || (j === 2 && r() < .7) ? one(r, scrub) : shade(one(r, limestone), j === 0 ? .79 : 1);
+      s.quad(a[j], b[j], b[j + 1], a[j + 1], { colour, tone: "stone", uv: [r(), r()] }, normal);
     }
+    if (r() > .55) continue;
+    const [x, y, z] = a[5], top = between(r, 2, 5);
+    s.tube([[x, y - .5, z], [x + .4, y + top * .64, z], [x + .55, y + top, z]], top * .22, .05, 5,
+      { colour: one(r, scrub), tone: "none" });
   }
-  // A row of old columns on the highest point: the thing that gives the far shore its size.
-  const ux = -62, uy = height(ux) * .99, uz = -252;
-  for (let i = 0; i < 6; i++) {
-    const h = i === 4 ? 5 : 11;
-    s.tube([[ux + i * 3.6, uy - 2, uz], [ux + i * 3.6, uy + h, uz]], 1, .85, 7, { colour: rgb("#e6ddcd"), tone: "stone" });
+  const x = -46, z = coast(x) - 20, y = height(x) - 1;
+  const ruin = { colour: rgb("#cec8b8"), tone: "stone" as const };
+  s.box([x, y - 2, z], 22, 2, 8, 0, ruin, true);
+  for (const dx of [-8, -4, 0, 4, 8]) {
+    s.tube([[x + dx, y, z + 2], [x + dx, y + 6, z + 2]], .72, .54, 7, ruin);
   }
-  s.box([ux + 5.4, uy + 11, uz], 14, 1.6, 2.4, 0, { colour: rgb("#e6ddcd"), tone: "stone" }, true);
-  slab(s, r, [ux + 9, uy - 3, uz], 30, 1.4, 7, 0, rgb("#cdc5b8"));
+  s.box([x - 3, y + 6, z + 2], 13, 1.25, 2.2, 0, ruin, true);
 }

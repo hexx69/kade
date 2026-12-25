@@ -109,7 +109,7 @@ test("switch swaps control only near each other", async () => {
   const before = { ...kade.pos };
   run(w, 1, forward);
   assert.ok(Math.hypot(halvar.pos.x + 1.8, halvar.pos.z - 3) > 1 && Math.hypot(kade.pos.x - before.x, kade.pos.z - before.z) < .01);
-  place(halvar, 19, 0, -29); w.physics.world.step();
+  place(kade, -18, 4, 26); place(halvar, 19, 0, -29); w.physics.world.step();
   run(w, .5, (c, n) => { c.moveY = 0; c.switch = n === 1; });
   assert.equal(w.active, 1);
   assert.match(w.notice, /Too far/);

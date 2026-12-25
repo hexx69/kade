@@ -175,7 +175,7 @@
     {"part": "Grass_Common_Short", "at": [-19.3, 4, 18], "scale": 0.45}
   ],
   "awnings": [
-    {"at": [7.2, 2.95, -14.5], "size": [3.6, 2.6], "drop": 0.35, "colour": "#b4432f"},
+    {"at": [7.2, 2.6, -14.5], "size": [3.6, 2.6], "drop": 0.32, "colour": "#b4432f"},
     {"at": [-15.0, 2.75, -12.3], "size": [1.4, 1.9], "drop": 0.5, "colour": "#35607a", "posts": false},
     {"at": [-6.9, 4.45, -23.0], "size": [2.2, 1.1], "drop": 0.45, "colour": "#b4432f", "posts": false}
   ],

@@ -1,7 +1,7 @@
-// Still pictures of the terrace with software drawing only (SwiftShader), for machines whose graphics card must
-// not be touched. It builds kade.html alone, serves it, drives headless Chrome and saves a few views.
+// Still pictures and a played route. The local default is SwiftShader. Set KADE_ADAPTER=nvidia on the
+// designated server, under its heavy-job and graphics locks. It builds kade.html alone, serves it, drives headless Chrome and saves a few views.
 //   node tools/assets/town/shot.mjs <out-dir> [shot names]      KADE_SIZE=960x540  KADE_NOBUILD=1
-// Run from the repository root. It stops if the adapter is not SwiftShader, or if the processes pass the
+// Run from the repository root. It stops if the adapter does not match, or if the processes pass the
 // memory cap (KADE_MEMORY_MB). It proves nothing about speed.
 import { execFileSync, spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -9,6 +9,8 @@ import http from "node:http";
 import path from "node:path";
 
 const [out = ".cache/town/shots", ...only] = process.argv.slice(2);
+const adapterKind = process.env.KADE_ADAPTER ?? "swiftshader";
+if (!["swiftshader", "nvidia"].includes(adapterKind)) throw Error("Unknown capture adapter");
 const DIST = path.resolve(".cache/town/dist"), PROFILE = path.resolve(".cache/town/chrome");
 const [width, height] = (process.env.KADE_SIZE ?? "960x540").split("x").map(Number);
 const CAP = Number(process.env.KADE_MEMORY_MB ?? 2000);
@@ -32,10 +34,14 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 rmSync(PROFILE, { recursive: true, force: true });
 mkdirSync(PROFILE, { recursive: true });
 const chrome = spawn("nice", [CHROME, "--headless=new", `--user-data-dir=${PROFILE}`, "--remote-debugging-port=0", `--window-size=${width},${height}`,
-  // Software everywhere: WebGL, WebGPU, raster and compositing.
-  "--use-angle=swiftshader", "--use-webgpu-adapter=swiftshader", "--enable-unsafe-swiftshader", "--enable-unsafe-webgpu",
-  "--disable-gpu-compositing", "--disable-gpu-rasterization", "--disable-accelerated-2d-canvas",
-  "--in-process-gpu", "--renderer-process-limit=1", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
+  ...(adapterKind === "nvidia" ? [
+    "--no-sandbox", "--disable-dev-shm-usage", "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan",
+    "--use-angle=vulkan", "--use-vulkan=native", "--ignore-gpu-blocklist", "--disable-vulkan-surface",
+  ] : [
+    "--use-angle=swiftshader", "--use-webgpu-adapter=swiftshader", "--enable-unsafe-swiftshader",
+    "--disable-gpu-compositing", "--disable-gpu-rasterization", "--disable-accelerated-2d-canvas", "--in-process-gpu",
+  ]),
+  "--enable-unsafe-webgpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
   "--disable-background-networking", "--disable-component-update", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank",
 ], { stdio: "ignore" });
 
@@ -49,6 +55,19 @@ const memory = () => {
 const stop = () => { chrome.kill("SIGKILL"); try { execFileSync("pkill", ["-9", "-f", PROFILE]); } catch { /* none left */ } server.close(); };
 const watch = setInterval(() => { if (memory() > CAP) { console.error(`Stopped: ${memory().toFixed(0)} MB is over ${CAP} MB`); stop(); process.exit(2); } }, 500);
 process.on("SIGINT", () => { stop(); process.exit(1); });
+
+// A continuous run through normal movement commands, including a hero switch and the R camera.
+function play(c, step) {
+  const t = step / 60;
+  c.walk = t < 9;
+  if (t >= 1 && t < 8.4) c.moveY = 1;
+  if (t >= 8.4 && t < 10.4) c.lookX = .009;
+  if (t >= 10.4 && t < 13) c.moveY = 1;
+  if (t >= 13 && t < 16.4) c.lookX = .012;
+  if (t >= 16.4 && t < 19) c.moveY = 1;
+  if (step === 1200 || step === 1620) c.cinema = true;
+  if (step === 1668) c.switch = true;
+}
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 try {
@@ -76,12 +95,12 @@ try {
   await send("Runtime.enable"); await send("Page.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 
-  // Refuse to draw anything on a real card.
+  // Verify the adapter before loading the game.
   await send("Page.navigate", { url: `${origin}/blank` });
   await sleep(500);
   const adapter = await run(`navigator.gpu.requestAdapter().then((a) => a ? [a.info.vendor, a.info.architecture, a.info.device, a.info.description, a.info.isFallbackAdapter].join(" | ") : "none")`);
   console.log("adapter:", adapter);
-  if (!/swiftshader/i.test(adapter)) throw Error("The adapter is not SwiftShader; stopping before anything is drawn.");
+  if (!adapter.toLowerCase().includes(adapterKind)) throw Error(`Expected ${adapterKind}; stopping before anything is drawn.`);
 
   await send("Page.navigate", { url: `${origin}/kade.html?capture&res=1` });
   for (let i = 0; ; i++) {
@@ -95,11 +114,37 @@ try {
   mkdirSync(out, { recursive: true });
   for (const shot of shots) {
     if (only.length && !only.includes(shot.name)) { if (shot.always) await run(shot.run); continue; }
-    const info = await run(`(async () => { ${shot.run}; return JSON.stringify(kade.view.stats({})); })()`);
+    const info = await run(`(async () => { ${shot.run}; return JSON.stringify({...kade.view.stats({}), backend: kade.view.backend, bytes: performance.getEntriesByType("resource").reduce((n, e) => n + e.encodedBodySize, performance.getEntriesByType("navigation")[0].encodedBodySize)}); })()`);
     const { data } = await send("Page.captureScreenshot", { format: "png" });
     const file = path.join(out, `${shot.name}.png`);
     writeFileSync(file, Buffer.from(data, "base64"));
     console.log(shot.name, info, path.resolve(file));
+  }
+  if (only.includes("route")) {
+    await send("Emulation.setDeviceMetricsOverride", { width: 960, height: 540, deviceScaleFactor: 1, mobile: false });
+    await run(`kade.put(-.55, 4, 1.65, Math.PI); kade.world.camera.pitch = -.24; true`);
+    const frames = path.join(out, "frames");
+    mkdirSync(frames, { recursive: true });
+    let draws = 0, triangles = 0;
+    for (let frame = 0; frame < 450; frame++) {
+      const info = await run(`(async () => {
+        await kade.sim(4, (c, i) => (${play})(c, ${frame} * 4 + i));
+        return kade.view.stats({});
+      })()`);
+      draws = Math.max(draws, info.draws);
+      triangles = Math.max(triangles, info.triangles);
+      const { data } = await send("Page.captureScreenshot", { format: "jpeg", quality: 82 });
+      writeFileSync(path.join(frames, `${String(frame).padStart(4, "0")}.jpg`), Buffer.from(data, "base64"));
+    }
+    execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-threads", "4", "-framerate", "15",
+      "-i", path.join(frames, "%04d.jpg"), "-c:v", "libx264", "-threads", "4", "-pix_fmt", "yuv420p",
+      "-movflags", "+faststart", path.join(out, "route.mp4")], { stdio: "inherit" });
+    for (const frame of [20, 95, 170, 245, 320, 395]) {
+      const name = `${String(frame).padStart(4, "0")}.jpg`;
+      writeFileSync(path.join(out, `route-${name}`), readFileSync(path.join(frames, name)));
+    }
+    rmSync(frames, { recursive: true });
+    console.log("route peak", { draws, triangles });
   }
   socket.close();
 } catch (error) {

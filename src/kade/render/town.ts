@@ -113,7 +113,7 @@ export async function createTown(world, files) {
     if (!groups.has(key)) groups.set(key, { name: p.part, list: [] });
     groups.get(key).list.push({ matrix, tint });
   }
-  const casts = (name) => name !== "tuft" && name !== "Petal_1";
+  const casts = (name) => !["tuft", "Petal_1", "ivy", "sprig", "bloom"].includes(name);
   for (const [key, { name, list }] of groups) {
     for (const { kind, geometry: g } of parts.get(name)) {
       if (list.length < 6) {

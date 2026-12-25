@@ -49,6 +49,9 @@ export async function createDogModel(world, buffer, ktx) {
     b.quaternion.premultiply(turn.setFromAxisAngle(axis.copy(about).applyQuaternion(parent), angle));
   };
   const side = new THREE.Vector3();
+  // Cached poses are restored before evaluating the mixer, including on a paused frame.
+  const animated = [...neck, ...ears, ...tail];
+  const clean = animated.map((b) => b.quaternion.clone());
   let level = -1, head = 0, clock = 0;
   const detail = (next) => {
     if (next === level) return;
@@ -65,7 +68,8 @@ export async function createDogModel(world, buffer, ktx) {
       const yaw = d.prevYaw + Math.atan2(Math.sin(d.yaw - d.prevYaw), Math.cos(d.yaw - d.prevYaw)) * k;
       // The model looks along its own +x.
       root.rotation.set(0, yaw - Math.PI / 2, 0, "YXZ");
-      model.rotation.z = d.pitch;
+      model.rotation.z = d.prevPitch + (d.pitch - d.prevPitch) * k;
+      animated.forEach((b, i) => b.quaternion.copy(clean[i]));
       for (let i = 0; i < actions.length; i++) {
         const length = actions[i].getClip().duration, from = d.wasTime[i], to = d.time[i];
         // A cycle that wrapped between the two steps is blended forwards, not backwards.
@@ -76,6 +80,7 @@ export async function createDogModel(world, buffer, ktx) {
         actions[i].setEffectiveWeight(d.wasWeight[i] + (d.weight[i] - d.wasWeight[i]) * k);
       }
       mixer.update(0);
+      animated.forEach((b, i) => clean[i].copy(b.quaternion));
       clock += dt;
       // The head turns to the hero as far as a neck goes, and now and then elsewhere.
       let want = Math.atan2(h.pos.x - root.position.x, h.pos.z - root.position.z) - yaw;
