@@ -2,7 +2,7 @@
 // Ink materials, copied from lab/ink.ts with flat tones. Each object writes `albedo` (colour, tone) and `shape`
 // (view normal, hatch); the light pass is white Lambert, and composite.ts turns the three into the print.
 import * as THREE from "three/webgpu";
-import { Fn, abs, attribute, cameraPosition, color, float, floor, fract, length, log2, max, mix, mrt, normalGeometry, normalView, normalViewGeometry, normalWorld, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, abs, attribute, cameraPosition, color, float, floor, fract, int, length, log2, max, mix, mrt, normalGeometry, normalView, normalViewGeometry, normalWorld, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { noise } from "./noise.ts";
 
 export const UNLIT = vec4(0, 0, 0, 0);
@@ -49,7 +49,7 @@ const wind = (amount) => {
  * weathering in large patches. `leaf` keeps the normal of the clump on both sides, `card` cuts leaves out of an
  * atlas, `cloth` turns its normal to whoever looks.
  */
-export function town(tones, { kind = "solid", atlas = null, cliff = null, carved = false, roofTrim = false } = {}) {
+export function town(tones, { kind = "solid", atlas = null, sheets = null, cliff = null, carved = false, roofTrim = false } = {}) {
   const two = kind !== "solid" || roofTrim;
   const m = new THREE.MeshLambertNodeMaterial({ side: two ? THREE.DoubleSide : THREE.FrontSide });
   // Walls are facings with nothing behind them, so they must throw their shadows from the front.
@@ -59,8 +59,22 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null, carved
   const P = positionWorld, stain = noise(P.xz.mul(.23).add(vec2(P.y.mul(.31), P.y.mul(.17)))), patch = noise(P.xz.mul(.83).add(vec2(P.y.mul(1.13), 7.3)));
   let base = attribute("color", "vec3").mul(mix(vec3(tint.a), tint.rgb, pick.w));
   base = base.mul(mix(vec3(.93, .955, 1.02), vec3(1.05, 1.0, .925), smoothstep(-.28, .28, stain)));
-  let tone = mix(float(1), drawn.r, pick.x).mul(mix(float(1), drawn.g, pick.y)).mul(mix(float(1), drawn.b, pick.z));
-  tone = tone.mul(smoothstep(.27, .33, patch).mul(.13).oneMinus());
+  let tone;
+  if (sheets) {
+    const layer = int(floor(attribute("surface", "float").add(.5)));
+    const coords = attribute("uv", "vec2").mul(select(layer.greaterThanEqual(7), 2.4, 1));
+    const ink = texture(sheets, coords).depth(layer);
+    tone = mix(mix(ink.r, ink.g, smoothstep(-.25, -.08, stain)), ink.b, smoothstep(.08, .25, stain));
+    const masonry = layer.equal(2).or(layer.equal(3)).or(layer.equal(4));
+    const grade = select(P.z.greaterThan(0), 4, 0);
+    const foot = smoothstep(.51, .025, P.y.sub(grade)).mul(smoothstep(-.18, .29, patch));
+    const damp = select(masonry, foot, 0);
+    base = base.mul(mix(vec3(1), vec3(.66, .72, .51), damp));
+    tone = tone.mul(damp.mul(.24).oneMinus());
+  } else {
+    tone = mix(float(1), drawn.r, pick.x).mul(mix(float(1), drawn.g, pick.y)).mul(mix(float(1), drawn.b, pick.z));
+  }
+  tone = tone.mul(smoothstep(.23, .38, patch).mul(.16).oneMinus());
   if (cliff) {
     const marks = texture(cliff, attribute("uv", "vec2")).r;
     const paper = carved ? marks : mix(.54, .86, smoothstep(.35, .53, marks)).add(smoothstep(.57, .85, marks).mul(.14));

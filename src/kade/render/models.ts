@@ -22,7 +22,7 @@ import residentMale from "../assets/life/male.glb?url";
 import residentFemale from "../assets/life/female.glb?url";
 import residentMotion from "../assets/life/motion.bin?url";
 
-const coastFiles = import.meta.glob<string>("../assets/coast/*.{glb,webp}", { eager: true, query: "?url", import: "default" });
+const coastFiles = import.meta.glob<string>(["../assets/coast/*.{glb,webp}", "../assets/surface/*.webp"], { eager: true, query: "?url", import: "default" });
 export const FILES = { residentMale, residentFemale, residentMotion, crab: crabURL, kade: modelURL, halvar: halvarURL, moves: movesURL, hood: hoodURL, hound: houndURL, town: townURL, tones: tonesURL, leaves: leavesURL, ...Object.fromEntries(Object.entries(coastFiles).map(([path, url]) => [path.split("/").pop(), url])) };
 
 export async function loadModels(renderer, world, files) {
