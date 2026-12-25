@@ -25,7 +25,8 @@ export function composite(renderer, scene, camera, samples) {
     const p = screenCoordinate, grain = hash(floor(p.x).add(floor(p.y).mul(4099))).sub(.5).mul(mix(.13, .055, solid));
     return vec4(max(c.mul(grain.add(1)).add(grain.mul(.006)), 0), 1);
   })();
-  const contrast = uniform(1), saturation = uniform(1), blur = uniform(0), focus = uniform(4);
+  const contrast = uniform(1), saturation = uniform(1), blur = uniform(0), sharpFrom = uniform(3), sharpTo = uniform(8), tension = uniform(0);
+  let depthSetting = 0;
   // The player's own taste, applied to the finished picture; 1 and 1 leave it exactly as printed.
   const finish = (colour) => {
     const shown = renderOutput(colour, THREE.NoToneMapping, THREE.SRGBColorSpace).rgb;
@@ -43,25 +44,29 @@ export function composite(renderer, scene, camera, samples) {
   let soft = null;
   const makeSoft = () => {
     const page = rtt(print);
-    const spread = (z) => max(smoothstep(.35, .97, focus.div(z).oneMinus()), smoothstep(.5, 1.6, focus.div(z).sub(1)));
+    // Behind the sharp zone, a little in front of it, and at the rim when the moment is tense.
+    const rim = (q) => smoothstep(.62, 1.25, length(q.sub(.5).mul(2).mul(vec2(1, .92)))).mul(tension);
+    const spread = (q) => { const z = far(q); return max(smoothstep(0, .72, sharpTo.div(z).oneMinus()), max(smoothstep(.08, 1.4, sharpFrom.div(z).sub(1)).mul(.55), rim(q).mul(.7))); };
     return pipeline(finish(Fn(() => {
-      const q = screenUV, size = spread(far(q)), reach = vec2(screenSize.y.div(screenSize.x), 1).mul(blur).mul(.0085);
+      const q = screenUV, size = spread(q), reach = vec2(screenSize.y.div(screenSize.x), 1).mul(blur).mul(.0085);
       let sum = page.sample(q).rgb, weight = float(1);
       for (let i = 0; i < 14; i++) {
         const r = Math.sqrt((i + .5) / 14), a = i * 2.39996;
         const p = q.add(reach.mul(size).mul(vec2(Math.cos(a) * r, Math.sin(a) * r)));
         // A sharp neighbour keeps its colour to itself, or the hero would glow into the background.
-        const w = smoothstep(0, .25, spread(far(p)));
+        const w = smoothstep(0, .25, spread(p));
         sum = sum.add(page.sample(p).rgb.mul(w)); weight = weight.add(w);
       }
-      return vec4(sum.div(weight), 1);
+      return vec4(sum.div(weight).mul(rim(q).mul(.62).oneMinus()), 1);
     })()));
   };
   return {
-    look(l) { contrast.value = l.contrast; saturation.value = l.saturation; blur.value = l.depth; },
-    render(distance) {
-      focus.value = distance;
-      (blur.value > 0 ? soft ??= makeSoft() : sharp).render();
+    look(l) { contrast.value = l.contrast; saturation.value = l.saturation; depthSetting = l.depth; },
+    /** `both` builds the two versions at once, behind the menu. */
+    render(lens, both = false) {
+      sharpFrom.value = lens.near; sharpTo.value = lens.far; blur.value = lens.blur * depthSetting; tension.value = lens.tension * depthSetting;
+      if (both) (soft ??= makeSoft()).render();
+      (depthSetting > 0 ? soft ??= makeSoft() : sharp).render();
     },
   };
 }

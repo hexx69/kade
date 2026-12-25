@@ -61,6 +61,14 @@ At the grocery checkout, Vera and the clerk shared the Female Adult 11 face, pon
 
 Provisional wardrobe review **8/10**. Intent 2, execution 1, connections 2, resilience 2 and cost 1. The checkout roles read from the customer side, the appearance paths survived reload and the tested actor transitions, and both distance batches draw the same clothing choices. Fine headwear fit, new hero garment and haircut meshes, full gait and contact coverage, cross-client appearance replication, and performance on the 16 GB M4 Air remain open. The appearance changes are a local commit.
 
+## 23 December 2026 · Shared movement · baseline `cc9ed23`
+
+The baseline feeds measured Rapier travel into the hero gait and uses a baked pose atlas for pedestrians. Vault clearance already samples the crest and landing. The [playability audit](PLAYABILITY-AUDIT.md) leaves ground contact, turns and moving aim open. The [Water Street study](HARBOR-STUDY.md) records the real paving reference for a matched street capture.
+
+- OpenCode Qwen3.8 Max Free ran two assignments. The locomotion worker stopped after reading source and review material. The vault worker hit malformed tool arguments and stopped before making edits. The worktree diff was empty after both completed. This entry is the only change. There are no gameplay, regression test or asset changes.
+- The remote `nvidia-smi` preflight reported 11,788 MiB free on the RTX 4070 SUPER. The pass ended before `scripts/remote.sh check` or any new browser capture. The earlier `5e6f6dc` cold and warm startup results remain in the [engine audit](ENGINE-AUDIT.md). Long routes, witness interruption and target M4 traces remain open.
+- Movement review score is unassigned because no candidate reached play verification. Foot drift against paving and sequential frames remain open for Vera, Kade and an ordinary pedestrian. The open routes include walk, stop, sprint, reversal, slope, crouch, wall contact, moving aim, fence crest and landing. Car-exit shoulder framing, input latency and the controller-to-mouse transition also remain unverified.
+
 ## 23 December 2026 · Movement integration · baseline `cc9ed23`
 
 - Rapier owns player displacement. Hero stride phase uses metres travelled and each take's authored stride length. Both heroes place new foot anchors in body space. The sidewalk crowd measures forward and lateral displacement after route steering. It eases into lane changes and freezes the outgoing walk phase when a pedestrian stops.
@@ -112,7 +120,6 @@ R now enters a driving cinematic in an upright vehicle. The prior R action reset
 
 - The lead implemented this pass directly. `scripts/remote.sh check` passed TypeScript and 137 tests. The reduced-cast Polestar test used Chrome keyboard input on an RTX 4070 SUPER. The evening and daylight Tallow Street runs recorded all four shots. The night run verified independent rebinding, interruption with V, a blocked cinematic on an overturned vehicle, manual recovery and on-foot framing. The evening run verified a real PNG from P and HUD restoration.
 - Provisional camera review **8/10**. Intent 2, execution 2, connections 2, resilience 1 and cost 1. The delivery remains open for longer routes with normal traffic, physical controller and pointer-lock mouse feel, reload during play, city-wide collision review and frame-time and memory on the 16 GB M4 Air. Replay and video export remain open. [Controls, design and evidence](CINEMATIC-CAMERA.md)
-
 ## 24 December · Harbor walking and sound
 
 The `ec8a938` source requests 1.5 m/s for forward alone. Both hero libraries select a walk at that speed, with a small blend into the hurried walk once the old 1.45 m/s threshold is crossed. Kade’s ordinary take covers 1.237 m per cycle and Vera’s covers 1.321 m. Matching those directly to 1.5 m/s drives approximately 2.4 and 2.3 steps per second. The old start reset the phase to a heel strike and shortened double support. It timed steps from the last fixed tick even though the visible capsule had moved by a different amount.
@@ -141,7 +148,6 @@ Both rigs now advance phase from horizontal displacement at the rendered positio
 - Three.js tracked 787.3 → 816.4 → 818.0 MB on the baseline and 811.5 → 824.4 → 835.5 MB on the candidate. Loop-end draw-call samples were 642 / 2,887 / 2,084 and 707 / 1,249 / 244,542. The final candidate value is an outlier requiring another run. GPU-wide sampled VRAM peaks were 1,341 and 1,092 MiB. The earlier 97.63 s baseline fixture also recorded an unsuccessful roadster entry on every loop. Chrome profile cleanup and SSH transport caused earlier capture failures. Retained evidence is under `/tmp/kade-harbor-evidence`.
 - Provisional material and lighting review **7/10**. Intent 2, execution 1, connections 2, resilience 1, cost 1. A matched face pair for both heroes, visible landing and wet-weather transitions, a driven lamp handoff and fixture reload, a continuous route, and a separate 16 GB M4 Air run remain open.
 - Follow-up captures compared Vera in Original and Illustrated, showed both sides of the roadster at 16:00, and showed the revised grounded pigeon silhouettes at 18:36. The live midnight browser fixture reported 94 of 94 lamps lit. A weak impact left the test lamp on, a stronger impact extinguished it, and the original and broken lighting states both returned when their serialized records were restored in the same session. The follow-up folded pigeon wings on descent and spaced insect reassignment searches 250 ms apart. The isolated build passed TypeScript and all 154 tests. The earlier timed runs cover the first implementation.
-
 ## Harbor resident schedules and bus service
 
 Nora Vale and Eli Vale share a home over Reed Barber. Nora stocks Orchard Grocery and Eli covers night deliveries at Harbor Arms. Story uses the city’s building positions, shop hours and road graph. The physical Harbor bus serves two stops, and the same resident can be followed from home through boarding, riding and alighting. Existing incident memories supply firsthand and family dialogue, and the offline save restores one actor per resident.

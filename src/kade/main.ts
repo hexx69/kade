@@ -9,7 +9,7 @@ import { createFightHud } from "./fight/hud.ts";
 import { createFightSound } from "./fight/sound.ts";
 import { createInput } from "./input.ts";
 import { createLoop, STEP } from "./loop.ts";
-import { createLook } from "./look.ts";
+import { createLook, QUALITY } from "./look.ts";
 import { createMenu } from "./menu.ts";
 import { createQuality } from "./quality.ts";
 import { createView } from "./render/view.ts";
@@ -31,13 +31,18 @@ export async function start() {
 
   // ?res=1 holds the render size still, for pictures and comparisons.
   const fixed = Number(query.get("res")) || 0, sizes = createQuality();
-  const ratio = () => fixed || sizes.ratio;
+  let held = 0;
+  const ratio = () => fixed || held || sizes.ratio;
   // Behind the menu the picture stands still, so it is drawn again only when something has changed it.
   let stale = true;
   const resize = () => { view.resize(innerWidth, innerHeight, ratio()); stale = true; };
   addEventListener("resize", resize); resize();
 
-  createLook((look) => { view.look(look); stale = true; });
+  createLook((look) => {
+    const quality = QUALITY[look.quality];
+    view.look(look); view.shadows(quality.shadow); stale = true;
+    if (held !== quality.ratio) { held = quality.ratio; resize(); }
+  });
   const hud = createFightHud(world), sound = createFightSound(world, $<HTMLInputElement>("fight-volume"));
   const c = commands(), loop = createLoop((c) => step(world, c));
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
@@ -107,7 +112,7 @@ export async function start() {
     if (playing) {
       blend = loop.advance(dt, c);
       sound.update();
-      if (!fixed && sizes.frame(dt)) resize();
+      if (!fixed && !held && sizes.frame(dt)) resize();
       if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
       if (world.story.flags !== progress) { progress = world.story.flags; save(); }
       if ((since += dt) >= AUTOSAVE) save();

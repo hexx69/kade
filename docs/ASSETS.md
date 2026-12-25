@@ -886,7 +886,6 @@ The three WebP frames in `public/intro/` are original KADE gameplay captures of 
 The damage pass adds original procedural fascias and mounting tabs, a chassis-local paint scoring shader and pane impact geometry derived from the roadster's own glazing. Loose panels share the mounted geometry and materials. Glass shards and engine fire reuse the existing interaction renderer. Collision, glass and explosion cues use the existing synthesized noise buffer and new filter envelopes. The Washington Street photograph in the location study was used for review only. [Photograph by Eugene Krasnaok, CC BY 4.0](https://commons.wikimedia.org/wiki/File:Manhattan_Bridge_view_from_Washington_Street_DUMBO_Brooklyn_Morning_2022.jpg)
 
 - [Harbor illustration and wildlife](../src/world/illustrated.ts) uses an original 64 × 64 generated stipple, [procedural birds, insects and promenade asters](../src/world/harbor-wildlife.ts), and the existing character, street and vehicle assets credited above. The supplied portrait and coastal illustrations informed colour and material decisions. Their pixels are absent from the build.
-
 ### Harbor residents and bus service
 
 Nora and Eli reuse the shipped clerk characters, overlays and crowd motion atlas. The route reuses `city/melt/garage/bus.glb` and places a second instance of `city/furniture/bus-shelter.glb`. The names, histories and routes are original KADE work.

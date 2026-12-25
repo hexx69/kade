@@ -21,12 +21,13 @@ button#play { font-size: 24px; padding: 10px 12px; border-width: 2px; background
 button:focus-visible, input:focus-visible { outline: 3px solid #c81d1a; outline-offset: 2px; }
 #front a { color: inherit; font-size: 14px; }
 #front a:focus-visible { outline: 3px solid #c81d1a; outline-offset: 2px; }
-#front label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; }
-#front input { flex: 1; min-width: 0; accent-color: #14101c; }
-#picture { margin: 0; padding: 4px 10px 10px; border: 1px solid #14101c; min-width: 0; }
-#picture label { padding: 3px 0; font-size: 15px; }
-#picture input { flex: 0 0 110px; }
-#look-reset { font-size: 14px; padding: 2px 8px; }
+#settings { margin-block: auto; flex: none; width: min(340px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+#settings header { display: flex; align-items: center; justify-content: space-between; }
+h3 { margin: 10px 0 0; font-size: 15px; border-bottom: 1px solid #14101c; }
+#settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+#settings input { flex: 0 0 140px; min-width: 0; accent-color: #14101c; }
+#settings output { display: block; font-size: 13px; font-style: italic; line-height: 1.1; }
+#look-reset { font-size: 14px; padding: 2px 8px; align-self: flex-start; }
 #controls { margin: auto; flex: none; width: min(1120px, 100%); padding: 20px 24px; }
 #controls header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 #tables { columns: 2 440px; column-gap: 40px; }

@@ -12,6 +12,20 @@ const UP = new Vector3(0, 1, 0);
 const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** A turn as axis times angle, the short way round. */
+function rotation(out: Vector3, q: Quaternion) {
+  const sign = q.w < 0 ? -1 : 1, s = Math.hypot(q.x, q.y, q.z);
+  return s < 1e-7 ? out.set(0, 0, 0) : out.set(q.x, q.y, q.z).multiplyScalar(sign * 2 * Math.atan2(s, Math.abs(q.w)) / s);
+}
+/** Critically damped, to nothing. A tenth is left after .16 s. */
+const SETTLE = 24;
+function decay(x: Vector3, v: Vector3, dt: number) {
+  const e = Math.exp(-SETTLE * dt);
+  for (const n of ["x", "y", "z"] as const) {
+    const c = v[n] + SETTLE * x[n];
+    x[n] = (x[n] + c * dt) * e; v[n] = (v[n] - SETTLE * c * dt) * e;
+  }
+}
 function segment(t: number, start: number, hit: number, recovery: number, first: number, last: number) {
   if (t < start) return mix(0, first, ease(t / start));
   if (t < start + hit) return mix(first, last, (t - start) / hit);
@@ -37,14 +51,16 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
   let lastMove = hero.fight.move, contact = 0;
   const handOffset = new Vector3(.030, -.009, -.029);
   const shown = bones.map(() => new Quaternion()), shownHip = new Vector3();
-  const from = bones.map(() => new Quaternion()), fromHip = new Vector3();
+  // What is left of the last move, as a turn on top of the new one, and how fast it is still going.
+  const rest = bones.map(() => new Vector3()), pace = bones.map(() => new Vector3()), going = bones.map(() => new Vector3());
+  const restHip = new Vector3(), paceHip = new Vector3(), goingHip = new Vector3(), delta = new Quaternion(), way = new Vector3();
   const chest = new Vector3(), pelvis = new Vector3(), upright = new Vector3(), limitTurn = new Quaternion();
   const arms = ["L", "R"].map(side => ({
     upper: root.getObjectByName(`Bip01_${side}_UpperArm`)!,
     lower: root.getObjectByName(`Bip01_${side}_Forearm`)!,
     hand: root.getObjectByName(`Bip01_${side}_Hand`)!,
   }));
-  let blend = 1, played = false;
+  let settling = 0, played = false;
   let lastCombat = false;
 
   function weapon(t: number, yaw: number) {
@@ -104,21 +120,34 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
     update(k: number, ground?: Ground, dt = 1 / 60) {
       const s = hero.fight;
       const combat = s.move !== "idle" || (s.drawn && hero.action === "idle");
+      let caught = false;
       if (ground && played && (s.move !== lastMove || combat !== lastCombat)) {
-        for (let i = 0; i < bones.length; i++) from[i].copy(shown[i]);
-        fromHip.copy(shownHip); blend = 0;
+        settling = .5; caught = true;
       }
       lastMove = s.move; lastCombat = combat;
       const yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
-      root.position.set(mix(hero.prev.x, hero.pos.x, k), mix(hero.prev.y, hero.pos.y, k), mix(hero.prev.z, hero.pos.z, k));
-      root.rotation.set(0, yaw, 0);
+      // Outside a fight the walk has already placed him: leaning into the turn, riding the stairs, on the ledge.
+      if (combat || !ground) {
+        root.position.set(mix(hero.prev.x, hero.pos.x, k), mix(hero.prev.y, hero.pos.y, k), mix(hero.prev.z, hero.pos.z, k));
+        root.rotation.set(0, yaw, 0);
+      }
       const t = mix(s.previous, s.time, k);
       if (combat) sample(t);
-      if (ground && blend < 1) {
-        blend = Math.min(1, blend + dt / .12);
-        const weight = ease(blend);
-        for (let i = 0; i < bones.length; i++) bones[i].quaternion.slerp(from[i], 1 - weight);
-        bones[0].position.lerp(fromHip, 1 - weight);
+      if (ground && settling > 0) {
+        // The old movement is not cut off and faded: it runs on with the speed it had and dies away in the new one.
+        for (let i = 0; i < bones.length; i++) {
+          if (caught) {
+            rotation(rest[i], delta.copy(bones[i].quaternion).invert().premultiply(shown[i]));
+            pace[i].copy(going[i]).clampLength(0, 9);
+          }
+          decay(rest[i], pace[i], dt);
+          const angle = rest[i].length();
+          if (angle > 1e-5) bones[i].quaternion.premultiply(delta.setFromAxisAngle(way.copy(rest[i]).divideScalar(angle), angle));
+        }
+        if (caught) { restHip.copy(shownHip).sub(bones[0].position); paceHip.copy(goingHip).clampLength(0, 1.5); }
+        decay(restHip, paceHip, dt);
+        bones[0].position.add(restHip);
+        settling -= dt;
         root.updateMatrixWorld(true);
       }
       if (ground && combat && s.move !== "dodge" && s.move !== "fall") {
@@ -150,7 +179,12 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
         }
       }
       if (ground) {
-        for (let i = 0; i < bones.length; i++) shown[i].copy(bones[i].quaternion);
+        const known = played && dt > 1e-4;
+        for (let i = 0; i < bones.length; i++) {
+          if (known) rotation(going[i], delta.copy(shown[i]).invert().premultiply(bones[i].quaternion)).divideScalar(dt);
+          shown[i].copy(bones[i].quaternion);
+        }
+        if (known) goingHip.copy(bones[0].position).sub(shownHip).divideScalar(dt);
         shownHip.copy(bones[0].position); played = true;
         if (!combat) for (const f of feet) f.planted = false;
       }

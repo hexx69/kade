@@ -105,6 +105,7 @@ const element = (tag: string, text = "") => { const e = document.createElement(t
 
 export function createMenu(hooks: { resume(): void; started(): boolean }) {
   const menu = $("menu"), front = $("front"), sheet = $("controls"), play = $("play"), open = $("controls-open"), back = $("controls-back");
+  const settings = $("settings"), openSettings = $("settings-open"), backSettings = $("settings-back");
   const hints = createHints(), toggle = $("hints"), help = $("help");
   for (const group of CONTROLS) {
     const table = element("table"), head = element("tr");
@@ -121,14 +122,19 @@ export function createMenu(hooks: { resume(): void; started(): boolean }) {
   label();
   toggle.addEventListener("click", () => { hints.toggle(); label(); });
 
-  const show = (controls: boolean) => { front.hidden = controls; sheet.hidden = !controls; menu.classList.toggle("reading", controls); menu.scrollTop = 0; };
+  const show = (page: HTMLElement) => {
+    for (const p of [front, sheet, settings]) p.hidden = p !== page;
+    menu.classList.toggle("reading", page !== front); menu.scrollTop = 0;
+  };
   const goBack = () => {
-    if (sheet.hidden) return false;
-    show(false); open.focus();
+    if (!front.hidden) return false;
+    const from = settings.hidden ? open : openSettings;
+    show(front); from.focus();
     return true;
   };
-  open.addEventListener("click", () => { show(true); back.focus(); });
-  back.addEventListener("click", goBack);
+  open.addEventListener("click", () => { show(sheet); back.focus(); });
+  openSettings.addEventListener("click", () => { show(settings); $("look-quality").focus(); });
+  back.addEventListener("click", goBack); backSettings.addEventListener("click", goBack);
 
   /** Up and down through whatever can be chosen on the page in view. */
   const step = (by: number) => {
@@ -148,16 +154,16 @@ export function createMenu(hooks: { resume(): void; started(): boolean }) {
   return {
     hints, back: goBack,
     ready(saved: boolean) {
-      play.hidden = open.hidden = toggle.hidden = $("picture").hidden = false; $("fresh").hidden = !saved;
+      play.hidden = open.hidden = openSettings.hidden = false; $("fresh").hidden = !saved;
       if (saved) play.textContent = "Continue";
       play.focus();
     },
     pause() {
-      show(false); menu.hidden = false; menu.classList.add("paused"); $("paused").hidden = false;
+      show(front); menu.hidden = false; menu.classList.add("paused"); $("paused").hidden = false;
       play.textContent = "Continue"; $("fresh").hidden = false; help.hidden = true; play.focus();
     },
     close() {
-      show(false); menu.hidden = true;
+      show(front); menu.hidden = true;
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     },
     /** The help line, once per drawn frame of play. */

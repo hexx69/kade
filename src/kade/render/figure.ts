@@ -11,6 +11,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import movement from "../data/movement.json" with { type: "json" };
 import { readMoves } from "../figure/moves.ts";
+import { createFluid } from "../figure/fluid.ts";
 import { createPoser, groundRay, ledgeOf } from "../figure/pose.ts";
 import { skinSilhouette } from "./shadow.ts";
 import { createCloak } from "./cloak.ts";
@@ -94,7 +95,7 @@ export async function createFigures(world, files, ktx) {
       head.attach(mesh);
     }
     const cloak = createCloak(root);
-    const poser = createPoser(root, moves), combat = createCombatPose(root, moves, hero);
+    const poser = createPoser(root, moves), combat = createCombatPose(root, moves, hero), fluid = createFluid(root, hero, i);
     const sheathed = [], shields = [];
     for (const group of lods.values()) group.traverse((o) => {
       if (o.isSkinnedMesh && o.name.startsWith("Sword")) sheathed.push(o);
@@ -122,15 +123,18 @@ export async function createFigures(world, files, ktx) {
     return {
       root, mounted,
       /** After one or more steps of the game: stand where the body is, between the last two steps. */
-      update(k, dt) {
+      update(k, dt, look: any = null) {
         const x = hero.prev.x + (hero.pos.x - hero.prev.x) * k, y = hero.prev.y + (hero.pos.y - hero.prev.y) * k, z = hero.prev.z + (hero.pos.z - hero.prev.z) * k;
         const travel = Math.hypot(x - at.x, z - at.z), rise = Math.abs(y - at.y);
-        if (Math.hypot(travel, rise) > 1.5) { poser.reset(); cloak?.reset(); }
+        if (Math.hypot(travel, rise) > 1.5) { poser.reset(); cloak?.reset(); fluid.reset(); }
         at.x = x; at.y = y; at.z = z;
         at.yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
         const grip = ledgeOf(hero, ledge);
-        poser.update(at, hero.anim, k, dt, ground, grip);
+        fluid.before();
+        fluid.step(at, dt, world.fight.freeze > 0);
+        poser.update(at, hero.anim, k, dt, ground, grip, fluid.dip);
         combat.update(k, ground, dt);
+        fluid.apply(at, dt, look);
         const drawn = !hero.water.mode && (hero.fight.drawn || (hero.fight.kind === 0 && hero.fight.move === "tool"));
         for (const mesh of sheathed) mesh.visible = !drawn;
         for (const mesh of shields) mesh.visible = !drawn;

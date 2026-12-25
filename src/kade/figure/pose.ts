@@ -92,7 +92,7 @@ export function createPoser(root: Object3D, moves: Moves) {
     feet,
     /** Forget where the feet were: after a teleport or a switch. */
     reset() { for (const f of feet) { f.planted = false; f.offset.set(0, 0, 0); f.step = 1; } drop = 0; height = NaN; },
-    update(at: Stance, gait: Gait, k: number, dt: number, ground: Ground, ledge: Ledge | null) {
+    update(at: Stance, gait: Gait, k: number, dt: number, ground: Ground, ledge: Ledge | null, dip = 0) {
       if (posed) { bent.forEach((o, i) => o.quaternion.copy(clean[i])); hips.position.copy(cleanHips); }
       const lean = gait.wasLean + (gait.lean - gait.wasLean) * k, scale = root.scale.y;
       // Stairs move the capsule in small jumps; the figure rides over them.
@@ -210,7 +210,8 @@ export function createPoser(root: Object3D, moves: Moves) {
       }
       // Down at once when a leg needs it, back up gently.
       drop = Math.max(Math.min(need, .4), drop + Math.max(-.6 * dt, Math.min(1.2 * dt, -low * .5 - drop)));
-      if (drop > 0) { hips.position.y -= drop / scale; root.updateMatrixWorld(true); }
+      const sink = drop + (ledge || !walking ? 0 : dip);
+      if (sink > 0) { hips.position.y -= sink / scale; root.updateMatrixWorld(true); }
       for (let side = 0; side < 2; side++) {
         const f = feet[side], [thigh, calf, foot] = legs[side];
         // Knees bend about the body's own left-right axis when the clip has the leg straight.

@@ -12,6 +12,7 @@ import { set, v, type V } from "../physics.ts";
 import type { World } from "../world.ts";
 import { createCrabModel } from "./crab.ts";
 import { captureDevice, presenter } from "./capture.ts";
+import { createAttention, createLens } from "../attention.ts";
 import { composite } from "./composite.ts";
 import { fetchAll } from "./assets.ts";
 import { sky as skyInk, SUN, time, unlit } from "./materials.ts";
@@ -62,6 +63,8 @@ export async function createView(world: World, capture = false, progress?: (got:
   let compiling = false;
 
   const pipe = composite(renderer, scene, camera, quality.samples);
+  const attend = createAttention(), glass = createLens(), chest = v();
+  let seen = attend(world, 0), shot3d = "";
   const photo = capture && backend === "WebGPU" ? presenter(renderer) : null;
   const shot = { yaw: 0, pitch: 0, pivot: v(), shoulder: 0, arm: 0, lift: 0, tilt: 0 }, from = v(), at = v(), size = new THREE.Vector2();
   const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -69,10 +72,11 @@ export async function createView(world: World, capture = false, progress?: (got:
 
   /** Poses the heroes for the moment between two steps. Kept apart from drawing so that tools can step the game without it. */
   const pose3d = (k: number, dt: number) => {
+    seen = attend(world, dt);
     for (let i = 0; i < figures.length; i++) {
       const f = figures[i];
       if (i >= 2) f.root.visible = compiling || i - 2 < world.fight.round;
-      if (i < 2 || f.root.visible) f.update(k, dt);
+      if (i < 2 || f.root.visible) f.update(k, dt, i < 2 ? (seen.other ? seen.at : null) : world.fight.mode === "active" ? world.heroes[world.active].pos : null);
       else f.mounted.visible = false;
     }
     story.update(compiling);
@@ -85,6 +89,9 @@ export async function createView(world: World, capture = false, progress?: (got:
     frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
     /** The player's picture settings. */
     look: pipe.look,
+    /** What the lens is doing, for tests and pictures. */
+    get lens() { return { ...glass.lens, kind: seen.kind }; },
+    shadows(size: number) { if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.needsUpdate = true; } },
     canvas: (photo?.canvas ?? renderer.domElement) as HTMLCanvasElement, backend,
     resize(width: number, height: number, ratio: number) {
       renderer.setPixelRatio(ratio); renderer.setSize(width, height);
@@ -147,10 +154,15 @@ export async function createView(world: World, capture = false, progress?: (got:
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       renderer.info.reset();
       // Sharp where the player looks: on his hero, or on whatever a fixed picture is aimed at.
-      const hero = w.heroes[w.active], sight = this.frame ? at : hero.pos, chest = this.frame ? 0 : hero.height * .6;
-      const focus = Math.max(.8, Math.hypot(from.x - sight.x, from.y - sight.y - chest, from.z - sight.z));
-      if (photo) return photo.render({ render: () => pipe.render(focus) });
-      pipe.render(focus);
+      const hero = w.heroes[w.active], cut = (film.on ? film.shot : "") + w.active;
+      // A cut of the camera is a cut of the lens too.
+      if (cut !== shot3d || c.cut) { shot3d = cut; glass.cut(); }
+      set(chest, hero.pos.x, hero.pos.y + hero.height * .6, hero.pos.z);
+      glass.update(from, chest, seen, dt);
+      let lens = glass.lens;
+      if (this.frame) { const d = Math.max(.8, Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z)); lens = { near: d * .9, far: d * 1.3, blur: 1, tension: 0 }; }
+      if (photo) return photo.render({ render: () => pipe.render(lens, compiling) });
+      pipe.render(lens, compiling);
     },
     /**
      * Compiles every material before Play. compileAsync alone builds them for the screen, not for the print
