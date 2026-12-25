@@ -14,7 +14,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 | 1 | Choose and pack recordings, sound engine | done | Sound step 1: ship the mixer and first recordings |
 | 2 | Places: sea, wind, gulls, harbour, meadow, under water | done | Sound step 2: verify the eight place mixes |
 | 3 | Footsteps and cloth | done | Sound step 3: play recorded footsteps from animation contacts |
-| 4 | Fights, bell, crab, dog | unfinished | All cue banks packed and unit checked. Browser hit delay measurement pending. |
+| 4 | Fights, bell, crab, dog | done | Sound step 4: verify recorded fight and story cues |
 | 5 | Music | todo | |
 | 6 | Listening page for the owner, final check | todo | |
 
@@ -75,6 +75,8 @@ The hero test compared each emitted step with the shipped clip's foot contacts f
 - Real bark for the dog. The mission: picking up, the table repair, notebook page.
 - Sound falls in the same frame as the hit. Music and places go down 4 dB under a parry or a heavy hit, for .4 s.
 - Check: every name in `Sound` has a recording; measured delay between hit and sound under 30 ms.
+
+The cue-bank test checks every name in `Sound`. Server Chrome decoded all 114 packed recordings. Six light and heavy impacts used a fixed blade trace through the real hit and cue logic. The longest measured time from hit cue to decoded sample onset was 9.194 ms, including scheduling and the sample attack. Chrome reported 10 ms of base output latency. The measurement ends at the sample and does not include a physical speaker. FFmpeg checked loudness, true peak, spectral centroid and silence for the 52 new clips.
 
 ## Step 5: music
 

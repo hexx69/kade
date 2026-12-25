@@ -60,11 +60,18 @@
     fight.lock = 0;
     fight.gap = 20;
   };
+  // Use a fixed blade trace so the timing test does not depend on the mesh pose at the selected range.
+  // The real sweep, guard, damage and cue code still runs on the simulation step.
+  fight.sampler = (_, blade) => {
+    Object.assign(blade.base, { x: h.pos.x, y: h.pos.y + .95, z: h.pos.z - .25 });
+    Object.assign(blade.tip, { x: g.pos.x, y: g.pos.y + .95, z: g.pos.z - .12 });
+  };
   const impacts = [];
   for (const attack of ["light", "heavy", "light", "heavy", "light", "heavy"]) {
     await kade.sim(42);
     placeOpponent();
-    g.fight.hp = 50; g.fight.move = "idle"; g.walker.shape.setEnabled(true);
+    Object.assign(g.fight, { hp: 50, balance: 40, move: "idle", time: 0, previous: 0 });
+    g.walker.shape.setEnabled(true);
     h.fight.charge = 3; h.fight.move = "idle";
     const firstCue = cues.length;
     const firstStart = starts.length;
