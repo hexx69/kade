@@ -67,6 +67,16 @@ export async function start() {
   await view.draw(world, 1);
   menu.ready(!!saved);
 
+  const strip = $("speech"), speaker = $("speaker"), spoken = $("spoken"), advance = $("speech-next");
+  const showSpeech = () => {
+    const d = world.speech, line = d.lines[d.line] ?? "";
+    strip.hidden = !playing || !d.speaker || world.cinema.on;
+    if (strip.hidden) return;
+    if (speaker.textContent !== d.speaker) speaker.textContent = d.speaker;
+    if (spoken.textContent !== line) spoken.textContent = line;
+    advance.hidden = d.automatic;
+  };
+
   function frame(now: number) {
     const dt = Math.max(0, (now - last) / 1000); last = now;
     const inMenu = !playing;
@@ -84,6 +94,7 @@ export async function start() {
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     hud(playing);
+    showSpeech();
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.
     if (playing) stats.frame(dt, view.stats(info), ratio(), about);

@@ -63,3 +63,20 @@ body.cinema #notice, body.cinema #stats, body.cinema #help, #menu:not([hidden]) 
 .cinema #ring-bell { display: none; }
 /* A saved game can start with any view behind the title, so the letters bring their own paper edge. */
 #menu h1 { -webkit-text-stroke: 10px #f0e6d8; paint-order: stroke fill; }
+
+#speech {
+  position: fixed;
+  bottom: max(4%, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(36rem, 88vw);
+  box-sizing: border-box;
+  padding: .65rem 1rem .8rem;
+  display: grid;
+  gap: .22rem;
+  z-index: 4;
+  pointer-events: none;
+}
+#speech strong { color: #742d22; }
+#speech small { position: absolute; right: 1rem; top: .7rem; }
+#speech[hidden] { display: none; }

@@ -1,3 +1,4 @@
+import { names, nearby, nextLine, speak, speechStep, type Person } from "./story/dialogue.ts";
 import { SEA, senseWater, shoreIntent } from "./swim.ts";
 import { stepAnimals } from "./life/animals.ts";
 import { stepBirds } from "./life/birds.ts";
@@ -39,6 +40,17 @@ const input: System = (w) => {
   if (!active(w).water.mode && w.commands.cinema && w.fight.mode !== "active") {
     if (w.cinema.on) endCinema(w);
     else start(w.cinema, subject(w), w.camera.yaw, held(w.commands));
+  }
+  if (w.commands.use && w.fight.mode === "quiet" && !w.commands.switch) {
+    if (w.speech.person) { nextLine(w); w.commands.use = false; }
+    else {
+      const p = nearby(w);
+      if (p) {
+        const resident = names[p.spec.id as Person];
+        speak(w, resident.name, resident.first, p);
+        w.commands.use = false;
+      }
+    }
   }
   if (!w.commands.switch) return;
   const from = active(w), to = w.heroes[1 - w.active];
@@ -94,6 +106,7 @@ const events: System = (w) => {
   fightEvents(w);
   crabStep(w);
   const danger = w.fight.mode === "active" || crabOn(w.crab);
+  speechStep(w, danger);
   stepPeople(w, danger);
   stepBirds(w, danger);
   stepAnimals(w, danger);

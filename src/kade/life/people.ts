@@ -59,6 +59,13 @@ export function stepPeople(w: World, danger: boolean) {
     p.alarm = danger ? 1.6 + p.spec.phase * .19 : Math.max(0, p.alarm - STEP);
     const hiding = p.alarm > 0;
     if (hiding) p.hold = 0;
+    if (!hiding && w.speech.person === p) {
+      p.yaw += Math.max(-.075, Math.min(.075, angle(Math.atan2(active.x - p.pos.x, active.z - p.pos.z) - p.yaw)));
+      p.gaze = approach(p.gaze, 0, 3 * STEP);
+      p.pace = approach(p.pace, 0, 9 * STEP);
+      p.action = p.spec.job === "sit" ? "sit" : "idle";
+      continue;
+    }
     const child = p.spec.id === "child", dog = w.dog.pos;
     const chasing = !hiding && child && p.clock % 12 < 3.4 && Math.abs(dog.y - p.pos.y) < .2 &&
       distance(dog, p.pos) < 5.5 && p.map.free(dog.x, dog.z);
