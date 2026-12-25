@@ -1,3 +1,4 @@
+import { headwear } from "./life-headwear.ts";
 import { harbourDetails } from "./life-props.ts";
 import { animalModels } from "./life-animals.ts";
 import { birdModels } from "./life-birds.ts";
@@ -33,48 +34,6 @@ export function painted(parts: Part[]) {
 }
 const sphere = (x: number, y: number, z: number, a: number, b: number, c: number, rings = 6) =>
   new THREE.SphereGeometry(1, 12, rings).scale(a, b, c).translate(x, y, z);
-
-function headwear(id: string, x: number, y: number, z: number): Part[] {
-  if (id === "fisher") {
-    const braid = new THREE.TorusGeometry(.138, .009, 5, 20).rotateX(Math.PI / 2)
-      .scale(1.16, 1, 1).translate(x, y - .092, z);
-    return [
-      [sphere(x, y - .09, z, .181, .021, .153).rotateZ(-.02), "#83734a"],
-      [sphere(x, y - .057, z - .021, .101, .064, .105), "#af9a62"],
-      [sphere(x, y - .083, z - .017, .106, .023, .108), "#494330"],
-      [braid, "#bca76f"],
-    ];
-  }
-  if (id === "carrier" || id === "seller") {
-    const scarf = id === "carrier" ? "#c9bd9b" : "#8c847f";
-    const tails = new THREE.PlaneGeometry(.095, .19, 3, 7), vertices = tails.attributes.position;
-    for (let i = 0; i < vertices.count; i++) {
-      const u = vertices.getX(i), v = vertices.getY(i);
-      vertices.setXYZ(i, x + .044 + u + v * .28, y - .205 + v, z - .104 - .48 * v * v + .013 * Math.cos(u * 90));
-    }
-    tails.computeVertexNormals();
-    return [
-      [sphere(x, y - .074, z - .016, .114, .113, .110), scarf],
-      [sphere(x + .047, y - .162, z - .099, .044, .036, .03), scarf],
-      [tails, scarf],
-      [sphere(x - .076, y - .13, z + .029, .024, .057, .023), "#4c3f32"],
-    ];
-  }
-  const hair = id === "old" ? "#8c867a" : id === "child" ? "#4c3525" : "#3f2d23";
-  const pieces: Part[] = [[sphere(x, y - .048, z - .028, .091, .062, .103), hair]];
-  for (let i = 0; i < 7; i++) {
-    const a = (i - 3) * .34;
-    const lock = sphere(0, 0, 0, .022, .039 + .008 * Math.cos(i * 2), .05, 4)
-      .rotateZ(.28 - a * .38).translate(x + Math.sin(a) * .083, y - .057 - i * .004, z + Math.cos(a) * .059);
-    pieces.push([lock, i % 3 === 0 ? (id === "old" ? "#b3a591" : "#674732") : hair]);
-  }
-  if (id === "old" || id === "carpenter") {
-    pieces.push([sphere(x + .007, y - .202, z + .059, .061, .038, .041), hair]);
-    for (let i = 0; i < 4; i++)
-      pieces.push([sphere(x + (i - 1.4) * .022, y - .224 + i * .003, z + .065, .018, .041, .023, 4), hair]);
-  }
-  return pieces;
-}
 
 // The hem follows both thighs, with the upper band held at the waist.
 function overskirt(skin: THREE.SkinnedMesh, id: string, dye: THREE.Color) {
@@ -202,7 +161,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const capAt = head.getWorldPosition(new THREE.Vector3());
   skin.geometry.computeBoundingBox();
   const height = skin.geometry.boundingBox!.max.y;
-  const hat = new THREE.Mesh(painted(headwear(p.spec.id, capAt.x, height, capAt.z)), ink);
+  const hat = new THREE.Mesh(painted(headwear(p.spec.id, capAt.x, height, capAt.z, p.spec.body === "female")), ink);
   // Build the hat in the unscaled character's bind space, then let the head bone carry it.
   rig.add(hat);
   head.attach(hat);
