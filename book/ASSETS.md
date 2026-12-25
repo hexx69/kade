@@ -40,6 +40,8 @@ Before you model anything, look at what already exists, decide where each piece 
 |---|---|
 | Hero and guard actions | universal-animation-library, -2 (Quaternius): sword A, B, C, combos, heavy, dash, block, shield, knockback, roll, slide, 1 m climb, swim, crouch, push, chop wood, carry, throw, kneel and fix, open chest, sit, lean on a rail, death. 65 bones, retarget to ours |
 | Plain walk and run of the heroes | Recorded people (100STYLE, CMU) stay first choice; the library walk is a game walk |
+| More people, horse, fox, bird movements | free/mesh2motion (CC0 art): about 200 human clips (turns, ladder, ledge, dodge, bow, spear, fishing, rope), 14 horse, 21 fox (a start for the dog), 9 bird |
+| Recorded people | ACCAD Open Motion Project (CC BY 3.0, credit): walks, runs, turns, martial arts. CMU as ready FBX: itch.io rancidmilk (may ship in a game, not be sold as data). Not allowed: Mixamo raw files, LaFAN1, Bandai Namco |
 | Quay town | medieval-village-megakit: 176 parts (walls, arches, doors, windows, tiled roofs, stairs, balconies, ivy). Leave out timber framing: our town is stone and plaster |
 | Workshop, market, houses | fantasy-props-megakit: 94 props (anvil, grindstone, barrels, crates, cart stall, rope, chain, books, scrolls, bags, candles, chandelier, bucket, keys) |
 | Plants | stylized-nature-megakit: petals, flowers, grass, dead trees, stepping stones. Its trees and rocks are too toy-like next to our scans: use Poly Haven for those |

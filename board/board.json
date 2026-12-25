@@ -116,7 +116,7 @@
    "group": "Surfaces",
    "name": "Walls, steps, arches, columns",
    "now": 3,
-   "status": "doing",
+   "status": "todo",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -126,7 +126,7 @@
    "picture": "",
    "files": "",
    "done": "Kit of 24 pieces on a 0.5 m grid, three versions of common ones, carved capitals from drawn sheets, chipped edges in the silhouette",
-   "note": "A street corner is being built from a free village kit, roughened and turned into ink.",
+   "note": "Next: a street corner from the free village kit, roughened and turned into ink. Waits so that the Claude limit lasts.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -312,6 +312,25 @@
    "files": "",
    "done": "Speed follows the recording within 8 %; real takes for start, stop, turn 90 and 180, stairs; foot slip under 1 cm; 10 s side view next to a film of a person",
    "note": "Kade is being put into the game with free ready-made movements: walk, run, climb, roll, sword and more.",
+   "by": "Claude Sonnet 5.6"
+  },
+  {
+   "id": "filmcam",
+   "stage": 1,
+   "group": "Engine",
+   "name": "Cinematic camera on R",
+   "now": 0,
+   "status": "doing",
+   "who": "Sol",
+   "needs": [
+    "walk"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "src/kade",
+   "done": "R on and off while walking; six kinds of shot; never in a wall; direction keys stay readable; smooth return",
+   "note": "Like GTA 5. The old city game had one for cars; it is being rebuilt for walking.",
    "by": "Claude Sonnet 5.6"
   },
   {

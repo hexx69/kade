@@ -9,6 +9,10 @@
 - Not simulated far away: only place, hour and task are kept, and the moment is built on arrival.
 - Saving stores both men.
 
+## Cinematic camera (R)
+
+The owner wants it as in GTA V. R turns film shots on and off while the player keeps full control: on foot, later on the horse and in the boat. Shots change by themselves every 3 to 6 s and follow what the hero does. Never inside a wall, hero never hidden, display off. R again, Tab, pause or a fight brings the play camera back.
+
 ## Getting stronger
 
 Skill first, numbers second. From start to end the heroes deal about 2.5 times the damage, not 50 times.
