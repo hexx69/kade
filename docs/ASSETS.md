@@ -970,7 +970,7 @@ To rebuild on the asset server, copy the scripts in `tools/assets/cliff/` to `~/
 
 [The Halvar builder](../tools/assets/halvar/) runs on the shared render host from `~/kade-build/after-kade/halvar`. It reads the existing `../kade2/out/body.npz` and bind inputs, and imports the three props from the read-only free pack. The game loads `lab/public/halvar.glb` for Halvar. Its three LODs share the original rig. The sword and shield have stowed and hand markers for later equip animation. Cape lift is an animated shape driven by a damped spring.
 
-The first tailoring pass contains 61,414, 21,949 and 4,958 triangles and 8, 8 and 6 mesh primitives across the three LODs. Its custom mip chain averages the drawn rings and creases in linear light. The 80-joint bind, attachment markers and cloak lift match the fourth pack.
+The current tailoring pass contains 61,729, 21,946 and 4,940 triangles and 8, 8 and 6 mesh primitives across the three LODs. Its custom mip chain averages the drawn rings and creases in linear light. The 80-joint bind, attachment markers and cloak lift match the fourth pack.
 
 ## After Kade carved face
 

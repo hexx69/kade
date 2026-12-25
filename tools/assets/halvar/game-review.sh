@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 exec ../bin/heavy bash -euo pipefail -c '
 round=$1
+mode=$2
 mkdir -p "pictures/$round" tmp
 export TMPDIR="$PWD/tmp"
 export CHROME="$(find -L ../kade2/chrome -type f -name chrome -print -quit)"
@@ -17,6 +18,15 @@ for ((i=0; i<30; i++)); do
     if curl -fsS "http://127.0.0.1:$port/kade.html" >/dev/null 2>&1; then break; fi
     sleep .2
 done
+if [[ $mode == portraits ]]; then
+  flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 155 node ../kade2/scripts/shot.mjs \
+    "http://127.0.0.1:$port/kade.html?capture&res=1" "pictures/$round/game.png" --wait 14000 \
+    --size 1920x1080 --no-shot --gap 180 \
+    --do '"'"'import("/pose.js")'"'"' \
+    --strip '"'"'halvarFrame("front");;halvarFrame("side");;halvarFrame("back");;halvarFrame("face");;halvarFrame("mail");;halvarFrame("sword");;halvarFrame("guard");;halvarFrame("run");;halvarFrame("crouch");;halvarFrame("far");;halvarFrame("distant")'"'"'
+  python3 review.py "pictures/$round" lab/concepts/halvar.jpg game
+  exit
+fi
 flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 105 node ../kade2/scripts/shot.mjs \
   "http://127.0.0.1:$port/kade.html?capture&res=1" "pictures/$round/frame.png" --wait 14000 \
   --size 1920x1080 --no-shot --gap 400 \
@@ -26,4 +36,4 @@ flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 105 node ../kade2/
 flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 90 node ../kade2/scripts/shot.mjs \
   "http://127.0.0.1:$port/kade.html?capture&res=1" "pictures/$round/motion.png" \
   --size 1920x1080 --wait 14000 --no-shot --audio-data --eval "$(cat record.js)"
-' review "${1:-game}"
+' review "${1:-game}" "${2:-motion}"

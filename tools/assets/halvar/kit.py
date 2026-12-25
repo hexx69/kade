@@ -71,7 +71,7 @@ def prop(mesh, path, transform, weight, uv):
                      [uv(p, material) for p in face], weight)
 
 
-def make_kit(root, joint):
+def make_kit(root, joint, mail):
     props = root / "../free/fantasy-props-megakit/files/Exports/OBJ"
     spine = solid(joint("Spine"))
     upper = solid(joint("Spine2"))
@@ -98,40 +98,47 @@ def make_kit(root, joint):
     leather = Mesh()
     # Overlapping belts, padded collar, and two straps across the chest.
     for height, wide, rx, ry, bone in ((1.036, .058, .193, .162, spine), (.989, .044, .216, .161, pelvis),
-                                       (.950, .036, .222, .171, pelvis), (1.461, .093, .106, .101, upper)):
+                                       (.950, .036, .222, .171, pelvis), (1.438, .055, .097, .087, upper)):
         leather.grid(48, 5, lambda u, v: ring(u, 0, -.040, height + wide * (v - .5) + .008 * math.cos(TAU * u),
                     rx + .007 * math.sin(math.pi * v), ry + .007 * math.sin(math.pi * v)), bone)
     def torso_weight(point):
         blend = float(np.clip((point[2] - 1.07) / .27, 0, 1))
         return [(joint("Spine"), 1 - blend), (joint("Spine2"), blend)]
 
-    def strap(u, v, side, shift):
-        a = TAU * u
-        lift = math.sin(side * a + shift)
-        z = 1.219 + .210 * lift + (v - .5) * .046
-        width = .218 + .035 * lift
-        depth = .117 + .017 * lift + (.014 if side < 0 else .023)
-        return ring(u, 0, -.048, z, width, depth + .004 * math.sin(math.pi * v))
+    chest = mail[(mail[:, 1] < -.027) & (abs(mail[:, 0]) < .251) & (mail[:, 2] > 1.02)]
 
-    for side, shift in ((1, .20), (-1, .48)):
-        leather.grid(64, 5, lambda u, v: strap(u, v, side, shift), torso_weight)
+    def strap(u, v, side):
+        x = side * (-.153 + .356 * u) + (v - .5) * .031
+        z = 1.047 + .364 * u - (v - .5) * .031
+        distance = (chest[:, 0] - x)**2 + (chest[:, 2] - z)**2
+        window = np.argpartition(distance, 11)[:12]
+        nearby = chest[window, 1]
+        front = np.quantile(nearby, .20)
+        overlap = (.010 if side > 0 else .002) * math.sin(math.pi * u)
+        edge = .002 * math.sin(math.pi * v)
+        return x, front - .008 - overlap - edge, z
+
+    for side in (1, -1):
+        leather.grid(34, 5, lambda u, v: strap(u, v, side), torso_weight)
     leather.grid(6, 14, lambda u, v: (.010 + (u - .5) * (.040 - .015 * v) + .019 * v,
                  -.217 - .016 * math.sin(v * 2.5), 1.064 - .282 * v + .008 * abs(2*u - 1)**6), skirt_weight)
     prop(leather, props / "Pouch_Large.obj", lambda x, y, z: (x * .77 + .143, -z * .85 - .163, (y - .16) * 1.07 + 1.02),
          pelvis, lambda p, material: ((p[0] + .10) * 2, (p[2] - .82) * 4))
+    shafts = Mesh()
+
     def boot(u, v, side, radius):
         z = .085 + .386 * v
         rx = np.interp(v, [0, .32, .64, 1], [.065, .061, .073, .077]) + radius
         ry = np.interp(v, [0, .32, .64, 1], [.089, .076, .091, .098]) + radius
-        fold = .004 * math.sin(28 * v + 2 * math.sin(TAU * u))
+        fold = .006 * math.sin(32 * v + 1.7 * math.sin(TAU * u))
         return ring(u, .112 * side, -.003, z, rx + fold, ry + fold)
 
     for side in (-1, 1):
         calf = solid(joint(("L" if side > 0 else "R") + "_Calf"))
-        leather.grid(28, 16, lambda u, v: boot(u, v, side, .004), calf)
+        shafts.grid(32, 22, lambda u, v: boot(u, v, side, .004), calf)
         for h in (.31, .53, .78, .96):
             leather.grid(28, 3, lambda u, v: boot(u, h + .068 * (v - .5),
-                         side, .008 + .004 * math.sin(math.pi * v)), calf)
+                         side, .009 + .008 * math.sin(math.pi * v)), calf)
     for side in (-1, 1):
         forearm = solid(joint(("L" if side > 0 else "R") + "_Forearm"))
         elbow = np.array((.359 * side, .003, 1.21))
@@ -139,7 +146,8 @@ def make_kit(root, joint):
         for a, b, radius in ((.45, .94, .062), (.44, .52, .066), (.86, .94, .055)):
             tube(leather, elbow + a * (wrist - elbow), elbow + b * (wrist - elbow),
                  lambda v: radius * (1 - .12 * v), forearm, sides=14)
-    yield "leather", leather.row(), (3450, 1310, 396)
+    yield "leather", leather.row(), (2880, 970, 260)
+    yield "shafts", shafts.row(), (990, 390, 128)
 
     fittings = Mesh()
     def buckle(x, y, z, width, height, bone):
@@ -223,8 +231,8 @@ def make_kit(root, joint):
                     upper, lambda u, v: (i / 18, .81 + .12 * v))
     for x, z, dx, dz in ((.15, 1.30, .023, .032), (-.147, 1.27, -.020, .041),
                          (-.08, 1.012, -.021, -.017), (.124, 1.113, .027, .018)):
-        y = .253 + .10 * x
-        tube(shield, (x, y, z), (x + dx, y + .082, z + dz), lambda v: .006 - .0025 * v, upper,
+        y = .281 + .10 * x
+        tube(shield, (x, y, z), (x + dx, y + .082, z + dz), lambda v: .007 - .003 * v, upper,
              lambda u, v: (.67 + u * .09, .53 + .18 * v), sides=7)
     yield "shield", shield.row(), (1600, 870, 400)
 

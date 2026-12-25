@@ -15,7 +15,7 @@ from paint import face_ink, mesh, texture
 
 OUT = ROOT / "out"
 SLOT = {"mail": (0, 0, 1024), "skirt": (0, 0, 1024), "trousers": (1024, 0, 512),
-        "panels": (1024, 1536, 512), "boots": (1536, 0, 512), "leather": (1024, 512, 512), "fittings": (1536, 512, 512),
+        "panels": (1024, 1536, 512), "shafts": (1536, 0, 512), "boots": (1536, 0, 512), "leather": (1024, 512, 512), "fittings": (1536, 512, 512),
         "cloak": (0, 1024, 1024), "shield": (1024, 1024, 512), "sword": (1536, 1024, 512)}
 
 
@@ -52,6 +52,16 @@ def plate(name, size):
         tone -= .51 * smooth(.04, .009, edges)
         tone += .28 * smooth(.018, .023, edges) * smooth(.062, .042, edges)
         tone -= .26 * smooth(.088, .072, edges) * smooth(.050, .067, edges) * (np.cos(x * 136) > -.18)
+    if name in ("boots", "leather", "panels"):
+        taper = np.sin(math.pi * x)**.6
+        fold = np.sin(y * 29 + 1.3 * np.sin(x * 7) + x * 3)
+        tone -= (.13 * smooth(.58, .91, fold) + .19 * smooth(.94, .99, fold)) * taper
+    if name == "panels":
+        for u in (.16, .84):
+            for v in (.18, .49, .80):
+                d = np.hypot(x - u, y - v)
+                tone -= .42 * smooth(.041, .027, d)
+                tone += .86 * smooth(.024, .016, d) * smooth(v + .02, v - .008, y)
     if name == "trousers":
         sweep = np.sin(y * 22 + x * 5 + .8 * np.sin(x * 10))
         tone -= .22 * smooth(.30, .47, sweep) + .30 * smooth(.95, .99, sweep)
@@ -104,7 +114,7 @@ def skin(body):
     x, y, z = surface.pos.T
     mark = z - 1.587 + 1.60 * (x - .045) - .003 * np.sin(z * 575)
     extent = smooth(1.549, 1.566, z) * smooth(1.660, 1.647, z)
-    extent *= smooth(.021, .046, x) * smooth(.064, .093, -y)
+    extent *= smooth(.020, .030, x) * smooth(.059, .084, -y)
     scar = extent * np.exp(-(mark / .0022)**2)
     edge = extent * np.exp(-((mark - .0024) / .0016)**2)
     values += scar[:, None] * (rgb("654037") - values) * .79
@@ -146,7 +156,7 @@ def scalp(head, joint, lod):
     top = (z > recede) & ((abs(x) < .081) | (z > 1.645))
     front = (y < -.038) & (abs(x) < .079)
     beard_top = 1.548 + .86 * np.maximum(0, abs(x) - .019) + .003 * np.sin(x * 239)
-    beard_low = 1.484 + 4.9 * x * x + .004 * np.sin(x * 266)
+    beard_low = 1.494 + 6.3 * x * x + .008 * np.sin(x * 236)
     beard = front & (z < beard_top) & (z > beard_low)
     beard |= front & (z < 1.569 - .36 * abs(x)) & (z > 1.553 - .12 * abs(x)) & (y < -.092)
     face = i[top | beard]
@@ -154,12 +164,12 @@ def scalp(head, joint, lod):
     core = p[ids].copy()
     bx, by, bz = core.T
     lower = smooth(1.56, 1.489, bz) * smooth(.078, .020, abs(bx))
-    core += n[ids] * (.003 + .012 * lower[:, None])
+    core += n[ids] * (.004 + .007 * lower[:, None])
     core[:, 2] -= lower * .004
     core[:, 1] -= lower * .008
     points, faces = [core], [remap.reshape(-1, 3)]
     theta = np.arctan2(core[:, 0], -core[:, 1] - .004)
-    flow = .54 + core[:, 0] * 4.3 + .16 * np.sin(8 * core[:, 2] + 24 * core[:, 0])
+    flow = .49 + core[:, 0] * 5.1 + .043 * np.sin(34 * core[:, 2] + 91 * core[:, 0])
     wrap = .5 + theta / (2 * math.pi)
     uv = [np.stack((np.where(core[:, 2] < 1.57, flow, wrap), (core[:, 2] - 1.43) * 3), 1)]
     rng = np.random.default_rng(1428)
@@ -177,12 +187,12 @@ def scalp(head, joint, lod):
         a = weights @ p[tri]
         normal = weights @ n[tri]
         beard_lock = beard[idx]
-        length = rng.uniform(.012, .029) if beard_lock else rng.uniform(.045, .108)
+        length = rng.uniform(.006, .021) if beard_lock else rng.uniform(.045, .108)
         width = rng.uniform(.0011, .0030) if beard_lock else rng.uniform(.0007, .0037)
-        direction = np.array((np.sign(a[0]) * rng.uniform(.07, .25), -.12 if beard_lock else .37, -.87 if beard_lock else -.48))
+        direction = np.array((np.sign(a[0]) * rng.uniform(.07, .25), -.23 if beard_lock else .37, -.87 if beard_lock else -.48))
         across = np.cross(direction, normal)
         across /= max(np.linalg.norm(across), .001)
-        bend = rng.uniform(.002, .007) if beard_lock else rng.uniform(.004, .015)
+        bend = rng.uniform(.002, .008) if beard_lock else rng.uniform(.004, .015)
         phase = rng.uniform(0, 6.28)
         u0 = rng.uniform(.02, .90)
         path, coords, indices = [], [], []
@@ -239,7 +249,7 @@ def run():
     pieces = np.load(OUT / "tailored.npz")
     atlas = Image.new("RGB", (2048, 2048), "#573d2e")
     for name, (x, y, size) in SLOT.items():
-        if name != "skirt":
+        if name not in ("skirt", "shafts"):
             atlas.paste(plate(name, size), (x, y))
     texture(OUT, "wardrobe", atlas)
     texture(OUT, "locks", hair_texture())
