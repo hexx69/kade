@@ -16,7 +16,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". At th
 | 3 | Footsteps and cloth | done | Sound step 3: play recorded footsteps from animation contacts |
 | 4 | Fights, bell, crab, dog | done | Sound step 4: verify recorded fight and story cues |
 | 5 | Music | done | Sound step 5: verify the adaptive score |
-| 6 | Listening page for the owner, final check | unfinished | Listening page and source inventory ready. Browser, independent mission and target Mac checks pending. |
+| 6 | Listening page for the owner, final check | unfinished | Listening page and independent mission verified on the server. Owner listening and target Mac performance pending. |
 
 ## Material
 
@@ -92,3 +92,11 @@ The three candidate sets use original single-oud exploration phrases and eight-b
 - One HTML page with play buttons, grouped as above: the chosen sound, up to two others, and three music candidates per mood. No download from the game's page. The lead shows it to the owner.
 - Final check by a model that did not build it: play the mission from the first talk to the end card with sound on, type check, all tests, build, sizes, licence list complete, 60 frames on the MacBook. Fix what it finds.
 - Board items `steps`, `ambience`, `fightsound`, `music` go to `look`, never to `done`, before the owner has listened.
+
+The private listening page is `tools/assets/sound/listen.html`. It compares up to three takes per group, includes all nine music candidates, and has a single player. Server Chrome verified that all 109 buttons resolve to packed clips, that the bell and the third crab music candidate play, and that changing selections or stopping leaves only the intended clip playing.
+
+The independent server playthrough reached the visible “The Quay, part one” card from a fresh start with all 12 mission flags set. Its 130.788-second stereo recording had signal in every mission segment and logged zero decode errors. It contains the two bell cues, fighting, crab, underwater and mission effects, with distinct fight and crab tracks and a single coda onset. The browser music test separately verified that the coda finishes. The complete take, live card evidence and summary are in `~/kade-build/runs/after-kade-sound-7eb49c24/out/final-independent.webm`, `final-independent-endcard.jsonl`, and `final-independent-summary.json` on the server.
+
+The final build’s eight-place pass recorded 60.059 seconds (967,978 bytes) in `~/kade-build/runs/after-kade-sound-7eb49c24/out/final-ambience.webm`, with both the sea surface and submerged stops confirmed.
+
+There are 124 packed AAC files and 124 source entries in `docs/ASSETS.md`. The game requests zero audio before Play and the full three-candidate bundle is 5,704,076 bytes. The highest encoded true peak is −1.99 dBTP. No human listening or MacBook Air frame-rate run has been performed. The lead can move `steps`, `ambience`, `fightsound`, and `music` to `look` from the server evidence.
