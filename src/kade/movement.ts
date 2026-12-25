@@ -16,7 +16,8 @@ export function walk(w: World, h: Hero) {
     if (traverse(w, h, dx, dz)) return;
     h.vel.y = movement.jumpSpeed; h.grounded = false;
   }
-  const speed = i.run ? movement.run : movement.walk, wantX = i.x * speed, wantZ = i.z * speed;
+  const speed = i.run ? movement.sprint : i.walk ? movement.walk : movement.jog, way = amount > .01 ? speed / amount : 0;
+  const wantX = i.x * way, wantZ = i.z * way;
   const gap = Math.hypot(wantX - h.vel.x, wantZ - h.vel.z), step = (h.grounded ? movement.accel : movement.airAccel) * STEP;
   // In the air, letting go keeps the momentum.
   if (h.grounded || amount > .1) {
@@ -43,7 +44,7 @@ export function collide(w: World, h: Hero) {
   body.setNextKinematicTranslation(centre);
   h.pos.x = centre.x; h.pos.y = centre.y - h.height / 2; h.pos.z = centre.z;
   const speed = Math.hypot(moved.x, moved.z) / STEP;
-  h.action = !h.grounded ? "air" : speed > movement.walk + .3 ? "run" : speed > .2 ? "walk" : "idle";
+  h.action = !h.grounded ? "air" : speed > (movement.walk + movement.jog) / 2 ? "run" : speed > .2 ? "walk" : "idle";
   if (h.grounded) { h.safe.x = h.pos.x; h.safe.y = h.pos.y; h.safe.z = h.pos.z; }
   if (h.pos.y < movement.fallLimit) { const s = w.area.spawns[h.name]; place(h, s.at[0], s.at[1], s.at[2], s.yaw); }
 }

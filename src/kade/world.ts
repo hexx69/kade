@@ -3,6 +3,7 @@ import movement from "./data/movement.json" with { type: "json" };
 import cameraData from "./data/camera.json" with { type: "json" };
 import { solids, type Area } from "./area.ts";
 import { commands } from "./commands.ts";
+import { createGait } from "./gait.ts";
 import { makePhysics, copy, v, type Physics } from "./physics.ts";
 
 export const HEROES = ["kade", "halvar"] as const;
@@ -10,14 +11,15 @@ export type Name = (typeof HEROES)[number];
 export type Action = "idle" | "walk" | "run" | "air" | "vault" | "climb";
 /** A vault or climb under way. `kind` is "" when there is none; the object is reused. */
 export type Traverse = { kind: "" | "vault" | "climb"; t: number; seconds: number; x: number; y: number; z: number; dx: number; dz: number; hang: number; crest: number; land: number; landY: number };
-export type Intent = { x: number; z: number; run: boolean; jump: boolean };
+export type Intent = { x: number; z: number; run: boolean; walk: boolean; jump: boolean };
 
 function hero(name: Name, physics: Physics, area: Area) {
   const size = movement.heroes[name], spawn = area.spawns[name], at = v(spawn.at[0], spawn.at[1], spawn.at[2]);
   return {
     name, height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
     pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
-    action: "idle" as Action, intent: { x: 0, z: 0, run: false, jump: false } as Intent,
+    action: "idle" as Action, intent: { x: 0, z: 0, run: false, walk: false, jump: false } as Intent,
+    anim: createGait(),
     move: { kind: "", t: 0, seconds: 0, x: 0, y: 0, z: 0, dx: 0, dz: 0, hang: 0, crest: 0, land: 0, landY: 0 } as Traverse,
   };
 }

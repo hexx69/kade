@@ -1,7 +1,7 @@
 {
   "keys": {
     "forward": ["KeyW", "ArrowUp"], "back": ["KeyS", "ArrowDown"], "left": ["KeyA", "ArrowLeft"], "right": ["KeyD", "ArrowRight"],
-    "run": ["ShiftLeft", "ShiftRight"], "jump": ["Space"], "switch": ["Tab"], "pause": ["Escape"], "stats": ["F3"], "record": ["F4"]
+    "run": ["ShiftLeft", "ShiftRight"], "walk": ["KeyC"], "jump": ["Space"], "switch": ["Tab"], "pause": ["Escape"], "stats": ["F3"], "record": ["F4"]
   },
   "pad": { "jump": [0, 2], "switch": [3], "run": [1, 5, 10], "pause": [9] },
   "mouse": { "yaw": 0.0022, "pitch": 0.0018 },

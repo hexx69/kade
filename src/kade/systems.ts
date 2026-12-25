@@ -2,6 +2,7 @@
 import movementData from "./data/movement.json" with { type: "json" };
 import { glide, look } from "./camera.ts";
 import type { Commands } from "./commands.ts";
+import { animate } from "./gait.ts";
 import { collide, walk } from "./movement.ts";
 import { copy } from "./physics.ts";
 import { STEP } from "./loop.ts";
@@ -26,11 +27,15 @@ const decide: System = (w) => {
     const i = w.heroes[n].intent, mine = n === w.active;
     i.x = mine ? s * c.moveY - k * c.moveX : 0;
     i.z = mine ? k * c.moveY + s * c.moveX : 0;
+    // A stick tilted a little walks; speed is one of the recorded three, never something in between.
+    const tilt = Math.hypot(c.moveX, c.moveY);
+    i.walk = mine && (c.walk || (tilt > 0 && tilt < movementData.walkTilt));
     i.run = mine && c.run; i.jump = mine && c.jump;
   }
 };
 const movement: System = (w) => { for (const h of w.heroes) walk(w, h); };
 const physics: System = (w) => { for (const h of w.heroes) collide(w, h); w.physics.world.step(); };
+const reactions: System = (w) => { for (const h of w.heroes) animate(h.anim, h); };
 const events: System = (w) => {
   const p = active(w).pos;
   for (const t of w.area.triggers) {
@@ -45,7 +50,7 @@ const later: System = () => {};
 
 export const systems: readonly (readonly [string, System])[] = [
   ["input", input], ["ai", decide], ["movement", movement], ["physics", physics],
-  ["hits", later], ["reactions", later], ["events", events], ["camera", camera], ["sound", later],
+  ["hits", later], ["reactions", reactions], ["events", events], ["camera", camera], ["sound", later],
 ];
 export function step(w: World, c: Commands) {
   w.commands = c;

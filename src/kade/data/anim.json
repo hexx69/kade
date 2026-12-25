@@ -1,0 +1,17 @@
+{
+  "note": "speed and seconds are those of the recorded take (public/city/hero/motion.json) until the baked clip file replaces them. Gait clips start on the left heel strike.",
+  "clips": {
+    "idle": { "seconds": 10, "loop": true },
+    "walk": { "seconds": 1.0667, "speed": 1.486, "loop": true },
+    "jog": { "seconds": 0.7333, "speed": 3.189, "loop": true },
+    "sprint": { "seconds": 0.6, "speed": 5.025, "loop": true },
+    "jumpStart": { "seconds": 0.4, "loop": false },
+    "jumpLoop": { "seconds": 1.0, "loop": true },
+    "jumpLand": { "seconds": 0.5, "loop": false },
+    "vault": { "seconds": 0.83, "loop": false },
+    "climb": { "seconds": 0.67, "loop": false }
+  },
+  "fadeSeconds": 0.16, "gaitFadeSeconds": 0.08, "moveFadeSeconds": 0.1,
+  "fallAfter": 0.14, "landAfter": 0.3, "landSeconds": 0.3, "landMoving": 1.0,
+  "stillUnder": 0.15, "lean": 0.22, "leanSeconds": 0.15
+}
