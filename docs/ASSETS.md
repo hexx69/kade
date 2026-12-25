@@ -908,3 +908,9 @@ The Water Street exploration scene adds original cobbled paving along Brooklyn B
 - The face, profile and fabric projection plates were made for this study with OpenAI ImageGen. The Kade concept sheet is original project reference art. Curl geometry, prop meshes, projected key points, iris detail and texture assembly were authored for After Kade. The build inputs stay on the render server under `~/kade-build/after-kade/kade/inputs/`. [Build and review scripts](../tools/assets/kade/).
 
 The CPU build uses Blender 4.5.16 and the MPFB2 extension from the Juneit Athena workspace. In the render folder, `build.sh` rebuilds the meshes, plates and KTX2 images. Locally, `compress.mjs` takes the unpacked GLB, its KTX2 directory and an output path. The lab reads the three LOD groups by their `extras.lod` labels and activates one group per view.
+
+## After Kade hound
+
+The hound mesh, 47-bone rig, directional coat engraving, collar and seal are original KADE work. The side and front drawings in [the hound concept sheet](../lab/concepts/hound.jpg) guided proportions and relief placement. The team drew the signed relief strokes in model coordinates and displaced the dense Blender mesh before generating the three game LODs. The concept pixels and outside geometry are absent from the GLB.
+
+The hind-right, hind-left, fore-left, fore-right footfall sequence and the collected and extended aerial phases follow the University of Minnesota's veterinary anatomy gait reference. The build includes original Stand, Walk, Trot, Gallop, Sit, Sniff and Look up clips. [Rotatory gallop reference](https://vanat.ahc.umn.edu/gaits/rotGallop.html)
