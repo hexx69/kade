@@ -128,3 +128,16 @@ test("weapon and attack commands are ignored while treading water", async () => 
   assert.equal(h.fight.drawn, false);
   assert.equal(w.fight.mode, "quiet");
 });
+
+
+test("the drowned landing has a seabed and solid columns with a swim-through opening", async () => {
+  const w = await createWorld(area);
+  const depth = (x, z) => w.physics.ray(x, SEA, z, 0, -1, 0, 9);
+  assert.ok(Math.abs(depth(15, -62) - 7) < .02);
+  assert.ok(depth(16.55, -59.9) < 4.1);
+  assert.ok(depth(14.625, -59.9) > 6);
+  put(w, 14.625, -5.7, -58.55, Math.PI);
+  run(w, 2, c => { c.moveY = 1; });
+  assert.equal(active(w).water.mode, "swim");
+  assert.ok(active(w).pos.z < -60.1, JSON.stringify(active(w).pos));
+});

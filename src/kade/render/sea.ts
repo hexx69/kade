@@ -4,6 +4,7 @@
 import * as THREE from "three/webgpu";
 import { abs, attribute, cameraPosition, color, cos, float, fract, length, max, min, mix, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3 } from "three/tsl";
 import { time, unlit } from "./materials.ts";
+import { wash } from "./swash.ts";
 import { noise } from "./noise.ts";
 import decor from "../data/town.json" with { type: "json" };
 import { shoreRocks } from "../town/coast.ts";
@@ -49,27 +50,26 @@ export function createSea(world: World) {
   const far = length(P.sub(cameraPosition));
   const beachSide = smoothstep(3.4, 4.3, q.x).mul(smoothstep(40.3, 39.4, q.x));
   const end = smoothstep(5.6, 0, q.x.sub(3.4)).max(smoothstep(6.6, 0, float(40.3).sub(q.x)));
-  const shore = float(-30 - (-SEA / .17)).add(end.mul(6.1));
+  const shore = float(-30 + SEA / .17).add(end.mul(1.39 / .17));
   const shoal = smoothstep(shore.sub(11), shore.sub(.4), q.y).mul(beachSide);
-  const wash = abs(q.y.sub(shore).add(sin(q.x.mul(.25).add(time.mul(1.2)))));
-  const swash = smoothstep(.36, .04, abs(wash.sub(.32))).mul(beachSide);
+  const swash = wash(q,q.y.sub(shore)).foam.mul(beachSide);
   // Waves: lines that run across the view, broken into strokes and bent by the noise.
   const wobble = noise(q.mul(.13).add(vec2(time.mul(.03), 0))).mul(2.6).add(noise(q.mul(.47)).mul(.7));
   const lines = (spacing) => fract(q.y.div(spacing).add(wobble.mul(1.4 / spacing)).add(time.mul(.11)));
   const stroke = (spacing) => {
     const band = lines(spacing), gaps = noise(vec2(q.x.mul(.9 / spacing).add(time.mul(.05)), q.y.mul(2.2 / spacing)));
-    const dark = smoothstep(.20, .14, band).mul(smoothstep(-.12, .02, gaps));
-    const pale = smoothstep(.62, .66, band).mul(smoothstep(.72, .68, band)).mul(smoothstep(.16, .30, gaps));
+    const dark = smoothstep(.108, .078, band).mul(smoothstep(-.12, .02, gaps));
+    const pale = smoothstep(.62, .646, band).mul(smoothstep(.683, .653, band)).mul(smoothstep(.16, .30, gaps));
     return vec2(dark, pale);
   };
-  const near = stroke(1.25), mid = stroke(4.6), s = mix(near, mid, smoothstep(20, 80, far));
+  const near = stroke(.67), mid = stroke(4.6), s = mix(near, mid, smoothstep(20, 80, far));
   const fade = smoothstep(350, 90, far);
   let c = mix(color(0x0e2f74), color(0x133b8d), smoothstep(-.3, .3, noise(q.mul(.035))));
   c = mix(color(0x1c6b86), c, smoothstep(1.2, 9, edge.add(noise(q.mul(.6)).mul(2.2))));
-  c = mix(c, color(0x061238), s.x.mul(fade));
+  c = mix(c, color(0x132c6b), s.x.mul(fade).mul(smoothstep(2,12,far)));
   c = mix(c, color(0x6f9bd6), s.y.mul(fade));
   c = mix(c, color(0x507965), shoal.mul(float(.84).sub(s.x.mul(.35))));
-  c = mix(c, color(0xd0dfcc), swash);
+  c = mix(c, color(0xd6e4d9), swash);
   const swimmers = world.heroes.map(() => uniform(new THREE.Vector4()));
   for (const h of swimmers) {
     const offset = q.sub(h.xy), gap = length(offset.mul(vec2(.92, 1.18)));
