@@ -15,8 +15,8 @@ const BOATS = [[-3.5, -36.5, 1.9, 7], [11, -47, 1.25, 9.5], [-30, -82, 2.2, 9]];
 export function createSea() {
   // Rings that widen with distance: fine near the quay, where the swell shows.
   const radii = [0];
-  for (let r = 6; r < 1600; r *= 1.14) radii.push(r);
-  const around = 96, positions = [], index = [];
+  for (let r = 6; r < 1600; r *= 1.22) radii.push(r);
+  const around = 64, positions = [], index = [];
   for (const r of radii) for (let i = 0; i < around; i++) { const a = i / around * Math.PI * 2; positions.push(Math.cos(a) * r, 0, Math.sin(a) * r - 20); }
   for (let ring = 0; ring + 1 < radii.length; ring++) for (let i = 0; i < around; i++) {
     const a = ring * around + i, b = ring * around + (i + 1) % around, c = a + around, d = b + around;

@@ -17,7 +17,8 @@ export const cliffs = [
   bluff("rock_face_02", [57, -8, -278], [88, 48, 37], .30, "#b3a894", -.14),
   bluff("mountainside", [121, -9, -287], [105, 42, 39], -.49, "#a7a28e", -.16),
   bluff("rock_face_01", [208, -12, -306], [122, 40, 43], .37, "#aca694", .16),
-  bluff("rock_face_02", [314, -8, -321], [127, 27, 27], -.14, "#acaa9e"),
+  bluff("rock_face_02", [306, -9, -318], [112, 31, 29], -.14, "#aca796", -.11),
+  bluff("mountainside", [372, -7, -333], [51, 17, 16], -.29, "#92917f", -.18),
 ];
 
 export const shoreRocks = [
@@ -50,7 +51,7 @@ export const talus = [
 export function headland() {
   const s = new Shape(), r = random(5);
   const skyline = [[-410, 14], [-340, 23], [-250, 28], [-185, 35], [-121, 46], [-81, 48], [-55, 57], [-22, 52],
-    [12, 36], [63, 35], [117, 33], [169, 25], [226, 20], [295, 19], [380, 11]];
+    [12, 36], [63, 35], [117, 33], [169, 25], [226, 20], [295, 15], [382, 3], [411, -6]];
   const ink = { colour: rgb("#565549"), tone: "stone" as const };
   const grasses = ["#77785e", "#888772", "#686e57"].map(rgb);
   for (let i = 0; i + 1 < skyline.length; i++) {

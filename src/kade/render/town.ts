@@ -131,6 +131,7 @@ export async function createTown(world, files) {
       const cast = kind === "solid" && major.test(name);
       if (center) {
         const near = instance(g, kind, list);
+        near.visible = false;
         const far = instance(parts.get("cypressFar")[0].geometry, kind, list);
         trees.push({ center, near, far });
         add(near, false); add(far, false);
@@ -152,7 +153,7 @@ export async function createTown(world, files) {
     for (const { center, near, far } of trees) {
       const { x, z } = camera.position;
       const distance = Math.hypot(x - center[0], z - center[2]);
-      near.visible = distance < (near.visible ? 8 : 7);
+      near.visible = distance < (near.visible ? 6.5 : 5.8);
       far.visible = !near.visible;
     }
     coast(camera);

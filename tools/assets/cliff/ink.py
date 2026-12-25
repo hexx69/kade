@@ -10,7 +10,6 @@ from scipy import ndimage as nd
 bake_dir, dl, out = (Path(p) for p in sys.argv[1:4])
 wanted = sys.argv[4:]
 out.mkdir(exist_ok=True)
-LEVELS = 1
 
 
 def noise(x, y, z, seed=0):
@@ -57,36 +56,13 @@ def bleed(image, mask):
     return image[row, col]
 
 
-def half(a):
-    return (a[0::2, 0::2] + a[1::2, 0::2] + a[0::2, 1::2] + a[1::2, 1::2]) / 4
-
-
-def shrink(a, times):
-    for _ in range(times):
-        a = half(a)
-    return a
-
-
-def keep_cover(mask_level0, level):
-    """A thin black crack averaged down turns grey and vanishes. Cut the average so the same share stays black."""
-    share = float(mask_level0.mean())
-    small = shrink(mask_level0, level)
-    if share <= 0:
-        return small * 0
-    cut = np.quantile(small, max(0.0, 1 - share))
-    return step(small, cut - .06, cut + .06) * (small > .08)
-
-
 def grey(array, path):
     Image.fromarray((np.clip(array, 0, 1) * 255 + .5).astype(np.uint8)).save(path, quality=88, method=6)
 
 
-def strokes(x, y, z, up, seed, level):
+def strokes(x, y, z, up, seed):
     """Cuts down the fall of the stone and along its beds. x, y, z are in level-0 stroke units."""
     # Level lines of noise stretched along one axis give long, broken, hand-cut looking strokes.
-    # Each coarser level keeps the same pattern at twice the size, so lines stay as wide on screen.
-    k = 2.0 ** level
-    x, y, z = x / k, y / k, z / k
     warp = noise(x / 9, y / 9, z / 9, seed + 1) * 2.2
     fall = noise((x + warp) / 2.3, (y + warp) / 2.3, z / 17, seed + 2)
     run = noise(x / 11, y / 11, z / 11, seed + 3)
@@ -99,9 +75,9 @@ def strokes(x, y, z, up, seed, level):
     return cuts, gate
 
 
-def compose(flat, black, fleck, x, y, z, up, seed, level, density):
-    cuts, gate = strokes(x, y, z, up, seed, level)
-    need = np.clip((1.02 - flat) * 2.3 + density, 0, 1)        # shaded stone takes many strokes, lit a few
+def compose(flat, black, fleck, x, y, z, up, seed):
+    cuts, gate = strokes(x, y, z, up, seed)
+    need = np.clip((1.02 - flat) * 2.3 + .08, 0, 1)        # shaded stone takes many strokes, lit a few
     tone = flat * (1 - cuts * step(gate, 1 - need - .1, 1 - need + .1) * .84)
     tone = tone * (1 - .74 * fleck)
     return np.clip(tone, 0, 1) * (1 - .97 * black)
@@ -157,17 +133,8 @@ def rock(name, seed):
     fleck = step(-marks, 1.3, 1.8) * step(noise(x / 3, y / 3, z / 3, seed + 11), -.3, .2)
 
     flat, black, fleck, up, x, y, z = (bleed(a, mask) for a in (flat, black, fleck, up, x, y, z))
-    levels = []
-    for level in range(LEVELS):
-        f, u, px, py, pz = (shrink(a, level) for a in (flat, up, x, y, z))
-        b = keep_cover(black, level) if level else black
-        # Flecks smaller than a pixel become an even tint of the same weight.
-        s = shrink(fleck, level)
-        if level > 1:
-            f = f * (1 - .74 * s)
-            s = s * 0
-        levels.append(compose(f, b, s, px, py, pz, u, seed, level, .08))
-        grey(np.flipud(levels[-1]), out / f'{name}-tone.webp')
+    grey(np.flipud(compose(flat, black, fleck, x, y, z, up, seed)), out / f'{name}-tone.webp')
 
-for i, name in enumerate(wanted):
-    rock(name, 10 + i * 13)
+
+for name in wanted:
+    rock(name, 10)

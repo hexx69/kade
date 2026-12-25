@@ -5,6 +5,7 @@
   { "name": "stairs-up", "run": "kade.put(0, 0, -14, 0); await kade.sim(100, (c) => {})" },
   { "name": "stairs-mid", "run": "kade.put(0.4, 2, -4.2, 0.12); kade.world.camera.pitch = -0.02; await kade.sim(60)" },
   { "name": "houses", "run": "kade.put(-2, 0, -11, 2.55); kade.world.camera.pitch = 0.04; await kade.sim(90)" },
+  { "name": "tables", "run": "kade.put(-9, 0, -14, 0); await kade.sim(30); kade.view.frame = { eye: [-11, 2.5, -13.6], at: [-9, .85, -19], fov: 52 }; await kade.sim(0); kade.view.frame = null" },
   { "name": "market", "run": "kade.put(4.2, 0, -10.05, 2.12); kade.world.camera.pitch = -0.06; await kade.sim(90)" },
   { "name": "quay", "run": "kade.put(-4, 0, -12, 3.5); kade.world.camera.pitch = -0.02; await kade.sim(90)" },
   { "name": "terrace-back", "run": "kade.put(1, 4, 12, 0.25); kade.world.camera.pitch = 0.02; await kade.sim(90)" },
