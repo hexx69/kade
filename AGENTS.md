@@ -8,7 +8,7 @@ This branch holds the new game, **After Kade** (working title): a third-person a
 2. Never test on a machine somebody is working on. Use the server (`lab/shoot.sh`, `scripts/remote.sh`, with `KADE_BUILD_HOST`).
 3. Own or properly licensed work only. Record every source in `docs/ASSETS.md`.
 4. Say what you ran, what it showed and what is unfinished. Never "done" without a picture.
-5. Commit on `after-kade`. Only the lead pushes, after playing the build: `main` publishes https://kade-one.vercel.app at once. The city stays at `/`, the new game is `/kade.html`.
+5. Commit on `after-kade`. Only the lead pushes, after playing the build: `main` publishes https://kade-one.vercel.app at once. `/` opens the new game (`/kade.html`), the city is `/?city=1`. No script may pass 1 MB: the build stops (`CHUNK_LIMIT` in vite.config.ts); put data into files.
 
 Units are metres, seconds, radians. Y is up. Comments explain why, not what.
 
