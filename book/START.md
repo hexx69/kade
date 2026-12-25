@@ -70,6 +70,8 @@ Workers in a separate checkout do not edit `board/board.json`: they report id, s
 
 `raw/` (source textures, old models, sounds) is not in git either. It lies in the main checkout: `/Users/zex/.t3/scratch/2026-12-21-https-chatgpt-com-share-6b2997be-393c0bd9/raw`. Read only.
 
+The Mac's disk filled up completely on 25 December 2026. Each worker keeps under 300 MB on it, works on the server, and removes its own test copies when done.
+
 ## Stop and ask the owner
 
 Anything that costs money, publishing over the live city, changing the story's main idea, the public name, making the repository public, uploading the owner's pictures to a new service, or deleting source files.

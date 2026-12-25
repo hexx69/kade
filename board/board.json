@@ -44,7 +44,7 @@
    "stage": 1,
    "group": "Look",
    "name": "Ink look running live",
-   "now": 5,
+   "now": 4,
    "status": "doing",
    "who": "Sol",
    "needs": [],
@@ -53,8 +53,8 @@
    "picture": "now-quay",
    "files": "lab/ink.ts lab/bake.py",
    "done": "Six rules in LOOK.md visible in both test pictures; three detail sizes in any 300 px crop; larger pure black shapes; line width varies; no shimmer in a 10 s camera move",
-   "note": "Runs live at 60 frames on the server card. Surfaces still generic, shadows too even.",
-   "by": "GPT-6.2 Sol"
+   "note": "Second try: strong black shadows, but bare surfaces, shimmer and slower frames. Third try uses scanned stone turned into ink.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "mac-speed",
@@ -96,7 +96,7 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Stone floor",
-   "now": 3,
+   "now": 4,
    "status": "doing",
    "who": "Sol",
    "needs": [
@@ -107,8 +107,8 @@
    "picture": "now-quay",
    "files": "",
    "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
-   "note": "Stains repeat, slabs all alike.",
-   "by": "GPT-6.2 Sol"
+   "note": "Slabs have real edges now, but look empty.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "walls",
@@ -133,18 +133,19 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Cliffs and rocks",
-   "now": 3,
-   "status": "todo",
+   "now": 2,
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
    ],
    "book": "ASSETS",
    "goal": "goal-quay",
-   "picture": "",
+   "picture": "now-quay",
    "files": "",
    "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
-   "note": "Lumpy, no structure."
+   "note": "Looked like stacked boxes. Being rebuilt from real scanned cliffs with a free licence.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "face",
@@ -1367,5 +1368,5 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 83 % of the weekly limit used on 25 December, 15:20. Resets Sunday 27 December, 16:56."
+ "limit": "Codex (GPT models): 84 % of the weekly limit used on 25 December, 15:30. Resets Sunday 27 December, 16:56."
 }
