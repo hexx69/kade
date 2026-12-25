@@ -936,15 +936,19 @@ travel and packed into `src/kade/assets/moves.bin`.
 |---|---|---|
 | idle, walk, jog, sprint, turnLeft, turnRight | Microsoft Rocketbox motion takes already in `public/city/people/motions.glb` ([repository](https://github.com/microsoft/Microsoft-Rocketbox)) | MIT |
 | jumpStart, jumpLoop, jumpLand, crouchIdle, crouchWalk, roll, push, kneel, hit, death | [Universal Animation Library](https://quaternius.itch.io/universal-animation-library), Quaternius, Standard (free) | CC0 1.0 |
-| vault, slide, swordA, swordB, swordC, block | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2), Quaternius, Standard (free) | CC0 1.0 |
-| climb, turnAround | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) `ledge-climb-up` and `turn-left-180` (art CC0) | CC0 1.0 |
+| vault, slide, swordA, swordB, swordC, block, swordFinish, swordHeavy, shieldIdle | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2), Quaternius, Standard (free) | CC0 1.0 |
+| climb, turnAround, swordDraw, dodgeBack, dodgeLeft, dodgeRight | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) `ledge-climb-up`, `turn-left-180`, `weapon-draw` and the three directional dodges (art CC0) | CC0 1.0 |
 
 Walk, jog and sprint were compared from the side with the library's own loops. The recorded takes were kept: the
 library jog never puts a foot down and its sprint is hunched. No 100STYLE or CMU take in this checkout walks or
 runs forward, so none is used here.
 
-Kade's model in the game is the project's own `lab/public/kade.glb` (see its entry above); Halvar is the same model
-with dyed materials until his own exists.
+Kade and Halvar use the project's own `lab/public/kade.glb` and `lab/public/halvar.glb`. The harbour guards share
+Halvar's far mesh with dyed mail, without his cloak or hair. The hood comes from Quaternius's
+[Modular Character Outfits – Fantasy](https://quaternius.itch.io/modular-character-outfits-fantasy) Standard pack
+(CC0 1.0), `Male_Ranger_Head_Hood`. `tools/assets/motion/hood.mjs` packs its geometry, and the game fits it to Bip01
+and gives it an ink cloth finish. The bell, tool, blood and sparks are original geometry. The combat mix synthesizes
+blade, body, shield, voice, stone, dog and bell cues in Web Audio.
 
 ## After Kade town kit
 
