@@ -21,7 +21,7 @@ turn = []
 for i, (name, box) in enumerate((("Front", (205, 26, 352, 447)),
                                  ("Side", (363, 26, 479, 451)),
                                  ("Back", (478, 26, 619, 452))), 1):
-    im = shot("pose", i, 550)
+    im = shot("pose", i, 520, 1080)
     im = ImageOps.mirror(im) if i == 2 else im
     turn.extend(((name, im), ("Concept", sheet.crop(box))))
 board(turn, (200, 402), 6, directory / "turnaround.jpg")

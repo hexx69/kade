@@ -82,8 +82,8 @@ def tips(points, faces, length):
 def hairline(a):
     """Elevation above which the scalp grows hair, by angle from the face. Uneven on purpose."""
     a = abs(a)
-    rows = ((0, .36), (.35, .39), (.62, .36), (.85, .22), (1.12, -.02), (1.34, -.06), (1.55, .36),
-            (1.90, .24), (2.20, -.28), (2.70, -.50), (math.pi, -.54))
+    rows = ((0, .36), (.35, .39), (.62, .36), (.85, .22), (1.12, -.11), (1.34, -.18), (1.55, .04),
+            (1.90, .08), (2.20, -.28), (2.70, -.50), (math.pi, -.54))
     base = np.interp(a, [r[0] for r in rows], [r[1] for r in rows])
     return base + .045 * math.sin(a * 9.3 + .6) + .030 * math.sin(a * 23)
 
@@ -194,7 +194,9 @@ def cap(head_p, head_n, head_tri, lift=.0065, seed=3):
     az, el = angles(head_p)
     depth = np.array([e - hairline(a) for a, e in zip(az, el)])
     # Stop short of the hairline: the curls alone make the broken edge.
-    keep = (depth > .055) & (head_p[:, 2] > 1.55) & (np.abs(head_p[:, 0]) < .082)
+    temples = (np.abs(az) > .94) & (np.abs(az) < 1.69)
+    edge = np.where(temples, -.008, .055)
+    keep = (depth > edge) & (head_p[:, 2] > 1.55) & (np.abs(head_p[:, 0]) < .082)
     tri = head_tri[keep[head_tri].all(1)]
     used = np.unique(tri)
     index = np.full(len(head_p), -1)

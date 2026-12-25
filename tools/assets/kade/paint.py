@@ -88,20 +88,23 @@ def face_ink(surface, eye):
     jaw = smooth(-.120, -.084, h) * smooth(-.027, -.056, h) * smooth(.032, .088, -y)
     cheeks = front * np.exp(-((np.abs(x) - .041 - (h + .041) * .28) / .013)**2 - ((h + .048) / .030)**2)
     warmth = noise(surface.pos, .023, 42)
-    shade = .61 * (1 - surface.open) + .19 * (1 - nz) + .23 * tired + .15 * cheeks + .13 * jaw
-    shade += .14 * temple + .12 * wrinkle + .20 * philtrum
+    shade = .61 * (1 - surface.open) + .19 * (1 - nz) + .23 * tired + .15 * cheeks + .048 * jaw
+    shade += .09 * temple + .10 * wrinkle + .12 * philtrum
     middle = smooth(.26, .31, shade)
-    shadow = smooth(.51, .57, shade) * .8
+    shadow = smooth(.49, .69, shade) * .66
     value = rgb("cfaa86") + (rgb("a57b5e") - rgb("cfaa86")) * middle[:, None]
     value += (rgb("674d3e") - value) * shadow[:, None]
     direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .40)))
     flow = surface.flow(direction)
     stack = strokes(surface, flow, smooth(.19, .52, shade), .00165, .010, .00052, 22)
-    beard = strokes(surface, flow, jaw * (.45 + .55 * warmth), .0016, .0037, .00049, 80, angle=1.1)
+    # Sparse broken whisker marks follow the jaw rather than darkening all the skin below the nose.
+    moustache = np.exp(-((h + .080) / .0055)**2) * smooth(.024, .012, abs(x))
+    whiskers = np.maximum(jaw * smooth(.050, .017, abs(x)), front * moustache)
+    beard = strokes(surface, flow, whiskers * (.37 + .63 * warmth), .0018, .0027, .00027, 80, angle=1.1)
     lip = front * smooth(.032, .023, np.abs(x))
     lip *= np.exp(-((h + .092 + .0018 * np.sign(x) - 2.2 * x**2) / .0021)**2)
-    ink = np.clip(.77 * stack + .63 * beard + .95 * brow * (.66 + .34 * brow_hair) + .55 * lip, 0, 1)
-    return value + (rgb("32241d") - value) * ink[:, None]
+    ink = np.clip(.69 * stack + .28 * beard + .95 * brow * (.66 + .34 * brow_hair) + .55 * lip, 0, 1)
+    return value + (rgb("48362c") - value) * ink[:, None]
 
 
 def bake_skin(out, data):
@@ -170,6 +173,29 @@ def transform_uv(row, rect, size):
     row["u"] = (np.clip(row["u"], 0, 1) * (w - 1, h - 1) + (x + .5, size - y - h + .5)) / size
 
 
+def soften_rest_face(row, eye):
+    p = row["p"].copy()
+    x, y, z = p.T
+    front = smooth(.063, .108, -y)
+    mouth = front * np.exp(-((z - (eye[0, 2] - .091)) / .020)**2)
+    corner = np.exp(-((abs(x) - .024) / .009)**2)
+    p[:, 2] += mouth * corner * np.where(x > 0, .0029, -.0013)
+    cheek = front * np.exp(-((z - (eye[0, 2] - .046)) / .029)**2 - ((abs(x) - .042) / .014)**2)
+    p[:, 1] -= cheek * np.where(x > 0, .0034, .0017)
+    return {**row, "p": p}
+
+
+def lighten_boot_toes(row):
+    p = row["p"].copy()
+    x, y, z = p.T
+    toe = smooth(.112, .216, -y)
+    # Keep the ball, heel, and bottom of the sole in the existing contact plane.
+    upper = smooth(-.018, .051, z)
+    x -= (x - np.sign(x) * .118) * toe * .15
+    z -= toe * upper * .012
+    return {**row, "p": p}
+
+
 def run(root, out):
     (out / "mips").mkdir(parents=True, exist_ok=True)
     data = np.load(out / "body.npz")
@@ -228,7 +254,8 @@ def run(root, out):
                     rows[f"{k}_m_{key}"] = np.float32(displacement[:, [0, 2, 1]] * (1, 1, -1))
 
         head = "head" + lod
-        add("Head", "Skin", mesh(data, head), data[head + "_m"] if head + "_m" in data else None)
+        add("Head", "Skin", soften_rest_face(mesh(data, head), data["eyes_at"]),
+            data[head + "_m"] if head + "_m" in data else None)
         add("Hands", "Skin", mesh(data, "arms" + lod))
         add("Curls", "Hair", curls)
         if lod != "far":
@@ -243,7 +270,7 @@ def run(root, out):
             kind, name, index, _ = key[:-2].split("_")
             row = mesh(data, key[:-2])
             if name == "boots":
-                add(name, "Boots", row)
+                add(name, "Boots", lighten_boot_toes(row))
             else:
                 slot = "cuff" if name == "jacket" and index != "0" else ("rag" if name == "Rag" else name)
                 transform_uv(row, slots[slot], 2048)
