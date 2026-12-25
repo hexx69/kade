@@ -169,7 +169,7 @@ def make_kit(root, joint, mail):
         calf = solid(joint(("L" if side > 0 else "R") + "_Calf"))
         for h in (.207, .296, .389, .456):
             buckle(side * .148, -.106, h, .033, .024, calf)
-    for radius, depth in ((.031, -.168), (.025, -.173), (.013, -.177)):
+    for radius, depth in ((.032, -.229), (.026, -.235), (.014, -.238)):
         fittings.grid(22, 2, lambda u, v: (.134 + radius * v * math.cos(TAU * u), depth + .006 * v, 1.427 + radius * v * math.sin(TAU * u)), upper)
     panels = Mesh()
     for angle in (-1.15, -.67, -.23, .24, .70, 1.14):
@@ -227,7 +227,17 @@ def make_kit(root, joint, mail):
             return x, y, z
 
         mantle.grid(22, 9, mantle_point, upper, lambda u, v: (.58 + v * .25, 1 - u * .62))
-    yield "mantle", mantle.row(), (790, 290, 110)
+    for side in (-1, 1):
+        def shoulder_fold(u, v):
+            angle = (u - .5) * 1.95
+            billow = .013 * math.sin(v * 4 * math.pi + u * 2.1) * math.sin(math.pi * u)
+            x = side * (.130 + (.197 + billow) * math.sin(v * 1.43) * math.cos(angle))
+            y = -.019 + .182 * math.sin(angle) + .008 * math.sin(v * 5)
+            z = 1.482 - .109 * v - .037 * abs(math.sin(angle)) + billow
+            return x, y, z
+
+        mantle.grid(18, 10, shoulder_fold, upper, lambda u, v: (.10 + u * .44, .82 - v * .60))
+    yield "mantle", mantle.row(), (1200, 310, 118)
 
     shield = Mesh()
     shield_centre = np.array((-.027, .211, 1.182))
@@ -256,10 +266,10 @@ def make_kit(root, joint, mail):
         shield.grid(7, 2, lambda u, v: shield_fit(x + .008 * v * math.cos(TAU * u),
                     y + .008 * v * math.sin(TAU * u), .137 - .033 * v),
                     upper, lambda u, v: (i / 18, .81 + .12 * v))
-    for x, z, dx, dz in ((.15, 1.30, .057, .039), (-.147, 1.27, -.042, .063),
+    for x, z, dx, dz in ((.15, 1.30, .071, .061), (-.147, 1.27, -.058, .082),
                          (-.08, 1.012, -.046, -.039), (.124, 1.113, .054, .020)):
-        y = .259 + .10 * x
-        tube(shield, (x, y, z), (x + dx, y + .097, z + dz), lambda v: .007 - .003 * v, upper,
+        y = .266 + .10 * x
+        tube(shield, (x, y, z), (x + dx, y + .10, z + dz), lambda v: .007 - .003 * v, upper,
              lambda u, v: (.67 + u * .09, .57 + .13 * v), sides=7)
     yield "shield", shield.row(), (1600, 870, 400)
 

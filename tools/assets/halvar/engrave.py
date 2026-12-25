@@ -78,7 +78,10 @@ def plate(name, size):
         metal = y < .23
         dark = np.where(metal[..., None], rgb("45382b"), dark)
         light = np.where(metal[..., None], rgb("cdb48a"), light)
-        tone = np.where(metal, .49 + .31 * smooth(.15, .055, y) + .11 * np.sin(x * 2 * math.pi), tone)
+        spun = .51 + .33 * smooth(.15, .055, y) + .10 * np.sin(x * 2 * math.pi)
+        spun -= .32 * smooth(.028, .014, abs(y - .216))
+        spun += .26 * smooth(.023, .010, abs(y - .151))
+        tone = np.where(metal, spun, tone)
         shaft = (y > .30) & (y < .44)
         dark = np.where(shaft[..., None], rgb("2a1b14"), dark)
         light = np.where(shaft[..., None], rgb("988261"), light)
@@ -135,7 +138,8 @@ def skin(body):
     lid_fold = z - (1.614 + .004 * np.exp(-((abs(x) - .032) / .012)**2))
     hood = front * smooth(.014, .020, abs(x)) * smooth(.057, .044, abs(x))
     hood *= np.exp(-(lid_fold / .0025)**2)
-    values += (rgb("654b38") - values) * (.56 * marks + .55 * hood)[:, None]
+    brow = hood * smooth(.017, .026, abs(x))
+    values += (rgb("4a3527") - values) * (.44 * marks + .52 * hood + .10 * brow)[:, None]
     image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=18)
     texture(OUT, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
@@ -148,7 +152,9 @@ def hair_texture():
     fibres = .15 * np.sin(channel * 260 + y * 4) + .09 * np.sin(channel * 437)
     ink = .10 * smooth(.26, .68, np.cos(y * 109 + 10 * np.cos(x * 37)))
     comb = np.clip(.53 + macro + fibres - ink, 0, 1)
-    tone = rgb("392e24") + comb[..., None] * (rgb("d0ba9a") - rgb("392e24"))
+    shadow = rgb("28231c")
+    highlight = rgb("cbbb9f")
+    tone = shadow + comb[..., None] * (highlight - shadow)
     return Image.fromarray(np.uint8(tone))
 
 
