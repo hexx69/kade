@@ -921,6 +921,8 @@ Second pass of `lab/public/kade.glb`. The base and suit jacket are carried forwa
 
 Not usable, although they sit in packs named CC BY: `punkduck_alpha7_curly`, `punkduck_alpha7_curly2`, `maciekg_leather_boots` and `scailman_low-heeled_boots` declare AGPL3 in their own files.
 
+The head pass reshapes the MakeHuman brow, cheeks, nose and jaw, opens the resting mouth slightly and bakes a 3584 px skin atlas with original ink contours, short stubble and a separate iris highlight. The shipped curls use original, opaque ringlet geometry over a sculpted scalp core with an original engraved atlas. This pack uses 63,687, 21,724 and 4,508 triangles and 6, 6 and 4 mesh primitives. The packed GLB is 3,622,712 bytes. The CC BY 4.0 hair cards above were used in earlier packs.
+
 ## After Kade hound
 
 The hound mesh, 47-bone rig, directional coat engraving, collar and seal are original KADE work. The side and front drawings in [the hound concept sheet](../lab/concepts/hound.jpg) guided proportions and relief placement. The team drew the signed relief strokes in model coordinates and displaced the dense Blender mesh before generating the three game LODs. The concept pixels and outside geometry are absent from the GLB.
@@ -974,7 +976,9 @@ To rebuild on the asset server, copy the scripts in `tools/assets/cliff/` to `~/
 
 [The Halvar builder](../tools/assets/halvar/) runs on the shared render host from `~/kade-build/after-kade/halvar`. It reads the existing `../kade2/out/body.npz` and bind inputs, and imports the three props from the read-only free pack. The game loads `lab/public/halvar.glb` for Halvar. Its three LODs share the original rig. The sword and shield have stowed and hand markers for later equip animation. Cape lift is an animated shape driven by a damped spring.
 
-The current tailoring pass contains 63,206, 21,954 and 4,946 triangles and 8, 8 and 6 mesh primitives across the three LODs, with a packed size of 3,386,980 bytes. Its custom mip chain averages the drawn rings and creases in linear light. The 80-joint bind, attachment markers and cloak lift match the fourth pack.
+The tailoring pass contained 63,206, 21,954 and 4,946 triangles and 8, 8 and 6 mesh primitives across the three LODs, with a packed size of 3,386,980 bytes. Its custom mip chain averages the drawn rings and creases in linear light. The 80-joint bind, attachment markers and cloak lift match the fourth pack.
+
+The first head pass resculpts the skull and nose on the CC0 MakeHuman base and bakes original brow, cheek scar and forehead ink into a 3584 px skin atlas. Its trousers, wraps, cloak and brass colours use original drawn plates over the sources above. The next pass replaces the flat hair strips with original tapered strands. The beard and moustache use the same named facial morphs as the head, sampled at their roots. The current pack uses 63,665, 21,513 and 4,898 triangles and 8, 8 and 6 mesh primitives. The packed GLB is 4,031,804 bytes.
 
 ## After Kade carved face
 

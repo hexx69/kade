@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 import design
 import hair
-from ink import Surface, cloth, mips, noise, normalize, pad, smooth, strokes
+from ink import Surface, cloth, mips, noise, normalize, pad, sculpt, smooth, strokes
 
 LEVELS = ("near", "middle", "far")
 PALETTES = {
@@ -66,52 +66,71 @@ def bake_cloth(name, row, size, maps=(None, None), details=()):
     return Image.fromarray(np.uint8(np.clip(pixels, 0, 255)))
 
 
-def face_ink(surface, eye):
+def face_ink(surface, eye, weathered=False):
     x, y, z = surface.pos.T
-    _, ny, nz = surface.nor.T
-    ex, ey, ez = eye[0]
-    front = smooth(.18, .67, -ny) * smooth(.061, .101, -y)
-    offset = np.abs(x) - ex
-    h = z - ez + .002 * np.sign(x)
-    # The lids and eyeballs supply the eye boundary. Painted marks stay above or below it.
-    brow = front * smooth(-.022, -.013, offset) * smooth(.023, .013, offset)
-    brow_arch = h - .015 + .21 * offset + 10 * offset**2
-    brow *= np.exp(-(brow_arch / .0032)**2)
-    brow_hair = smooth(-.6, .75, np.sin(2800 * offset + brow_arch * 1080))
-    forehead = front * smooth(.024, .043, h) * smooth(.084, .068, h)
-    forehead *= smooth(.077, .017, np.abs(x))
-    wrinkle = forehead * smooth(.72, .98, np.sin(h * 405 + np.sin(x * 70) + x * 14))
-    wrinkle *= smooth(.36, .74, noise(surface.pos, .013, 23))
-    temple = front * smooth(.025, .055, np.abs(x)) * smooth(-.018, .041, h)
-    philtrum = front * np.exp(-(x / .011)**2 - ((h + .071) / .013)**2)
-    tired = front * np.exp(-((offset - .004) / .023)**4 - ((h + .013 + 7 * offset**2) / .006)**2)
-    jaw = smooth(-.120, -.084, h) * smooth(-.027, -.056, h) * smooth(.032, .088, -y)
-    cheeks = front * np.exp(-((np.abs(x) - .041 - (h + .041) * .28) / .013)**2 - ((h + .048) / .030)**2)
-    warmth = noise(surface.pos, .023, 42)
-    shade = .61 * (1 - surface.open) + .19 * (1 - nz) + .23 * tired + .15 * cheeks + .048 * jaw
-    shade += .09 * temple + .10 * wrinkle + .12 * philtrum
-    middle = smooth(.26, .31, shade)
-    shadow = smooth(.49, .69, shade) * .66
-    value = rgb("cfaa86") + (rgb("a57b5e") - rgb("cfaa86")) * middle[:, None]
-    value += (rgb("674d3e") - value) * shadow[:, None]
-    direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .40)))
+    nx, ny, nz = surface.nor.T
+    ex, _, ez = eye[0]
+    front = smooth(.20, .64, -ny) * smooth(.062, .098, -y)
+    offset = abs(x) - ex
+    h = z - ez
+    side = np.sign(x)
+
+    def line(distance, width):
+        return smooth(width, width * .30, abs(distance))
+
+    span = smooth(.024, .015, abs(offset))
+    arch = 1 - np.clip((offset / .019)**2, 0, 1)
+    lid = front * span * line(h - .004 * arch + .123 * offset, .00145)
+    lid *= smooth(.105, .117, -y)
+    lower = front * span * line(h + .011 + .003 * arch + .12 * offset, .0011)
+    brow_arch = h - .015 + .24 * offset + 7 * offset**2 + .0031 * side
+    brow = front * smooth(.026, .017, abs(offset)) * line(brow_arch, .0043)
+    brow *= .78 + .22 * np.cos(2250 * offset + brow_arch * 1650)
+
+    tired = front * span * smooth(.025, .010, abs(h + .015 + 4 * offset**2))
+    cheek = front * np.exp(-((abs(x) - .045 - (h + .042) * .38) / .015)**2
+                           - ((h + .047) / .029)**2)
+    jaw = smooth(-.128, -.108, h) * smooth(-.044, -.065, h) * smooth(.048, .089, -y)
+    shade = .66 * (1 - surface.open) + .16 * (1 - nz) + .13 * tired + .15 * cheek
+    shade += .055 * smooth(.17, .82, nx) + .070 * jaw
+    light, middle, dark = map(rgb, ("cfaa86", "b18b72", "7f5e4d"))
+    value = light + (middle - light) * smooth(.268, .325, shade)[:, None]
+    value += (dark - value) * smooth(.49, .59, shade)[:, None]
+
+    direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .34)))
     flow = surface.flow(direction)
-    stack = strokes(surface, flow, smooth(.19, .52, shade), .00165, .010, .00052, 22)
-    # Sparse broken whisker marks follow the jaw rather than darkening all the skin below the nose.
-    moustache = np.exp(-((h + .080) / .0055)**2) * smooth(.024, .012, abs(x))
-    whiskers = np.maximum(jaw * smooth(.050, .017, abs(x)), front * moustache)
-    beard = strokes(surface, flow, whiskers * (.37 + .63 * warmth), .0018, .0027, .00027, 80, angle=1.1)
-    lip = front * smooth(.032, .023, np.abs(x))
-    lip *= np.exp(-((h + .092 + .0018 * np.sign(x) - 2.2 * x**2) / .0021)**2)
-    ink = np.clip(.69 * stack + .28 * beard + .95 * brow * (.66 + .34 * brow_hair) + .55 * lip, 0, 1)
-    return value + (rgb("48362c") - value) * ink[:, None]
+    facial = smooth(1.467, 1.535, z) * (surface.piece == 0)
+    shadow_side = smooth(.24, .47, shade) * smooth(.15, .60, nx * .76 - nz * .5)
+    hatch = strokes(surface, flow, facial * shadow_side, .0029, .009, .00055, 22, scale=1)
+    whiskers = np.maximum(jaw * smooth(.062, .040, abs(x)),
+                          front * smooth(.033, .018, abs(x)) * line(h + .068, .012))
+    beard = strokes(surface, flow, whiskers * (.45 + .55 * noise(surface.pos, .020, 42)),
+                    .00285, .0020, .00048, 80, angle=1.18, scale=1)
+    fold = h - .039 - .006 * (x / .05)**2 + .0015 * np.sin(x * 110)
+    wrinkles = (line(fold, .0012) + .56 * line(fold - .011, .00092))
+    wrinkles *= front * smooth(.058, .014, abs(x)) * smooth(.27, .46, shade)
+    lip = h + .081 + .0016 * np.tanh(x / .009) - 2.2 * x**2
+    mouth = front * smooth(.029, .020, abs(x)) * line(lip, .00155)
+    lip_plane = front * smooth(.026, .013, abs(x)) * line(lip + .0040, .0048)
+    inside = smooth(.105, .079, -y) * smooth(.021, .012, abs(x)) * line(lip, .016)
+    mouth = np.maximum(mouth, inside)
+    nostril = line(h + .053 + .19 * (abs(x) - .012), .0019)
+    nostril *= smooth(.006, .002, abs(abs(x) - .012)) * smooth(.111, .124, -y)
+    if weathered:
+        mouth *= .70
+        beard *= .12
+    value += (rgb("996b59") - value) * (.48 * lip_plane)[:, None]
+    ink = np.clip(.64 * hatch + .82 * beard + .89 * brow + .76 * lid + .16 * lower
+                  + .81 * nostril + .71 * mouth + .64 * wrinkles, 0, 1)
+    return value + (rgb("33251e") - value) * ink[:, None]
 
 
 def bake_skin(out, data):
     print("Baking skin", flush=True)
-    surface = Surface([mesh(data, "headnear"), mesh(data, "armsnear")], 1024)
+    surface = Surface([rest_face(data, "headnear"), mesh(data, "armsnear")], 3584, dtype=np.float32)
     values = face_ink(surface, data["eyes_at"])
-    image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=18)
+    image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=24)
+    del surface, values
     texture(out, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
 
@@ -122,44 +141,54 @@ def bake_eyes(out):
     iris = smooth(.43, .37, radius)
     pupil = smooth(.22, .18, radius)
     fibres = .5 + .5 * np.cos(37 * np.arctan2(y, x) + 9 * radius)
-    value = rgb("a99a88") + (rgb("51402c") - rgb("a99a88")) * iris[..., None]
+    value = rgb("bca891") + (rgb("705136") - rgb("bca891")) * iris[..., None]
     value += (fibres * iris * 14)[..., None]
     value += (rgb("1b1714") - value) * pupil[..., None]
-    value += (rgb("e0d6bd") - value) * smooth(.055, .032, np.hypot(x + .12, y + .14))[..., None]
+    value += (rgb("fff5df") - value) * smooth(.072, .055, np.hypot(x + .12, y + .14))[..., None]
     texture(out, "eyes", Image.fromarray(value.astype(np.uint8)))
 
 
-def bake_hair(out, obj):
-    source = Image.open(obj.with_suffix(".png")).convert("RGBA").resize((512, 512))
-    rgba = np.asarray(source)
-    grey = np.array(source.convert("L"), np.float32)
-    tone = smooth(22, 133, grey)
-    colour = rgb("271e19") + (rgb("886f53") - rgb("271e19")) * tone[..., None]
-    atlas = Image.new("RGBA", (1024, 512), "#31251cff")
-    atlas.paste(Image.fromarray(np.dstack((colour.astype(np.uint8), rgba[..., 3]))), (0, 0))
+def bake_hair(out):
+    # Long engraved channels on each lock and short marks in the scalp's dark gaps.
+    y, x = np.mgrid[:512, :512] / 512
+    channel = (x * 12) % 1
+    gloss = smooth(.065, .43, channel) * smooth(.92, .62, channel)
+    grooves = smooth(.78, .99, np.cos(channel * 52 + .34 * np.sin(y * 21)))
+    sheen = .14 + .59 * gloss + .10 * np.sin(10 * y + np.floor(x * 12)) - .20 * grooves
+    tint = rgb("251812") + (rgb("94704b") - rgb("251812")) * np.clip(sheen, 0, 1)[..., None]
+    atlas = Image.new("RGB", (1024, 512), "#30221a")
+    atlas.paste(Image.fromarray(tint.astype(np.uint8)), (0, 0))
     draw = ImageDraw.Draw(atlas)
     rng = np.random.default_rng(68)
-    for _ in range(4500):
-        x, y = rng.uniform((516, 0), (1023, 511))
-        length = rng.uniform(3, 19)
-        draw.arc((x, y, min(x + length, 1023), y + length), 20, 270,
-                 fill=("#4e3a2b", "#221913", "#634937")[rng.integers(3)], width=1)
+    for row in range(17):
+        for column in range(17):
+            size = rng.uniform(20, 40)
+            height = size * rng.uniform(.63, 1.08)
+            x = 511 + ((column + .45 * (row % 2)) * 29 + rng.uniform(-11, 11)) % 450
+            y = (row * 32 + rng.uniform(-12, 12)) % 512
+            turn = rng.uniform(24, 170)
+            for shift in (0, 450):
+                left = x + shift
+                if left >= 1023:
+                    continue
+                box = (left, y, left + size, y + height)
+                draw.arc(box, turn, turn + 242, fill="#1d1410", width=5)
+                draw.arc((left + 2, y + 2, left + size - 1, y + height - 1),
+                         turn + 11, turn + 194, fill="#78583e", width=2)
+                draw.arc((left + 6, y + 5, left + size - 6, y + height - 6),
+                         turn + 20, turn + 170, fill="#55402f", width=2)
     texture(out, "hair", atlas)
 
 
-def assembled_hair(data, obj):
+def assembled_hair(data):
     near = mesh(data, "headnear")
     scalp = hair.Scalp(near["p"], near["i"])
-    uv = hair.read_obj_uv(obj)
     joint = list(data["joints"]).index("Bip01_Head")
-    for lod, count in zip(LEVELS, (208, 60, 0)):
+    for lod, count, steps, edge in zip(LEVELS, (92, 20, 0), (9, 7, 0), (13, 6, 0)):
         head = mesh(data, "head" + lod)
         p, n, u, i = hair.cap(head["p"], head["n"], head["i"])
-        u = np.tile((.75, .52), (len(p), 1)) + p[:, [0, 2]] * (2.3, 2.7) - (0, 4.51)
-        u[:, 0] = np.clip(u[:, 0], .52, .98)
         if count:
-            cp, cn, cu, ci = hair.curls(data["hair_p"], data["hair_f"], uv, scalp, count,
-                                        .044, .023, 52, scale=1.07, gap=.0065)
+            cp, cn, cu, ci = hair.sculpted_curls(scalp, count, steps, edge)
             i = np.concatenate((i, ci + len(p)))
             p, n, u = np.concatenate((p, cp)), np.concatenate((n, cn)), np.concatenate((u, cu * (.5, 1)))
         j = np.zeros((len(p), 4), np.uint8)
@@ -173,16 +202,33 @@ def transform_uv(row, rect, size):
     row["u"] = (np.clip(row["u"], 0, 1) * (w - 1, h - 1) + (x + .5, size - y - h + .5)) / size
 
 
-def soften_rest_face(row, eye):
-    p = row["p"].copy()
+def rest_face(data, key):
+    row = mesh(data, key)
+    p = row["p"]
+    if key + "_m" in data:
+        names = list(data["shape_names"])
+        p = p + .070 * data[key + "_m"][names.index("JawOpen")]
+    return sculpt({**row, "p": p}, lambda points: face_planes(points, data["eyes_at"][0, 2]))
+
+
+def face_planes(p, eye_height):
     x, y, z = p.T
     front = smooth(.063, .108, -y)
-    mouth = front * np.exp(-((z - (eye[0, 2] - .091)) / .020)**2)
+    mouth = front * np.exp(-((z - (eye_height - .081)) / .020)**2)
     corner = np.exp(-((abs(x) - .024) / .009)**2)
     p[:, 2] += mouth * corner * np.where(x > 0, .0029, -.0013)
-    cheek = front * np.exp(-((z - (eye[0, 2] - .046)) / .029)**2 - ((abs(x) - .042) / .014)**2)
+    cheek = front * np.exp(-((z - (eye_height - .046)) / .029)**2 - ((abs(x) - .042) / .014)**2)
     p[:, 1] -= cheek * np.where(x > 0, .0034, .0017)
-    return {**row, "p": p}
+    jaw = front * np.exp(-((z - 1.519) / .027)**2)
+    p[:, 0] *= 1 - .066 * jaw
+    p[:, 2] -= .0035 * jaw * np.exp(-(x / .034)**2)
+    nose = front * np.exp(-((z - 1.577) / .023)**2 - (x / .021)**2)
+    p[:, 1] -= .0046 * nose
+    p[:, 0] += .0015 * nose
+    ridge = front * np.exp(-((z - 1.639 + .0021 * np.sign(x)) / .007)**2
+                           - ((abs(x) - .032) / .022)**2)
+    p[:, 1] -= ridge * np.where(x > 0, .0037, .0021)
+    return p
 
 
 def lighten_boot_toes(row):
@@ -201,7 +247,6 @@ def run(root, out):
     data = np.load(out / "body.npz")
     spec = json.loads((root / "pieces.json").read_text())
     specs = {p["name"]: p for p in spec["pieces"]}
-    obj = (root / spec["hair"]["file"]).with_suffix(".obj")
     wardrobe = Image.new("RGB", (2048, 2048), "#48382d")
     slots = {"jacket": (0, 0, 1024, 1024), "trousers": (1024, 0, 1024, 1024),
              "shirt": (0, 1024, 512, 512), "rag": (512, 1024, 512, 512),
@@ -234,9 +279,9 @@ def run(root, out):
     texture(out, "wardrobe", wardrobe)
     bake_skin(out, data)
     bake_eyes(out)
-    bake_hair(out, obj)
+    bake_hair(out)
 
-    for lod, curls in zip(LEVELS, assembled_hair(data, obj)):
+    for lod, curls in zip(LEVELS, assembled_hair(data)):
         rows = {}
         def add(name, material, row, morph=None):
             k = str(len([k for k in rows if k.endswith("_name")]))
@@ -254,7 +299,7 @@ def run(root, out):
                     rows[f"{k}_m_{key}"] = np.float32(displacement[:, [0, 2, 1]] * (1, 1, -1))
 
         head = "head" + lod
-        add("Head", "Skin", soften_rest_face(mesh(data, head), data["eyes_at"]),
+        add("Head", "Skin", rest_face(data, head),
             data[head + "_m"] if head + "_m" in data else None)
         add("Hands", "Skin", mesh(data, "arms" + lod))
         add("Curls", "Hair", curls)
