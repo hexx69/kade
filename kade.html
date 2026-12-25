@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After Kade (working title)</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2">
+<link rel="stylesheet" href="/src/kade/page.css">
+</head>
+<body>
+<div id="game"></div>
+<div id="menu">
+  <h1>After Kade</h1>
+  <p class="sub">Grey-box terrace</p>
+  <p id="progress" role="status">Loading…</p>
+  <progress id="bar" max="1" value="0"></progress>
+  <button id="play" type="button" hidden>Play</button>
+  <button id="fresh" type="button" hidden>Start again</button>
+  <p class="keys">Move WASD or left stick · Look mouse or right stick · Run Shift or RB<br>Jump, vault, climb Space or A · Switch hero Tab or Y · Pause Esc or Menu · Frames F3, record F4</p>
+  <p id="warn" hidden></p>
+</div>
+<p id="notice" role="status"></p>
+<div id="stats" hidden><pre id="numbers"></pre><textarea id="line" readonly rows="6" aria-label="Recorded frame line" hidden></textarea></div>
+<script type="module" src="/src/kade/boot.ts"></script>
+</body>
+</html>

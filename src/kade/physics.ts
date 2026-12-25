@@ -1,0 +1,52 @@
+// The Rapier world, copied and trimmed from the city's src/world/physics.ts and player.ts.
+import RAPIER from "@dimforge/rapier3d-compat";
+import movement from "./data/movement.json" with { type: "json" };
+import { wedge, type Solid } from "./area.ts";
+import { STEP } from "./loop.ts";
+export { RAPIER };
+export type V = { x: number; y: number; z: number };
+export const v = (x = 0, y = 0, z = 0): V => ({ x, y, z });
+export const set = (a: V, x: number, y: number, z: number) => { a.x = x; a.y = y; a.z = z; return a; };
+export const copy = (a: V, b: V) => set(a, b.x, b.y, b.z);
+/** Queries ask only about the level, never about the heroes. */
+export const LEVEL = RAPIER.QueryFilterFlags.ONLY_FIXED;
+
+export async function makePhysics(list: Solid[]) {
+  await RAPIER.init();
+  const world = new RAPIER.World({ x: 0, y: -movement.gravity, z: 0 });
+  world.timestep = STEP;
+  const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  for (const s of list) {
+    if (!s.solid) continue;
+    const desc = s.shape === "wedge" ? RAPIER.ColliderDesc.convexHull(new Float32Array(wedge(s)))! : RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz);
+    world.createCollider(desc.setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.turn / 2), z: 0, w: Math.cos(s.turn / 2) }), fixed);
+  }
+  const ray = new RAPIER.Ray(v(), v()), still = { x: 0, y: 0, z: 0, w: 1 };
+  return {
+    world,
+    /** A kinematic capsule and the controller that walks it over steps and slopes. */
+    walker(height: number, radius: number, at: V) {
+      const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y + height / 2, at.z));
+      const shape = world.createCollider(RAPIER.ColliderDesc.capsule(height / 2 - radius, radius), body);
+      const walk = world.createCharacterController(.02);
+      walk.enableAutostep(movement.autostep, .15, false);
+      walk.enableSnapToGround(movement.snap);
+      walk.setMaxSlopeClimbAngle(movement.slope);
+      walk.setMinSlopeSlideAngle(movement.slope);
+      return { body, shape, walk, capsule: new RAPIER.Capsule(height / 2 - radius, radius) };
+    },
+    /** Distance to the level along a unit direction, or `far`. A ray that starts inside a wall returns 0. */
+    ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number) {
+      set(ray.origin as V, x, y, z); set(ray.dir as V, dx, dy, dz);
+      const hit = world.castRay(ray, far, true, LEVEL);
+      return hit ? hit.timeOfImpact : far;
+    },
+    /** How far a ball gets before touching the level. */
+    sweep(from: V, dir: V, far: number, ball: InstanceType<typeof RAPIER.Ball>) {
+      const hit = world.castShape(from, still, dir, ball, 0, far, true, LEVEL);
+      return hit ? hit.time_of_impact : far;
+    },
+    blocked(at: V, capsule: InstanceType<typeof RAPIER.Capsule>) { return !!world.intersectionWithShape(at, still, capsule, LEVEL); },
+  };
+}
+export type Physics = Awaited<ReturnType<typeof makePhysics>>;

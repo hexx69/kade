@@ -1,0 +1,6 @@
+{
+  "distance": 3.2, "pivot": 1.5, "shoulder": 0.45, "pitch": -0.063,
+  "minPitch": -1.2, "maxPitch": 0.9, "radius": 0.24, "outSpeed": 5, "riseSpeed": 14, "hideHeroUnder": 0.6,
+  "squeeze": 1.5, "rise": 1.5, "squeezePitch": -1.2, "liftSpeed": 5,
+  "fov": 55, "near": 0.1, "far": 2000
+}

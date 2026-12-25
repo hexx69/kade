@@ -1,0 +1,84 @@
+// Joins the simulation, the devices and the drawing, and owns the menu.
+import type { Area } from "./area.ts";
+import { commands, consume } from "./commands.ts";
+import terrace from "./data/terrace.json" with { type: "json" };
+import { createInput } from "./input.ts";
+import { createLoop } from "./loop.ts";
+import { createQuality } from "./quality.ts";
+import { createView } from "./render/view.ts";
+import { load, restore, snapshot, store } from "./save.ts";
+import { createStats, type Info } from "./stats.ts";
+import { step } from "./systems.ts";
+import { active, createWorld, place, say } from "./world.ts";
+
+const AUTOSAVE = 5;
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export async function start() {
+  const query = new URLSearchParams(location.search), area = terrace as unknown as Area;
+  const world = await createWorld(area), fresh = snapshot(world), saved = load();
+  if (saved) restore(world, saved);
+  const view = await createView(world, query.has("capture"));
+  $("game").append(view.canvas);
+  if (view.backend !== "WebGPU") { $("warn").hidden = false; $("warn").textContent = "This browser has no WebGPU. The game runs on the WebGL fallback, which is not supported: expect it to be slow."; }
+
+  // ?res=1 holds the render size still, for pictures and comparisons.
+  const fixed = Number(query.get("res")) || 0, sizes = createQuality();
+  const ratio = () => fixed || sizes.ratio;
+  const resize = () => view.resize(innerWidth, innerHeight, ratio());
+  addEventListener("resize", resize); resize();
+
+  const c = commands(), loop = createLoop((c) => step(world, c));
+  const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
+  const about = { backend: view.backend, dpr: devicePixelRatio, agent: navigator.userAgent };
+  let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, last = performance.now();
+
+  const save = () => { if (started) store(world); since = 0; };
+  const menu = $("menu"), play = $("play"), again = $("fresh");
+  const resume = () => {
+    // Esc or a pad button during loading must not start a game that is not ready.
+    if (play.hidden) return;
+    playing = started = true; menu.hidden = true; consume(c);
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    input.lock();
+  };
+  const pause = () => {
+    playing = false; save(); input.unlock();
+    menu.hidden = false; play.textContent = "Resume"; again.hidden = false; play.focus();
+  };
+  const input = createInput(view.canvas, { playing: () => playing, pause, resume, stats: stats.toggle, record: stats.record });
+  play.addEventListener("click", resume);
+  again.addEventListener("click", () => { restore(world, fresh); loop.reset(); resume(); save(); });
+  addEventListener("pagehide", save);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause(); });
+
+  await view.compile();
+  view.draw(world, 1);
+  play.hidden = false; again.hidden = !saved;
+  if (saved) play.textContent = "Continue";
+  play.focus();
+
+  function frame(now: number) {
+    const dt = Math.max(0, (now - last) / 1000); last = now;
+    input.read(c, dt);
+    if (playing) {
+      blend = loop.advance(dt, c);
+      if (!fixed && sizes.frame(dt)) resize();
+      if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
+      if ((since += dt) >= AUTOSAVE) save();
+    }
+    view.draw(world, blend);
+    if (world.notice !== shown) $("notice").textContent = shown = world.notice;
+    // Only play is measured: the menu and the first compile would spoil the figures.
+    if (playing) stats.frame(dt, view.stats(info), ratio(), about);
+    requestAnimationFrame(frame);
+  }
+  last = performance.now();
+  requestAnimationFrame(frame);
+  // A handle for the console and for the photographs taken on the server: read the world, or put the hero somewhere.
+  const put = (x: number, y: number, z: number, yaw: number) => {
+    place(active(world), x, y, z, yaw);
+    world.camera.yaw = yaw; world.camera.cut = true; world.camera.blend = 0;
+  };
+  Object.assign(globalThis, { kade: { world, view, put, active: () => active(world), get playing() { return playing; } } });
+}

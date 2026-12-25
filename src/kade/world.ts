@@ -1,0 +1,51 @@
+// Everything the game knows, with no drawing objects in it, so it can run in a test and be saved.
+import movement from "./data/movement.json" with { type: "json" };
+import cameraData from "./data/camera.json" with { type: "json" };
+import { solids, type Area } from "./area.ts";
+import { commands } from "./commands.ts";
+import { makePhysics, copy, v, type Physics } from "./physics.ts";
+
+export const HEROES = ["kade", "halvar"] as const;
+export type Name = (typeof HEROES)[number];
+export type Action = "idle" | "walk" | "run" | "air" | "vault" | "climb";
+/** A vault or climb under way. `kind` is "" when there is none; the object is reused. */
+export type Traverse = { kind: "" | "vault" | "climb"; t: number; seconds: number; x: number; y: number; z: number; dx: number; dz: number; hang: number; crest: number; land: number; landY: number };
+export type Intent = { x: number; z: number; run: boolean; jump: boolean };
+
+function hero(name: Name, physics: Physics, area: Area) {
+  const size = movement.heroes[name], spawn = area.spawns[name], at = v(spawn.at[0], spawn.at[1], spawn.at[2]);
+  return {
+    name, height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
+    pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
+    action: "idle" as Action, intent: { x: 0, z: 0, run: false, jump: false } as Intent,
+    move: { kind: "", t: 0, seconds: 0, x: 0, y: 0, z: 0, dx: 0, dz: 0, hang: 0, crest: 0, land: 0, landY: 0 } as Traverse,
+  };
+}
+export type Hero = ReturnType<typeof hero>;
+
+export async function createWorld(area: Area) {
+  const list = solids(area), physics = await makePhysics(list), heroes = HEROES.map((n) => hero(n, physics, area));
+  // Queries see colliders only after a step.
+  physics.world.step();
+  const yaw = area.spawns.kade.yaw, p = heroes[0].pos;
+  return {
+    area, solids: list, physics, heroes, active: 0, commands: commands(), place: "", notice: "", noticeTime: 0, steps: 0, switches: 0,
+    inside: new Set<string>(),
+    camera: {
+      yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
+      prev: { yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
+      from: v(), blend: 0, cut: true,
+    },
+  };
+}
+export type World = Awaited<ReturnType<typeof createWorld>>;
+export const active = (w: World) => w.heroes[w.active];
+
+/** Teleport, for spawning, loading and falling out of the world. */
+export function place(h: Hero, x: number, y: number, z: number, yaw = h.yaw) {
+  h.pos.x = x; h.pos.y = y; h.pos.z = z; copy(h.prev, h.pos); copy(h.safe, h.pos);
+  h.yaw = h.prevYaw = yaw; h.vel.x = h.vel.y = h.vel.z = 0; h.move.kind = ""; h.grounded = true;
+  const centre = { x, y: y + h.height / 2, z };
+  h.walker.body.setTranslation(centre, true); h.walker.body.setNextKinematicTranslation(centre);
+}
+export function say(w: World, text: string, seconds = 2) { w.notice = text; w.noticeTime = seconds; }

@@ -1,0 +1,54 @@
+// One simulation step, in the order book/BUILD.md gives. Later work fills its own slot and leaves the order alone.
+import movementData from "./data/movement.json" with { type: "json" };
+import { glide, look } from "./camera.ts";
+import type { Commands } from "./commands.ts";
+import { collide, walk } from "./movement.ts";
+import { copy } from "./physics.ts";
+import { STEP } from "./loop.ts";
+import { active, say, type World } from "./world.ts";
+
+type System = (w: World) => void;
+
+const input: System = (w) => {
+  for (const h of w.heroes) { copy(h.prev, h.pos); h.prevYaw = h.yaw; }
+  if (!w.commands.switch) return;
+  const from = active(w), to = w.heroes[1 - w.active];
+  if (from.move.kind) return;
+  if (Math.hypot(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z) > movementData.switchRange) return say(w, "Too far apart to switch");
+  from.vel.x = from.vel.z = 0;
+  w.active = 1 - w.active; w.switches++;
+  glide(w, to);
+};
+/** Who wants what. The hero being played follows the commands; the other stands until he gets a life of his own. */
+const decide: System = (w) => {
+  const c = w.commands, s = Math.sin(w.camera.yaw), k = Math.cos(w.camera.yaw);
+  for (let n = 0; n < w.heroes.length; n++) {
+    const i = w.heroes[n].intent, mine = n === w.active;
+    i.x = mine ? s * c.moveY - k * c.moveX : 0;
+    i.z = mine ? k * c.moveY + s * c.moveX : 0;
+    i.run = mine && c.run; i.jump = mine && c.jump;
+  }
+};
+const movement: System = (w) => { for (const h of w.heroes) walk(w, h); };
+const physics: System = (w) => { for (const h of w.heroes) collide(w, h); w.physics.world.step(); };
+const events: System = (w) => {
+  const p = active(w).pos;
+  for (const t of w.area.triggers) {
+    const inside = Math.abs(p.x - t.at[0]) <= t.size[0] / 2 && Math.abs(p.z - t.at[2]) <= t.size[2] / 2 && p.y >= t.at[1] - .1 && p.y <= t.at[1] + t.size[1];
+    if (!inside) w.inside.delete(t.name);
+    else if (!w.inside.has(t.name)) { w.inside.add(t.name); if (t.event === "place") w.place = t.name; }
+  }
+  if (w.noticeTime > 0 && (w.noticeTime -= STEP) <= 0) w.notice = "";
+};
+const camera: System = (w) => look(w, movementData.switchSeconds);
+const later: System = () => {};
+
+export const systems: readonly (readonly [string, System])[] = [
+  ["input", input], ["ai", decide], ["movement", movement], ["physics", physics],
+  ["hits", later], ["reactions", later], ["events", events], ["camera", camera], ["sound", later],
+];
+export function step(w: World, c: Commands) {
+  w.commands = c;
+  for (let i = 0; i < systems.length; i++) systems[i][1](w);
+  w.steps++;
+}
