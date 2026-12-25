@@ -280,7 +280,7 @@
    "stage": 1,
    "group": "People",
    "name": "Kade",
-   "now": 3,
+   "now": 6,
    "status": "doing",
    "who": "Sol",
    "needs": [
@@ -291,7 +291,7 @@
    "picture": "now-kade",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "New jacket and trousers fit his body. Sol finishes ink, hair, boots and face.",
+   "note": "New jacket, trousers, boots, curls and rag, all in ink. Open: stiff face, thin curls at the temples, heavy boot toes. Sol improves the face next.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -419,7 +419,7 @@
    "group": "People",
    "name": "Halvar, the knight",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "kade"
@@ -429,7 +429,8 @@
    "picture": "",
    "files": "",
    "done": "Broad, broken nose, beard, mail, russet cloak, round shield; told from Kade at 60 m; survives fight poses",
-   "note": "Drawn. No model yet."
+   "note": "Until now a blue copy of Kade. Sol is building his own body, beard, mail and cloak.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "cloak",
@@ -1394,19 +1395,19 @@
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
+   "picture": "now-kade",
+   "time": "25 Dec, 19:46",
+   "text": "Kade in his new clothes, with the dog"
+  },
+  {
    "picture": "now-terrace",
-   "time": "25 Dec, 19:40",
-   "text": "The harbour terrace, live on this MacBook"
+   "time": "25 Dec, 19:46",
+   "text": "The view when the game starts"
   },
   {
    "picture": "now-terrace-six",
    "time": "25 Dec, 19:35",
-   "text": "Six places in it"
-  },
-  {
-   "picture": "now-rcam",
-   "time": "25 Dec, 18:39",
-   "text": "The R camera, older level"
+   "text": "Six places in the harbour"
   }
  ]
 }
