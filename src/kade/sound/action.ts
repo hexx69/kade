@@ -1,12 +1,20 @@
-import type { Sound } from "../fight/state.ts";
+import { SOUNDS, type Sound } from "../fight/state.ts";
 
-export const actionTakes: Partial<Record<Sound, number>> = { parry: 3 };
+const actionTakes: Record<Sound, number> = {
+  bell: 1, draw: 3, warn: 3, swing: 3, body: 3, heavy: 3, guard: 3, parry: 3, stone: 3, dodge: 3, fall: 3,
+  bark: 3, crabStep: 3, crabClaw: 3, crabTile: 3, crabBubble: 3, pickup: 3, repair: 3, notebook: 3,
+};
+export const actionLevels: Record<Sound, number> = {
+  bell: 1.2, draw: .55, warn: .57, swing: .62, body: .85, heavy: 1.1, guard: .85, parry: 1, stone: .65,
+  dodge: .48, fall: .85, bark: .67, crabStep: .80, crabClaw: .9, crabTile: .66, crabBubble: .36,
+  pickup: .46, repair: .67, notebook: .5,
+};
 
-export const actionClips = Object.fromEntries(
-  Object.entries(actionTakes).map(([sound, count]) => [
-    sound, Array.from({ length: count }, (_, i) => `/kade-audio/${sound.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase())}-${i + 1}.m4a`),
-  ]),
-) as Partial<Record<Sound, readonly string[]>>;
+export const actionClips = {} as Record<Sound, readonly string[]>;
+for (const sound of SOUNDS) {
+  const name = sound.replace(/[A-Z]/g, letter => "-" + letter.toLowerCase());
+  actionClips[sound] = Array.from({ length: actionTakes[sound] }, (_, i) => `/kade-audio/${name}-${i + 1}.m4a`);
+}
 
 const reduction = 10 ** (-4 / 20);
 export function duck(gain: AudioParam, at: number) {

@@ -14,7 +14,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 | 1 | Choose and pack recordings, sound engine | done | Sound step 1: ship the mixer and first recordings |
 | 2 | Places: sea, wind, gulls, harbour, meadow, under water | done | Sound step 2: verify the eight place mixes |
 | 3 | Footsteps and cloth | done | Sound step 3: play recorded footsteps from animation contacts |
-| 4 | Fights, bell, crab, dog | unfinished | Same-step cue scheduling and 4 dB ducking implemented. Recordings and measured hit delay pending. |
+| 4 | Fights, bell, crab, dog | unfinished | All cue banks packed and unit checked. Browser hit delay measurement pending. |
 | 5 | Music | todo | |
 | 6 | Listening page for the owner, final check | todo | |
 

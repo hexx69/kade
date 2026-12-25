@@ -20,7 +20,11 @@ export function fighter(kind: 0 | 1 | 2) {
   };
 }
 export type Fighter = ReturnType<typeof fighter>;
-export type Sound = "bell" | "draw" | "warn" | "swing" | "body" | "heavy" | "guard" | "parry" | "stone" | "dodge" | "bark" | "crabStep" | "crabClaw" | "crabTile" | "crabBubble";
+export const SOUNDS = [
+  "bell", "draw", "warn", "swing", "body", "heavy", "guard", "parry", "stone", "dodge", "fall",
+  "bark", "crabStep", "crabClaw", "crabTile", "crabBubble", "pickup", "repair", "notebook",
+] as const;
+export type Sound = typeof SOUNDS[number];
 export const begin = (s: Fighter, move: Move) => {
   s.move = move; s.time = s.previous = 0; s.struck = 0; s.stopped = false; s.dodged = false;
 };

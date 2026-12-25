@@ -70,7 +70,7 @@ function act(w: World, clip: World["story"]["action"]["clip"], duration: number,
   Object.assign(w.story.action, { hero: w.active, clip, duration, part, elapsed: 0 });
   const yaw = Math.atan2(target.x - h.pos.x, target.z - h.pos.z);
   h.yaw = h.prevYaw = yaw; h.turn.t = 1;
-  cue(w.fight, clip === "kneel" ? "stone" : "draw", h.pos);
+  if (part) cue(w.fight, "pickup", target);
 }
 function talk(w: World, person: NonNullable<World["speech"]["person"]>) {
   const id = person.spec.id as Person, name = names[id].name;
@@ -165,7 +165,14 @@ const witnesses: readonly Person[] = ["carrier", "seller", "fisher", "old", "chi
 export function missionStep(w: World) {
   const m = w.story;
   if (!m.enabled) return;
-  if (m.action.clip && (m.action.elapsed += STEP) >= m.action.duration) m.action.clip = "";
+  const action = m.action;
+  if (action.clip) {
+    const before = action.elapsed;
+    action.elapsed += STEP;
+    if (action.clip === "kneel" && !action.part && before < .55 && action.elapsed >= .55)
+      cue(w.fight, "repair", props.table);
+    if (action.elapsed >= action.duration) action.clip = "";
+  }
   const p = active(w).pos;
   if (!has(w, mark.beach) && p.x > 6 && p.x < 39 && p.z < -31 && p.z > -47 && p.y < .2) add(w, mark.beach);
   const key = task(w), moving = !!(w.commands.moveX || w.commands.moveY);

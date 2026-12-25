@@ -19,6 +19,8 @@ function advance(w: World, h: Hero, dt: number) {
   if (a) {
     if (s.previous < a.startup && s.time >= a.startup && !s.stopped) cue(w.fight, "swing", h.pos);
     if (s.time >= duration(a)) { s.link = .20; begin(s, "idle"); }
+  } else if (s.move === "fall") {
+    if (s.previous < .64 && s.time >= .64) cue(w.fight, "fall", h.pos);
   } else if (s.move === "draw") {
     if (s.previous < cfg.draw * .48 && s.time >= cfg.draw * .48) s.drawn = !s.drawn;
     if (s.time >= cfg.draw) begin(s, "idle");
