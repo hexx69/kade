@@ -44,14 +44,23 @@ test("keys and mouse become commands", () => {
   assert.deepEqual([c.moveX, c.moveY, c.run], [0, 0, false]);
 });
 
-test("render size steps down when slow, by .1 and no more than every 2 s, and stays between 1 and 1.5", () => {
-  const q = createQuality(), changes = [];
-  let time = 0;
-  for (let i = 0; i < 1800; i++) { time += .03; if (q.frame(.03)) changes.push([time, q.ratio]); }
-  assert.deepEqual(changes.map(([, r]) => r), [1.4, 1.3, 1.2, 1.1, 1]);
-  for (let i = 1; i < changes.length; i++) assert.ok(changes[i][0] - changes[i - 1][0] >= 1.99);
-  for (let i = 0; i < 60 * 120; i++) q.frame(1 / 60);
-  assert.equal(q.ratio, 1.5, "and climbs back when frames are fast again");
+test("render size drops as far as a slow frame asks, at once and soon, and climbs back one step at a time", () => {
+  const run = (ms, q = createQuality()) => {
+    const changes = [];
+    let time = 0;
+    for (let i = 0; i < 1800; i++) { time += ms / 1000; if (q.frame(ms / 1000)) changes.push([time, q.ratio]); }
+    return { q, changes };
+  };
+  assert.equal(createQuality().ratio, 1.2, "starts in the middle");
+  const slow = run(52);
+  assert.deepEqual(slow.changes.map(([, r]) => r), [1]);
+  assert.ok(slow.changes[0][0] < 3.2, `took ${slow.changes[0][0]} s`);
+  // A little over budget is one step per change.
+  const near = run(19);
+  assert.deepEqual(near.changes.map(([, r]) => r), [1.1, 1]);
+  assert.ok(near.changes[1][0] - near.changes[0][0] >= 1.99);
+  for (let i = 0; i < 60 * 120; i++) slow.q.frame(1 / 60);
+  assert.equal(slow.q.ratio, 1.5, "and climbs back when frames are fast again");
 });
 
 test("slowest 1 % is the mean of the slowest hundredth", () => {

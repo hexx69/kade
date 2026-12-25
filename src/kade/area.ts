@@ -2,7 +2,7 @@
 export type Vec = [number, number, number];
 export type Piece = { kit: string; at: Vec; size: Vec; turn?: number; variant?: string; material?: string; solid?: boolean; glb?: string };
 export type Area = {
-  name: string; tile: number; size: number[]; pieces: Piece[]; collision: { at: Vec; size: Vec; turn?: number }[];
+  name: string; tile: number; size: number[]; vista?: number; pieces: Piece[]; collision: { at: Vec; size: Vec; turn?: number }[];
   spawns: Record<string, { at: number[]; yaw: number }>; views: { name: string; eye: number[]; at: number[] }[];
   triggers: { name: string; at: number[]; size: number[]; event: string }[]; sounds: unknown[];
 };

@@ -7,11 +7,11 @@ export function presenter(renderer) {
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d", { alpha: false });
   renderer.domElement.style.display = "none";
   const size = new Vector2(), target = new RenderTarget(1, 1, { depthBuffer: false });
-  let pending = false;
+  let pending = null;
   return {
     canvas,
     render(pipeline) {
-      if (pending) return;
+      if (pending) return pending.then(() => this.render(pipeline));
       renderer.getDrawingBufferSize(size);
       const width = size.x, height = size.y;
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; target.setSize(width, height); }
@@ -19,11 +19,11 @@ export function presenter(renderer) {
       renderer.info.reset();
       pipeline.render();
       renderer.setRenderTarget(null);
-      pending = true;
-      renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height)
+      pending = renderer.readRenderTargetPixelsAsync(target, 0, 0, width, height)
         .then((bytes) => context.putImageData(new ImageData(new Uint8ClampedArray(bytes.buffer, 0, width * height * 4), width, height), 0, 0))
         .catch((error) => console.warn("Readback failed", error))
-        .finally(() => { pending = false; });
+        .finally(() => { pending = null; });
+      return pending;
     },
   };
 }

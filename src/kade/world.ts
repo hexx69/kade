@@ -2,7 +2,9 @@
 import movement from "./data/movement.json" with { type: "json" };
 import cameraData from "./data/camera.json" with { type: "json" };
 import { solids, type Area } from "./area.ts";
+import { createCinema, type Subject } from "./cinema.ts";
 import { commands } from "./commands.ts";
+import { createGait } from "./gait.ts";
 import { makePhysics, copy, v, type Physics } from "./physics.ts";
 
 export const HEROES = ["kade", "halvar"] as const;
@@ -10,14 +12,17 @@ export type Name = (typeof HEROES)[number];
 export type Action = "idle" | "walk" | "run" | "air" | "vault" | "climb";
 /** A vault or climb under way. `kind` is "" when there is none; the object is reused. */
 export type Traverse = { kind: "" | "vault" | "climb"; t: number; seconds: number; x: number; y: number; z: number; dx: number; dz: number; hang: number; crest: number; land: number; landY: number };
-export type Intent = { x: number; z: number; run: boolean; jump: boolean };
+/** A turn on the spot under way: `t` runs to 1, `by` is in radians, positive to the left. */
+export type Turn = { t: number; seconds: number; from: number; by: number };
+export type Intent = { x: number; z: number; run: boolean; walk: boolean; jump: boolean };
 
 function hero(name: Name, physics: Physics, area: Area) {
   const size = movement.heroes[name], spawn = area.spawns[name], at = v(spawn.at[0], spawn.at[1], spawn.at[2]);
   return {
     name, height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
     pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
-    action: "idle" as Action, intent: { x: 0, z: 0, run: false, jump: false } as Intent,
+    action: "idle" as Action, intent: { x: 0, z: 0, run: false, walk: false, jump: false } as Intent,
+    turn: { t: 1, seconds: 0, from: 0, by: 0 } as Turn, anim: createGait(size.height / movement.heroes.kade.height),
     move: { kind: "", t: 0, seconds: 0, x: 0, y: 0, z: 0, dx: 0, dz: 0, hang: 0, crest: 0, land: 0, landY: 0 } as Traverse,
   };
 }
@@ -31,20 +36,30 @@ export async function createWorld(area: Area) {
   return {
     area, solids: list, physics, heroes, active: 0, commands: commands(), place: "", notice: "", noticeTime: 0, steps: 0, switches: 0,
     inside: new Set<string>(),
+    cinema: createCinema(),
+    /** What the cinema films; refreshed every step from the hero being played. */
+    subject: { pos: heroes[0].pos, yaw, speed: 0, height: heroes[0].height, grounded: true, collider: heroes[0].walker.shape } as Subject,
     camera: {
       yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
       prev: { yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
       from: v(), blend: 0, cut: true,
+      // With his back to a wall: seconds since the player last turned the view, and the yaw it swings round to.
+      still: 0, swing: NaN,
     },
   };
 }
 export type World = Awaited<ReturnType<typeof createWorld>>;
 export const active = (w: World) => w.heroes[w.active];
+export function subject(w: World) {
+  const h = active(w), s = w.subject;
+  s.pos = h.pos; s.yaw = h.yaw; s.speed = h.anim.speed; s.height = h.height; s.grounded = h.grounded || !!h.move.kind; s.collider = h.walker.shape;
+  return s;
+}
 
 /** Teleport, for spawning, loading and falling out of the world. */
 export function place(h: Hero, x: number, y: number, z: number, yaw = h.yaw) {
   h.pos.x = x; h.pos.y = y; h.pos.z = z; copy(h.prev, h.pos); copy(h.safe, h.pos);
-  h.yaw = h.prevYaw = yaw; h.vel.x = h.vel.y = h.vel.z = 0; h.move.kind = ""; h.grounded = true;
+  h.yaw = h.prevYaw = yaw; h.vel.x = h.vel.y = h.vel.z = 0; h.move.kind = ""; h.turn.t = 1; h.grounded = true;
   const centre = { x, y: y + h.height / 2, z };
   h.walker.body.setTranslation(centre, true); h.walker.body.setNextKinematicTranslation(centre);
 }

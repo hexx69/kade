@@ -1,36 +1,58 @@
 // One simulation step, in the order book/BUILD.md gives. Later work fills its own slot and leaves the order alone.
+import cinemaData from "./data/cinema.json" with { type: "json" };
 import movementData from "./data/movement.json" with { type: "json" };
-import { glide, look } from "./camera.ts";
+import { glide, look, pose } from "./camera.ts";
+import { danger, direct, start, steer, stop } from "./cinema.ts";
 import type { Commands } from "./commands.ts";
+import { animate } from "./gait.ts";
 import { collide, walk } from "./movement.ts";
-import { copy } from "./physics.ts";
+import { copy, set, v } from "./physics.ts";
 import { STEP } from "./loop.ts";
-import { active, say, type World } from "./world.ts";
+import { active, say, subject, type World } from "./world.ts";
 
 type System = (w: World) => void;
 
+const held = (c: Commands) => c.moveX !== 0 || c.moveY !== 0;
+/** Ends the cinema, if it runs. `blend` false cuts straight to the play camera (pause, load, teleport). */
+export function endCinema(w: World, blend = true) {
+  const c = w.cinema;
+  if (!c.on) { if (!blend) c.back = 0; return; }
+  w.camera.yaw = stop(c, subject(w), held(w.commands), blend);
+  // The play camera has been unseen: measure its arm afresh instead of easing from where it was.
+  w.camera.cut = true;
+}
+
 const input: System = (w) => {
   for (const h of w.heroes) { copy(h.prev, h.pos); h.prevYaw = h.yaw; }
+  if (w.commands.cinema) {
+    if (w.cinema.on) endCinema(w);
+    else start(w.cinema, subject(w), w.camera.yaw, held(w.commands));
+  }
   if (!w.commands.switch) return;
   const from = active(w), to = w.heroes[1 - w.active];
   if (from.move.kind) return;
   if (Math.hypot(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z) > movementData.switchRange) return say(w, "Too far apart to switch");
+  endCinema(w);
   from.vel.x = from.vel.z = 0;
   w.active = 1 - w.active; w.switches++;
   glide(w, to);
 };
 /** Who wants what. The hero being played follows the commands; the other stands until he gets a life of his own. */
 const decide: System = (w) => {
-  const c = w.commands, s = Math.sin(w.camera.yaw), k = Math.cos(w.camera.yaw);
+  const c = w.commands, yaw = steer(w.cinema, held(c), w.camera.yaw), s = Math.sin(yaw), k = Math.cos(yaw);
   for (let n = 0; n < w.heroes.length; n++) {
     const i = w.heroes[n].intent, mine = n === w.active;
     i.x = mine ? s * c.moveY - k * c.moveX : 0;
     i.z = mine ? k * c.moveY + s * c.moveX : 0;
+    // A stick tilted a little walks; speed is one of the recorded three, never something in between.
+    const tilt = Math.hypot(c.moveX, c.moveY);
+    i.walk = mine && (c.walk || (tilt > 0 && tilt < movementData.walkTilt));
     i.run = mine && c.run; i.jump = mine && c.jump;
   }
 };
 const movement: System = (w) => { for (const h of w.heroes) walk(w, h); };
 const physics: System = (w) => { for (const h of w.heroes) collide(w, h); w.physics.world.step(); };
+const reactions: System = (w) => { for (const h of w.heroes) animate(h.anim, h); };
 const events: System = (w) => {
   const p = active(w).pos;
   for (const t of w.area.triggers) {
@@ -40,12 +62,29 @@ const events: System = (w) => {
   }
   if (w.noticeTime > 0 && (w.noticeTime -= STEP) <= 0) w.notice = "";
 };
-const camera: System = (w) => look(w, movementData.switchSeconds);
+const playEye = v(), playAt = v(), between = v();
+const camera: System = (w) => {
+  look(w, movementData.switchSeconds);
+  const c = w.cinema;
+  if (c.on) {
+    const s = subject(w);
+    if (danger(w.physics, s)) endCinema(w);
+    else return direct(c, w.physics, s, w.area.vista ?? 0);
+    look(w, movementData.switchSeconds);
+  }
+  if (c.back <= 0) return;
+  c.back = Math.max(0, c.back - STEP / cinemaData.returnSeconds);
+  // Gliding back must not take the eye through a wall: cut there instead.
+  pose(playEye, playAt, w.camera);
+  const k = c.back;
+  set(between, playEye.x + (c.fromEye.x - playEye.x) * k, playEye.y + (c.fromEye.y - playEye.y) * k, playEye.z + (c.fromEye.z - playEye.z) * k);
+  if (!w.physics.free(between, cinemaData.radius)) c.back = 0;
+};
 const later: System = () => {};
 
 export const systems: readonly (readonly [string, System])[] = [
   ["input", input], ["ai", decide], ["movement", movement], ["physics", physics],
-  ["hits", later], ["reactions", later], ["events", events], ["camera", camera], ["sound", later],
+  ["hits", later], ["reactions", reactions], ["events", events], ["camera", camera], ["sound", later],
 ];
 export function step(w: World, c: Commands) {
   w.commands = c;

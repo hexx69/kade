@@ -40,11 +40,45 @@ function reach(w: World, cam: World["camera"]) {
   const length = w.physics.sweep(side, dir, data.distance, ball!);
   cam.arm = Math.min(length, cam.cut ? length : cam.arm + step);
 }
+/** How long the arm would be if the view stood at this yaw. */
+function armAt(w: World, cam: World["camera"], yaw: number) {
+  eye(side, cam.pivot, yaw, cam.pitch, cam.shoulder, 0);
+  eye(dir, side, yaw, cam.pitch, 0, 1);
+  set(dir, dir.x - side.x, dir.y - side.y, dir.z - side.z);
+  return w.physics.sweep(side, dir, data.distance, ball!);
+}
+const TURNS = [.5, 1, 1.57, 2.1, 2.6];
+/**
+ * With his back to a wall there is no picture behind him. While he stands and the view is left alone,
+ * it swings along the wall, where the arm has room and he is seen against the world instead of the floor.
+ */
+function swing(w: World, cam: World["camera"]) {
+  const c = w.commands, h = active(w);
+  // Never while keys are held: they are camera relative, and turning the view would turn him.
+  if (w.cinema.on || c.lookX || c.lookY || Math.hypot(h.intent.x, h.intent.z) > .1 || h.move.kind || cam.blend > 0) { cam.still = 0; cam.swing = NaN; return; }
+  if ((cam.still += STEP) < data.swingAfter) return;
+  if (Number.isNaN(cam.swing)) {
+    if (cam.arm >= data.swingUnder) return;
+    let best = Math.min(data.swingArm, cam.arm + .5);
+    for (let i = 0; i < TURNS.length; i++) for (let sign = 1; sign >= -1; sign -= 2) {
+      const yaw = cam.yaw + TURNS[i] * sign, room = armAt(w, cam, yaw);
+      // The first turn that is enough wins; otherwise the roomiest one.
+      if (room > best && (Number.isNaN(cam.swing) || best < data.swingArm)) { best = room; cam.swing = yaw; }
+    }
+    if (Number.isNaN(cam.swing)) { cam.still = 0; return; }
+  }
+  const gap = cam.swing - cam.yaw, step = data.swingSpeed * STEP;
+  if (Math.abs(gap) <= step) { cam.yaw = cam.swing; cam.swing = NaN; cam.still = 0; }
+  else cam.yaw += Math.sign(gap) * step;
+}
 export function look(w: World, seconds: number) {
   const cam = w.camera, c = w.commands, h = active(w), prev = cam.prev;
   prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; prev.lift = cam.lift; prev.tilt = cam.tilt; copy(prev.pivot, cam.pivot);
-  cam.yaw -= c.lookX;
-  cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
+  // While the cinema films, the mouse must not turn the unseen play camera.
+  if (!w.cinema.on) {
+    cam.yaw -= c.lookX;
+    cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
+  }
   set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
   if (cam.blend > 0) {
     cam.blend = Math.max(0, cam.blend - STEP / seconds);
@@ -58,9 +92,10 @@ export function look(w: World, seconds: number) {
   copy(cam.pivot, head);
   ball ??= new RAPIER.Ball(data.radius);
   // A new view has no arm length yet, so it is measured once with the full shoulder first.
-  if (cam.cut) { cam.arm = data.distance; reach(w, cam); }
+  if (cam.cut) { cam.arm = data.distance; reach(w, cam); cam.still = 0; cam.swing = NaN; }
+  else swing(w, cam);
   reach(w, cam);
-  // With a wall at his back the arm has nowhere to go: rise over his head and look down, so he stays in the picture.
+  // While the arm has nowhere to go: rise just over his head and keep looking ahead, never down at the floor.
   const squeeze = Math.max(0, 1 - cam.arm / data.squeeze);
   eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, cam.arm);
   const want = squeeze * data.rise, headroom = want > 0 ? w.physics.sweep(side, up, want, small ??= new RAPIER.Ball(data.radius * .8)) : 0;

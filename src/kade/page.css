@@ -16,3 +16,9 @@ button:focus-visible { outline: 3px solid #c81d1a; outline-offset: 3px; }
 #stats { position: fixed; top: 12px; right: 12px; width: 300px; padding: 10px 12px; background: #14101ce0; color: #efe6d8; font: 13px/1.5 ui-monospace, monospace; }
 #numbers { margin: 0; white-space: pre-wrap; }
 #line { box-sizing: border-box; width: 100%; margin-top: 8px; font: 11px ui-monospace, monospace; }
+/* The cinema: thin black bars and nothing else on the picture. */
+.bar { position: fixed; left: 0; right: 0; height: 6vh; background: #000; display: none; pointer-events: none; }
+.bar.top { top: 0; }
+.bar.bottom { bottom: 0; }
+body.cinema .bar { display: block; }
+body.cinema #notice, body.cinema #stats { display: none; }

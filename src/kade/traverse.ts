@@ -13,7 +13,7 @@ function clear(w: World, h: Hero, d0: number, y0: number, d1: number, y1: number
   for (let i = 0; i <= steps; i++) {
     const d = mix(d0, d1, i / steps);
     at.x = m.x + m.dx * d; at.z = m.z + m.dz * d; at.y = mix(y0, y1, i / steps) + h.height / 2 + .03;
-    if (w.physics.blocked(at, h.walker.capsule)) return false;
+    if (w.physics.blocked(at, h.walker.capsule, h.walker.shape)) return false;
   }
   return true;
 }

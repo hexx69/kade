@@ -1,0 +1,137 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { Vector3 } from "three";
+import { createWorld, place, active } from "../../src/kade/world.ts";
+import { step } from "../../src/kade/systems.ts";
+import { commands } from "../../src/kade/commands.ts";
+import { STEP } from "../../src/kade/loop.ts";
+import { readMoves, skeleton } from "../../src/kade/figure/moves.ts";
+import { createPoser, groundRay, ledgeOf } from "../../src/kade/figure/pose.ts";
+
+const read = (path) => readFileSync(new URL("../../src/kade/" + path, import.meta.url));
+const area = JSON.parse(read("data/terrace.json")), anim = JSON.parse(read("data/anim.json"));
+const file = read("assets/moves.bin");
+const moves = readMoves(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+
+/** A hero with a bare figure that is posed after every step, as the drawing does after every frame. */
+async function stand(x, y, z, yaw) {
+  const w = await createWorld(area), h = active(w), root = skeleton(moves), poser = createPoser(root, moves);
+  const ground = groundRay(w.physics), ledge = { x: 0, y: 0, z: 0, dx: 0, dz: 0, t: 0, climb: false }, c = commands();
+  place(h, x, y, z, yaw); w.camera.yaw = yaw; w.camera.cut = true; w.physics.world.step();
+  const run = (seconds, hands = () => {}, after = () => {}) => {
+    for (let n = 0; n < Math.round(seconds / STEP); n++) {
+      c.moveX = c.moveY = 0; c.run = c.walk = false; hands(c, n); step(w, c); c.jump = false;
+      poser.update({ x: h.pos.x, y: h.pos.y, z: h.pos.z, yaw: h.yaw }, h.anim, 1, STEP, ground, ledgeOf(h, ledge));
+      after(n);
+    }
+  };
+  run(.6);
+  return { w, h, root, poser, ground, run };
+}
+/**
+ * How far the soles move while they touch the ground, measured on the bones and not on what the poser believes:
+ * a heel or ball within 1.5 cm of the floor under it is touching, and the slip of one touch is the farthest it
+ * gets from where it came down.
+ */
+function slipMeter(figure) {
+  const feet = ["L", "R"].map((s) => figure.root.getObjectByName(`Bip01_${s}_Foot`));
+  const touch = [null, null, null, null], point = new Vector3();
+  const out = { worst: 0, touches: 0, down: 0, steps: 0, sink: 0, at: "" };
+  out.step = () => {
+    out.steps++;
+    let down = 0;
+    figure.poser.feet.forEach((f, side) => ["heel", "ball"].forEach((end, e) => {
+      feet[side].localToWorld(point.copy(f[end]));
+      const floor = figure.ground(point.x, figure.h.pos.y, point.z), key = side * 2 + e;
+      // A toe may reach into the riser of the next step; only what is under the foot counts as sinking.
+      if (floor - point.y < .1) out.sink = Math.max(out.sink, floor - point.y);
+      if (point.y - floor > .015 || floor - point.y > .1) return (touch[key] = null);
+      down = 1;
+      if (!touch[key]) { touch[key] = { at: point.clone(), t: out.steps }; out.touches++; return; }
+      const slip = Math.hypot(point.x - touch[key].at.x, point.z - touch[key].at.z);
+      if (slip > out.worst) { out.worst = slip; out.at = `${end} ${side ? "R" : "L"} step ${out.steps} (down since ${touch[key].t}) planted ${f.planted} at z ${point.z.toFixed(2)}`; }
+    }));
+    out.down += down;
+  };
+  return out;
+}
+
+test("the clip file holds what the gait expects, under 3 MB", () => {
+  assert.ok(file.byteLength < 3e6);
+  for (const [name, c] of Object.entries(anim.clips)) {
+    const move = moves.clips[name];
+    assert.ok(move, name);
+    assert.ok(Math.abs(move.seconds - c.seconds) < .01, `${name}: ${move.seconds} s in the file, ${c.seconds} s in anim.json`);
+    if (c.speed) assert.equal(move.speed, c.speed, name);
+  }
+  for (const name of ["crouchIdle", "crouchWalk", "roll", "slide", "push", "kneel", "swordA", "swordB", "swordC", "block", "hit", "death"]) assert.ok(moves.clips[name], name);
+});
+
+for (const [name, hands, seconds] of [
+  ["walking", (c) => { c.moveY = 1; c.walk = true; }, 10], ["jogging", (c) => { c.moveY = 1; }, 5], ["sprinting", (c) => { c.moveY = 1; c.run = true; }, 3.5],
+]) test(`planted feet slip under 1 cm when ${name} on flat ground`, async (t) => {
+  const figure = await stand(-17, 4, 24, Math.PI / 2);
+  figure.run(1, hands);
+  const slip = slipMeter(figure);
+  figure.run(seconds, hands, slip.step);
+  t.diagnostic(`${name}: worst slip ${(slip.worst * 100).toFixed(2)} cm over ${slip.touches} touches, a foot touches ${(slip.down / slip.steps * 100).toFixed(0)} % of the time, deepest ${(slip.sink * 100).toFixed(1)} cm ${slip.at}`);
+  assert.ok(slip.worst < .01, `slip ${slip.worst}`);
+  assert.ok(slip.down / slip.steps > .3, "a foot is on the ground often enough");
+});
+
+for (const [name, z, yaw] of [["down", 2, Math.PI], ["up", -10, 0]]) test(`planted feet slip under 1 cm on the stairs, going ${name}`, async (t) => {
+  const figure = await stand(0, name === "down" ? 4 : 0, z, yaw);
+  const slip = slipMeter(figure);
+  figure.run(9.5, (c) => { c.moveY = 1; c.walk = true; }, slip.step);
+  t.diagnostic(`stairs ${name}: worst slip ${(slip.worst * 100).toFixed(2)} cm over ${slip.touches} touches, deepest ${(slip.sink * 100).toFixed(1)} cm ${slip.at}`);
+  assert.ok(slip.worst < .01, `slip ${slip.worst}`);
+  assert.ok(Math.abs(figure.h.pos.y - (name === "down" ? 0 : 4)) < .2, "got there");
+});
+
+test("standing still, the soles rest on the ground", async () => {
+  const figure = await stand(0, 4, 24, 0), slip = slipMeter(figure);
+  figure.run(3, () => {}, slip.step);
+  assert.ok(slip.down === slip.steps && slip.worst < .003 && slip.sink < .01, JSON.stringify({ ...slip, step: undefined }));
+});
+
+test("the hands are on the ledge while he climbs", async () => {
+  const figure = await stand(5, 4, 7, 0), hands = ["L", "R"].map((s) => figure.root.getObjectByName(`Bip01_${s}_Hand`));
+  const at = new Vector3();
+  let worst = 0, checked = 0;
+  figure.run(1.6, (c, n) => { c.jump = n === 0; }, () => {
+    const m = figure.h.move;
+    if (m.kind !== "climb" || m.t < .16 || m.t > .42) return;
+    for (const hand of hands) {
+      at.setFromMatrixPosition(hand.matrixWorld);
+      worst = Math.max(worst, Math.abs(at.y - (m.crest - .07)), Math.abs(at.z - (m.z + m.hang + figure.h.radius + .07)));
+    }
+    checked++;
+  });
+  assert.ok(checked > 10 && worst < .1, `${checked} steps, hand ${worst} m from the edge`);
+});
+
+test("over an obstacle the feet stay near the body's foot point and do not float", async () => {
+  for (const [kind, x, z] of [["vault", -6, 8.2], ["climb", 5, 7]]) {
+    const figure = await stand(x, 4, z, 0), point = new Vector3();
+    let high = 0, checked = 0;
+    figure.run(1.6, (c, n) => { c.jump = n === 0; }, () => {
+      const m = figure.h.move;
+      if (m.kind !== kind || m.t < .5 || m.t > .85) return;
+      high = Math.max(high, Math.min(...["L", "R"].map((s, side) => figure.root.getObjectByName(`Bip01_${s}_Foot`).localToWorld(point.copy(figure.poser.feet[side].ball)).y)) - figure.h.pos.y);
+      checked++;
+    });
+    assert.ok(checked > 5 && high < .2, `${kind}: the lower foot is ${high.toFixed(2)} m above the body's foot point`);
+  }
+});
+
+test("the figure never moves the body", async () => {
+  const bare = await createWorld(area), posed = await stand(0, 4, 2, Math.PI);
+  const h = active(bare), c = commands();
+  place(h, 0, 4, 2, Math.PI); bare.camera.yaw = Math.PI; bare.camera.cut = true; bare.physics.world.step();
+  for (let n = 0; n < 36; n++) step(bare, c);
+  c.moveY = 1;
+  for (let n = 0; n < 200; n++) step(bare, c);
+  posed.run(200 * STEP, (k) => { k.moveY = 1; });
+  assert.deepEqual(posed.h.pos, h.pos);
+});
