@@ -38,7 +38,7 @@ export async function start() {
   addEventListener("resize", resize); resize();
 
   createLook((look) => { view.look(look); stale = true; });
-  const hud = createFightHud(world), sound = createSound(world, view.moves, $<HTMLInputElement>("fight-volume"), $<HTMLInputElement>("music-volume"));
+  const hud = createFightHud(world), sound = createSound(world, view.moves, $<HTMLInputElement>("fight-volume"), $<HTMLInputElement>("music-volume"), query.get("music"));
   const c = commands(), simulateStep = (c: ReturnType<typeof commands>) => { step(world, c); sound.tick(); };
   const loop = createLoop(simulateStep);
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };

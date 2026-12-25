@@ -112,5 +112,15 @@
   "repair-3": ["oga-100-cc0-metal-and-wood-sfx/files/metal_hit_04.ogg", 0.015, 0.353, 1, -23, "highpass=f=65"],
   "crab-step-1": ["fs-crab/802691.mp3", 0.26, 0.93, 1, -21, "highpass=f=45"],
   "crab-step-2": ["fs-crab/846434.mp3", 0.045, 0.93, 1, -21, "highpass=f=45"],
-  "crab-step-3": ["fs-crab/738784.mp3", 1.98, 0.93, 1, -21, "highpass=f=45"]
+  "crab-step-3": ["fs-crab/738784.mp3", 1.98, 0.93, 1, -21, "highpass=f=45"],
+  "music-explore-1": ["score/explore-1.wav", 0, 10.6, 2, -27],
+  "music-explore-2": ["score/explore-2.wav", 0, 11.1, 2, -27],
+  "music-explore-3": ["score/explore-3.wav", 0, 11.7, 2, -27],
+  "music-fight-1": ["score/fight-1.wav", 0, 20.21, 2, -23],
+  "music-fight-2": ["score/fight-2.wav", 0, 20.21, 2, -23],
+  "music-fight-3": ["score/fight-3.wav", 0, 20.21, 2, -23],
+  "music-boss-1": ["score/boss-1.wav", 0, 20.21, 2, -23],
+  "music-boss-2": ["score/boss-2.wav", 0, 20.21, 2, -23],
+  "music-boss-3": ["score/boss-3.wav", 0, 20.21, 2, -23],
+  "music-ending": ["score/ending.wav", 0, 4.95, 2, -25]
 }

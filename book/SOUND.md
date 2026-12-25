@@ -15,7 +15,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 | 2 | Places: sea, wind, gulls, harbour, meadow, under water | done | Sound step 2: verify the eight place mixes |
 | 3 | Footsteps and cloth | done | Sound step 3: play recorded footsteps from animation contacts |
 | 4 | Fights, bell, crab, dog | done | Sound step 4: verify recorded fight and story cues |
-| 5 | Music | todo | |
+| 5 | Music | unfinished | All three candidate sets and the coda packed. Browser lifecycle check pending. |
 | 6 | Listening page for the owner, final check | todo | |
 
 ## Material

@@ -3,6 +3,7 @@ import { footContacts, nearbyContacts, footstepURLs, footstepVariants, footstepS
 import type { World } from "../world.ts";
 import { SEA } from "../swim.ts";
 import { actionClips, actionLevels, duck } from "./action.ts";
+import { musicChoice, musicPlayer, musicURLs } from "./music.ts";
 import { placeSound, placeURLs } from "./places.ts";
 import { clipLoader } from "./clips.ts";
 import { chooseVariant, voicePool } from "./voices.ts";
@@ -18,9 +19,11 @@ function volumeSetting(input: HTMLInputElement, key: string, change: (level: num
   });
 }
 
-export function createSound(w: World, moves: Moves, setting: HTMLInputElement, music: HTMLInputElement) {
+export function createSound(w: World, moves: Moves, setting: HTMLInputElement, music: HTMLInputElement, candidate: string | null) {
   let ctx: AudioContext | undefined, output: GainNode, master: DynamicsCompressorNode;
   let aboveDuck: GainNode, underDuck: GainNode;
+  const choice = musicChoice(candidate);
+  let score: ReturnType<typeof musicPlayer>;
   let places: ReturnType<typeof placeSound>;
   let record: MediaStreamAudioDestinationNode | undefined, noise: AudioBuffer, read = 0;
   const routes = {} as Record<Bus, GainNode>;
@@ -116,8 +119,9 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
         routes.music.gain.value = music.valueAsNumber;
         const c = ctx;
         const load = clipLoader(bytes => c.decodeAudioData(bytes));
-        for (const url of [...Object.values(actionClips).flat(), ...placeURLs, ...footstepURLs])
+        for (const url of [...Object.values(actionClips).flat(), ...placeURLs, ...footstepURLs, ...musicURLs(choice)])
           void load(url).then(buffer => { if (buffer) decoded.set(url, buffer); });
+        score = musicPlayer(w, ctx, routes.music, choice, decoded, pool);
         places = placeSound(w, ctx, routes.places, under, above, decoded, pool);
         noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * .5), ctx.sampleRate);
         const samples = noise.getChannelData(0);
@@ -131,6 +135,7 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
         node.gain.setValueAtTime(1, ctx.currentTime);
       }
       places.reset();
+      score.reset();
       feet.reset();
       nearby.reset();
       playing = true;
@@ -153,6 +158,7 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
     tick() {
       if (!playing || ctx?.state !== "running") return;
       cues(ctx);
+      score.update();
       feet.tick();
       nearby.tick();
     },
