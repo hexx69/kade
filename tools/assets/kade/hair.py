@@ -81,11 +81,11 @@ def sculpted_curls(scalp, count, steps, edge_count=0, seed=62):
         across = np.cross(normal, along)
         radius = rng.uniform(.0065, .0128) * (1 + .28 * crown)
         phase = rng.uniform(-.9, .9)
-        angle = phase + t * rng.uniform(4.1, 6.5)
+        angle = phase + t * rng.uniform(3.65, 4.95)
         width = rng.uniform(.0034, .0061)
-        lift = rng.uniform(.009, .016) + .008 * crown
+        lift = rng.uniform(.006, .012) + .006 * crown
         if index >= count:
-            lift *= .63
+            lift *= .53
         rise = np.sin(np.pi * t)**.72 * lift
         path = (root + along * (t * rng.uniform(.012, .030))[:, None]
                 + across * (radius * (np.sin(angle) - np.sin(phase)))[:, None]
@@ -113,7 +113,7 @@ def sculpted_curls(scalp, count, steps, edge_count=0, seed=62):
 
 
 
-def cap(head_p, head_n, head_tri, lift=.0048):
+def cap(head_p, head_n, head_tri, lift=.008):
     """A lumpy inner volume under the curls, so no skin shows between them."""
     az, el = angles(head_p)
     depth = np.array([e - hairline(a) for a, e in zip(az, el)])
@@ -127,11 +127,24 @@ def cap(head_p, head_n, head_tri, lift=.0048):
     index[used] = np.arange(len(used))
     p, n = head_p[used], head_n[used]
     grow = np.clip(depth[used] / .45, 0, 1)
-    q = p * 140
+    q = p * 174
     bump = (np.sin(q[:, 0] * 1.7 + np.sin(q[:, 2])) * np.sin(q[:, 1] * 1.3 + np.sin(q[:, 0]))
             * np.sin(q[:, 2] * 1.9 + np.sin(q[:, 1])))
     crown = np.clip((el[used] - .27) / .70, 0, 1)
-    out = p + n * (.0018 + lift * grow * (1 + .66 * bump) + .004 * crown)[:, None]
+    out = p + n * (.0018 + lift * grow * (1 + .82 * bump) + .006 * crown)[:, None]
     a, e = angles(out)
-    uv = np.column_stack((a / math.tau * 3, e / 1.6))
-    return out, normalize(n + (out - CENTRE) * 3), uv, index[tri]
+    seam = index[tri]
+    u = a / math.tau + .5
+    v = (e + .7) / 2.29
+    wraps = np.ptp(u[seam], axis=1) > .5
+    wrap_corners = wraps[:, None] & (u[seam] < .5)
+    if np.any(wrap_corners):
+        # The duplicated corners unwrap over the final strip of the atlas.
+        dup = seam[wrap_corners]
+        seam[wrap_corners] = np.arange(len(dup)) + len(out)
+        out = np.concatenate((out, out[dup]))
+        n = np.concatenate((n, n[dup]))
+        u = np.concatenate((u, u[dup] + 1))
+        v = np.concatenate((v, v[dup]))
+    uv = np.column_stack((np.minimum(.994, .505 + .44 * u), .04 + .92 * v))
+    return out, normalize(n + (out - CENTRE) * 3), uv, seam

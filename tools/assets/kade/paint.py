@@ -93,7 +93,7 @@ def face_ink(surface, eye, weathered=False):
     jaw = smooth(-.128, -.108, h) * smooth(-.044, -.065, h) * smooth(.048, .089, -y)
     shade = .66 * (1 - surface.open) + .16 * (1 - nz) + .13 * tired + .15 * cheek
     shade += .055 * smooth(.17, .82, nx) + .070 * jaw
-    light, middle, dark = map(rgb, ("cfaa86", "ad8265", "765443"))
+    light, middle, dark = map(rgb, ("cfaa86", "b18b72", "7f5e4d"))
     value = light + (middle - light) * smooth(.268, .325, shade)[:, None]
     value += (dark - value) * smooth(.49, .59, shade)[:, None]
 
@@ -101,11 +101,11 @@ def face_ink(surface, eye, weathered=False):
     flow = surface.flow(direction)
     facial = smooth(1.467, 1.535, z) * (surface.piece == 0)
     shadow_side = smooth(.24, .47, shade) * smooth(.15, .60, nx * .76 - nz * .5)
-    hatch = strokes(surface, flow, facial * shadow_side, .0029, .009, .00055, 22)
+    hatch = strokes(surface, flow, facial * shadow_side, .0029, .009, .00055, 22, scale=1)
     whiskers = np.maximum(jaw * smooth(.062, .040, abs(x)),
                           front * smooth(.033, .018, abs(x)) * line(h + .068, .012))
     beard = strokes(surface, flow, whiskers * (.45 + .55 * noise(surface.pos, .020, 42)),
-                    .00285, .0020, .00048, 80, angle=1.18)
+                    .00285, .0020, .00048, 80, angle=1.18, scale=1)
     fold = h - .039 - .006 * (x / .05)**2 + .0015 * np.sin(x * 110)
     wrinkles = (line(fold, .0012) + .56 * line(fold - .011, .00092))
     wrinkles *= front * smooth(.058, .014, abs(x)) * smooth(.27, .46, shade)
@@ -120,16 +120,17 @@ def face_ink(surface, eye, weathered=False):
         mouth *= .70
         beard *= .12
     value += (rgb("996b59") - value) * (.48 * lip_plane)[:, None]
-    ink = np.clip(.64 * hatch + .76 * beard + .89 * brow + .76 * lid + .16 * lower
+    ink = np.clip(.64 * hatch + .82 * beard + .89 * brow + .76 * lid + .16 * lower
                   + .81 * nostril + .71 * mouth + .64 * wrinkles, 0, 1)
     return value + (rgb("33251e") - value) * ink[:, None]
 
 
 def bake_skin(out, data):
     print("Baking skin", flush=True)
-    surface = Surface([rest_face(mesh(data, "headnear"), data["eyes_at"]), mesh(data, "armsnear")], 2048)
+    surface = Surface([rest_face(mesh(data, "headnear"), data["eyes_at"]), mesh(data, "armsnear")], 3584, dtype=np.float32)
     values = face_ink(surface, data["eyes_at"])
     image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=24)
+    del surface, values
     texture(out, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
 
@@ -159,11 +160,23 @@ def bake_hair(out):
     atlas.paste(Image.fromarray(tint.astype(np.uint8)), (0, 0))
     draw = ImageDraw.Draw(atlas)
     rng = np.random.default_rng(68)
-    for _ in range(4400):
-        x, y = rng.uniform((516, 0), (1023, 511))
-        length = rng.uniform(4, 23)
-        draw.arc((x, y, min(x + length, 1023), y + length), 20, 270,
-                 fill=("#59402d", "#211712", "#6e5037")[rng.integers(3)], width=1)
+    for row in range(17):
+        for column in range(17):
+            size = rng.uniform(20, 40)
+            height = size * rng.uniform(.63, 1.08)
+            x = 511 + ((column + .45 * (row % 2)) * 29 + rng.uniform(-11, 11)) % 450
+            y = (row * 32 + rng.uniform(-12, 12)) % 512
+            turn = rng.uniform(24, 170)
+            for shift in (0, 450):
+                left = x + shift
+                if left >= 1023:
+                    continue
+                box = (left, y, left + size, y + height)
+                draw.arc(box, turn, turn + 242, fill="#1d1410", width=5)
+                draw.arc((left + 2, y + 2, left + size - 1, y + height - 1),
+                         turn + 11, turn + 194, fill="#78583e", width=2)
+                draw.arc((left + 6, y + 5, left + size - 6, y + height - 6),
+                         turn + 20, turn + 170, fill="#55402f", width=2)
     texture(out, "hair", atlas)
 
 
@@ -171,11 +184,9 @@ def assembled_hair(data):
     near = mesh(data, "headnear")
     scalp = hair.Scalp(near["p"], near["i"])
     joint = list(data["joints"]).index("Bip01_Head")
-    for lod, count, steps, edge in zip(LEVELS, (87, 17, 0), (9, 7, 0), (22, 10, 0)):
+    for lod, count, steps, edge in zip(LEVELS, (92, 20, 0), (9, 7, 0), (13, 6, 0)):
         head = mesh(data, "head" + lod)
         p, n, u, i = hair.cap(head["p"], head["n"], head["i"])
-        u = np.tile((.75, .52), (len(p), 1)) + p[:, [0, 2]] * (2.3, 2.7) - (0, 4.51)
-        u[:, 0] = np.clip(u[:, 0], .52, .98)
         if count:
             cp, cn, cu, ci = hair.sculpted_curls(scalp, count, steps, edge)
             i = np.concatenate((i, ci + len(p)))

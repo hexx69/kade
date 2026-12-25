@@ -138,7 +138,7 @@ def jacobians(p, uv, tri):
 class Surface:
     """One atlas: every mesh that shares it, seen texel by texel."""
 
-    def __init__(self, meshes, size):
+    def __init__(self, meshes, size, dtype=np.float64):
         self.size = size
         offset, p, n, u, s, ao, tri, part = 0, [], [], [], [], [], [], []
         for k, m in enumerate(meshes):
@@ -150,12 +150,13 @@ class Surface:
             tri.append(m["i"] + offset)
             part.append(np.full(len(m["i"]), k))
             offset += len(m["p"])
-        self.p, self.n, self.u, self.s = (np.concatenate(x).astype(np.float64) for x in (p, n, u, s))
-        self.ao, self.tri, self.part = np.concatenate(ao), np.concatenate(tri), np.concatenate(part)
+        self.p, self.n, self.u, self.s = (np.concatenate(x).astype(dtype, copy=False) for x in (p, n, u, s))
+        self.ao = np.concatenate(ao).astype(dtype, copy=False)
+        self.tri, self.part = np.concatenate(tri), np.concatenate(part)
         self.owner, self.bary = raster(self.u, self.tri, size)
         self.mask = self.owner >= 0
         t = self.owner[self.mask]
-        self.t, b = t, self.bary[self.mask].astype(np.float64)
+        self.t, b = t, self.bary[self.mask].astype(dtype, copy=False)
         corner = self.tri[t]
         self.pos = np.einsum("tk,tkj->tj", b, self.p[corner])
         self.nor = normalize(np.einsum("tk,tkj->tj", b, self.n[corner]))
@@ -406,9 +407,14 @@ def mips(image, coverage=None):
             return levels
 
         def half(x):
-            if x.shape[0] > 1:
+            if (h > 1 and h % 2) or (w > 1 and w % 2):
+                size = (max(1, w // 2), max(1, h // 2))
+                def box(channel):
+                    return np.asarray(Image.fromarray(channel).resize(size, Image.Resampling.BOX))
+                return box(x) if x.ndim == 2 else np.stack([box(channel) for channel in x.transpose(2, 0, 1)], axis=-1)
+            if h > 1:
                 x = (x[0::2] + x[1::2]) / 2
-            if x.shape[1] > 1:
+            if w > 1:
                 x = (x[:, 0::2] + x[:, 1::2]) / 2
             return x
         rgb = half(rgb)
