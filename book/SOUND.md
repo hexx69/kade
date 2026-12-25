@@ -12,7 +12,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 | Step | What | State | Commit |
 |---|---|---|---|
 | 1 | Choose and pack recordings, sound engine | done | Sound step 1: ship the mixer and first recordings |
-| 2 | Places: sea, wind, gulls, harbour, meadow, under water | unfinished | Mixer and recordings built. Capture and eight-place level check pending. |
+| 2 | Places: sea, wind, gulls, harbour, meadow, under water | done | Sound step 2: verify the eight place mixes |
 | 3 | Footsteps and cloth | todo | |
 | 4 | Fights, bell, crab, dog | todo | |
 | 5 | Music | todo | |
@@ -42,6 +42,21 @@ A title is not proof. Freesound search returns wrong matches: check length, loud
 - Under water: everything above through a low-pass filter within .3 s, plus a quiet water bed and bubbles. Back above: open again.
 - No loop may be recognised within five minutes: two beds of different length, single sounds at random times.
 - Check: a table with the level of each layer at eight fixed places (terrace, stairs, market, quay, beach, meadow, sea surface, sea floor), and a 60 s recording walking through them.
+
+The server recorded 59.94 seconds of game audio in WebGPU. The fixture places the hero at each waypoint, then walks or swims locally for 7.5 seconds. The file is `~/kade-build/runs/after-kade-sound-7eb49c24/out/ambience.webm`. Its eight segments measured −47.3 to −34.8 dBFS RMS. The table gives layer gains in dB before filtering and master volume, sampled just after each waypoint. Bird gains use the starting flock positions as a reference; they change as the birds move. The filter column is in Hz. A dash means below −60 dB.
+
+| Location | Sea 1 | Sea 2 | Wave | Wind | Wheat | Market | Rope / wood | Underwater | Bubbles | Gull | Swallow | Filter |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Terrace | -53.8 | -56.5 | — | -12.6 | — | — | — | — | — | — | -31.9 | 22000 |
+| Stairs | -32.4 | -35.1 | — | -15.9 | — | — | — | — | — | -25.9 | -19.6 | 22000 |
+| Market | -27.7 | -30.4 | — | -21.9 | — | -17.2 | — | — | — | -12.3 | -9.5 | 22000 |
+| Quay | -15.1 | -17.8 | -32.3 | -21.9 | — | — | — | — | — | -7.6 | -20.6 | 22000 |
+| Beach | -15.1 | -17.7 | -10.0 | -21.9 | — | — | -17.7 | — | — | -11.5 | -20.5 | 22000 |
+| Meadow | -42.4 | -45.1 | — | -11.6 | -14.7 | — | — | — | — | — | -17.3 | 22000 |
+| Sea surface | -13.9 | -16.6 | -17.6 | -21.9 | — | — | -37.7 | — | — | -16.2 | — | 22000 |
+| Sea floor | -16.2 | -18.8 | — | -21.9 | — | — | -39.3 | -9.1 | -14.3 | -36.4 | — | 380 |
+
+FFmpeg checked duration, loudness, true peak, spectral centroid and silence for all 17 clips. The two sea beds run for 43.4 and 59.1 seconds, with independent random start offsets and waves on a separate random schedule. A person still needs to listen for recognisable loops, background intrusions and intelligible words in the filtered market bed.
 
 ## Step 3: footsteps and cloth
 
