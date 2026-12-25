@@ -1,5 +1,7 @@
 import cfg from "../data/fight.json" with { type: "json" };
 import { set } from "../physics.ts";
+import { crabFinish, ringCrab } from "../crab/fight.ts";
+import { crabOn } from "../crab/state.ts";
 import { STEP } from "../loop.ts";
 import { active, say, type Hero, type World } from "../world.ts";
 import { bearing, distance, living, nearest, startRound } from "./round.ts";
@@ -60,7 +62,7 @@ function action(w: World, h: Hero, press: Press) {
     set(s.contact, target.pos.x - Math.sin(yaw) * .18, target.pos.y + 1.04, target.pos.z - Math.cos(yaw) * .18);
     return true;
   }
-  if (press === "takedown") return false;
+  if (press === "takedown") return crabFinish(w, h);
   // A click with the sword still in its scabbard means "fight": draw it instead of explaining the key.
   if (s.kind === 1 && !s.drawn) { begin(s, "draw"); cue(f, "draw", h.pos); return true; }
   if (press === "heavy" && s.kind === 1) {
@@ -131,11 +133,11 @@ function guards(w: World, h: Hero) {
 
 export function fightDecide(w: World) {
   const f = w.fight, c = w.commands, h = active(w), s = h.fight;
-  if (c.use) startRound(w);
+  if (c.use) { ringCrab(w); startRound(w); }
   if (w.area.name !== "terrace") return;
   s.buffered -= STEP;
   const press = c.dodge || (f.mode === "active" && c.jump) ? "dodge" :
-    c.draw ? "draw" : c.takedown && (!c.heavy || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
+    c.draw ? "draw" : c.takedown && (!c.heavy || crabOn(w.crab) || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
     c.heavy ? "heavy" : c.light ? "light" : null;
   if (press) { s.buffer = press; s.buffered = cfg.buffer; }
   if (s.buffered < -1e-8) s.buffer = null;
@@ -155,7 +157,7 @@ export function fightDecide(w: World) {
     if (f.lock >= 0 && f.step >= f.flickAt && (c.cycleTarget || Math.abs(c.lookX) > .11)) {
       f.lock = nearest(w, h.pos, f.lock); f.flickAt = f.step + 15;
     }
-    guards(w, h);
+    if (f.round) guards(w, h);
   }
   if (h.grounded && !h.move.kind && f.switchSafe <= 0) {
     if (s.buffer && action(w, h, s.buffer)) s.buffer = null;
@@ -198,6 +200,7 @@ export function combatMotion(w: World, h: Hero) {
 }
 
 export function combatFacing(w: World, h: Hero) {
+  if (crabOn(w.crab) && h === active(w) && h.fight.move === "idle") face(h, bearing(h.pos, w.crab.pos));
   if (w.fight.mode === "active" && h === active(w) && living(w, w.fight.lock) && h.fight.move === "idle")
     face(h, bearing(h.pos, w.guards[w.fight.lock].pos));
 }

@@ -7,6 +7,7 @@ import { pose } from "../camera.ts";
 import { STEP } from "../loop.ts";
 import { set, v, type V } from "../physics.ts";
 import type { World } from "../world.ts";
+import { createCrabModel } from "./crab.ts";
 import { captureDevice, presenter } from "./capture.ts";
 import { composite } from "./composite.ts";
 import { fetchAll } from "./assets.ts";
@@ -40,8 +41,9 @@ export async function createView(world: World, capture = false, progress?: (got:
   scene.add(createSea(), createDrift(), sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
   const [figures, hound, terrace] = await loadModels(renderer, world, files);
+  const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());
   const effects = fightScenery(world.fight);
-  scene.add(terrace, hound.root, effects.root);
+  scene.add(terrace, hound.root, effects.root, crab.root);
   for (const f of figures) scene.add(f.root, f.mounted);
   let compiling = false;
 
@@ -111,6 +113,7 @@ export async function createView(world: World, capture = false, progress?: (got:
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2));
       }
       effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
+      crab.update(k, time.value, camera.position, w.heroes[w.active].pos, compiling);
       terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);

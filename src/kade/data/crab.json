@@ -1,0 +1,11 @@
+{
+  "spawn": [0.8, 0, -15.8],
+  "entrance": 3,
+  "hp": 72,
+  "snap": 0.6,
+  "sweep": 0.8,
+  "tiles": 0.72,
+  "roof": 2.7,
+  "tipped": 3,
+  "finish": 0.57
+}

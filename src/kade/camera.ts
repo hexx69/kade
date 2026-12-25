@@ -1,5 +1,6 @@
 // Third-person camera. The arm is swept as a ball, so the eye and its near plane stay outside walls.
 import data from "./data/camera.json" with { type: "json" };
+import { crabOn } from "./crab/state.ts";
 import { living } from "./fight/round.ts";
 import { STEP } from "./loop.ts";
 import { copy, RAPIER, set, v, type V } from "./physics.ts";
@@ -83,8 +84,9 @@ export function look(w: World, seconds: number) {
   }
   set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
   const f = w.fight, focus = f.finisher >= 0 ? f.finisher : f.turn >= 0 ? f.turn : f.lock;
-  if (f.mode === "active" && living(w, focus)) {
-    const g = w.guards[focus], dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z;
+  if (f.mode === "active" && (living(w, focus) || crabOn(w.crab))) {
+    const target = crabOn(w.crab) ? w.crab.pos : w.guards[focus].pos;
+    const dx = target.x - h.pos.x, dz = target.z - h.pos.z;
     const yaw = Math.atan2(dx, dz) + .56, difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
     cam.yaw += difference * Math.min(1, 12 * STEP);
     cam.pitch += (-.34 - cam.pitch) * 6 * STEP;
