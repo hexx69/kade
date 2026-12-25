@@ -8,6 +8,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { angle, type Resident } from "../life/people.ts";
 import type { World } from "../world.ts";
+import { residentFace, residentFaceInk } from "./life-faces.ts";
 import { skinned } from "./materials.ts";
 
 type Clip = { frames: number; seconds: number; offset: number; pelvis: number; axis: number[] };
@@ -105,6 +106,7 @@ function overskirt(skin: THREE.SkinnedMesh, id: string, dye: THREE.Color) {
   hem.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
   hem.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
   hem.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  hem.setAttribute("faceInk", new THREE.Float32BufferAttribute(new Float32Array(vertices.length), 3));
   hem.computeVertexNormals();
   const original = skin.geometry.index ? skin.geometry.toNonIndexed() : skin.geometry.clone();
   for (const name of ["color", "skinWeight"]) {
@@ -141,16 +143,19 @@ function carried(id: string): Part[] {
   return [];
 }
 
-function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array, ink: THREE.Material) {
+function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array, ink: THREE.Material, faceInk: THREE.Material) {
   const root = new THREE.Group(), rig = clone(model);
   root.add(rig);
   let skin!: THREE.SkinnedMesh;
   rig.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh; });
   skin.geometry = skin.geometry.clone();
-  skin.material = ink;
+  skin.material = faceInk;
   skin.frustumCulled = false;
   const colours = skin.geometry.getAttribute("color"), bind = skin.geometry.getAttribute("position");
   const id = p.spec.id;
+  skin.geometry.computeBoundingBox();
+  const top = skin.geometry.boundingBox!.max.y;
+  const slots = new Float32Array(bind.count * 3);
   const dye = new THREE.Color(dyes[id]), apron = new THREE.Color(id === "seller" ? "#b2a083" : "#ac9474");
   const complexion = new THREE.Color({ carrier: "#d4a47b", seller: "#dc9a79", carpenter: "#ba805d",
     fisher: "#b78867", child: "#e5b68a", old: "#caa087" }[id] ?? "#d4a47b");
@@ -158,11 +163,18 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   for (let i = 0; i < colours.count; i++) {
     const r = colours.getX(i), g = colours.getY(i), b = colours.getZ(i);
     const y = bind.getY(i), px = bind.getX(i), x = Math.abs(px), front = bind.getZ(i);
+    if (y > top - .25 && x < .13 && b <= g + .06) {
+      const sculpt = residentFace(p.spec.body, id, top, px, y, front);
+      slots.set(sculpt.uv, i * 3);
+      bind.setXYZ(i, sculpt.x, sculpt.y, sculpt.z);
+      const tone = r > .35 ? .91 + (r - .58) * .43 : .82;
+      colours.setXYZ(i, complexion.r * tone, complexion.g * tone, complexion.b * tone);
+      continue;
+    }
     if (b <= g + .06) {
       if ((y > 1.48 || x > .31 && y > .75) && r > .35) {
         const cheek = .99 + .06 * Math.sin(px * 37 + y * 94) * Math.max(0, front * 5);
         colours.setXYZ(i, r * (.51 + .7 * complexion.r) * cheek, g * (.74 + .8 * complexion.g), b * (.80 + complexion.b));
-        if (y > 1.56) bind.setX(i, px * (1 + (id === "old" ? -.055 : .035) * Math.sin(y * 13)));
       } else if (y < .16 && (id === "fisher" || id === "child" || id === "carrier")) {
         const strap = y < .021 || Math.abs(front + .032 + px * .21) < .019 || Math.abs(front - .035 - px * .24) < .012;
         const tint = strap ? leather : pigment;
@@ -178,6 +190,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
     const fold = .92 + .08 * Math.sin(px * 48 + y * 11);
     colours.setXYZ(i, tint.r * b * fold, tint.g * b * fold, tint.b * b * fold);
   }
+  skin.geometry.setAttribute("faceInk", new THREE.BufferAttribute(slots, 3));
   if (id === "seller" || id === "carrier" || id === "carpenter") {
     const prior = skin.geometry;
     skin.geometry = overskirt(skin, id, id === "carrier" ? dye : apron);
@@ -272,10 +285,11 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const bank: Data = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, bytes)));
   const frames = new Int16Array(data, 4 + bytes);
   const [male, female] = await Promise.all([loader.parseAsync(files.residentMale, ""), loader.parseAsync(files.residentFemale, "")]);
-  const ink = material(), residentInk = material();
+  const ink = material(), residentInk = material(), faceInk = residentFaceInk();
+  faceInk.emissiveNode = vec3(.135);
   residentInk.emissiveNode = vec3(.135);
   const people = world.life.people.map(p =>
-    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, residentInk));
+    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, residentInk, faceInk));
   for (const p of people) root.add(p.root);
   const frustum = new THREE.Frustum(), projection = new THREE.Matrix4();
   const details = harbourDetails(root, ink);
