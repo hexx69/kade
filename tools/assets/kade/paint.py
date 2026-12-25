@@ -39,7 +39,7 @@ def mesh(data, prefix):
             if f"{prefix}_{k}" in data}
 
 
-def bake_cloth(out, name, row, size, maps=(None, None), details=()):
+def bake_cloth(name, row, size, maps=(None, None), details=()):
     print(f"Baking {name}", flush=True)
     surface = Surface([row], size)
     palette = list(zip((0, .28, .55, .78), map(rgb, PALETTES[name])))
@@ -48,7 +48,7 @@ def bake_cloth(out, name, row, size, maps=(None, None), details=()):
         dark, light = design.seams(surface.pos, surface.nor, details)
         value += (palette[-1][1] - value) * (light * .54)[:, None]
         value += (palette[0][1] - value) * (dark * .90)[:, None]
-    pixels = pad(surface.image(value, fill=0), surface.mask, rounds=18)
+    pixels = pad(surface.image(value, fill=np.median(value, axis=0)), surface.mask, rounds=18)
     return Image.fromarray(np.uint8(np.clip(pixels, 0, 255)))
 
 
@@ -74,7 +74,9 @@ def face_ink(surface, eye):
     direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .40)))
     stack = strokes(surface, surface.flow(direction), smooth(.21, .55, shade), .0019, .009, .00055, 22)
     beard = strokes(surface, surface.flow(direction), jaw * (.45 + .55 * warmth), .0016, .0037, .00049, 80, angle=1.1)
-    ink = np.clip(.66 * stack + .66 * beard + .93 * brow * (.55 + .45 * warmth), 0, 1)
+    lip = front * smooth(.032, .023, np.abs(x))
+    lip *= np.exp(-((h + .092 + .0018 * np.sign(x) - 2.2 * x**2) / .0021)**2)
+    ink = np.clip(.79 * stack + .62 * beard + .94 * brow * (.66 + .34 * warmth) + .55 * lip, 0, 1)
     return value + (rgb("32241d") - value) * ink[:, None]
 
 
@@ -82,7 +84,7 @@ def bake_skin(out, data):
     print("Baking skin", flush=True)
     surface = Surface([mesh(data, "headnear"), mesh(data, "armsnear")], 1024)
     values = face_ink(surface, data["eyes_at"])
-    image = pad(surface.image(values), surface.mask, rounds=18)
+    image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=18)
     texture(out, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
 
@@ -123,14 +125,14 @@ def assembled_hair(data, obj):
     scalp = hair.Scalp(near["p"], near["i"])
     uv = hair.read_obj_uv(obj)
     joint = list(data["joints"]).index("Bip01_Head")
-    for lod, count in zip(LEVELS, (130, 52, 0)):
+    for lod, count in zip(LEVELS, (185, 56, 0)):
         head = mesh(data, "head" + lod)
         p, n, u, i = hair.cap(head["p"], head["n"], head["i"])
         u = np.tile((.75, .52), (len(p), 1)) + p[:, [0, 2]] * (2.3, 2.7) - (0, 4.51)
         u[:, 0] = np.clip(u[:, 0], .52, .98)
         if count:
             cp, cn, cu, ci = hair.curls(data["hair_p"], data["hair_f"], uv, scalp, count,
-                                        .036, .016, 52, scale=.94, gap=.008)
+                                        .041, .020, 52, scale=1.04, gap=.0064)
             i = np.concatenate((i, ci + len(p)))
             p, n, u = np.concatenate((p, cp)), np.concatenate((n, cn)), np.concatenate((u, cu * (.5, 1)))
         j = np.zeros((len(p), 4), np.uint8)
@@ -162,12 +164,12 @@ def run(root, out):
                        for k in ("normal", "colour"))
         details = getattr(design, name.upper() + "_SEAMS", ())
         size = slots[name][2] if name in slots else 1024
-        image = bake_cloth(out, name, mesh(data, prefix), size, plates, details)
+        image = bake_cloth(name, mesh(data, prefix), size, plates, details)
         if name == "boots":
             texture(out, "boots", image)
         else:
             wardrobe.paste(image, slots[name][:2])
-    wardrobe.paste(bake_cloth(out, "jacket", mesh(data, "piece_jacket_1_near"), 256), slots["cuff"][:2])
+    wardrobe.paste(bake_cloth("jacket", mesh(data, "piece_jacket_1_near"), 256), slots["cuff"][:2])
     draw = ImageDraw.Draw(wardrobe)
     for k, (name, color) in enumerate(SWATCHES.items()):
         slots[name] = (k * 128, 1664, 128, 128)
@@ -187,6 +189,8 @@ def run(root, out):
                 a = row[attr]
                 if attr in ("p", "n"):
                     a = a[:, [0, 2, 1]] * (1, 1, -1)
+                if attr == "u":
+                    a = a * (1, -1) + (0, 1)
                 dtype = {"j": "uint8", "i": "uint32"}.get(attr, "float32")
                 rows[f"{k}_{attr}"] = a.astype(dtype)
             if morph is not None:

@@ -169,7 +169,8 @@ class Surface:
         self.metre = np.sqrt(np.clip(area, 1e-8, None)) / size
 
     def image(self, values, fill=0.0):
-        out = np.full((self.size, self.size) + values.shape[1:], fill, np.float32)
+        out = np.empty((self.size, self.size) + values.shape[1:], np.float32)
+        out[...] = fill
         out[self.mask] = values
         return out
 

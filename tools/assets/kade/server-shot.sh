@@ -21,8 +21,9 @@ for ((i=0; i<20; i++)); do
     if curl --silent --fail http://localhost:$port/kade.html >/dev/null; then break; fi
     sleep .2
 done
-attempts=(1 3)
+attempts=(1 2 3)
 if [[ ${KADE_SOFTWARE:-0} == 1 ]]; then attempts=(2 3); fi
+if [[ ${KADE_RENDER_BACKEND:-} == webgl ]]; then attempts=(3); fi
 for attempt in "${attempts[@]}"; do
     export CHROME_FLAGS="$gpu_flags"
     if [[ $attempt == 2 || $attempt == 3 ]]; then

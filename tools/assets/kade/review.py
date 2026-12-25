@@ -75,7 +75,7 @@ def compare(directory, reference):
 def round_sheet(directory, reference, name):
     """Collect one capture strip in three compact contact sheets."""
     sheet = Image.open(reference).convert("RGB")
-    sheet = sheet.resize((1600, 960), Image.Resampling.LANCZOS)
+    sheet = sheet.resize((1600, 1000), Image.Resampling.LANCZOS)
 
     def frame(index, box):
         return Image.open(directory / f"{name}-{index}.png").convert("RGB").crop(box)
@@ -86,7 +86,10 @@ def round_sheet(directory, reference, name):
         ("Side", (987, 17, 1261, 946)),
         ("Back", (1267, 11, 1597, 943)),
     ), start=1):
-        body.extend(((view, frame(i, (680, 65, 1240, 1020))), ("Drawing", sheet.crop(ref))))
+        model = frame(i, (743, 58, 1177, 1013))
+        if view == "Side":
+            model = ImageOps.mirror(model)
+        body.extend(((view, model), ("Drawing", sheet.crop(ref))))
     board(body, (196, 460), 6, directory / f"{name}-turnaround.jpg")
     details = [("Face · 1 m", frame(4, (620, 80, 1300, 840))),
                ("Jacket · 1.5 m", frame(5, (500, 30, 1420, 1030))),

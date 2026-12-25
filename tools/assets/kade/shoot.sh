@@ -32,7 +32,7 @@ if [[ ${1:-} == suite ]]; then
         recording="$(printf %q "(async () => { kadeReview.show('$KADE_RECORD', 0); return {backend: kadeReview.backend, audio: await kadeReview.record(10.5)}; })()")"
         extra="--eval $recording --audio-data"
     fi
-    ssh "$host" "cd $location && KADE_SOFTWARE=${KADE_SOFTWARE:-0} KADE_GAME_DIR=$game ../bin/heavy bash scripts/server-shot.sh $batch $q --strip $remote_steps --gap 190 --no-shot $extra" || outcome=$?
+    ssh "$host" "cd $location && KADE_SOFTWARE=${KADE_SOFTWARE:-0} KADE_GAME_DIR=$game KADE_RENDER_BACKEND=${KADE_RENDER_BACKEND:-} ../bin/heavy bash scripts/server-shot.sh $batch $q --strip $remote_steps --gap 850 --no-shot $extra" || outcome=$?
     list="$batch.log"
     convert=''
     i=0
@@ -60,7 +60,7 @@ if [[ ${1:-} == record ]]; then
     [[ $view == walk || $view == run ]]
     q="$(printf %q "view=$view&plate&t=0")"
     record="$(printf %q '(async () => ({backend: kadeReview.backend, audio: await kadeReview.record(10.5)}))()')"
-    ssh "$host" "cd $location && KADE_SOFTWARE=${KADE_SOFTWARE:-0} KADE_GAME_DIR=$game ../bin/heavy bash scripts/server-shot.sh motion $q --eval $record --audio-data --no-shot"
+    ssh "$host" "cd $location && KADE_SOFTWARE=${KADE_SOFTWARE:-0} KADE_GAME_DIR=$game KADE_RENDER_BACKEND=${KADE_RENDER_BACKEND:-} ../bin/heavy bash scripts/server-shot.sh motion $q --eval $record --audio-data --no-shot"
     rsync -a "$host:$location/pictures/motion.webm" "$report/"
     exit
 fi
@@ -68,6 +68,6 @@ for view in "$@"; do
     [[ $view =~ ^[a-z0-9_-]+$ ]]
     query="view=$view&plate&t=${KADE_TIME:-.37}${KADE_QUERY:-}"
     quoted="$(printf %q "$query")"
-    ssh "$host" "cd $location && KADE_SOFTWARE=${KADE_SOFTWARE:-0} KADE_GAME_DIR=$game ../bin/heavy bash scripts/server-shot.sh $view $quoted"
+    ssh "$host" "cd $location && KADE_SOFTWARE=${KADE_SOFTWARE:-0} KADE_GAME_DIR=$game KADE_RENDER_BACKEND=${KADE_RENDER_BACKEND:-} ../bin/heavy bash scripts/server-shot.sh $view $quoted"
     rsync -a "$host:$location/pictures/$view.png" "$host:$location/pictures/$view.log" "$report/"
 done

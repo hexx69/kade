@@ -82,7 +82,7 @@ def tips(points, faces, length):
 def hairline(a):
     """Elevation above which the scalp grows hair, by angle from the face. Uneven on purpose."""
     a = abs(a)
-    rows = ((0, .72), (.35, .70), (.62, .80), (.85, .62), (1.12, .34), (1.34, .08), (1.55, .50),
+    rows = ((0, .46), (.35, .49), (.62, .56), (.85, .48), (1.12, .28), (1.34, .08), (1.55, .50),
             (1.90, .24), (2.20, -.28), (2.70, -.50), (math.pi, -.54))
     base = np.interp(a, [r[0] for r in rows], [r[1] for r in rows])
     return base + .045 * math.sin(a * 9.3 + .6) + .030 * math.sin(a * 23)

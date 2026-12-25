@@ -152,7 +152,7 @@ const print = Fn(() => {
     .mul(smoothstep(70, 28, z));
   const day = smoothstep(.075, .16, lit), half = smoothstep(.65, .17, lit);
   const lightSide = a.rgb.mul(a.a).mul(half.mul(s.a).mul(.48).oneMinus());
-  const dark = a.rgb.mul(.11).add(vec3(.0055, .0048, .0044)).add(a.rgb.mul(s.a).mul(.11));
+  const dark = a.rgb.mul(.22).add(vec3(.0055, .0048, .0044)).add(a.rgb.mul(s.a).mul(.15));
   const inked = mix(mix(dark, lightSide, day), vec3(.010, .008, .007), line.mul(.86));
   const c = mix(a.rgb, inked, solid);
   const grain = hash(floor(screenCoordinate.x).add(floor(screenCoordinate.y).mul(4099))).sub(.5);
@@ -184,7 +184,7 @@ const views = {
 const origin = new THREE.Vector3(), target = new THREE.Vector3();
 let level, clip, action;
 let repaint = true;
-let lastRenderTime;
+let lastRenderTime, lastDrawCalls = 0;
 addEventListener("resize", () => {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
@@ -330,18 +330,19 @@ globalThis.kadeReview = {
       reader.readAsDataURL(new Blob(chunks, { type: recorder.mimeType }));
     });
   },
-  get ready() { return renderer.info.render.drawCalls > 0; },
+  get ready() { return lastDrawCalls > 0; },
   backend: renderer.backend.isWebGPUBackend ? "WebGPU" : "WebGL2 fallback",
 };
 renderer.setAnimationLoop((now) => {
   const seconds = frozen ?? (now - first) / 1000;
   if (repaint || seconds !== lastRenderTime) {
     frame(seconds);
+    lastDrawCalls = renderer.info.render.drawCalls;
     repaint = false;
     lastRenderTime = seconds;
   }
   if (now - shown > 500) {
     shown = now;
-    status.textContent = `${view} · ${level} · ${globalThis.kadeReview.backend} · ${renderer.info.render.drawCalls} draws`;
+    status.textContent = `${view} · ${level} · ${globalThis.kadeReview.backend} · ${lastDrawCalls} scene draws`;
   }
 });
