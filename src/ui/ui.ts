@@ -655,7 +655,7 @@ export function createUI(game: GameUIOptions): GameUI {
     if (button.dataset.action === "title") {
       // Pause already checkpointed the world. Re-enter through the title boot
       // path so the renderer, input handlers and simulation are released.
-      location.replace("/");
+      location.replace("/?city=1");
       return;
     }
     if (button.dataset.action === "restart") { game.onRestart(); togglePause(); }

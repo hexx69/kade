@@ -1,3 +1,4 @@
+import { setMaxListeners } from "node:events";
 import test from "node:test";
 import assert from "node:assert/strict";
 import data from "../../src/kade/data/input.json" with { type: "json" };
@@ -16,8 +17,10 @@ const does = {
 const fights = new Set(["draw", "light", "heavy", "guard", "dodge", "target", "takedown"]);
 
 const page = new EventTarget();
+// Every case makes its own input on this one page, so many listeners are expected here.
 globalThis.window = page;
 globalThis.document = Object.assign(new EventTarget(), { pointerLockElement: null });
+setMaxListeners(0, page, globalThis.document);
 let held = [];
 const gamepad = () => ({ axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: held.includes(i) })) });
 Object.defineProperty(globalThis, "navigator", { value: { getGamepads: () => [gamepad()] }, configurable: true });
