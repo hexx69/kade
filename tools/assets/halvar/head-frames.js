@@ -2,6 +2,8 @@
 import { MeshStandardNodeMaterial, Quaternion, Vector3 } from "three/webgpu";
 import { mrt, vec4 } from "three/tsl";
 import { begin } from "/src/kade/fight/state.ts";
+import { returnToStairs } from "/src/kade/fight/round.ts";
+import { read, restore, snapshot, store } from "/src/kade/save.ts";
 
 const { world, view, put, sim, active } = window.kade;
 document.querySelector("#menu").hidden = true;
@@ -10,6 +12,13 @@ const expressions = {
   speech: { JawOpen: .36, Viseme_O: .56 },
   anger: { BrowTense: .88, SquintLeft: .46, SquintRight: .53, NoseWrinkle: .53 },
   pain: { Grimace: .83, BrowConcern: .74, SquintLeft: .65, SquintRight: .48 }
+};
+
+window.headSaveForReload = (hero) => {
+  world.active = hero === "halvar" ? 1 : 0;
+  put(1.8, 4.03, 10, 0);
+  if (!store(world)) throw Error("The capture could not save the active hero");
+  setTimeout(() => location.reload(), 80);
 };
 
 window.headFrame = async (hero, angle, distance, expression = "rest") => {
@@ -131,5 +140,32 @@ window.headMotion = async (hero) => {
     file.onload = () => resolve(String(file.result).split(",")[1]);
     file.readAsDataURL(new Blob(chunks, { type: recorder.mimeType }));
   });
-  return { audio, simulationSteps: step, actions: [...actions], fightMoves: [...fightMoves], backend: view.backend };
+  const recovery = await headRecovery();
+  return { audio, simulationSteps: step, actions: [...actions], fightMoves: [...fightMoves], recovery, backend: view.backend };
 };
+
+
+async function headRecovery() {
+  const saved = read(JSON.stringify(snapshot(world)));
+  if (!saved) throw Error("The save did not round-trip");
+  const actor = active();
+  const hp = actor.fight.hp;
+  put(-.7, .09, -9.45, Math.PI);
+  await sim(15);
+  await sim(1, (input) => { input.use = true; });
+  const started = world.fight.mode === "active";
+  if (started) {
+    put(0, .09, -14.10, Math.PI);
+    for (let count = 0; count < 24 && actor.fight.hp === hp; count++) await sim(16);
+  }
+  const hit = actor.fight.hp < hp;
+  const hitPose = actor.fight.move;
+  returnToStairs(world);
+  restore(world, saved);
+  await sim(4);
+  return {
+    started, hit, hitPose,
+    reloaded: sessionStorage.getItem("head-proof-reloaded") === saved.active,
+    restored: active().name === saved.active && active().fight.move === "idle",
+  };
+}

@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 ROOT = Path.cwd()
 KADE = ROOT / "../kade2"
 sys.path.insert(0, str(KADE))
-from ink import Surface, noise, normalize, pad, smooth, strokes
+from ink import Surface, noise, normalize, pad, sculpt, smooth, strokes
 from pack import MAT, Pack
 from paint import face_ink, mesh, texture
 
@@ -98,6 +98,10 @@ def plate(name, size):
         dark = np.where(brass[..., None], rgb("57401f"), dark)
         light = np.where(brass[..., None], rgb("dfb86b"), rgb("c1ae8c"))
         tone += brass * (.16 * smooth(.41, .59, np.sin(x * 33)))
+        leather = (y > .19) & (y < .38)
+        dark = np.where(leather[..., None], rgb("211611"), dark)
+        light = np.where(leather[..., None], rgb("78533a"), light)
+        tone -= leather * (.20 * smooth(.34, .49, abs(x - .5)))
     image = Image.fromarray(np.uint8(dark + (light - dark) * np.clip(tone, 0, 1)[..., None]))
     if name != "fittings":
         draw = ImageDraw.Draw(image)
@@ -131,11 +135,11 @@ def head_shape(p):
     x *= 1 + .105 * chin
     z += .005 * chin
     x *= 1 + .14 * smooth(1.55, 1.47, z)
+    return p
 
 
 def skin(body):
-    head = mesh(body, "headnear")
-    head_shape(head["p"])
+    head = sculpt(mesh(body, "headnear"), head_shape)
     surface = Surface([head, mesh(body, "armsnear")], 3584, dtype=np.float32)
     values = face_ink(surface, body["eyes_at"], weathered=True)
     x, y, z = surface.pos.T
@@ -145,9 +149,9 @@ def skin(body):
     extent *= smooth(.057, .098, -y)
     extent *= 1 - .96 * np.exp(-((z - 1.622) / .010)**4)
     mark = x - scar_x
-    scar = extent * smooth(.0022, .00060, abs(mark))
+    scar = extent * smooth(.00185, .00061, abs(mark))
     edge = extent * smooth(.0014, .00038, abs(mark - .0022))
-    values += scar[:, None] * (rgb("684439") - values) * .83
+    values += scar[:, None] * (rgb("684439") - values) * .75
     values += edge[:, None] * (rgb("e1b299") - values) * .76
     front = smooth(.055, .109, -y)
     cheek = smooth(.031, .055, abs(x)) * smooth(1.549, 1.579, z) * smooth(1.626, 1.598, z)
@@ -232,8 +236,8 @@ def scalp(head, joint, lod, morph):
         normal = normalize(weights @ n[tri])
         lip_lock = moustache[idx]
         beard_lock = beard[idx] or lip_lock
-        length = rng.uniform(.009, .021) if beard_lock else rng.uniform(.030, .078)
-        width = rng.uniform(.0015, .0034) if beard_lock else rng.uniform(.0013, .0039)
+        length = rng.uniform(.009, .021) if beard_lock else rng.uniform(.029, .072)
+        width = rng.uniform(.0015, .0034) if beard_lock else rng.uniform(.0018, .0040)
         direction = np.array((np.sign(a[0]) * rng.uniform(.08, .39), .15, -.85))
         if not beard_lock:
             direction[1] += .24
@@ -246,7 +250,7 @@ def scalp(head, joint, lod, morph):
         bend = rng.uniform(.002, .007) if beard_lock else rng.uniform(.003, .013)
         phase = rng.uniform(0, math.tau)
         shell = .004 if beard_lock else .002
-        lift = shell + np.sin(t * 2.80) * (bend if beard_lock else .010 + bend)
+        lift = shell + np.sin(t * 2.80) * (bend if beard_lock else .007 + .71 * bend)
         wave = (np.sin(t * 8 + phase) - np.sin(phase)) * bend * .63
         path = a + lift[:, None] * normal + (length * t)[:, None] * direction + wave[:, None] * across
         tangent = normalize(np.gradient(path, axis=0))
@@ -335,9 +339,7 @@ def run():
                     rows[f"{key}_m_{name}"] = np.float32(delta[:, [0, 2, 1]] * (1, 1, -1))
 
         key = "head" + lod
-        head = mesh(body, key)
-        head["p"] = head["p"].copy()
-        head_shape(head["p"])
+        head = sculpt(mesh(body, key), head_shape)
         morph = dict(zip(body["shape_names"], body[key + "_m"])) if key + "_m" in body else None
         add("Head", "Skin", head, morph=morph)
         arms = mesh(body, "arms" + lod)

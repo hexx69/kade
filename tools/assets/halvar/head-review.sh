@@ -31,11 +31,16 @@ for shot in "0,1.30" ".63,1.30" "1.57,1.30" ".43,1.5" ".43,3" ".43,8" ".43,15" \
   args+="headFrame(\"$hero\",$shot);;"
 done
 extra=()
-if [[ $motion == yes ]]; then extra=(--audio-data --eval "headMotion(\"$hero\")"); fi
-flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 190 node "$kade_build/scripts/shot.mjs" \
+prepare="import(\"/head-frames.js\")"
+if [[ $motion == yes ]]; then
+  extra=(--audio-data --eval "headMotion(\"$hero\")")
+  prepare+=";;headSaveForReload(\"$hero\");;"
+  prepare+="(async()=>{const deadline=Date.now()+40000;while(!window.kade&&Date.now()<deadline)await new Promise(r=>setTimeout(r,100));if(kade.active().name!==\"$hero\"||Math.abs(kade.active().pos.x-1.8)>.02)throw Error(\"The saved hero did not reload\");sessionStorage.setItem(\"head-proof-reloaded\",\"$hero\");await import(\"/head-frames.js\")})()"
+fi
+flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 210 node "$kade_build/scripts/shot.mjs" \
   "http://127.0.0.1:$port/kade.html?capture&res=1" "pictures/$round/head.png" \
   --wait 13000 --size 1920x1080 --no-shot --gap 160 \
-  --do '"'"'import("/head-frames.js")'"'"' --strip "${args%;;}" "${extra[@]}"
+  --do "$prepare" --strip "${args%;;}" "${extra[@]}"
 python3 head-sheet.py "pictures/$round" "lab/concepts/$hero.jpg" "$hero"
 if [[ $motion == yes ]]; then
   ffmpeg -v error -y -threads 2 -i "pictures/$round/head.webm" -filter_threads 1 \

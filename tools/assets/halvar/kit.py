@@ -291,5 +291,5 @@ def make_kit(root, joint, mail):
         along = v * .733
         width = (.044 - v * .019) * np.clip((1.022 - v) * 18, .35, 1)
         return ring(u, -.217 - .225 * along, -.092 + .22 * along, 1.062 - along, width, width * .59)
-    sheath.grid(16, 20, scabbard, pelvis, lambda u, v: (u, v * .33))
+    sheath.grid(16, 20, scabbard, pelvis, lambda u, v: (u, .64 + v * .15))
     yield "sheath", sheath.row(), (640, 170, 70)
