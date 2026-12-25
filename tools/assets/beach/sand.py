@@ -16,7 +16,13 @@ def fetch(url):
 
 asset = json.loads(fetch("https://api.polyhaven.com/files/damp_beach_sand"))
 source = asset["Displacement"]["1k"]["png"]["url"]
-relief = Image.open(io.BytesIO(fetch(source))).convert("RGB").convert("L")
+raw = Image.open(io.BytesIO(fetch(source)))
+if raw.mode in {"I", "I;16", "I;16B"}:
+    low, high = raw.getextrema()
+    samples = bytes(round(255 * (value - low) / max(1, high - low)) for value in raw.getdata())
+    relief = Image.frombytes("L", raw.size, samples)
+else:
+    relief = raw.convert("L")
 relief = ImageOps.autocontrast(relief, cutoff=1).resize((512, 512), Image.Resampling.LANCZOS)
 # A displaced copy measures the leading edge of each ridge. Softening it gives a wider, printable stroke.
 ridge = ImageChops.subtract(relief, ImageChops.offset(relief, 5, -3), offset=128)

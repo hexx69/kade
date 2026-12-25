@@ -80,3 +80,17 @@ test("diving, breath, automatic ascent, switch, and reload work offshore", async
   run(w, 28, c => { c.moveY = c.run = 1; });
   assert.ok(Math.hypot(h.pos.x, h.pos.z + 33) < 63, JSON.stringify(h.pos));
 });
+
+test("the upper terrace leads onto the meadow and the haystack can be entered and left", async () => {
+  const w = await createWorld(area);
+  put(w, -17, 4, 7, -Math.PI / 2);
+  run(w, 5, c => { c.moveY = 1; });
+  assert.equal(w.place, "olive meadow", JSON.stringify(active(w).pos));
+  assert.ok(active(w).pos.x < -28 && active(w).pos.y > 4.5);
+  put(w, -28, 4.72, -3.8, Math.PI);
+  run(w, .95, (c, i) => { c.moveY = 1; c.jump = i === 0; });
+  assert.ok(active(w).pos.y > 5.4, JSON.stringify(active(w).pos));
+  w.camera.yaw = 0;
+  run(w, 2, (c, i) => { c.moveY = 1; c.jump = i === 0; });
+  assert.ok(active(w).pos.z > -3.8 && active(w).pos.y < 5, JSON.stringify(active(w).pos));
+});

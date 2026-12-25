@@ -12,6 +12,7 @@ import { captureDevice, presenter } from "./capture.ts";
 import { composite } from "./composite.ts";
 import { fetchAll } from "./assets.ts";
 import { sky as skyInk, SUN, time } from "./materials.ts";
+import { createMeadow } from "./meadow.ts";
 import { fightScenery } from "./fight-fx.ts";
 import { FILES, loadModels } from "./models.ts";
 import { SILHOUETTE_LAYER } from "./shadow.ts";
@@ -43,7 +44,8 @@ export async function createView(world: World, capture = false, progress?: (got:
   scene.add(sea.mesh, waterEffects.root, createDrift(), sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
   const beach = await createBeach(world, files.sand);
-  scene.add(beach.root);
+  const meadow = createMeadow(world);
+  scene.add(beach.root, meadow.root);
   const [figures, hound, terrace, life] = await loadModels(renderer, world, files);
   const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());
   const effects = fightScenery(world.fight);
@@ -115,6 +117,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
       sea.update(); waterEffects.update(camera, time.value);
       beach.update(camera, time.value, compiling);
+      meadow.update(camera, compiling);
       for (let i = 0; i < w.heroes.length; i++) {
         const h = w.heroes[i], f = figures[i].root;
         // Right over or inside his head there is nothing to show of him but the inside of it.

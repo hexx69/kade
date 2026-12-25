@@ -1038,3 +1038,4 @@ and share the game clock and the Quay wind rhythm.
 - The beach surface uses [Damp Beach Sand](https://polyhaven.com/a/damp_beach_sand) from Poly Haven (CC0). The 1K displacement scan is baked into a 512 px engraving map by `tools/assets/beach/sand.py`. Wet sand and wash are coloured in the same surface material.
 - `Swim_Idle_Loop` and `Swim_Fwd_Loop` are from [Quaternius Universal Animation Library Standard](https://quaternius.itch.io/universal-animation-library) (CC0), retargeted with `tools/assets/motion/bake.mjs`.
 - The pulled-up boat uses the existing harbour clinker kit. The stones along the surf reuse the existing Poly Haven shore scans listed above. The shells, driftwood, nets, kelp and fish are original geometry.
+- The dry-stone wall, straw piles, tied sheaves, hay cart and twisted olive are original geometry. The walkable land and entry to the haystack are defined in `src/kade/data/terrace.json`.
