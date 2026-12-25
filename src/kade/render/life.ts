@@ -89,6 +89,8 @@ function carried(id: string): Part[] {
       [new THREE.TorusGeometry(.148, .012, 5, 12).rotateX(Math.PI / 2).translate(0, -.065, 0), "#564736"],
       [new THREE.TorusGeometry(.138, .009, 5, 12, Math.PI).translate(0, -.075, 0), "#725635"]];
     for (let i = 0; i < 3; i++) basket.push([sphere(.065 * (i - 1), -.07, .018 * (i % 2), .05, .059, .046), "#79835b"]);
+    // The crown of the handle meets the middle finger, with its tangent across the knuckles.
+    for (const [geometry] of basket) geometry.translate(0, -.063, 0);
     return basket;
   }
   if (id === "seller") return [
@@ -145,8 +147,10 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       colours.setXYZ(i, complexion.r * tone, complexion.g * tone, complexion.b * tone);
       continue;
     }
-    const joints = [jointIndices.getX(i), jointIndices.getY(i), jointIndices.getZ(i), jointIndices.getW(i)];
-    const bone = joints[weights.getComponent(i, 1) > weights.getComponent(i, 0) ? 1 : 0];
+    let primary = 0;
+    for (let j = 1; j < 4; j++)
+      if (weights.getComponent(i, j) > weights.getComponent(i, primary)) primary = j;
+    const bone = jointIndices.getComponent(i, primary);
     if (y < .92 && x < .25) {
       const tint = y < .09 || footwear[bone] && y < .17 ? leather : trousers;
       const crease = .87 + .11 * Math.cos(px * 49 + front * 18 + y * 12);

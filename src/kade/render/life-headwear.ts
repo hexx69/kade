@@ -25,7 +25,7 @@ const seam = (points: THREE.Vector3[], thickness: number) =>
 
 export function headwear(id: string, x: number, y: number, z: number, female: boolean): Part[] {
   // The back of the donor skull sits behind the neck joint on both rigs.
-  const cz = z - (female ? .021 : .017);
+  const cz = z + (female ? .012 : .004);
   const child = id === "child";
   const scarf = id === "seller" || id === "carrier";
   const hair = id === "old" ? "#8b8272" : child ? "#784c2d" : id === "carpenter" ? "#492b21" : "#332822";
@@ -33,14 +33,15 @@ export function headwear(id: string, x: number, y: number, z: number, female: bo
   const clothTrim = id === "seller" ? "#b18c67" : "#71694e";
   const scalp = (u: number, v: number) => {
     const yaw = u * tau, front = Math.cos(yaw);
-    const hairline = front > 0 ? 1.17 + .16 * (1 - front) : 1.33 - .79 * front;
+    const forehead = id === "old" ? .91 : id === "seller" ? 1.13 : id === "carrier" ? 1.29 : 1.20;
+    const hairline = front > 0 ? forehead + (1.44 - forehead) * (1 - front) : 1.44 - .66 * front;
     const arc = .014 + v * (scarf ? hairline - .10 : hairline);
     const fold = Math.sin(yaw * (scarf ? 9 : 15) + arc * (scarf ? 2 : 5));
     const wave = 1 + v * (.018 + (scarf ? .024 : .043) * fold);
     return new THREE.Vector3(
       x + Math.sin(yaw + (1 - v) * .21) * Math.sin(arc) * (child ? .112 : .096) * wave,
       y + .019 - (1 - Math.cos(arc)) * (female ? .13 : .142) + fold * v * .003,
-      cz + front * Math.sin(arc) * (female ? .104 : .108) * wave,
+      cz + front * Math.sin(arc) * (female ? .127 : child ? .144 : .127) * wave,
     );
   };
 
@@ -93,13 +94,13 @@ export function headwear(id: string, x: number, y: number, z: number, female: bo
   }
   if (id === "old" || id === "carpenter") {
     const silver = id === "old", base = y - .194;
-    parts.push([oval(x + .003, base - .014, cz + .077, silver ? .061 : .064, silver ? .047 : .032, .042), hair]);
+    parts.push([oval(x + .003, base - .014, cz + .087, silver ? .061 : .064, silver ? .047 : .032, .042), hair]);
     for (let i = 0; i < 9; i++) {
       const u = (i - 4) / 4;
       parts.push([seam(Array.from({ length: 6 }, (_, k) => {
         const v = k / 5;
         return new THREE.Vector3(x + u * (.052 - v * .031), base + Math.abs(u) * .018 - v * (silver ? .064 : .045),
-          cz + .085 + (1 - u * u) * .031 + .007 * Math.sin(v * Math.PI));
+          cz + .095 + (1 - u * u) * .031 + .007 * Math.sin(v * Math.PI));
       }), .0023), silver ? "#b4a88e" : "#805a41"]);
     }
   }
