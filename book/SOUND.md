@@ -1,6 +1,6 @@
 # Sound: the work plan
 
-Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today every sound is made by code in `src/kade/fight/sound.ts`: beeps and hiss, no recordings, no steps, no sea, no music. This plan is written so that any worker can stop after any step and another can go on from the last commit.
+Owner, 25 December 2026: "the audio also needs to be worked upon heavily". At the start of this plan, `src/kade/fight/sound.ts` produced every sound from beeps and hiss. There were no recordings, footsteps, sea sounds or music. This plan is written so that any worker can stop after any step and another can go on from the last commit.
 
 ## How to go on after a stop
 
@@ -16,7 +16,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 | 3 | Footsteps and cloth | done | Sound step 3: play recorded footsteps from animation contacts |
 | 4 | Fights, bell, crab, dog | done | Sound step 4: verify recorded fight and story cues |
 | 5 | Music | done | Sound step 5: verify the adaptive score |
-| 6 | Listening page for the owner, final check | todo | |
+| 6 | Listening page for the owner, final check | unfinished | Listening page and source inventory ready. Browser, independent mission and target Mac checks pending. |
 
 ## Material
 

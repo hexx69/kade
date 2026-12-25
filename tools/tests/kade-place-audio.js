@@ -26,7 +26,7 @@
   recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
   const start = performance.now();
   recorder.start();
-  const timer = setTimeout(() => recorder.stop(), 60_000);
+  const timer = setTimeout(() => recorder.stop(), 60_150);
   try {
     for (let index = 0; index < stops.length; index++) {
       const [name, point] = stops[index];
