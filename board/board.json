@@ -61,7 +61,7 @@
    "stage": 1,
    "group": "Engine",
    "name": "Measured on your MacBook",
-   "now": 0,
+   "now": 1,
    "status": "todo",
    "who": "Owner and Terra",
    "needs": [
@@ -72,14 +72,14 @@
    "picture": "",
    "files": "",
    "done": "Average, slowest 1 % and size after 1 and after 10 minutes, read from the owner's Mac; limits in BUILD.md corrected to match",
-   "note": "Never measured so far. Needs you to open one link."
+   "note": "First number: 60 frames a second in the empty test level, 1280 x 800 window. The full place will be harder."
   },
   {
    "id": "engine",
    "stage": 1,
    "group": "Engine",
    "name": "New clean game base",
-   "now": 5,
+   "now": 6,
    "status": "todo",
    "who": "Sol",
    "needs": [],
@@ -88,7 +88,7 @@
    "picture": "now-engine",
    "files": "kade.html src/kade",
    "done": "kade.html starts, fixed 60 steps, commands, data files, empty terrace, loader with megabytes; no code from the city except the reuse list",
-   "note": "Works on the server in WebGPU: walk, stairs, vault, climb, switch, save. Heroes are still simple capsules. Open: camera at walls, short stutters, loading real models, heroes walk through each other, real controller, your Mac.",
+   "note": "Kade is in the game. 60 frames a second on your MacBook in the empty test level. Open: real controller, longer play, a full place.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -299,8 +299,8 @@
    "stage": 1,
    "group": "People",
    "name": "Walking, starting, stopping, turning",
-   "now": 2,
-   "status": "doing",
+   "now": 4,
+   "status": "todo",
    "who": "Sol",
    "needs": [
     "kade",
@@ -308,10 +308,10 @@
    ],
    "book": "ASSETS",
    "goal": "",
-   "picture": "",
+   "picture": "now-walk",
    "files": "",
    "done": "Speed follows the recording within 8 %; real takes for start, stop, turn 90 and 180, stairs; foot slip under 1 cm; 10 s side view next to a film of a person",
-   "note": "Now being done on this Mac, because the server connection is broken: Kade replaces the capsule, with free movements.",
+   "note": "Kade walks, runs, climbs, vaults and jumps in the game. Open: real start and stop, turning too fast, floating vault, bent running pose, sword moves have no keys yet.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -319,18 +319,18 @@
    "stage": 1,
    "group": "Engine",
    "name": "Cinematic camera on R",
-   "now": 0,
-   "status": "paused",
+   "now": 4,
+   "status": "todo",
    "who": "Sol",
    "needs": [
     "walk"
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "now-rcam",
    "files": "src/kade",
    "done": "R on and off while walking; six kinds of shot; never in a wall; direction keys stay readable; smooth return",
-   "note": "R works in the grey test level: the shots change by themselves while you walk. Needs Kade instead of the capsule, and your opinion.",
+   "note": "R works with Kade and the shots change by themselves. Open: the wide shot holds too long, better angles once there is a real place to film.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -394,7 +394,7 @@
    "group": "Map",
    "name": "The terrace, 40 × 60 m",
    "now": 2,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "floor",
@@ -410,7 +410,8 @@
    "picture": "now-quay",
    "files": "book/maps/terrace.svg",
    "done": "All nine map steps in BUILD.md; five views that look like pictures; stairs to the water",
-   "note": "Test scene stands in for it."
+   "note": "The grey blocks are being replaced with free village parts, and the dog is coming into the game.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "halvar",
@@ -1393,19 +1394,19 @@
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
-   "picture": "now-engine",
-   "time": "25 Dec, 16:08",
-   "text": "Grey test level of the new game: walk, jump, climb, switch hero"
+   "picture": "now-walk",
+   "time": "25 Dec, 18:38",
+   "text": "Kade in the game: walk, run, stairs, climb, vault"
+  },
+  {
+   "picture": "now-rcam",
+   "time": "25 Dec, 18:39",
+   "text": "The R camera with both heroes"
   },
   {
    "picture": "hound",
    "time": "25 Dec, 15:55",
    "text": "Second version of the dog, 6 of 10"
-  },
-  {
-   "picture": "now-kade",
-   "time": "25 Dec, 15:43",
-   "text": "First 3D Kade above, drawing below, 3 of 10"
   }
  ]
 }
