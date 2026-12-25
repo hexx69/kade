@@ -3,10 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 round=${1:?Pass a round directory}
 hero=${2:-halvar}
+mode=${3:-standard}
 [[ $round =~ ^[a-z0-9-]+$ && $hero =~ ^(halvar|kade)$ ]]
 exec ../bin/heavy bash -euo pipefail -c '
 round=$1
 hero=$2
+mode=$3
 mkdir -p "pictures/$round" tmp
 export TMPDIR="$PWD/tmp"
 export CHROME="$(find -L ../kade2/chrome -type f -name chrome -print -quit)"
@@ -26,6 +28,11 @@ shot() {
     --size 1920x1080 --wait 6200 --gap 500 --strip "$strip" --no-shot \
     --eval '"'"'((() => { if (!kadeReview.ready) throw Error("Render unavailable"); return {ready:true, backend:kadeReview.backend}; })())'"'"'
 }
+if [[ $mode == silhouette ]]; then
+  shot "plate&pair&silhouette&t=.37" silhouette '"'"'kadeReview.show("front",.37,"middle");;kadeReview.show("far",.37);;kadeReview.show("distant",.37)'"'"'
+  python3 review.py "pictures/$round" lab/concepts/halvar.jpg silhouette
+  exit
+fi
 if [[ $hero == kade ]]; then
   shot "plate&t=.37" pose '"'"'kadeReview.show("front",.37,"near");;kadeReview.show("side",.37,"near");;kadeReview.show("back",.37,"near");;kadeReview.show("face",.37);;kadeReview.show("jacket",.37);;kadeReview.show("boots",.37);;kadeReview.show("run",.16);;kadeReview.show("crouch",.37);;kadeReview.show("armsup",.37);;kadeReview.show("sit",.37);;kadeReview.show("far",.37)'"'"'
   python3 ../kade2/review.py "pictures/$round" lab/concepts/kade.jpg pose
@@ -34,4 +41,4 @@ fi
 shot "plate&t=.37" pose '"'"'kadeReview.show("front",.37,"near");;kadeReview.show("side",.37,"near");;kadeReview.show("back",.37,"near");;kadeReview.show("face",.37);;kadeReview.show("jacket",.37);;kadeReview.show("cloak",.37);;kadeReview.show("run",.16);;kadeReview.show("run",.56);;kadeReview.show("crouch",.37);;kadeReview.show("armsup",.37);;kadeReview.show("stairs",.40)'"'"'
 shot "plate&pair&t=.37" pair '"'"'kadeReview.show("far",.37);;kadeReview.show("distant",.37)'"'"'
 python3 review.py "pictures/$round" lab/concepts/halvar.jpg
-' review "$round" "$hero"
+' review "$round" "$hero" "$mode"

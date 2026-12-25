@@ -15,7 +15,7 @@ from paint import face_ink, mesh, texture
 
 OUT = ROOT / "out"
 SLOT = {"mail": (0, 0, 1024), "skirt": (0, 0, 1024), "trousers": (1024, 0, 512),
-        "panels": (1024, 1536, 512), "shafts": (1536, 0, 512), "boots": (1536, 0, 512), "leather": (1024, 512, 512), "fittings": (1536, 512, 512),
+        "panels": (1024, 1536, 512), "collar": (1536, 1536, 512), "shafts": (1536, 0, 512), "boots": (1536, 0, 512), "leather": (1024, 512, 512), "fittings": (1536, 512, 512),
         "cloak": (0, 1024, 1024), "mantle": (0, 1024, 1024), "shield": (1024, 1024, 512), "sword": (1536, 1024, 512)}
 
 
@@ -40,19 +40,19 @@ def plate(name, size):
     colors = {
         "trousers": ("302823", "a29179"), "boots": ("271e1a", "987450"),
         "fittings": ("533c24", "d2ae6a"), "leather": ("36271e", "a57a51"),
-        "panels": ("382720", "a77951"), "cloak": ("59251d", "b96045"),
+        "panels": ("382720", "a77951"), "collar": ("231c18", "665342"), "cloak": ("59251d", "b96045"),
         "shield": ("46332a", "ae8c63"), "sword": ("382923", "9f8561"),
     }
     dark, light = map(rgb, colors[name])
     tone = np.full_like(x, .66)
-    if name in ("boots", "leather", "panels"):
+    if name in ("boots", "leather", "panels", "collar"):
         edges = np.minimum(y, 1 - y)
         if name == "panels":
             edges = np.minimum(edges, np.minimum(x, 1 - x))
         tone -= .51 * smooth(.04, .009, edges)
         tone += .28 * smooth(.018, .023, edges) * smooth(.062, .042, edges)
         tone -= .26 * smooth(.088, .072, edges) * smooth(.050, .067, edges) * (np.cos(x * 136) > -.18)
-    if name in ("boots", "leather", "panels"):
+    if name in ("boots", "leather", "panels", "collar"):
         taper = np.sin(math.pi * x)**.6
         fold = np.sin(y * 29 + 1.3 * np.sin(x * 7) + x * 3)
         tone -= (.13 * smooth(.58, .91, fold) + .19 * smooth(.94, .99, fold)) * taper
@@ -107,7 +107,7 @@ def head_shape(p):
     y -= .013 * nose
     chin = front * np.exp(-((z - 1.513) / .042)**2)
     x *= 1 + .105 * chin
-    z += .007 * chin
+    z += .012 * chin
     neck = smooth(1.55, 1.47, z)
     x *= 1 + .14 * neck
 
@@ -120,7 +120,7 @@ def skin(body):
     x, y, z = surface.pos.T
     mark = z - 1.587 + 1.60 * (x - .045) - .003 * np.sin(z * 575)
     extent = smooth(1.549, 1.566, z) * smooth(1.660, 1.647, z)
-    extent *= smooth(.020, .030, x) * smooth(.059, .084, -y)
+    extent *= smooth(.012, .024, x) * smooth(.048, .078, -y)
     scar = extent * np.exp(-(mark / .0022)**2)
     edge = extent * np.exp(-((mark - .0024) / .0016)**2)
     values += scar[:, None] * (rgb("654037") - values) * .79

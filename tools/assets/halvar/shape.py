@@ -98,6 +98,6 @@ for name in ("trousers", "boots"):
         p[:, 1] *= sole
     reduce(name, row, (7100, 2200, 610) if name == "trousers" else (3600, 1150, 390))
 
-for name, row, goals in make_kit(root, joint, form["p"]):
+for name, row, goals in make_kit(root, joint, form):
     reduce(name, row, goals)
 np.savez_compressed(root / "out/tailored.npz", **out)

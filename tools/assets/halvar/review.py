@@ -17,6 +17,13 @@ def shot(group, frame, width, height=1000):
 
 
 sheet = Image.open(reference).resize((780, 487))
+if sys.argv[3:] == ["silhouette"]:
+    board([(label, shot("silhouette", i, width, height))
+           for i, label, width, height in ((1, "3 m", 1120, 1080),
+                                          (2, "15 m", 460, 460), (3, "60 m", 260, 260))],
+          (270, 270), 3, directory / "silhouettes.jpg")
+    sys.exit()
+
 if sys.argv[3:] == ["game"]:
     turn = []
     for i, (name, box) in enumerate((("Front", (205, 26, 352, 447)),
@@ -25,7 +32,8 @@ if sys.argv[3:] == ["game"]:
         photo = shot("game", i, 550, 1020)
         if i == 2:
             photo = ImageOps.mirror(photo)
-        turn.extend(((name, photo), ("Concept", sheet.crop(box))))
+        reference_crop = ImageOps.expand(sheet.crop(box), border=(0, 31), fill="#e9d8c2")
+        turn.extend(((name, photo), ("Concept", reference_crop)))
     board(turn, (202, 404), 6, directory / "terrace-turnaround.jpg")
     board([("Face · 1 m", shot("game", 4, 650)),
            ("Concept", sheet.crop((0, 20, 205, 272))),

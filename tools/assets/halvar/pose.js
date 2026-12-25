@@ -48,13 +48,14 @@ const shots = {
   run: [[2.4, 1.29, 1.7], .88, 43],
   crouch: [[1.2, 1.18, 2.45], .73, 40],
   far: [[4, 1.6, 14.45], .94, 40],
-  distant: [[-55, 13, 20], .94, 40],
+  distant: [[-56, 20, 8], .94, 40],
 };
 
 window.halvarFrame = async (name) => {
   figure.update = update;
   const [eye, aim, fov] = shots[name];
-  put(1.8, 4.03, 10, 0);
+  if (name === "distant") put(-14, 4.03, 11, -.72);
+  else put(1.8, 4.03, 10, 0);
   // Show the actual run action at its normal speed before freezing the picture.
   await sim(name === "run" ? 38 : 6, (input) => {
     input.moveY = name === "run" ? 1 : 0;

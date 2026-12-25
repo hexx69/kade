@@ -100,28 +100,35 @@ def make_kit(root, joint, mail):
     leather = Mesh()
     # Overlapping belts, padded collar, and two straps across the chest.
     for height, wide, rx, ry, bone in ((1.036, .058, .193, .162, spine), (.989, .044, .216, .161, pelvis),
-                                       (.950, .036, .222, .171, pelvis), (1.438, .055, .097, .087, upper)):
+                                       (.950, .036, .222, .171, pelvis)):
         leather.grid(48, 5, lambda u, v: ring(u, 0, -.040, height + wide * (v - .5) + .008 * math.cos(TAU * u),
                     rx + .007 * math.sin(math.pi * v), ry + .007 * math.sin(math.pi * v)), bone)
-    def torso_weight(point):
-        blend = float(np.clip((point[2] - 1.07) / .27, 0, 1))
-        return [(joint("Spine"), 1 - blend), (joint("Spine2"), blend)]
+    collar = Mesh()
+    collar.grid(40, 5, lambda u, v: ring(u, 0, -.043, 1.438 + .063 * (v - .5) + .011 * math.cos(TAU * u),
+                .100 + .008 * math.sin(math.pi * v), .091 + .008 * math.sin(math.pi * v)), upper)
+    yield "collar", collar.row(), (400, 100, 32)
 
-    chest = mail[(mail[:, 1] < -.027) & (abs(mail[:, 0]) < .251) & (mail[:, 2] > 1.02)]
+    points = mail["p"]
+    front = (points[:, 1] < -.027) & (abs(points[:, 0]) < .251) & (points[:, 2] > 1.02)
+    chest = points[front]
+    influences = list(zip(mail["j"][front], mail["w"][front]))
+    anchor = {}
 
     def strap(u, v, side):
         x = side * (-.153 + .356 * u) + (v - .5) * .031
-        z = 1.047 + .364 * u - (v - .5) * .031
+        z = 1.047 + .364 * u - side * (v - .5) * .031
         distance = (chest[:, 0] - x)**2 + (chest[:, 2] - z)**2
         window = np.argpartition(distance, 11)[:12]
-        nearby = chest[window, 1]
-        front = min(nearby)
-        overlap = (.006 if side > 0 else .014) * math.sin(math.pi * u)
-        edge = .002 * math.sin(math.pi * v)
-        return x, front - .012 - overlap - edge, z
+        nearest = window[np.argmin(chest[window, 1])]
+        overlap = (.018 if side > 0 else .024) * math.sin(math.pi * u)
+        edge = .003 * math.sin(math.pi * v)
+        point = (x, chest[nearest, 1] - .017 - overlap - edge, z)
+        joints, weights = influences[nearest]
+        anchor[point] = [(j, w) for j, w in zip(joints, weights) if w > 0]
+        return point
 
     for side in (1, -1):
-        leather.grid(34, 5, lambda u, v: strap(u, v, side), torso_weight)
+        leather.grid(34, 5, lambda u, v: strap(u, v, side), anchor.__getitem__)
     leather.grid(6, 14, lambda u, v: (.010 + (u - .5) * (.040 - .015 * v) + .019 * v,
                  -.217 - .016 * math.sin(v * 2.5), 1.064 - .282 * v + .008 * abs(2*u - 1)**6), skirt_weight)
     prop(leather, props / "Pouch_Large.obj", lambda x, y, z: (x * .77 + .143, -z * .85 - .163, (y - .16) * 1.07 + 1.02),
@@ -148,7 +155,7 @@ def make_kit(root, joint, mail):
         for a, b, radius in ((.45, .94, .062), (.44, .52, .066), (.86, .94, .055)):
             tube(leather, elbow + a * (wrist - elbow), elbow + b * (wrist - elbow),
                  lambda v: radius * (1 - .12 * v), forearm, sides=14)
-    yield "leather", leather.row(), (2880, 900, 235)
+    yield "leather", leather.row(), (2720, 800, 203)
     yield "shafts", shafts.row(), (990, 390, 128)
 
     fittings = Mesh()
@@ -213,9 +220,9 @@ def make_kit(root, joint, mail):
         def mantle_point(u, v):
             spread = u**.83
             fold = math.sin(v * 3 * math.pi - u * 1.3) * math.sin(math.pi * u / 2)
-            x = .133 + side * (.205 if side > 0 else .468) * spread
+            x = .133 + side * (.180 if side > 0 else .437) * spread
             y = -.169 + (.126 if side > 0 else .133) * spread**3 - .036 * v - .010 * fold
-            z = 1.439 - (.097 if side > 0 else .050) * spread + .042 * math.sin(math.pi * u)
+            z = 1.439 - (.116 if side > 0 else .070) * spread + .042 * math.sin(math.pi * u)
             z += (.023 - .098 * v) * spread + .009 * fold
             return x, y, z
 
@@ -249,10 +256,10 @@ def make_kit(root, joint, mail):
         shield.grid(7, 2, lambda u, v: shield_fit(x + .008 * v * math.cos(TAU * u),
                     y + .008 * v * math.sin(TAU * u), .137 - .033 * v),
                     upper, lambda u, v: (i / 18, .81 + .12 * v))
-    for x, z, dx, dz in ((.15, 1.30, .023, .032), (-.147, 1.27, -.020, .041),
-                         (-.08, 1.012, -.021, -.017), (.124, 1.113, .027, .018)):
-        y = .281 + .10 * x
-        tube(shield, (x, y, z), (x + dx, y + .082, z + dz), lambda v: .007 - .003 * v, upper,
+    for x, z, dx, dz in ((.15, 1.30, .057, .039), (-.147, 1.27, -.042, .063),
+                         (-.08, 1.012, -.046, -.039), (.124, 1.113, .054, .020)):
+        y = .259 + .10 * x
+        tube(shield, (x, y, z), (x + dx, y + .097, z + dz), lambda v: .007 - .003 * v, upper,
              lambda u, v: (.67 + u * .09, .57 + .13 * v), sides=7)
     yield "shield", shield.row(), (1600, 870, 400)
 
