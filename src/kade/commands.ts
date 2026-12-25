@@ -5,9 +5,9 @@ export type Commands = {
   lookX: number; lookY: number; // radians asked for since the last step
   run: boolean; // sprint, held
   walk: boolean; // walk instead of jog, a switch
-  light: boolean; heavy: boolean; guard: boolean; dodge: boolean; draw: boolean; target: boolean; takedown: boolean; use: boolean;
+  light: boolean; heavy: boolean; guard: boolean; dodge: boolean; draw: boolean; target: boolean; cycleTarget: boolean; takedown: boolean; use: boolean;
   jump: boolean; switch: boolean; cinema: boolean; // presses: held until one simulation step has seen them
 };
-export const commands = (): Commands => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, walk: false, light: false, heavy: false, guard: false, dodge: false, draw: false, target: false, takedown: false, use: false, jump: false, switch: false, cinema: false });
+export const commands = (): Commands => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, walk: false, light: false, heavy: false, guard: false, dodge: false, draw: false, target: false, cycleTarget: false, takedown: false, use: false, jump: false, switch: false, cinema: false });
 /** Called after a step, so a press or a mouse movement is used exactly once however many steps a frame holds. */
-export function consume(c: Commands) { c.lookX = c.lookY = 0; c.jump = c.switch = c.cinema = c.light = c.heavy = c.dodge = c.draw = c.target = c.takedown = c.use = false; }
+export function consume(c: Commands) { c.lookX = c.lookY = 0; c.jump = c.switch = c.cinema = c.light = c.heavy = c.dodge = c.draw = c.target = c.cycleTarget = c.takedown = c.use = false; }

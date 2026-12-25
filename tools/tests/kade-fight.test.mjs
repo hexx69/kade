@@ -146,3 +146,29 @@ test("three guards take one turn, reloading goes to the stairs, pause does not a
   assert.equal(active(w).pos.y, 4);
   assert.ok(w.guards.every(g => !g.walker.shape.isEnabled()));
 });
+
+test("the bell gates each larger wave and a lost round returns to the stairs", async () => {
+  const w = await bout();
+  for (let round = 1; round <= 3; round++) {
+    assert.equal(w.fight.round, round);
+    assert.equal(w.guards.filter(g => g.walker.shape.isEnabled()).length, round);
+    if (round === 3) break;
+    for (let i = 0; i < round; i++) {
+      const g = w.guards[i];
+      g.fight.hp = 0; begin(g.fight, "fall");
+    }
+    run(w, 62);
+    assert.equal(w.fight.cleared, round);
+    assert.equal(w.fight.mode, "quiet");
+    run(w, 80);
+    assert.equal(w.fight.mode, "quiet", "waiting never starts another round");
+    run(w, 1, {use: true});
+  }
+  active(w).fight.hp = 0; begin(active(w).fight, "fall");
+  run(w, 1);
+  assert.equal(w.fight.mode, "lost");
+  run(w, 134);
+  assert.equal(w.fight.mode, "quiet");
+  assert.equal(w.fight.cleared, 2);
+  assert.equal(active(w).pos.y, 4);
+});

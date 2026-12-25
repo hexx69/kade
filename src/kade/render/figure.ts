@@ -2,6 +2,7 @@
 // Both heroes share the Bip01 rig and detail groups marked `extras.lod` (near, middle, far).
 import * as THREE from "three/webgpu";
 import { color, dot, mix, smoothstep, texture, vec3 } from "three/tsl";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { createCombatPose, SWORD_AXIS, SWORD_GRIP } from "../figure/combat.ts";
 import { skeleton } from "../figure/moves.ts";
@@ -20,14 +21,19 @@ function hoodOf(buffer) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(buffer, 4, length / 4), 3));
   geo.setIndex(new THREE.BufferAttribute(new Uint16Array(buffer, 4 + length), 1));
-  // The pack's hood opens towards -Z. The Bip01 face looks towards +Z.
-  geo.rotateY(Math.PI);
-  geo.translate(0, -.035, -.014);
+  geo.translate(0, -.026, -.008);
   geo.computeVertexNormals();
   return geo;
 }
 
 const TOOL_AXIS = new THREE.Vector3(0, 0, 1);
+function toolGeometry() {
+  const bar = new THREE.CylinderGeometry(.027, .032, .52, 7).rotateX(Math.PI / 2).translate(0, 0, .23);
+  const pick = new THREE.CylinderGeometry(.012, .088, .24, 5).rotateZ(-Math.PI / 2).translate(.042, 0, .477);
+  const collar = new THREE.CylinderGeometry(.047, .042, .16, 8).rotateX(Math.PI / 2).translate(0, 0, .105);
+  const nose = new THREE.CylinderGeometry(.006, .028, .16, 5).rotateX(Math.PI / 2).translate(0, 0, .53);
+  return mergeGeometries([bar, pick, collar, nose]);
+}
 
 function dress(root, cache, tint = null) {
   root.traverse((o) => {
@@ -95,8 +101,8 @@ export async function createFigures(world, files, ktx) {
       if (o.isSkinnedMesh && o.name.startsWith("Shield")) shields.push(o);
     });
     const src = sheathed[guard ? 2 : 1];
-    const arm = new THREE.Mesh(src?.geometry ?? new THREE.BoxGeometry(.075, .045, .59).translate(0, 0, .28),
-      src?.material ?? new THREE.MeshBasicMaterial({ color: 0x56413b }));
+    const arm = new THREE.Mesh(src?.geometry ?? toolGeometry(),
+      src?.material ?? skinned(color(0x6e5b4c), color(0xcacaca).r, .81));
     const shield = shields[guard ? 2 : 1];
     const heldShield = shield && new THREE.Mesh(shield.geometry, shield.material);
     const shieldHand = root.getObjectByName("ShieldHand");
@@ -123,7 +129,7 @@ export async function createFigures(world, files, ktx) {
         at.x = x; at.y = y; at.z = z;
         at.yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
         const grip = ledgeOf(hero, ledge);
-        if (!combat.update(k)) poser.update(at, hero.anim, k, dt, ground, grip);
+        if (!combat.update(k, ground)) poser.update(at, hero.anim, k, dt, ground, grip);
         const drawn = hero.fight.drawn || (hero.fight.kind === 0 && hero.fight.move === "tool");
         for (const mesh of sheathed) mesh.visible = !drawn;
         for (const mesh of shields) mesh.visible = !drawn;

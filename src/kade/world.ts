@@ -32,7 +32,12 @@ function hero(name: Name, physics: Physics, area: Area, guard?: number) {
 export type Hero = ReturnType<typeof hero>;
 
 export async function createWorld(area: Area) {
-  const list = solids(area), physics = await makePhysics(list), heroes = HEROES.map((n) => hero(n, physics, area));
+  const list = solids(area);
+  if (area.name === "terrace") {
+    const [x, y, z] = fightData.bell;
+    list.push({ shape: "box", x: x + .4, y: y + .865, z, hx: .065, hy: .865, hz: .065, turn: 0, material: "wood", seen: false, solid: true });
+  }
+  const physics = await makePhysics(list), heroes = HEROES.map((n) => hero(n, physics, area));
   const guards = fightData.guards.map((_, i) => hero("halvar", physics, area, i));
   for (const g of guards) g.walker.shape.setEnabled(false);
   // Queries see colliders only after a step.

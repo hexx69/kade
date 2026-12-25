@@ -9,7 +9,7 @@ const mix: Record<Sound, readonly [number, number, number, number]> = {
 };
 
 export function createFightSound(w: World, setting: HTMLInputElement) {
-  let ctx: AudioContext | undefined, output: GainNode, noise: AudioBuffer, read = 0;
+  let ctx: AudioContext | undefined, output: GainNode, master: DynamicsCompressorNode, record: MediaStreamAudioDestinationNode | undefined, noise: AudioBuffer, read = 0;
   try { setting.value = localStorage.getItem("afterkade.fight.volume") ?? ".65"; } catch { /* Storage may be disabled. */ }
   setting.addEventListener("input", () => {
     if (ctx && output) output.gain.setTargetAtTime(setting.valueAsNumber, ctx.currentTime, .035);
@@ -31,8 +31,8 @@ export function createFightSound(w: World, setting: HTMLInputElement) {
         if (!globalThis.AudioContext) return;
         ctx = new AudioContext();
         output = ctx.createGain(); output.gain.value = setting.valueAsNumber;
-        const limiter = ctx.createDynamicsCompressor();
-        output.connect(limiter).connect(ctx.destination);
+        master = ctx.createDynamicsCompressor();
+        output.connect(master).connect(ctx.destination);
         noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * .5), ctx.sampleRate);
         const samples = noise.getChannelData(0);
         let seed = 2391;
@@ -42,6 +42,11 @@ export function createFightSound(w: World, setting: HTMLInputElement) {
       void ctx.resume();
     },
     pause() { void ctx?.suspend(); },
+    capture() {
+      if (!ctx) return undefined;
+      if (!record) { record = ctx.createMediaStreamDestination(); master.connect(record); }
+      return record.stream.getAudioTracks()[0];
+    },
     update() {
       const f = w.fight, c = ctx;
       if (!c || c.state !== "running") return;

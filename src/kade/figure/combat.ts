@@ -1,5 +1,7 @@
 import { Object3D, Quaternion, Vector3 } from "three";
 import cfg from "../data/fight.json" with { type: "json" };
+import { reach } from "./ik.ts";
+import type { Ground } from "./pose.ts";
 import type { Hero } from "../world.ts";
 import { attackOf, type Blade } from "../fight/state.ts";
 import type { Moves } from "./moves.ts";
@@ -24,6 +26,14 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
   const saved = bones.map(() => new Quaternion()), hips = new Vector3(), hand = root.getObjectByName("Bip01_R_Hand")!;
   const spine = root.getObjectByName("Bip01_Spine")!, shoulder = root.getObjectByName("Bip01_Spine2")!;
   const grip = new Vector3(), direction = new Vector3(), tmp = new Vector3(), tilt = new Quaternion();
+  const feet = ["L", "R"].map((side, i) => ({
+    thigh: root.getObjectByName(`Bip01_${side}_Thigh`)!,
+    calf: root.getObjectByName(`Bip01_${side}_Calf`)!,
+    ankle: root.getObjectByName(`Bip01_${side}_Foot`)!,
+    sole: new Vector3().fromArray(moves.sole[i].ball), planted: false, lock: new Vector3(),
+  }));
+  const bendAxis = new Vector3(), ankle = new Vector3(), sole = new Vector3(), target = new Vector3();
+  let lastMove = hero.fight.move, contact = 0;
   const handOffset = new Vector3(.030, -.009, -.029);
   let changing = false;
 
@@ -58,6 +68,7 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
     else if (s.move === "fall") { name = "death"; progress = t / .92; }
     else if (s.move === "takedown") { name = "swordHeavy"; progress = segment(t, .49, .13, .73, .39, .75); }
     const m = poses[name] ?? poses.roll, moment = m.seconds * Math.min(1, Math.max(0, progress));
+    contact = m.contact[Math.round(moment / m.seconds * (m.frames - 1))] ?? 0;
     for (let i = 0; i < bones.length; i++) bones[i].quaternion.fromArray(m.samples[i].evaluate(moment));
     bones[0].position.fromArray(m.samples[bones.length].evaluate(moment));
     if (s.move === "stagger" || s.move === "broken") {
@@ -71,8 +82,9 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
   }
 
   return {
-    update(k: number) {
+    update(k: number, ground?: Ground) {
       const s = hero.fight;
+      if (s.move !== lastMove) { for (const f of feet) f.planted = false; lastMove = s.move; }
       if (s.move === "idle" && !(s.drawn && hero.action === "idle")) {
         if (changing) { for (let i = 0; i < bones.length; i++) bones[i].quaternion.copy(saved[i]); bones[0].position.copy(hips); changing = false; }
         return false;
@@ -82,6 +94,21 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
       root.position.set(mix(hero.prev.x, hero.pos.x, k), mix(hero.prev.y, hero.pos.y, k), mix(hero.prev.z, hero.pos.z, k));
       root.rotation.set(0, yaw, 0);
       sample(mix(s.previous, s.time, k));
+      if (ground && s.move !== "dodge" && s.move !== "fall") {
+        bendAxis.set(Math.cos(yaw), 0, -Math.sin(yaw));
+        for (let i = 0; i < feet.length; i++) {
+          const f = feet[i];
+          if (!(contact & (1 << i))) { f.planted = false; continue; }
+          ankle.setFromMatrixPosition(f.ankle.matrixWorld);
+          sole.copy(f.sole).applyMatrix4(f.ankle.matrixWorld);
+          if (!f.planted || Math.hypot(f.lock.x - sole.x, f.lock.z - sole.z) > .26) {
+            f.planted = true; f.lock.copy(sole);
+            f.lock.y = ground(sole.x, root.position.y, sole.z) + .018;
+          }
+          target.subVectors(ankle, sole).add(f.lock);
+          reach(f.thigh, f.calf, f.ankle, target, bendAxis);
+        }
+      }
       return true;
     },
     blade(out: Blade, k = 1) {

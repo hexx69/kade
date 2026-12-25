@@ -101,5 +101,5 @@ export async function start() {
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     return view.draw(world, 1);
   };
-  Object.assign(globalThis, { kade: { sim, world, view, put, active: () => active(world), get playing() { return playing; } } });
+  Object.assign(globalThis, { kade: { sim, world, view, put, captureAudio: query.has("capture") ? sound.capture : undefined, active: () => active(world), get playing() { return playing; } } });
 }

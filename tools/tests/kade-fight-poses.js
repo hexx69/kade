@@ -12,6 +12,8 @@
   kade.put(1.7, .025, -11, Math.PI);
   await kade.sim(44, (c, i) => { c.draw = i === 0; });
   await kade.sim(1, c => { c.use = true; });
+  kade.put(.8, .025, -13.1, Math.PI);
+  await kade.sim(14);
   const g = w.guards[0];
   const sheet = document.createElement("canvas");
   sheet.width = 1920; sheet.height = 1080;
@@ -36,10 +38,10 @@
       Object.assign(g.fight, {move: label === "Takedown" ? col === 2 ? "fall" : "broken" : col === 2 ? "stagger" : "guardCut",
         time:col === 2 ? .55 : .47, previous:col === 2 ? .55 : .47});
       await view.draw(w,1);
-      const x = col*640, y = row*216;
-      ctx.drawImage(source,430,196,1060,460,x+3,y+3,634,191);
+      const x = row*384, y = col*360;
+      ctx.drawImage(source,478,118,970,850,x+3,y+3,378,329);
       ctx.fillStyle = "#e5cfab"; ctx.font = "16px Georgia";
-      ctx.fillText(label + " · " + ["wind-up", "contact", "end"][col], x+12,y+211);
+      ctx.fillText(label + " · " + ["wind-up", "contact", "end"][col], x+12,y+352);
     }
   }
   document.body.replaceChildren(sheet);

@@ -81,7 +81,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.jump ||= !fighting && (jump || stick.jump); c.dodge ||= fighting && (jump || stick.dodge);
       c.switch ||= swap || (!fighting && stick.switch) || (fighting && stick.draw && stick.guard);
       c.light ||= light || (fighting && stick.light); c.heavy ||= heavy || (fighting && stick.heavy);
-      c.guard = guard || stick.guard; c.draw ||= draw || (stick.draw && !stick.guard); c.target ||= target || stick.target;
+      c.guard = guard || stick.guard; c.draw ||= draw || (stick.draw && !stick.guard); c.target ||= target || stick.target; c.cycleTarget ||= stick.cycleTarget;
       c.takedown ||= takedown || (fighting && stick.takedown); c.use ||= use || (!fighting && stick.use);
       light = heavy = draw = target = takedown = use = false; c.cinema ||= film || stick.cinema;
       c.lookX += dx * data.mouse.yaw + stick.yaw; c.lookY += dy * data.mouse.pitch + stick.pitch;

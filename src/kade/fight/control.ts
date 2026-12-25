@@ -88,6 +88,7 @@ function guards(w: World, h: Hero) {
   if (remaining > 1) {
     for (let i = f.round - 1; i >= 0; i--) if (i !== target && i !== f.turn && living(w, i)) { f.heldGuard = i; break; }
   }
+  if (f.heldGuard < 0 && other.fight.move === "guard") begin(other.fight, "idle");
   if (f.turn >= 0 && !attackOf(w.guards[f.turn].fight.move)) { f.turn = -1; f.gap = cfg.turnGap; }
   for (let i = 0; i < f.round; i++) {
     const g = w.guards[i], s = g.fight;
@@ -95,8 +96,16 @@ function guards(w: World, h: Hero) {
     if (!living(w, i) || (s.move !== "idle" && s.move !== "guard")) continue;
     const held = i === f.heldGuard, victim = held ? other : h;
     const d = distance(g.pos, victim.pos), yaw = bearing(g.pos, victim.pos);
-    if (held && distance(other.pos, g.pos) > 1.6)
-      approach(other, g.pos.x + Math.sin(yaw) * 1.45, g.pos.z + Math.cos(yaw) * 1.45);
+    if (held) {
+      if (distance(other.pos, g.pos) > 1.6) {
+        if (other.fight.move === "guard") begin(other.fight, "idle");
+        approach(other, g.pos.x + Math.sin(yaw) * 1.45, g.pos.z + Math.cos(yaw) * 1.45);
+      } else {
+        face(other, yaw + Math.PI);
+        if (other.fight.move === "idle" && other.name === "halvar") begin(other.fight, other.fight.drawn ? "guard" : "draw");
+        if (other.fight.move === "idle" && other.name === "kade" && (f.step + i * 19) % 131 < 3) begin(other.fight, "tool");
+      }
+    }
     if (!held && f.turn < 0 && f.gap <= 0 && f.switchSafe <= 0 && f.finisher < 0 && d < 1.47 &&
         Math.abs(g.pos.y - h.pos.y) < .6 && Math.abs(angle(w.camera.yaw, yaw + Math.PI)) < 1.25 && visible(w, g, h)) {
       face(g, yaw, .7); f.turn = i;
@@ -138,7 +147,9 @@ export function fightDecide(w: World) {
   if (f.mode === "active") {
     if (f.lock >= 0 && !living(w, f.lock)) f.lock = nearest(w, h.pos);
     if (c.target) f.lock = f.lock < 0 ? nearest(w, h.pos) : -1;
-    if (f.lock >= 0 && Math.abs(c.lookX) > .11) f.lock = nearest(w, h.pos, f.lock);
+    if (f.lock >= 0 && f.step >= f.flickAt && (c.cycleTarget || Math.abs(c.lookX) > .11)) {
+      f.lock = nearest(w, h.pos, f.lock); f.flickAt = f.step + 15;
+    }
     guards(w, h);
   }
   if (h.grounded && !h.move.kind && f.switchSafe <= 0) {
@@ -152,13 +163,18 @@ export function fightDecide(w: World) {
 
 export function combatMotion(w: World, h: Hero) {
   const f = w.fight, s = h.fight, a = attackOf(s.move);
-  if (f.freeze > 0 || s.move === "fall" || s.move === "broken" || s.move === "stagger" || s.move === "draw" ||
+  if (f.mode === "lost" || f.freeze > 0 || s.move === "fall" || s.move === "broken" || s.move === "stagger" || s.move === "draw" ||
       s.move === "takedown" || s.move === "guard" || a || s.move === "dodge") {
     if (h.move.kind) return false;
     h.vel.x = h.vel.z = 0;
     if (f.freeze > 0) { h.vel.y = 0; return true; }
     if (a && !s.stopped && s.time >= a.startup * .62 && s.time < a.startup + a.active) {
       const speed = a.step / (a.active + a.startup * .38) * (f.slow > 0 ? .48 : 1);
+      h.vel.x = Math.sin(h.yaw) * speed; h.vel.z = Math.cos(h.yaw) * speed;
+    }
+    if (s.move === "takedown" && f.finisher >= 0 && s.time < .47) {
+      const g = w.guards[f.finisher], gap = distance(h.pos, g.pos);
+      const speed = Math.max(0, Math.min(2.4, (gap - .94) / STEP));
       h.vel.x = Math.sin(h.yaw) * speed; h.vel.z = Math.cos(h.yaw) * speed;
     }
     if (s.move === "dodge") {

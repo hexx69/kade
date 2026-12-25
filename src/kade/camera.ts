@@ -38,7 +38,7 @@ function reach(w: World, cam: World["camera"]) {
   eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, 0);
   eye(dir, side, cam.yaw, cam.pitch, 0, 1);
   set(dir, dir.x - side.x, dir.y - side.y, dir.z - side.z);
-  const target = w.fight.finisher >= 0 ? 1.6 : data.distance;
+  const target = w.fight.finisher >= 0 ? 2.45 : w.fight.mode === "active" ? data.distance + .45 : data.distance;
   const length = w.physics.sweep(side, dir, target, ball!);
   cam.arm = Math.min(length, cam.cut ? length : cam.arm + step);
 }
@@ -85,9 +85,9 @@ export function look(w: World, seconds: number) {
   const f = w.fight, focus = f.finisher >= 0 ? f.finisher : f.turn >= 0 ? f.turn : f.lock;
   if (f.mode === "active" && living(w, focus)) {
     const g = w.guards[focus], dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z;
-    const yaw = Math.atan2(dx, dz) + .19, difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
+    const yaw = Math.atan2(dx, dz) + .56, difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
     cam.yaw += difference * Math.min(1, 12 * STEP);
-    cam.pitch += (-.28 - cam.pitch) * 6 * STEP;
+    cam.pitch += (-.34 - cam.pitch) * 6 * STEP;
     const follow = Math.min(.32, .65 / Math.max(.1, Math.hypot(dx, dz)));
     head.x += dx * follow; head.z += dz * follow;
   }
