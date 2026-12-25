@@ -68,6 +68,7 @@ export function stepPeople(w: World, danger: boolean) {
     }
     if (!hiding && p.respect > 0) {
       p.respect -= STEP;
+      p.yaw += Math.max(-.075, Math.min(.075, angle(Math.atan2(active.x - p.pos.x, active.z - p.pos.z) - p.yaw)));
       p.pace = approach(p.pace, 0, 9 * STEP);
       p.action = "hide";
       continue;

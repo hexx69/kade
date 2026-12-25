@@ -1,3 +1,4 @@
+import { createStoryProps } from "./story.ts";
 // The one door to drawing. The game hands over a world and a blend between two steps; nothing here changes the world.
 import * as THREE from "three/webgpu";
 import { color } from "three/tsl";
@@ -54,6 +55,8 @@ export async function createView(world: World, capture = false, progress?: (got:
   const [figures, hound, terrace, life] = await loadModels(renderer, world, files);
   const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());
   const effects = fightScenery(world.fight);
+  const story = createStoryProps(world, figures, files.moves);
+  scene.add(story.root);
   scene.add(life.root, terrace, hound.root, effects.root, crab.root);
   for (const f of figures) scene.add(f.root, f.mounted);
   let compiling = false;
@@ -72,6 +75,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       if (i < 2 || f.root.visible) f.update(k, dt);
       else f.mounted.visible = false;
     }
+    story.update(compiling);
     hound.update(k, dt);
     effects.update(world.fight.lock < 0 ? undefined : world.guards[world.fight.lock].pos);
   };

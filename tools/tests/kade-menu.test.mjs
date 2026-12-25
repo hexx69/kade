@@ -9,9 +9,9 @@ import { CONTROLS, createHints, keyText, padText } from "../../src/kade/menu.ts"
 const rows = CONTROLS.flatMap((group) => group.rows);
 // What each line of the controls page must do when its key or button is pressed.
 const does = {
-  "Move": "move", "Run": "run", "Walk": "walk", "Jump, vault, climb": "jump",
+  "Move": "move", "Run": "run", "Walk": "walk", "Jump, vault, climb": "jump", "Dive": "dive", "Swim up": "ascend",
   "Draw or sheathe": "draw", "Light cut": "light", "Heavy cut": "heavy", "Guard and parry": "guard", "Dodge": "dodge", "Lock on": "target", "Finish": "takedown",
-  "Look around": "look", "Cinematic camera": "cinema", "Switch hero": "switch", "Switch in a fight": "switch", "Ring the bell": "use",
+  "Look around": "look", "Cinematic camera": "cinema", "Switch hero": "switch", "Switch in a fight": "switch", "Talk, take, or use": "use", "Open or close Kade’s notebook": "notebook",
   "Pause": "pause", "Frame numbers": "stats", "Record frames": "record",
 };
 const fights = new Set(["draw", "light", "heavy", "guard", "dodge", "target", "takedown"]);
@@ -30,7 +30,7 @@ const send = (target, type, extra) => target.dispatchEvent(Object.assign(new Eve
 async function press(action, act) {
   const canvas = new EventTarget(), c = commands(), called = new Set();
   held = [];
-  const input = createInput(canvas, { playing: () => true, fighting: () => action === "fight", pause: () => called.add("pause"), resume() {}, stats: () => called.add("stats"), record: () => called.add("record") });
+  const input = createInput(canvas, { playing: () => true, fighting: () => action === "fight", pause: () => called.add("pause"), resume() {}, stats: () => called.add("stats"), record: () => called.add("record"), notebook: () => { called.add("notebook"); return true; } });
   await act(canvas);
   input.read(c, .016);
   return (name) => name === "move" ? !!(c.moveX || c.moveY) : called.has(name) || !!c[name];

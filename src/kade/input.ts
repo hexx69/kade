@@ -38,6 +38,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("mousedown", (e) => {
     if (!hooks.playing()) return;
+    if (e.button === data.mouse.use) { e.preventDefault(); use = true; return; }
     if (e.button === 0) leftAt = performance.now();
     if (e.button === 2) guard = true;
     dragging = true; lock();
@@ -90,7 +91,8 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       if (leftAt >= 0 && performance.now() - leftAt >= fightData.hold * 1000) { heavy = true; leftAt = -1; }
       c.run = held(keys.run) || (fighting ? !!device?.buttons[5]?.pressed : stick.run);
       c.walk = slow;
-      c.dive = down.has("KeyC"); c.ascend = held(keys.jump);
+      c.dive = held(keys.dive) || !!device?.buttons[data.pad.dive[0]]?.pressed;
+      c.ascend = held(keys.ascend) || !!device?.buttons[data.pad.ascend[0]]?.pressed;
       // Added, not set: a fast screen may read input several times between two steps.
       c.jump ||= !fighting && (jump || stick.jump); c.dodge ||= fighting && (jump || stick.dodge);
       c.switch ||= swap || (!fighting && stick.switch) || (fighting && stick.draw && stick.guard);

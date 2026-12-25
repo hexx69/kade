@@ -109,3 +109,8 @@ body.cinema #notice, body.cinema #stats, body.cinema #help, #menu:not([hidden]) 
 #found-parts svg { flex: 0 0 clamp(2rem, 6vw, 4rem); width: clamp(2rem, 6vw, 4rem); }
 #notebook small { display: block; font-size: .65rem; }
 #quay-card { position: fixed; inset: 18% auto auto 50%; transform: translateX(-50%); padding: .4em 1em; font-size: clamp(1.4rem, 4vw, 3rem); white-space: nowrap; z-index: 3; }
+#speech { font-size: clamp(1rem, 2.3vw, 1.17rem); }
+#speech strong { font-size: .88em; }
+#speech small { font-size: .65em; }
+#story-use { position: fixed; bottom: 11%; left: 50%; transform: translateX(-50%); padding: .2em .65em; background: #211c17ed; color: #ebd8b5; border: 1px solid #947651; pointer-events: none; }
+#story-use kbd { color: #ead3a2; font-size: .77em; margin-right: .45em; }

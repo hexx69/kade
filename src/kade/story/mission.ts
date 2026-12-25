@@ -37,7 +37,7 @@ export function createMission(enabled: boolean, physics: Physics) {
   return {
     enabled, flags: 0, ring: enabled ? ringSite(physics) : null, last: "" as Task | "",
     waited: 0, idle: 0, chatter: "" as Task | "", after: 0, card: 0, visitors: 0,
-    action: { hero: -1, clip: "" as "" | "kneel" | "push" | "swimForward", elapsed: 0, duration: 0 },
+    action: { hero: -1, clip: "" as "" | "kneel" | "draw" | "swimForward", part: null as Part | null, elapsed: 0, duration: 0 },
   };
 }
 export const has = (w: World, part: number) => (w.story.flags & part) === part;
@@ -64,9 +64,9 @@ export function task(w: World): Task {
 }
 const heroes = ["Kade", "Halvar"];
 function line(w: World, text: string) { speak(w, heroes[w.active], [text], null, true); }
-function act(w: World, clip: World["story"]["action"]["clip"], duration: number, target: V) {
+function act(w: World, clip: World["story"]["action"]["clip"], duration: number, target: V, part: Part | null = null) {
   const h = active(w);
-  Object.assign(w.story.action, { hero: w.active, clip, duration, elapsed: 0 });
+  Object.assign(w.story.action, { hero: w.active, clip, duration, part, elapsed: 0 });
   const yaw = Math.atan2(target.x - h.pos.x, target.z - h.pos.z);
   h.yaw = h.prevYaw = yaw; h.turn.t = 1;
   cue(w.fight, clip === "kneel" ? "stone" : "draw", h.pos);
@@ -80,7 +80,7 @@ function talk(w: World, person: NonNullable<World["speech"]["person"]>) {
       if (has(w, mark.gear)) mood = "later";
       else if (has(w, mark.spool)) {
         add(w, mark.seller | mark.gear);
-        act(w, "push", .62, person.pos);
+        act(w, "draw", .68, person.pos, "gear");
         speak(w, name, ["That's my spool. Here. Mind the teeth."], person);
         return;
       }
@@ -88,7 +88,7 @@ function talk(w: World, person: NonNullable<World["speech"]["person"]>) {
     }
     if (id === "child") {
       if (has(w, mark.spool)) mood = "later";
-      else { add(w, mark.spool); act(w, "push", .62, person.pos); }
+      else { add(w, mark.spool); act(w, "draw", .68, person.pos, "spool"); }
     }
     if (id === "fisher") { if (has(w, mark.fisher)) mood = "later"; add(w, mark.fisher); }
     if (id === "carrier" && has(w, mark.gear)) mood = "later";
@@ -107,20 +107,20 @@ export function missionUse(w: World) {
     return true;
   }
   if (w.crab.won && has(w, mark.guards) && !has(w, mark.regulator) && within(p, w.crab.pos, 2.2)) {
-    add(w, mark.regulator); act(w, "kneel", 1, w.crab.pos); closeSpeech(w); w.story.after = .9;
+    add(w, mark.regulator); act(w, "kneel", 1, w.crab.pos, "regulator"); closeSpeech(w); w.story.after = .9;
     return true;
   }
   if (!has(w, mark.lever) && within(p, props.lever, 1.7)) {
-    add(w, mark.lever); act(w, "kneel", .86, props.lever); line(w, "A pry bar. That explains the leaning hay.");
+    add(w, mark.lever); act(w, "kneel", .86, props.lever, "lever"); line(w, "A pry bar. That explains the leaning hay.");
     return true;
   }
   const ring = w.story.ring;
   if (!has(w, mark.ring) && ring && h.water.mode === "swim" && p.y + h.height < SEA && within(p, ring, 1.5)) {
     if (h.name !== "kade") line(w, "Kade will know which ring.");
-    else { add(w, mark.ring); act(w, "swimForward", .7, ring); line(w, "Same nick. I put that there."); }
+    else { add(w, mark.ring); act(w, "swimForward", .7, ring, "ring"); line(w, "Same nick. I put that there."); }
     return true;
   }
-  if (within(p, props.table, 1.6) && !has(w, mark.repaired)) {
+  if (within(p, props.table, 1.15) && !has(w, mark.repaired)) {
     if (!has(w, all)) line(w, "Gear, bar, ring. Still short.");
     else if (h.name !== "kade") line(w, "This needs the Maker's hands.");
     else {
@@ -133,6 +133,19 @@ export function missionUse(w: World) {
   if (!person) return false;
   talk(w, person);
   return true;
+}
+
+export function interaction(w: World) {
+  if (!w.story.enabled || w.cinema.on || w.fight.mode !== "quiet" || w.speech.speaker) return "";
+  const h = active(w), p = h.pos;
+  if (h.grounded && bellNear(p) && !has(w, mark.regulator)) return has(w, mark.repaired) ? "Sound the bell" : "Inspect the bell";
+  if (w.crab.won && has(w, mark.guards) && !has(w, mark.regulator) && within(p, w.crab.pos, 2.2)) return "Search the broken tiles";
+  if (!has(w, mark.lever) && within(p, props.lever, 1.7)) return "Search the hay";
+  const ring = w.story.ring;
+  if (!has(w, mark.ring) && ring && h.water.mode === "swim" && p.y + h.height < SEA && within(p, ring, 1.5)) return "Take the brass ring";
+  if (!has(w, mark.repaired) && within(p, props.table, 1.15)) return "Use Bram’s table";
+  const person = nearby(w);
+  return person ? names[person.spec.id as Person].name : "";
 }
 
 export function taskTarget(w: World, key: Task) {
@@ -191,8 +204,8 @@ export function missionStep(w: World) {
   } else if (moving && key in data.chatter && key !== m.chatter && m.waited > 2) {
     m.chatter = key;
     speak(w, "Kade", data.chatter[key as keyof typeof data.chatter], null, true, "Halvar");
-  } else if (key === "old" && !m.idle && w.steps > 125) {
+  } else if (key === "old" && !m.idle && w.steps > 35) {
     m.idle = 1;
-    speak(w, "Kade", ["That wheel on the bench. I know those teeth. B, notebook."], null, true);
+    speak(w, "Kade", ["The bench under the arches. I know that wheel. B for my notebook."], null, true);
   }
 }

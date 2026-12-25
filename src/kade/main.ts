@@ -1,5 +1,6 @@
+import { bellNear } from "./fight/round.ts";
 import { createNotebook } from "./story/notebook.ts";
-import { has, mark } from "./story/mission.ts";
+import { has, interaction, mark } from "./story/mission.ts";
 // Joins the simulation, the devices and the drawing, and owns the menu.
 import type { Area } from "./area.ts";
 import { commands, consume } from "./commands.ts";
@@ -21,7 +22,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 export async function start() {
   const query = new URLSearchParams(location.search), area = terrace as unknown as Area;
-  const world = await createWorld(area, !query.has("free")), fresh = snapshot(world), saved = load();
+  const world = await createWorld(area, !query.has("capture") || !query.has("free")), fresh = snapshot(world), saved = load();
   if (saved) restore(world, saved);
   const view = await createView(world, query.has("capture"), (got, total) => { $("progress").textContent = `Loading the terrace ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
   $("game").append(view.canvas);
@@ -42,7 +43,7 @@ export async function start() {
   let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, filming = false, last = performance.now();
 
   let progress = world.story.flags;
-  const save = () => { if (started) store(world); since = 0; };
+  const save = () => { if (started && (!query.has("capture") || !query.has("free"))) store(world); since = 0; };
   const play = $("play"), again = $("fresh");
   const menu = createMenu({ resume: () => resume(), started: () => started });
   // True while input.read runs. It asks to resume on a pad's A too, which in the menu chooses an item instead.
@@ -85,6 +86,7 @@ export async function start() {
   menu.ready(!!saved);
 
   const card = $("quay-card"), bell = $("ring-bell");
+  const use = $("story-use"), useLabel = use.querySelector("span")!;
   const strip = $("speech"), speaker = $("speaker"), spoken = $("spoken"), advance = $("speech-next");
   const showSpeech = () => {
     const d = world.speech, line = d.lines[d.line] ?? "";
@@ -113,9 +115,13 @@ export async function start() {
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     hud(playing);
-    if (world.story.enabled) bell.hidden ||= !has(world, mark.repaired) || (world.crab.won && world.fight.cleared < 3);
+    if (world.story.enabled && !has(world, mark.regulator)) bell.hidden = true;
+    if (playing && has(world, mark.regulator) && world.fight.cleared < 3 && world.fight.mode === "quiet") bell.hidden = !bellNear(active(world).pos);
     card.hidden = !playing || world.story.card <= 0;
     showSpeech();
+    const prompt = playing ? interaction(world) : "";
+    use.hidden = !prompt;
+    if (prompt && useLabel.textContent !== prompt) useLabel.textContent = prompt;
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.
     if (playing) stats.frame(dt, view.stats(info), ratio(), about);
