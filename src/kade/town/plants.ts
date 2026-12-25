@@ -57,10 +57,13 @@ export function plantParts(r: Random): Record<string, Shape> {
     const side = unit(cross(rise, n)), colour = one(r, CYPRESS);
     const tip = add(base, rise);
     // Three interlocking sprays keep the middle-distance outline scalloped.
+    // Alternate branches supply the silhouette from the far side of the square.
+    if (i % 2 === 0) {
     blade(cypressFar, base, tip, .095, n, colour, .012);
     for (const turn of [-1, 1]) {
       const root = add(base, rise, .23);
       blade(cypressFar, root, add(add(root, side, turn * .09), rise, .48), .052, n, colour, .012);
+    }
     }
     blade(cypress, base, tip, .06, n, shade(colour, .76), .012);
     // Opposite pairs of small scale-leaf fans along the rising shoot.

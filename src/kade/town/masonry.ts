@@ -16,7 +16,7 @@ export const at = (f: Face, u: number, v: number, d = 0): P => add(add(add(f.o, 
 export type Hole = { u0: number; u1: number; v0: number; v1: number };
 
 /** One dressed block: a face a little proud of the wall, chamfered back to it, sometimes with a corner knocked off. */
-export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: number, v1: number, depth: number, colour: P) {
+export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: number, v1: number, depth: number, colour: P, recessed = false) {
   s = s.flat ?? s;
   const j = .012, bevel = Math.min(.035, (u1 - u0) / 4, (v1 - v0) / 4);
   const corner = (u: number, v: number) => [u + between(r, -j, j), v + between(r, -j, j)];
@@ -37,6 +37,8 @@ export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: 
   } else s.quad(T[0], T[1], T[2], T[3], paint, f.n);
   const out: P[] = [[-f.v[0], -f.v[1], -f.v[2]], f.u, f.v, [-f.u[0], -f.u[1], -f.u[2]]];
   for (let i = 0; i < 4; i++) {
+    // The recess on large dressed faces reads as ink. Only the exposed arrises catch light.
+    if (recessed && (i === 0 || i === 3)) continue;
     const n = (i + 1) % 4;
     s.quad(B[i], B[n], T[n], T[i], paint, add(out[i], f.n, .5));
   }
@@ -44,6 +46,7 @@ export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: 
 
 /** Courses of blocks over a face, leaving the openings free. `back` draws the dark mortar behind them. */
 export function ashlar(s: Shape, r: Random, f: Face, width: number, height: number, holes: Hole[] = [], options: { course?: number; back?: boolean; stain?: number; colours?: P[] } = {}) {
+  const recessed = width * height > 13;
   const course = options.course ?? .36, gap = .014, colours = options.colours ?? STONE;
   const cuts = [...new Set([0, height, ...holes.flatMap((h) => [h.v0, h.v1]).filter((v) => v > 0 && v < height)])].sort((a, b) => a - b);
   for (let c = 0; c + 1 < cuts.length; c++) {
@@ -64,7 +67,7 @@ export function ashlar(s: Shape, r: Random, f: Face, width: number, height: numb
           if (r() < (options.stain ?? .07)) colour = shade(colour, .76);
           // Splashed and trodden at the foot of a wall.
           if (v < .2) colour = shade(colour, .84);
-          block(s, r, f, u + gap / 2, u + w - gap / 2, v + gap / 2, v1 - gap / 2, .03, colour);
+          block(s, r, f, u + gap / 2, u + w - gap / 2, v + gap / 2, v1 - gap / 2, .03, colour, recessed);
           u += w;
         }
       }

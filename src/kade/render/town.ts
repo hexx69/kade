@@ -10,7 +10,8 @@ import { buildTown } from "../town/build.ts";
 import { cliffs, headland, scrub, shoreRocks, talus, temple } from "../town/coast.ts";
 import { random, rgb, Shape } from "../town/shape.ts";
 import { SEA } from "./sea.ts";
-import { town as townInk } from "./materials.ts";
+import { attribute, positionLocal, positionWorld, sin, vec3 } from "three/tsl";
+import { time, town as townInk, unlit } from "./materials.ts";
 
 const LINEAR = new THREE.Color();
 
@@ -220,12 +221,21 @@ async function createCoast(group, tones, solid, files) {
       far.push(low);
       near.push(fallen ? low : build("near"));
       const pos = low.attributes.position;
-      const crest = new Map(), tide = new Map(), step = fallen ? 3 : 4;
+      const crest = new Map(), tide = new Map(), step = fallen ? 2.8 : 4;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), bin = Math.floor(x / step);
         if (y > (crest.get(bin)?.[1] ?? -Infinity)) crest.set(bin, [x, y, z]);
-        if (y < SEA + 3 && y > SEA - 4 && z > (tide.get(bin)?.[2] ?? -Infinity)) tide.set(bin, [x, SEA + .025, z]);
         if (!fallen && y > 13 && i % 57 === 0 && low.attributes.normal.getY(i) > .56 && r() < .54) scrub(shore, [x, y - .35, z], 2.75, r);
+      }
+      // Follow the actual intersection of the scan and water, including the detached blocks.
+      const ids = low.index.array;
+      for (let i = 0; i < ids.length; i += 3) for (let k = 0; k < 3; k++) {
+        const a = ids[i + k], b = ids[i + (k + 1) % 3], ay = pos.getY(a), by = pos.getY(b);
+        if ((ay < SEA) === (by < SEA)) continue;
+        const t = (SEA - ay) / (by - ay);
+        const x = THREE.MathUtils.lerp(pos.getX(a), pos.getX(b), t);
+        const z = THREE.MathUtils.lerp(pos.getZ(a), pos.getZ(b), t), bin = Math.floor(x / step);
+        if (z > (tide.get(bin)?.[2] ?? -Infinity)) tide.set(bin, [x, SEA + .035, z]);
       }
       if (!fallen) for (const [bin, p] of crest) {
         if (scan === "rock_face_01" && Math.abs(p[0] + 44) < 10) continue;
@@ -238,8 +248,10 @@ async function createCoast(group, tones, solid, files) {
       for (const [bin, a] of tide) {
         const b = tide.get(bin + 1);
         if (!b || Math.abs(a[2] - b[2]) > step * 1.8 || r() < .12) continue;
-        const p = [a[0], a[1], a[2] + 1.8], q = [b[0], b[1], b[2] + 1.8];
-        foam.quad(p, q, [q[0], q[1], q[2] + .65], [p[0], p[1], p[2] + r() * .76], foamPaint, [0, 1, 0]);
+        const p = [a[0], a[1], a[2] + .65], q = [b[0], b[1], b[2] + .65];
+        foam.quad(p, q, [q[0], q[1], q[2] + .75], [p[0], p[1], p[2] + r() * 1.15], foamPaint, [0, 1, 0]);
+        if (fallen && r() < .6) foam.tri([p[0], p[1], p[2] + 2.2],
+          [q[0], q[1], q[2] + 2.35], [p[0] + step * .57, p[1], p[2] + 2.65], foamPaint, [0, 1, 0]);
       }
     }
     const merged = (list) => {
@@ -254,7 +266,9 @@ async function createCoast(group, tones, solid, files) {
     if (detailed) lods.push([distant, detailed]);
   }
   put(shore, solid);
-  put(foam, townInk(tones, { kind: "leaf" }));
+  const whitewater = unlit(attribute("color", "vec3"));
+  whitewater.positionNode = positionLocal.add(vec3(0, 0, sin(time.mul(1.2).add(positionWorld.x.mul(.38))).mul(.34)));
+  put(foam, whitewater);
   return (camera) => {
     const detailed = camera.fov < 30 || camera.position.z < -125;
     for (const [far, near] of lods) {

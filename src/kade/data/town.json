@@ -126,7 +126,8 @@
 
     {"part": "Stall_Cart_Empty", "at": [5.7, 0, -12.9], "yaw": 0.25, "vary": 1.05},
     {"part": "Table_Large", "at": [9.6, 0, -11.5], "yaw": -0.12, "scale": 0.68},
-    {"part": "FarmCrate_Empty", "at": [9.5, 0.55, -11.5], "yaw": 0.2},
+    {"part": "FarmCrate_Apple", "at": [9.35, 0.55, -11.5], "yaw": 0.2, "scale": 0.72},
+    {"part": "Vase_4", "at": [10.17, 0.55, -11.52], "scale": 0.68, "tint": "#b88864"},
     {"part": "Barrel", "at": [10.7, 0, -12.1], "yaw": 0.4},
     {"part": "Barrel", "at": [11.6, 0, -12.3], "yaw": 2.1, "vary": 0.85},
     {"part": "Barrel_Apples", "at": [11.1, 0, -13.05], "yaw": 1.2},

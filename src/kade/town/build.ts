@@ -78,7 +78,14 @@ export function buildTown(area: Area, decor: Decor): Town {
   for (const v of decor.ivy) ivy(r, places, v.from, v.to, v.drop, v.strands);
   for (const [x, y, z, h] of decor.cypresses) cypress(shape("solid", x, z), r, places, [x, y, z], h);
   for (const t of decor.tufts) tufts(r, places, t.from, t.to, t.count, t.side);
-  places.push(...decor.props);
+  for (const prop of decor.props) {
+    if (prop.part !== "Table_Large") {
+      places.push(prop);
+      continue;
+    }
+    const [x, , z] = prop.at, size = typeof prop.scale === "number" ? prop.scale : 1;
+    timberTable(shape("solid", x, z), r, prop.at, 2.7 * size, .814 * size, 1.1 * size, prop.yaw ?? 0);
+  }
 
   // Fallen petals, thickest near the middle of each drift.
   for (const d of decor.petals) for (let i = 0; i < d.count; i++) {
@@ -204,30 +211,35 @@ function draw(p: Piece, r: Random, shape: Shapes, places: Place[]) {
       break;
     }
     case "deck": {
-      // Narrow trestles and worn planks under the original walkable top.
-      const wood = { colour: WOOD[3], tone: "wood" as const };
-      for (const side of [-1, 1]) {
-        const bx = x + side * (w / 2 - .55);
-        s.box([bx, y + h - .27, z], .18, .17, d - .12, 0, wood);
-        for (const end of [-1, 1]) {
-          const bz = z + end * (d / 2 - .36);
-          s.box([bx, y, bz], .21, .19, .23, 0, { colour: STONE[3], tone: "stone" });
-          s.tube([[bx + side * .18, y + .18, bz], [bx, y + h - .1, bz - end * .16]], .084, .077, 4, wood);
-        }
-      }
-      const boards = Math.round(w / .38), step = w / boards;
-      for (let i = 0; i < boards; i++) {
-        const bx = x - w / 2 + step * (i + .5);
-        const colour = shade(one(r, WOOD), between(r, .95, 1.21));
-        s.box([bx, y + h - .095, z + between(r, -.016, .016)], step - .012, .095, d - between(r, 0, .04), 0,
-          { colour, tone: "wood", uv: [r(), r()] }, true);
-      }
+      timberTable(s, r, p.at, w, h, d, turn);
       const end = x < -9 ? -1 : 1;
       places.push({ part: "FarmCrate_Apple", at: [x + end * (w / 2 - .62), y + h, z + d / 2 - .55], scale: .64, yaw: end * .18 },
         { part: "Vase_2", at: [x + end * (w / 2 - .5), y + h, z - d / 2 + .53], scale: .65, tint: "#a36f51", yaw: r() * 6.28 });
       break;
     }
     case "crate": places.push({ part: "Crate_Wooden", at: p.at, yaw: between(r, -.12, .12), scale: [w / .85, h / .93, d / .9], vary: between(r, .9, 1.1) }); break;
+  }
+}
+
+/** Planked market furniture with trestles below the original walkable surface. */
+function timberTable(s: Shape, r: Random, at: P, w: number, h: number, d: number, yaw: number) {
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  const p = (x: number, y: number, z: number): P => [at[0] + x * c + z * sn, at[1] + y, at[2] + z * c - x * sn];
+  const wood = { colour: WOOD[3], tone: "wood" as const };
+  for (const side of [-1, 1]) {
+    const bx = side * (w / 2 - Math.min(.48, w * .18));
+    s.box(p(bx, h - .22, 0), .13, .135, d - .083, yaw, wood);
+    for (const end of [-1, 1]) {
+      const bz = end * (d / 2 - Math.min(.38, d * .18));
+      s.tube([p(bx + side * .12, 0, bz), p(bx, h - .09, bz - end * .10)], .076, .064, 4, wood);
+    }
+  }
+  const boards = Math.round(d / .27), step = d / boards;
+  for (let i = 0; i < boards; i++) {
+    const z = -d / 2 + step * (i + .5);
+    const colour = shade(one(r, WOOD), between(r, .92, 1.19));
+    s.box(p(between(r, -.016, .016), h - .083, z), w - between(r, 0, .04), .083, step - .010, yaw,
+      { colour, tone: "wood", uv: [r(), r()] }, true);
   }
 }
 
