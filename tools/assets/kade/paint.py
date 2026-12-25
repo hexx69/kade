@@ -69,7 +69,7 @@ def bake_cloth(name, row, size, maps=(None, None), details=()):
 def face_ink(surface, eye, weathered=False):
     x, y, z = surface.pos.T
     nx, ny, nz = surface.nor.T
-    ex, ey, ez = eye[0]
+    ex, _, ez = eye[0]
     front = smooth(.20, .64, -ny) * smooth(.062, .098, -y)
     offset = abs(x) - ex
     h = z - ez
@@ -82,7 +82,7 @@ def face_ink(surface, eye, weathered=False):
     arch = 1 - np.clip((offset / .019)**2, 0, 1)
     lid = front * span * line(h - .005 * arch + .105 * offset, .0017)
     lid *= smooth(.105, .117, -y)
-    lower = front * span * line(h + .009 + .004 * arch + .12 * offset, .0012)
+    lower = front * span * line(h + .011 + .003 * arch + .12 * offset, .0011)
     brow_arch = h - .018 + .19 * offset + 12 * offset**2 + .0025 * side
     brow = front * smooth(.026, .017, abs(offset)) * line(brow_arch, .0043)
     brow *= .78 + .22 * np.cos(2250 * offset + brow_arch * 1650)
@@ -92,10 +92,10 @@ def face_ink(surface, eye, weathered=False):
                            - ((h + .047) / .029)**2)
     jaw = smooth(-.128, -.108, h) * smooth(-.044, -.065, h) * smooth(.048, .089, -y)
     shade = .66 * (1 - surface.open) + .16 * (1 - nz) + .19 * tired + .16 * cheek
-    shade += .10 * smooth(.17, .82, nx) + .070 * jaw
+    shade += .055 * smooth(.17, .82, nx) + .070 * jaw
     light, middle, dark = map(rgb, ("cfaa86", "ad8265", "765443"))
-    value = light + (middle - light) * smooth(.275, .302, shade)[:, None]
-    value += (dark - value) * smooth(.47, .52, shade)[:, None]
+    value = light + (middle - light) * smooth(.268, .325, shade)[:, None]
+    value += (dark - value) * smooth(.49, .59, shade)[:, None]
 
     direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .34)))
     flow = surface.flow(direction)
@@ -118,8 +118,8 @@ def face_ink(surface, eye, weathered=False):
         mouth *= .70
         beard *= .12
     value += (rgb("996b59") - value) * (.48 * lip_plane)[:, None]
-    ink = np.clip(.64 * hatch + .64 * beard + .89 * brow + .76 * lid + .38 * lower
-                  + .81 * nostril + .90 * mouth + .64 * wrinkles, 0, 1)
+    ink = np.clip(.64 * hatch + .64 * beard + .89 * brow + .76 * lid + .16 * lower
+                  + .81 * nostril + .71 * mouth + .64 * wrinkles, 0, 1)
     return value + (rgb("33251e") - value) * ink[:, None]
 
 
@@ -138,44 +138,44 @@ def bake_eyes(out):
     iris = smooth(.43, .37, radius)
     pupil = smooth(.22, .18, radius)
     fibres = .5 + .5 * np.cos(37 * np.arctan2(y, x) + 9 * radius)
-    value = rgb("c8b6a0") + (rgb("705136") - rgb("c8b6a0")) * iris[..., None]
+    value = rgb("bca891") + (rgb("705136") - rgb("bca891")) * iris[..., None]
     value += (fibres * iris * 14)[..., None]
     value += (rgb("1b1714") - value) * pupil[..., None]
     value += (rgb("fff5df") - value) * smooth(.072, .055, np.hypot(x + .12, y + .14))[..., None]
     texture(out, "eyes", Image.fromarray(value.astype(np.uint8)))
 
 
-def bake_hair(out, obj):
-    source = Image.open(obj.with_suffix(".png")).convert("RGBA").resize((512, 512))
-    rgba = np.asarray(source)
-    grey = np.array(source.convert("L"), np.float32)
-    tone = smooth(22, 133, grey)
-    colour = rgb("211917") + (rgb("aa835d") - rgb("211917")) * tone[..., None]
-    atlas = Image.new("RGBA", (1024, 512), "#31251cff")
-    atlas.paste(Image.fromarray(np.dstack((colour.astype(np.uint8), rgba[..., 3]))), (0, 0))
+def bake_hair(out):
+    # Long engraved channels on each lock and short marks in the scalp's dark gaps.
+    y, x = np.mgrid[:512, :512] / 512
+    channel = (x * 12) % 1
+    gloss = smooth(.065, .43, channel) * smooth(.92, .62, channel)
+    grooves = smooth(.78, .99, np.cos(channel * 52 + .34 * np.sin(y * 21)))
+    sheen = .14 + .59 * gloss + .10 * np.sin(10 * y + np.floor(x * 12)) - .20 * grooves
+    tint = rgb("251812") + (rgb("94704b") - rgb("251812")) * np.clip(sheen, 0, 1)[..., None]
+    atlas = Image.new("RGB", (1024, 512), "#30221a")
+    atlas.paste(Image.fromarray(tint.astype(np.uint8)), (0, 0))
     draw = ImageDraw.Draw(atlas)
     rng = np.random.default_rng(68)
-    for _ in range(4500):
+    for _ in range(4400):
         x, y = rng.uniform((516, 0), (1023, 511))
-        length = rng.uniform(3, 19)
+        length = rng.uniform(4, 23)
         draw.arc((x, y, min(x + length, 1023), y + length), 20, 270,
-                 fill=("#4e3a2b", "#221913", "#634937")[rng.integers(3)], width=1)
+                 fill=("#59402d", "#211712", "#6e5037")[rng.integers(3)], width=1)
     texture(out, "hair", atlas)
 
 
-def assembled_hair(data, obj):
+def assembled_hair(data):
     near = mesh(data, "headnear")
     scalp = hair.Scalp(near["p"], near["i"])
-    uv = hair.read_obj_uv(obj)
     joint = list(data["joints"]).index("Bip01_Head")
-    for lod, count in zip(LEVELS, (208, 60, 0)):
+    for lod, count, steps in zip(LEVELS, (94, 18, 0), (9, 7, 0)):
         head = mesh(data, "head" + lod)
         p, n, u, i = hair.cap(head["p"], head["n"], head["i"])
         u = np.tile((.75, .52), (len(p), 1)) + p[:, [0, 2]] * (2.3, 2.7) - (0, 4.51)
         u[:, 0] = np.clip(u[:, 0], .52, .98)
         if count:
-            cp, cn, cu, ci = hair.curls(data["hair_p"], data["hair_f"], uv, scalp, count,
-                                        .047, .026, 52, scale=1.16, gap=.0059)
+            cp, cn, cu, ci = hair.sculpted_curls(scalp, count, steps)
             i = np.concatenate((i, ci + len(p)))
             p, n, u = np.concatenate((p, cp)), np.concatenate((n, cn)), np.concatenate((u, cu * (.5, 1)))
         j = np.zeros((len(p), 4), np.uint8)
@@ -226,7 +226,6 @@ def run(root, out):
     data = np.load(out / "body.npz")
     spec = json.loads((root / "pieces.json").read_text())
     specs = {p["name"]: p for p in spec["pieces"]}
-    obj = (root / spec["hair"]["file"]).with_suffix(".obj")
     wardrobe = Image.new("RGB", (2048, 2048), "#48382d")
     slots = {"jacket": (0, 0, 1024, 1024), "trousers": (1024, 0, 1024, 1024),
              "shirt": (0, 1024, 512, 512), "rag": (512, 1024, 512, 512),
@@ -259,9 +258,9 @@ def run(root, out):
     texture(out, "wardrobe", wardrobe)
     bake_skin(out, data)
     bake_eyes(out)
-    bake_hair(out, obj)
+    bake_hair(out)
 
-    for lod, curls in zip(LEVELS, assembled_hair(data, obj)):
+    for lod, curls in zip(LEVELS, assembled_hair(data)):
         rows = {}
         def add(name, material, row, morph=None):
             k = str(len([k for k in rows if k.endswith("_name")]))

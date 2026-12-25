@@ -1,7 +1,4 @@
-"""Short curls for Kade, cut from 04saken's long curly strands (CC BY 4.0, see docs/ASSETS.md).
-
-The downloaded hair hangs to the shoulders. Only the curled end of each strand is kept, and those ringlets
-are replanted over the scalp, combed forward on top and down at the sides and nape. numpy only."""
+"""Opaque sculpted curls and scalp core for Kade."""
 import math
 
 import numpy as np
@@ -11,79 +8,11 @@ from ink import normalize
 CENTRE = np.array((0, -.004, 1.628))
 
 
-def components(faces, count):
-    parent = np.arange(count)
-
-    def find(a):
-        while parent[a] != a:
-            parent[a] = parent[parent[a]]
-            a = parent[a]
-        return a
-    for face in faces:
-        for v in face[1:]:
-            if v >= 0:
-                parent[find(v)] = find(face[0])
-    out = {}
-    for i, face in enumerate(faces):
-        out.setdefault(find(face[0]), []).append(i)
-    return list(out.values())
-
-
-def read_obj_uv(path):
-    """The source OBJ's UVs per face corner, in the file's face order, which MPFB preserves."""
-    uv, faces = [], []
-    for line in open(path):
-        if line.startswith("vt "):
-            uv.append([float(x) for x in line.split()[1:3]])
-        elif line.startswith("f "):
-            corners = [c.split("/") for c in line.split()[1:]]
-            faces.append([(int(c[0]) - 1, int(c[1]) - 1) for c in corners])
-    return np.array(uv), faces
-
-
-def tips(points, faces, length):
-    """For every long strand, the faces within `length` of its lower end, measured along the strand."""
-    out = []
-    for group in components(faces, len(points)):
-        if not 20 <= len(group) <= 80:
-            continue
-        verts = sorted({v for f in group for v in faces[f] if v >= 0})
-        edges = {v: [] for v in verts}
-        for f in group:
-            ring = [v for v in faces[f] if v >= 0]
-            for a, b in zip(ring, ring[1:] + ring[:1]):
-                d = float(np.linalg.norm(points[a] - points[b]))
-                edges[a].append((b, d))
-                edges[b].append((a, d))
-        start = min(verts, key=lambda v: points[v, 2])
-        far = {v: 1e9 for v in verts}
-        far[start] = 0
-        queue = [start]
-        while queue:
-            v = queue.pop()
-            for b, d in edges[v]:
-                if far[v] + d < far[b] - 1e-6:
-                    far[b] = far[v] + d
-                    queue.append(b)
-        keep = [f for f in group if max(far[v] for v in faces[f] if v >= 0) < length]
-        if len(keep) < 6:
-            continue
-        used = sorted({v for f in keep for v in faces[f] if v >= 0})
-        d = np.array([far[v] for v in used])
-        root = points[[v for v, k in zip(used, d) if k > d.max() * .75]].mean(0)
-        end = points[[v for v, k in zip(used, d) if k < d.max() * .25]].mean(0)
-        axis = end - root
-        if np.linalg.norm(axis) < .012:
-            continue
-        out.append((keep, used, root, normalize(axis), np.array([far[v] for v in used])))
-    return out
-
-
 def hairline(a):
     """Elevation above which the scalp grows hair, by angle from the face. Uneven on purpose."""
     signed = a
     a = abs(a)
-    rows = ((0, .36), (.35, .39), (.62, .36), (.85, .22), (1.12, -.11), (1.34, -.18), (1.55, .04),
+    rows = ((0, .36), (.35, .39), (.62, .31), (.85, .16), (1.12, -.15), (1.34, -.18), (1.55, .04),
             (1.90, .08), (2.20, -.28), (2.70, -.50), (math.pi, -.54))
     base = np.interp(a, [r[0] for r in rows], [r[1] for r in rows])
     return base + .064 * math.sin(signed * 8.3 + .6) + .045 * math.sin(signed * 19)
@@ -126,77 +55,59 @@ class Scalp:
         return p[chosen], n[chosen]
 
 
-def rotation(a, b):
-    v, c = np.cross(a, b), float(a @ b)
-    k = np.array(((0, -v[2], v[1]), (v[2], 0, -v[0]), (-v[1], v[0], 0)))
-    return np.eye(3) + k + k @ k / max(1 + c, 1e-6)
-
-
-def twist(axis, angle):
-    k = np.array(((0, -axis[2], axis[1]), (axis[2], 0, -axis[0]), (-axis[1], axis[0], 0)))
-    return np.eye(3) + math.sin(angle) * k + (1 - math.cos(angle)) * k @ k
-
-
-def curls(points, faces, corner_uv, scalp, count, length, lift, seed, scale=1.0, gap=.008):
-    """Transplant `count` ringlets. Returns positions, normals, uvs and triangles."""
+def sculpted_curls(scalp, count, steps, seed=62):
+    """Closed ringlets for the opaque game material, laid over the scalp core."""
     rng = np.random.default_rng(seed)
-    stock = tips(points, faces, length)
-    roots, normals = scalp.roots(count, rng, gap)
-    P, N, U, I = [], [], [], []
-    base = 0
-    for root, normal in zip(roots, normals):
+    roots, normals = scalp.roots(count, rng, .006)
+    t = np.linspace(0, 1, steps + 1)
+    sides = 4
+    ring = np.linspace(0, math.tau, sides, endpoint=False)
+    points, normals_out, uv, indices = [], [], [], []
+    for index, (root, normal) in enumerate(zip(roots, normals)):
         az, el = angles(root)
-        front = math.cos(az) * .5 + .5
-        top = max(0, min(1, (el - .35) / .6))
-        # Combed up and across on top, falling at the sides and nape.
-        flow = np.array((.55 * top + .10 * math.sin(az * 3), -.9 * top * front - .22 * front + .35 * (1 - front) * top,
-                         -1.0 * (1 - top) + .10 * top))
-        flow += rng.normal(0, .30, 3)
-        flow = normalize(flow - normal * (flow @ normal))
-        keep, used, start, axis, along = stock[rng.integers(len(stock))]
-        height = lift * (.55 + .9 * top) * rng.uniform(.5, 1.35)
-        # Fewer and flatter around the face, so no curl floats beside the ear.
-        side = abs(math.sin(az))
-        height *= 1 - .5 * side * (1 - top)
-        direction = normalize(flow + normal * (.10 + .55 * top * rng.random()))
-        turn = rotation(axis, direction)
-        turn = twist(direction, rng.uniform(-math.pi, math.pi)) @ turn
-        size = scale * rng.uniform(.8, 1.15) * (1.0 if el > hairline(az) + .2 else .88)
-        local = (points[used] - start) @ turn.T * size
-        # Lay the ringlet along the head instead of letting it poke straight through it.
-        under = local @ normal
-        local -= normal * np.minimum(under, 0)[:, None] * .9
-        local -= normal * (np.maximum(under, 0) - np.minimum(np.maximum(under, 0), height))[:, None] * .7
-        p = root - direction * .006 + normal * (.0015 + height * .48) + local
-        smooth_normal = normalize(p - CENTRE)
-        index = {v: k for k, v in enumerate(used)}
-        verts, uvs, tris = [], [], []
-        seen = {}
-        for f in keep:
-            ring = []
-            for (v, t) in corner_uv[1][f]:
-                key = (v, t)
-                if key not in seen:
-                    seen[key] = len(verts)
-                    verts.append(index[v])
-                    uvs.append(corner_uv[0][t])
-                ring.append(seen[key])
-            tris += [(ring[0], ring[k], ring[k + 1]) for k in range(1, len(ring) - 1)]
-        P.append(p[verts])
-        N.append(smooth_normal[verts])
-        U.append(np.array(uvs))
-        I.append(np.array(tris) + base)
-        base += len(verts)
-    return np.concatenate(P), np.concatenate(N), np.concatenate(U), np.concatenate(I)
+        crown = float(np.clip((el - .32) / .64, 0, 1))
+        front = max(0, math.cos(az))
+        flow = np.array((.34, -.45 * front, -.95 + 1.25 * crown)) + rng.normal(0, .24, 3)
+        along = normalize(flow - normal * (flow @ normal))
+        across = np.cross(normal, along)
+        radius = rng.uniform(.005, .0105) * (1 + .28 * crown)
+        phase = rng.uniform(-.9, .9)
+        angle = phase + t * rng.uniform(4.1, 6.5)
+        width = rng.uniform(.0027, .0058)
+        rise = np.sin(np.pi * t)**.72 * rng.uniform(.005, .012)
+        path = (root + along * (t * rng.uniform(.010, .029))[:, None]
+                + across * (radius * (np.sin(angle) - np.sin(phase)))[:, None]
+                + normal * (rise + radius * .55 * (np.cos(phase) - np.cos(angle)) - .0017)[:, None])
+        tangent = normalize(np.gradient(path, axis=0))
+        outward = normalize(normal - tangent * (tangent @ normal)[:, None])
+        binormal = np.cross(tangent, outward)
+        radial = outward[:, None] * np.cos(ring)[None, :, None] + binormal[:, None] * np.sin(ring)[None, :, None]
+        taper = np.interp(t, (0, .18, .65, 1), (.38, 1, .85, .04))
+        p = path[:, None] + radial * (width * taper[:, None, None])
+        points.append(p.reshape(-1, 3))
+        normals_out.append(radial.reshape(-1, 3))
+        lane = rng.integers(0, 12)
+        u = (lane + np.array((.47, .20, .035, .76))) / 12
+        uv.append(np.stack(np.broadcast_arrays(u[None, :], t[:, None]), axis=-1).reshape(-1, 2))
+        base = index * (steps + 1) * sides
+        for k in range(steps):
+            for j in range(sides):
+                a = base + k * sides + j
+                b = base + k * sides + (j + 1) % sides
+                indices.extend(((a, b, a + sides), (b, b + sides, a + sides)))
+        end = base + steps * sides
+        indices.extend(((end, end + 1, end + 2), (end, end + 2, end + 3)))
+    return np.concatenate(points), np.concatenate(normals_out), np.concatenate(uv), np.asarray(indices)
 
 
-def cap(head_p, head_n, head_tri, lift=.0065, seed=3):
+
+def cap(head_p, head_n, head_tri, lift=.0065):
     """A lumpy inner volume under the curls, so no skin shows between them."""
     az, el = angles(head_p)
     depth = np.array([e - hairline(a) for a, e in zip(az, el)])
     # Stop short of the hairline: the curls alone make the broken edge.
     temples = (np.abs(az) > .94) & (np.abs(az) < 1.69)
-    edge = np.where(temples, -.006, .099)
+    edge = np.where(temples, -.021, .048)
     keep = (depth > edge) & (head_p[:, 2] > 1.55) & (np.abs(head_p[:, 0]) < .082)
     tri = head_tri[keep[head_tri].all(1)]
     used = np.unique(tri)

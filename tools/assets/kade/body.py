@@ -1,7 +1,6 @@
 """CPU Blender stage, run once. Fits the MakeHuman head, forearms and hands to the Bip01 bind and
 saves them, with the whole body as a fitting form, for the numpy stages that make everything else."""
 import gzip
-import json
 import os
 from pathlib import Path
 import sys
@@ -16,7 +15,6 @@ bpy.ops.preferences.addon_enable(module="bl_ext.user_default.mpfb")
 
 from fit import fit_all
 from geometry import assign, clone, decimate, islands, occlusion, part, retain, table
-from bl_ext.user_default.mpfb.services.humanservice import HumanService
 from human import INPUT, TARGETS, build_human, snapshot
 from rig import Bind
 
@@ -191,18 +189,6 @@ def build():
     save["shape_names"] = np.array(list(SHAPES))
     spec = Path(__file__).resolve().parent / "pieces.json"
     fit_all(spec, body, form, bind, ROOT, keep)
-    # The hair goes out as its raw strands; hair.py cuts it short.
-    hair = json.loads(spec.read_text())["hair"]
-    worn = HumanService.add_mhclo_asset(str(ROOT / hair["file"]), body, asset_type="Hair",
-                                        material_type="GAMEENGINE", subdiv_levels=0)
-    bpy.context.view_layer.update()
-    mesh = snapshot(worn)
-    move = bind.transforms["head"]
-    for v in mesh.vertices:
-        v.co.z -= .17 * max(0, v.co.z - 1.690)
-        v.co = move @ v.co
-    save["hair_p"] = np.array([v.co[:] for v in mesh.vertices], np.float32)
-    save["hair_f"] = np.array([list(f.vertices) + [-1] * (4 - len(f.vertices)) for f in mesh.polygons], np.int32)
     np.savez_compressed(OUT / "body.npz", **save)
     for k in ("form", "headnear", "armsnear", "eyes", "teeth"):
         print(k, len(save[k + "_p"]), "verts", len(save[k + "_i"]), "tris")

@@ -180,8 +180,5 @@
    ]
   }
  ],
- "watch": "packs/digital_wrist_watch/watch.gltf",
- "hair": {
-  "file": "packs/hair03_ccby/hair/o4saken_curly01/o4saken_curly01.mhclo"
- }
+ "watch": "packs/digital_wrist_watch/watch.gltf"
 }
