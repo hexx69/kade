@@ -12,8 +12,8 @@ def hairline(a):
     """Elevation above which the scalp grows hair, by angle from the face. Uneven on purpose."""
     signed = a
     a = abs(a)
-    rows = ((0, .36), (.35, .39), (.62, .31), (.85, .16), (1.12, -.15), (1.34, -.18), (1.55, .04),
-            (1.90, .08), (2.20, -.28), (2.70, -.50), (math.pi, -.54))
+    rows = ((0, .36), (.35, .39), (.62, .31), (.85, .13), (1.12, -.23), (1.34, -.22), (1.55, .02),
+            (1.90, .04), (2.20, -.36), (2.70, -.55), (math.pi, -.59))
     base = np.interp(a, [r[0] for r in rows], [r[1] for r in rows])
     return base + .064 * math.sin(signed * 8.3 + .6) + .045 * math.sin(signed * 19)
 
@@ -39,8 +39,14 @@ class Scalp:
         area = np.linalg.norm(cross[use], axis=1)
         self.chance = area / area.sum()
 
-    def roots(self, count, rng, gap):
-        pick = rng.choice(len(self.a), count * 8, p=self.chance)
+    def roots(self, count, rng, gap, edge=False):
+        chance = self.chance
+        if edge:
+            az, el = angles((self.a + self.b + self.c) / 3)
+            depth = el - np.array([hairline(a) for a in az])
+            chance = chance * np.exp(-(depth / .18)**2)
+            chance = chance / chance.sum()
+        pick = rng.choice(len(self.a), count * 8, p=chance)
         u, v = rng.random(len(pick)), rng.random(len(pick))
         flip = u + v > 1
         u[flip], v[flip] = 1 - u[flip], 1 - v[flip]
@@ -55,10 +61,13 @@ class Scalp:
         return p[chosen], n[chosen]
 
 
-def sculpted_curls(scalp, count, steps, seed=62):
+def sculpted_curls(scalp, count, steps, edge_count=0, seed=62):
     """Closed ringlets for the opaque game material, laid over the scalp core."""
     rng = np.random.default_rng(seed)
     roots, normals = scalp.roots(count, rng, .006)
+    if edge_count:
+        edge_roots, edge_normals = scalp.roots(edge_count, rng, .008, edge=True)
+        roots, normals = np.concatenate((roots, edge_roots)), np.concatenate((normals, edge_normals))
     t = np.linspace(0, 1, steps + 1)
     sides = 4
     ring = np.linspace(0, math.tau, sides, endpoint=False)
@@ -70,12 +79,15 @@ def sculpted_curls(scalp, count, steps, seed=62):
         flow = np.array((.34, -.45 * front, -.95 + 1.25 * crown)) + rng.normal(0, .24, 3)
         along = normalize(flow - normal * (flow @ normal))
         across = np.cross(normal, along)
-        radius = rng.uniform(.005, .0105) * (1 + .28 * crown)
+        radius = rng.uniform(.0065, .0128) * (1 + .28 * crown)
         phase = rng.uniform(-.9, .9)
         angle = phase + t * rng.uniform(4.1, 6.5)
-        width = rng.uniform(.0027, .0058)
-        rise = np.sin(np.pi * t)**.72 * rng.uniform(.005, .012)
-        path = (root + along * (t * rng.uniform(.010, .029))[:, None]
+        width = rng.uniform(.0034, .0061)
+        lift = rng.uniform(.009, .016) + .008 * crown
+        if index >= count:
+            lift *= .63
+        rise = np.sin(np.pi * t)**.72 * lift
+        path = (root + along * (t * rng.uniform(.012, .030))[:, None]
                 + across * (radius * (np.sin(angle) - np.sin(phase)))[:, None]
                 + normal * (rise + radius * .55 * (np.cos(phase) - np.cos(angle)) - .0017)[:, None])
         tangent = normalize(np.gradient(path, axis=0))
@@ -101,7 +113,7 @@ def sculpted_curls(scalp, count, steps, seed=62):
 
 
 
-def cap(head_p, head_n, head_tri, lift=.0065):
+def cap(head_p, head_n, head_tri, lift=.0048):
     """A lumpy inner volume under the curls, so no skin shows between them."""
     az, el = angles(head_p)
     depth = np.array([e - hairline(a) for a, e in zip(az, el)])
@@ -119,7 +131,7 @@ def cap(head_p, head_n, head_tri, lift=.0065):
     bump = (np.sin(q[:, 0] * 1.7 + np.sin(q[:, 2])) * np.sin(q[:, 1] * 1.3 + np.sin(q[:, 0]))
             * np.sin(q[:, 2] * 1.9 + np.sin(q[:, 1])))
     crown = np.clip((el[used] - .27) / .70, 0, 1)
-    out = p + n * (.0018 + lift * grow * (1 + .66 * bump) + .007 * crown)[:, None]
+    out = p + n * (.0018 + lift * grow * (1 + .66 * bump) + .004 * crown)[:, None]
     a, e = angles(out)
     uv = np.column_stack((a / math.tau * 3, e / 1.6))
     return out, normalize(n + (out - CENTRE) * 3), uv, index[tri]

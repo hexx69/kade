@@ -80,10 +80,10 @@ def face_ink(surface, eye, weathered=False):
 
     span = smooth(.024, .015, abs(offset))
     arch = 1 - np.clip((offset / .019)**2, 0, 1)
-    lid = front * span * line(h - .005 * arch + .105 * offset, .0017)
+    lid = front * span * line(h - .004 * arch + .123 * offset, .00145)
     lid *= smooth(.105, .117, -y)
     lower = front * span * line(h + .011 + .003 * arch + .12 * offset, .0011)
-    brow_arch = h - .018 + .19 * offset + 12 * offset**2 + .0025 * side
+    brow_arch = h - .015 + .24 * offset + 7 * offset**2 + .0031 * side
     brow = front * smooth(.026, .017, abs(offset)) * line(brow_arch, .0043)
     brow *= .78 + .22 * np.cos(2250 * offset + brow_arch * 1650)
 
@@ -91,7 +91,7 @@ def face_ink(surface, eye, weathered=False):
     cheek = front * np.exp(-((abs(x) - .045 - (h + .042) * .38) / .015)**2
                            - ((h + .047) / .029)**2)
     jaw = smooth(-.128, -.108, h) * smooth(-.044, -.065, h) * smooth(.048, .089, -y)
-    shade = .66 * (1 - surface.open) + .16 * (1 - nz) + .19 * tired + .16 * cheek
+    shade = .66 * (1 - surface.open) + .16 * (1 - nz) + .13 * tired + .15 * cheek
     shade += .055 * smooth(.17, .82, nx) + .070 * jaw
     light, middle, dark = map(rgb, ("cfaa86", "ad8265", "765443"))
     value = light + (middle - light) * smooth(.268, .325, shade)[:, None]
@@ -112,13 +112,15 @@ def face_ink(surface, eye, weathered=False):
     lip = h + .081 + .0015 * side - 2.2 * x**2
     mouth = front * smooth(.029, .020, abs(x)) * line(lip, .00155)
     lip_plane = front * smooth(.026, .013, abs(x)) * line(lip + .0040, .0048)
+    inside = smooth(.105, .079, -y) * smooth(.021, .012, abs(x)) * line(lip, .016)
+    mouth = np.maximum(mouth, inside)
     nostril = line(h + .053 + .19 * (abs(x) - .012), .0019)
     nostril *= smooth(.006, .002, abs(abs(x) - .012)) * smooth(.111, .124, -y)
     if weathered:
         mouth *= .70
         beard *= .12
     value += (rgb("996b59") - value) * (.48 * lip_plane)[:, None]
-    ink = np.clip(.64 * hatch + .64 * beard + .89 * brow + .76 * lid + .16 * lower
+    ink = np.clip(.64 * hatch + .76 * beard + .89 * brow + .76 * lid + .16 * lower
                   + .81 * nostril + .71 * mouth + .64 * wrinkles, 0, 1)
     return value + (rgb("33251e") - value) * ink[:, None]
 
@@ -169,13 +171,13 @@ def assembled_hair(data):
     near = mesh(data, "headnear")
     scalp = hair.Scalp(near["p"], near["i"])
     joint = list(data["joints"]).index("Bip01_Head")
-    for lod, count, steps in zip(LEVELS, (94, 18, 0), (9, 7, 0)):
+    for lod, count, steps, edge in zip(LEVELS, (87, 17, 0), (9, 7, 0), (22, 10, 0)):
         head = mesh(data, "head" + lod)
         p, n, u, i = hair.cap(head["p"], head["n"], head["i"])
         u = np.tile((.75, .52), (len(p), 1)) + p[:, [0, 2]] * (2.3, 2.7) - (0, 4.51)
         u[:, 0] = np.clip(u[:, 0], .52, .98)
         if count:
-            cp, cn, cu, ci = hair.sculpted_curls(scalp, count, steps)
+            cp, cn, cu, ci = hair.sculpted_curls(scalp, count, steps, edge)
             i = np.concatenate((i, ci + len(p)))
             p, n, u = np.concatenate((p, cp)), np.concatenate((n, cn)), np.concatenate((u, cu * (.5, 1)))
         j = np.zeros((len(p), 4), np.uint8)
