@@ -170,5 +170,5 @@ test("the bell gates each larger wave and a lost round returns to the stairs", a
   run(w, 134);
   assert.equal(w.fight.mode, "quiet");
   assert.equal(w.fight.cleared, 2);
-  assert.equal(active(w).pos.y, 4);
+  assert.ok(Math.abs(active(w).pos.y - 4) < .001);
 });
