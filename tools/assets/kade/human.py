@@ -9,8 +9,6 @@ from bl_ext.user_default.mpfb.services.targetservice import TargetService
 INPUT = Path(os.environ["KADE_INPUT"])
 TARGETS = Path(__import__("bl_ext.user_default.mpfb", fromlist=["__file__"]).__file__).parent / "data/targets"
 COMPONENTS = {
-    "workwear": "clothes/male_casualsuit05/male_casualsuit05",
-    "boots": "clothes/shoes03/shoes03",
     "eyes": "eyes/high-poly/high-poly",
     "teeth": "teeth/teeth_base/teeth_base",
 }
@@ -19,6 +17,7 @@ SCULPT = {
     "head/head-fat-decr": .23,
     "head/head-angle-in": .12,
     "chin/chin-width-incr": .27,
+    "chin/chin-height-incr": .34,
     "chin/chin-jaw-drop-incr": .20,
     "chin/chin-prominent-incr": .17,
     "nose/nose-scale-vert-incr": .24,
