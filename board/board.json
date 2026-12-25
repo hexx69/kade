@@ -1,0 +1,1294 @@
+{
+ "title": "After Kade",
+ "updated": "25 December 2026",
+ "stages": [
+  {
+   "n": 1,
+   "name": "One beautiful minute",
+   "gate": "You walk Kade across the terrace, down to the sea, and it looks and sounds right. No enemies. 60 frames on your MacBook."
+  },
+  {
+   "n": 2,
+   "name": "One great fight",
+   "gate": "Halvar and Kade fight three enemies on the terrace. It feels heavy and fair, you can die, switch and finish."
+  },
+  {
+   "n": 3,
+   "name": "One whole place",
+   "gate": "About an hour of play: the workshop, the Quay, people, boat, diving, first boss. Enough to judge the whole world."
+  },
+  {
+   "n": 4,
+   "name": "The Dry Sea",
+   "gate": "Desert with stranded ships, the horse, and Old Tide."
+  },
+  {
+   "n": 5,
+   "name": "Low Bell and The Oath",
+   "gate": "The monastery with the Abbot, the mountain with Sten, and the truth about Mira."
+  },
+  {
+   "n": 6,
+   "name": "Below, and Home",
+   "gate": "The sunken town, the workshop on the sea bed, the choice."
+  },
+  {
+   "n": 7,
+   "name": "Bigger",
+   "gate": "More land between the regions, two players, a public name."
+  }
+ ],
+ "items": [
+  {
+   "id": "look-proof",
+   "stage": 1,
+   "group": "Look",
+   "name": "Ink look running live",
+   "now": 5,
+   "status": "doing",
+   "who": "Sol",
+   "needs": [],
+   "book": "LOOK",
+   "goal": "goal-quay",
+   "picture": "now-quay",
+   "files": "lab/ink.ts lab/bake.py",
+   "done": "Six rules in LOOK.md visible in both test pictures; three detail sizes in any 300 px crop; larger pure black shapes; line width varies; no shimmer in a 10 s camera move",
+   "note": "Runs live at 60 frames on the server card. Surfaces still generic, shadows too even.",
+   "by": "GPT-6.2 Sol"
+  },
+  {
+   "id": "mac-speed",
+   "stage": 1,
+   "group": "Engine",
+   "name": "Measured on your MacBook",
+   "now": 0,
+   "status": "todo",
+   "who": "Owner and Terra",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "BUILD",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Average, slowest 1 % and size after 1 and after 10 minutes, read from the owner's Mac; limits in BUILD.md corrected to match",
+   "note": "Never measured so far. Needs you to open one link."
+  },
+  {
+   "id": "engine",
+   "stage": 1,
+   "group": "Engine",
+   "name": "New clean game base",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [],
+   "book": "BUILD",
+   "goal": "",
+   "picture": "",
+   "files": "kade.html src/kade",
+   "done": "kade.html starts, fixed 60 steps, commands, data files, empty terrace, loader with megabytes; no code from the city except the reuse list",
+   "note": ""
+  },
+  {
+   "id": "floor",
+   "stage": 1,
+   "group": "Surfaces",
+   "name": "Stone floor",
+   "now": 3,
+   "status": "doing",
+   "who": "Sol",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "LOOK",
+   "goal": "goal-quay",
+   "picture": "now-quay",
+   "files": "",
+   "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
+   "note": "Stains repeat, slabs all alike.",
+   "by": "GPT-6.2 Sol"
+  },
+  {
+   "id": "walls",
+   "stage": 1,
+   "group": "Surfaces",
+   "name": "Walls, steps, arches, columns",
+   "now": 3,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "ASSETS",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Kit of 24 pieces on a 0.5 m grid, three versions of common ones, carved capitals from drawn sheets, chipped edges in the silhouette",
+   "note": "Shapes come straight from code. No carving yet."
+  },
+  {
+   "id": "cliff",
+   "stage": 1,
+   "group": "Surfaces",
+   "name": "Cliffs and rocks",
+   "now": 3,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "ASSETS",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
+   "note": "Lumpy, no structure."
+  },
+  {
+   "id": "face",
+   "stage": 1,
+   "group": "Surfaces",
+   "name": "The face in the cliff",
+   "now": 1,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "kade",
+    "cliff"
+   ],
+   "book": "STORY",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Recognisably Kade's badge photo, one eye closed, carved by hand tools, stairs and huts for scale",
+   "note": "Placeholder made from the old model."
+  },
+  {
+   "id": "sea",
+   "stage": 1,
+   "group": "Surfaces",
+   "name": "The sea",
+   "now": 4,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "LOOK",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Swell, short strokes, foam lines around every rock and hull, shallow green near the quay; calm at distance; no repeating",
+   "note": "Best part of the test, but no foam and no depth."
+  },
+  {
+   "id": "sky",
+   "stage": 1,
+   "group": "Surfaces",
+   "name": "Sky, clouds, moon, three hours",
+   "now": 5,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "LOOK",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Day, evening, night for the Quay from one table; clouds as drawn shapes",
+   "note": ""
+  },
+  {
+   "id": "grass",
+   "stage": 1,
+   "group": "Living things",
+   "name": "Grass, four kinds",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "ASSETS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Real curved blades in clumps, wind gusts, bends under feet, 60k blades within the speed limit",
+   "note": ""
+  },
+  {
+   "id": "flowers",
+   "stage": 1,
+   "group": "Living things",
+   "name": "Flowers: bougainvillea, poppy, thyme, squill",
+   "now": 1,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "grass"
+   ],
+   "book": "ASSETS",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Each species recognised without being told; petals fall and gather in corners",
+   "note": "Red leaf balls at the moment."
+  },
+  {
+   "id": "trees",
+   "stage": 1,
+   "group": "Living things",
+   "name": "Olive, cypress, pine, fig",
+   "now": 3,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "grass"
+   ],
+   "book": "ASSETS",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Sculpted trunks, layered leaves, three of each, crown and twigs move at different speeds",
+   "note": "Only a cone-shaped cypress."
+  },
+  {
+   "id": "birds",
+   "stage": 1,
+   "group": "Living things",
+   "name": "Gulls and swallows",
+   "now": 1,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "engine"
+   ],
+   "book": "ASSETS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Beat, glide, land, fold; ride the wind at the cliff; rise after noise and come back",
+   "note": ""
+  },
+  {
+   "id": "kade",
+   "stage": 1,
+   "group": "People",
+   "name": "Kade",
+   "now": 1,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "ASSETS",
+   "goal": "goal-kade",
+   "picture": "",
+   "files": "",
+   "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
+   "note": "Drawing approved by you. No model yet."
+  },
+  {
+   "id": "walk",
+   "stage": 1,
+   "group": "People",
+   "name": "Walking, starting, stopping, turning",
+   "now": 2,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "kade",
+    "engine"
+   ],
+   "book": "ASSETS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Speed follows the recording within 8 %; real takes for start, stop, turn 90 and 180, stairs; foot slip under 1 cm; 10 s side view next to a film of a person",
+   "note": "Old walk: steps stretched from 1.32 to 1.57 m. That is why it looked wrong."
+  },
+  {
+   "id": "hound",
+   "stage": 1,
+   "group": "Living things",
+   "name": "The hound",
+   "now": 0,
+   "status": "doing",
+   "who": "Sol",
+   "needs": [
+    "look-proof"
+   ],
+   "book": "ASSETS",
+   "goal": "goal-hound",
+   "picture": "",
+   "files": "",
+   "done": "A stranger says 'hound' at once; real skeleton; walk, trot, gallop, sit, sniff, look up; head and ears always act",
+   "note": "The old teddy bear is out. Drawing is good.",
+   "by": "GPT-6.2 Sol"
+  },
+  {
+   "id": "steps",
+   "stage": 1,
+   "group": "Sound",
+   "name": "Footsteps and cloth",
+   "now": 1,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "walk"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Recorded steps for stone, sand, wood, grass, water, six each foot, old step fades; a person has listened",
+   "note": "Recorded steps are still in the project history."
+  },
+  {
+   "id": "ambience",
+   "stage": 1,
+   "group": "Sound",
+   "name": "Wind, sea, gulls, rope",
+   "now": 2,
+   "status": "todo",
+   "who": "Haiku or Gemma",
+   "needs": [
+    "engine"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Recorded, change with place and hour, no audible loop in 5 minutes",
+   "note": ""
+  },
+  {
+   "id": "terrace",
+   "stage": 1,
+   "group": "Map",
+   "name": "The terrace, 40 × 60 m",
+   "now": 2,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "floor",
+    "walls",
+    "cliff",
+    "sea",
+    "grass",
+    "trees",
+    "flowers"
+   ],
+   "book": "BUILD",
+   "goal": "goal-quay",
+   "picture": "now-quay",
+   "files": "book/maps/terrace.svg",
+   "done": "All nine map steps in BUILD.md; five views that look like pictures; stairs to the water",
+   "note": "Test scene stands in for it."
+  },
+  {
+   "id": "halvar",
+   "stage": 2,
+   "group": "People",
+   "name": "Halvar, the knight",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "kade"
+   ],
+   "book": "ASSETS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Broad, broken nose, beard, mail, russet cloak, round shield; told from Kade at 60 m; survives fight poses",
+   "note": "Needs a design sheet first."
+  },
+  {
+   "id": "cloak",
+   "stage": 2,
+   "group": "People",
+   "name": "Moving cloak, hair, beard",
+   "now": 1,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "halvar"
+   ],
+   "book": "ASSETS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Never passes through legs in run, dodge, fall; reacts to wind",
+   "note": ""
+  },
+  {
+   "id": "switch",
+   "stage": 2,
+   "group": "Play",
+   "name": "Switching between the two",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "halvar",
+    "engine"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Near .4 s, far 2.5 s over the drawn map; twelve small life moments each; both saved",
+   "note": ""
+  },
+  {
+   "id": "sword",
+   "stage": 2,
+   "group": "Fight",
+   "name": "Sword and shield",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "halvar",
+    "walk"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Chain, heavy, guard, parry, dodge with the times in FIGHT.md; three forms; weapon path a clean arc",
+   "note": ""
+  },
+  {
+   "id": "impact",
+   "stage": 2,
+   "group": "Fight",
+   "name": "What a hit feels like",
+   "now": 1,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "sword"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "All parts of the hit list in the same frame; recording judged by the owner",
+   "note": ""
+  },
+  {
+   "id": "takedowns",
+   "stage": 2,
+   "group": "Fight",
+   "name": "Nine takedowns",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "impact"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Hands touch what they hold; none over 2 s; one together with Kade",
+   "note": ""
+  },
+  {
+   "id": "gadgets",
+   "stage": 2,
+   "group": "Fight",
+   "name": "Kade's fight: crossbow, flash, oil, rope",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "switch",
+    "engine"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Each useful in at least two situations; three usable things in the place",
+   "note": ""
+  },
+  {
+   "id": "brain",
+   "stage": 2,
+   "group": "Fight",
+   "name": "Enemy thinking",
+   "now": 3,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "engine"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "States, senses, jobs, turns, warnings as in FIGHT.md; never two sword hits at the same instant; tests for the rules",
+   "note": "Notice and search logic can come from the city."
+  },
+  {
+   "id": "roofcrab",
+   "stage": 2,
+   "group": "Creatures",
+   "name": "Crab under a roof",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "brain",
+    "impact"
+   ],
+   "book": "FIGHT",
+   "goal": "goal-overlaps",
+   "picture": "",
+   "files": "",
+   "done": "Reads as crab and as roof; hides as a roof; comes apart when beaten",
+   "note": ""
+  },
+  {
+   "id": "cagehead",
+   "stage": 2,
+   "group": "Creatures",
+   "name": "Marble soldier with a birdcage",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "brain",
+    "impact"
+   ],
+   "book": "FIGHT",
+   "goal": "goal-overlaps",
+   "picture": "",
+   "files": "",
+   "done": "Heavy, slow, frightening; light in the cage follows the player",
+   "note": ""
+  },
+  {
+   "id": "guards",
+   "stage": 2,
+   "group": "Creatures",
+   "name": "Human guards",
+   "now": 2,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "brain",
+    "halvar"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Three bodies, six faces, work in threes, can surrender",
+   "note": ""
+  },
+  {
+   "id": "dying",
+   "stage": 2,
+   "group": "Play",
+   "name": "Falling, lifting, anchors",
+   "now": 1,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "switch",
+    "brain"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "The other can save him; both down means back in under 4 s; Halvar remembers",
+   "note": ""
+  },
+  {
+   "id": "companion",
+   "stage": 2,
+   "group": "Play",
+   "name": "The other one fights along",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "switch",
+    "brain"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Useful, never steals the last hit, never blocks the way",
+   "note": ""
+  },
+  {
+   "id": "hud",
+   "stage": 2,
+   "group": "Screens",
+   "name": "Health, charge, gadgets",
+   "now": 3,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "sword"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Seen only when needed; looks like a notebook page",
+   "note": ""
+  },
+  {
+   "id": "fightsound",
+   "stage": 2,
+   "group": "Sound",
+   "name": "Blades, stone, bodies, music",
+   "now": 1,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "impact"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Material pairs, three versions each; music enters and leaves with the fight; a person has listened",
+   "note": ""
+  },
+  {
+   "id": "workshop",
+   "stage": 3,
+   "group": "Map",
+   "name": "The workshop, today, in the rain",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "kade",
+    "engine"
+   ],
+   "book": "STORY",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Playable 5 minutes; same ink look; machine starts, works four seconds, breaks",
+   "note": "Needs a design sheet. City parts can be used outside the window."
+  },
+  {
+   "id": "machine",
+   "stage": 3,
+   "group": "Objects",
+   "name": "The time machine and its six pieces",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [],
+   "book": "STORY",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "One design; every piece recognisable later as ring, halo, core, altar object",
+   "note": "Most important object in the game. Design first."
+  },
+  {
+   "id": "scenes",
+   "stage": 3,
+   "group": "Story",
+   "name": "Cutscene player",
+   "now": 2,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "engine"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "JSON scenes, skipping leaves the same state, starts from and returns to the player's camera",
+   "note": "Old camera work can help."
+  },
+  {
+   "id": "opening",
+   "stage": 3,
+   "group": "Story",
+   "name": "Opening: ten minutes",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "scenes",
+    "workshop",
+    "terrace",
+    "halvar",
+    "roofcrab"
+   ],
+   "book": "STORY",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "All eight beats in STORY.md, first smile before minute 3",
+   "note": ""
+  },
+  {
+   "id": "quay",
+   "stage": 3,
+   "group": "Map",
+   "name": "The whole Quay, 160 × 200 m",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "terrace"
+   ],
+   "book": "BUILD",
+   "goal": "goal-quay",
+   "picture": "",
+   "files": "",
+   "done": "Nine map steps; harbour, market, chapel of the badge, cliff path, two routes, six secrets",
+   "note": ""
+  },
+  {
+   "id": "people",
+   "stage": 3,
+   "group": "Living things",
+   "name": "Eight people with a day",
+   "now": 2,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "quay",
+    "guards"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Home, work, meal, one wrong thing each; remember a theft for two days",
+   "note": "Daily life logic exists in the city."
+  },
+  {
+   "id": "animals",
+   "stage": 3,
+   "group": "Living things",
+   "name": "Goats, cats, hens, donkeys, lizards",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "hound"
+   ],
+   "book": "ASSETS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Own gaits and a day; goats climb",
+   "note": ""
+  },
+  {
+   "id": "harbourmaster",
+   "stage": 3,
+   "group": "Bosses",
+   "name": "The Harbour Master",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "companion",
+    "takedowns",
+    "quay"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Seen, met, fought; three phases that need switching; 4 to 6 minutes",
+   "note": ""
+  },
+  {
+   "id": "notebook",
+   "stage": 3,
+   "group": "Building",
+   "name": "Notebook, looking, inventing",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "engine"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Sketch by looking; principles; first version fails as a joke",
+   "note": ""
+  },
+  {
+   "id": "chop",
+   "stage": 3,
+   "group": "Building",
+   "name": "Cutting trees, wood, recipes",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "notebook",
+    "trees"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "20 s from first blow to wood; the notch and fall are real; pencil drawing shows what is missing",
+   "note": ""
+  },
+  {
+   "id": "boat",
+   "stage": 3,
+   "group": "Building",
+   "name": "Raft and sailing boat",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "chop",
+    "sea"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Built in stages, wind matters, sits in the waves, carries two men and a dog",
+   "note": ""
+  },
+  {
+   "id": "diving",
+   "stage": 3,
+   "group": "Water",
+   "name": "Swimming and holding breath",
+   "now": 2,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "sea",
+    "walk"
+   ],
+   "book": "SYSTEMS",
+   "goal": "goal-below",
+   "picture": "",
+   "files": "",
+   "done": "40 s breath without a bar; full 3D moves; climb out anywhere sensible",
+   "note": ""
+  },
+  {
+   "id": "voices",
+   "stage": 3,
+   "group": "Sound",
+   "name": "Five main voices",
+   "now": 2,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Chosen by you by ear from three each; no voice sounds like a real known person",
+   "note": "Voice model is installed on the server. Three samples wait for your ears."
+  },
+  {
+   "id": "lines",
+   "stage": 3,
+   "group": "Story",
+   "name": "Lines and signs for the Quay",
+   "now": 0,
+   "status": "todo",
+   "who": "Haiku or Gemma",
+   "needs": [
+    "people"
+   ],
+   "book": "STORY",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "No line repeats within 10 minutes; one in five drafts kept",
+   "note": ""
+  },
+  {
+   "id": "title",
+   "stage": 3,
+   "group": "Screens",
+   "name": "Title, map, pause, settings, saves",
+   "now": 3,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "terrace",
+    "hud"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Terrace live behind the title; map is the drawn notebook; keys and pad",
+   "note": ""
+  },
+  {
+   "id": "music",
+   "stage": 3,
+   "group": "Sound",
+   "name": "Music for the Quay",
+   "now": 1,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "One instrument; quiet by default; a person has listened",
+   "note": ""
+  },
+  {
+   "id": "desert",
+   "stage": 4,
+   "group": "Map",
+   "name": "Desert, 500 × 500 m",
+   "now": 3,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "quay"
+   ],
+   "book": "BUILD",
+   "goal": "goal-desert",
+   "picture": "now-desert",
+   "files": "",
+   "done": "Nine map steps, ripples that split and join, tracks stay, ships as landmarks",
+   "note": "Colours work. The bone snake and the text in the sky are out."
+  },
+  {
+   "id": "oldtide",
+   "stage": 4,
+   "group": "Bosses",
+   "name": "Old Tide, the serpent",
+   "now": 1,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "desert",
+    "horse",
+    "gadgets"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "A living old sea animal; hand-made head; six body pieces; chase, climb, core, sea returns",
+   "note": "Moving body proven cheap. Design starts again."
+  },
+  {
+   "id": "horse",
+   "stage": 4,
+   "group": "Living things",
+   "name": "The horse",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "hound"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Walk, trot, gallop as different movements; whistle; fight from the saddle",
+   "note": ""
+  },
+  {
+   "id": "spread",
+   "stage": 4,
+   "group": "Play",
+   "name": "Enemies learn from Kade",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "notebook",
+    "brain"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Spread 0 to 3 per region, visible in what guards carry and paint",
+   "note": ""
+  },
+  {
+   "id": "sandstorm",
+   "stage": 4,
+   "group": "Weather",
+   "name": "Wind, dust, heat",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "desert"
+   ],
+   "book": "LOOK",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Changes sight and sound; within the speed limit",
+   "note": ""
+  },
+  {
+   "id": "bell",
+   "stage": 5,
+   "group": "Map",
+   "name": "Monastery at dusk",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "desert"
+   ],
+   "book": "BUILD",
+   "goal": "goal-bell",
+   "picture": "",
+   "files": "",
+   "done": "Nine map steps; bells hide footsteps; white flowers; monks turn the wheels",
+   "note": ""
+  },
+  {
+   "id": "abbot",
+   "stage": 5,
+   "group": "Bosses",
+   "name": "The Abbot and Mira",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "bell"
+   ],
+   "book": "ASSETS",
+   "goal": "goal-bell",
+   "picture": "",
+   "files": "",
+   "done": "Antlers, brass coil, hands and cloth at hero quality; mask breaks; face of a 91-year-old woman",
+   "note": ""
+  },
+  {
+   "id": "stealth",
+   "stage": 5,
+   "group": "Play",
+   "name": "Sneaking",
+   "now": 1,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "brain"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Light, noise, grass, backs; two heroes in two places",
+   "note": ""
+  },
+  {
+   "id": "oath",
+   "stage": 5,
+   "group": "Map",
+   "name": "Snow mountain at night",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "bell"
+   ],
+   "book": "BUILD",
+   "goal": "goal-oath",
+   "picture": "",
+   "files": "",
+   "done": "Nine map steps; climbing; stars; tracks in snow",
+   "note": ""
+  },
+  {
+   "id": "sten",
+   "stage": 5,
+   "group": "Bosses",
+   "name": "Sten and the rings",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "oath"
+   ],
+   "book": "FIGHT",
+   "goal": "goal-oath",
+   "picture": "",
+   "files": "",
+   "done": "Rings are machine bearings and take back his mistakes; duel",
+   "note": ""
+  },
+  {
+   "id": "glider",
+   "stage": 5,
+   "group": "Building",
+   "name": "Powder, hand cannon, glider",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "notebook"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "First versions fail well; each changes how a place can be played",
+   "note": ""
+  },
+  {
+   "id": "below",
+   "stage": 6,
+   "group": "Water",
+   "name": "The sunken town",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "diving"
+   ],
+   "book": "SYSTEMS",
+   "goal": "goal-below",
+   "picture": "",
+   "files": "",
+   "done": "Own colours, light shafts, kelp, shoals; coffee machine still on",
+   "note": ""
+  },
+  {
+   "id": "breather",
+   "stage": 6,
+   "group": "Building",
+   "name": "The breather",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "notebook",
+    "diving"
+   ],
+   "book": "SYSTEMS",
+   "goal": "goal-below",
+   "picture": "",
+   "files": "",
+   "done": "Copper and glass collar; first one leaks; 6 minutes of air",
+   "note": ""
+  },
+  {
+   "id": "deep",
+   "stage": 6,
+   "group": "Bosses",
+   "name": "The Deep",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "below"
+   ],
+   "book": "FIGHT",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Never fought, only escaped; frightening with almost nothing shown",
+   "note": ""
+  },
+  {
+   "id": "ending",
+   "stage": 6,
+   "group": "Story",
+   "name": "The choice",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "below",
+    "sten",
+    "abbot"
+   ],
+   "book": "STORY",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Three endings that follow from what was built and who was spared",
+   "note": ""
+  },
+  {
+   "id": "coop",
+   "stage": 7,
+   "group": "Engine",
+   "name": "Two players",
+   "now": 1,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "ending"
+   ],
+   "book": "SYSTEMS",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "One is Kade, one is Halvar; one browser hosts",
+   "note": ""
+  },
+  {
+   "id": "wide",
+   "stage": 7,
+   "group": "Map",
+   "name": "Land between the regions",
+   "now": 0,
+   "status": "todo",
+   "who": "Sol",
+   "needs": [
+    "ending"
+   ],
+   "book": "BUILD",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Grow only where the small version is approved",
+   "note": ""
+  },
+  {
+   "id": "public",
+   "stage": 7,
+   "group": "Engine",
+   "name": "Name, clean history, open source",
+   "now": 0,
+   "status": "todo",
+   "who": "Terra or Sonnet",
+   "needs": [
+    "ending"
+   ],
+   "book": "START",
+   "goal": "",
+   "picture": "",
+   "files": "",
+   "done": "Name chosen by the owner; no server address or private data in the history",
+   "note": ""
+  }
+ ]
+}

@@ -7,3 +7,5 @@ raw/
 .DS_Store
 .cache
 __pycache__
+
+PLAN.html
