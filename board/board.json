@@ -116,7 +116,7 @@
    "group": "Surfaces",
    "name": "Walls, steps, arches, columns",
    "now": 3,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -126,7 +126,8 @@
    "picture": "",
    "files": "",
    "done": "Kit of 24 pieces on a 0.5 m grid, three versions of common ones, carved capitals from drawn sheets, chipped edges in the silhouette",
-   "note": "Shapes come straight from code. No carving yet."
+   "note": "A street corner is being built from a free village kit, roughened and turned into ink.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "cliff",
@@ -299,7 +300,7 @@
    "group": "People",
    "name": "Walking, starting, stopping, turning",
    "now": 2,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "kade",
@@ -310,7 +311,8 @@
    "picture": "",
    "files": "",
    "done": "Speed follows the recording within 8 %; real takes for start, stop, turn 90 and 180, stairs; foot slip under 1 cm; 10 s side view next to a film of a person",
-   "note": "Old walk: steps stretched from 1.32 to 1.57 m. That is why it looked wrong."
+   "note": "Kade is being put into the game with free ready-made movements: walk, run, climb, roll, sword and more.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "hound",
@@ -1034,7 +1036,7 @@
    "picture": "",
    "files": "",
    "done": "One instrument; quiet by default; a person has listened",
-   "note": ""
+   "note": "360 free music pieces are on the server. The medieval ones come first. Nobody has listened to them yet."
   },
   {
    "id": "desert",
