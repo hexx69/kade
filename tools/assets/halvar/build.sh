@@ -18,5 +18,5 @@ for set in wardrobe skin eyes locks; do
         --encode uastc --uastc_quality 2 --uastc_rdo_l 1.8 --zcmp 16 "out/$set.ktx2" "${files[@]}"
 done
 node ../kade2/compress.mjs out/halvar-raw.glb out out/halvar.glb
-test "$(wc -c <out/halvar.glb)" -lt 6000000
+test "$(wc -c <out/halvar.glb)" -lt 5000000
 ' build "${1:-}"

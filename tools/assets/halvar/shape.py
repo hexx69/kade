@@ -47,17 +47,18 @@ x, y, z = p.T
 shoulder, wrist = source["bind"][[joint("L_UpperArm"), joint("L_Hand")], :3, 3][:, [0, 2, 1]] * (1, -1, 1)
 dist = np.abs(x)
 centre = p[tri].mean(1)
-sleeve = dist > .19
 end = .508
-# Fitted mail sleeves use the arm centres, to keep the volume changes away from the hands.
+# Use a continuous shoulder transition so the old torso/sleeve boundary stays closed.
 cx = np.clip((dist - shoulder[0]) / (wrist[0] - shoulder[0]), 0, 1)
 axis = shoulder + cx[:, None] * (wrist - shoulder)
-ease = np.interp(dist, [.17, .28, .42, end, .55], [.145, .24, .19, .075, 0])
-p[sleeve, 1:] += (p[sleeve, 1:] - axis[sleeve, 1:]) * ease[sleeve, None]
-p[sleeve] += form["n"][sleeve] * (.010 * np.clip((.55 - dist[sleeve]) / .12, 0, 1))[:, None]
-torso = ~sleeve
-p[torso, 0] *= 1.17
-p[torso, 1] *= 1.17
+arm = np.clip((dist - .168) / .15, 0, 1)
+arm = arm * arm * (3 - 2 * arm)
+ease = np.interp(dist, [.17, .28, .40, end, .55], [.22, .38, .30, .13, 0])
+p[:, 1:] += (p[:, 1:] - axis[:, 1:]) * (ease * arm)[:, None]
+p += form["n"] * (.010 * arm * np.clip((.55 - dist) / .12, 0, 1))[:, None]
+width = np.interp(z, [.88, 1.03, 1.15, 1.32, 1.42, 1.50], [1.10, 1.02, 1.13, 1.32, 1.34, 1.10])
+p[:, 0] *= 1 + (width - 1) * (1 - arm)
+p[:, 1] *= 1 + np.interp(z, [.88, 1.04, 1.28, 1.46], [.15, .06, .15, .08]) * (1 - arm)
 use = (centre[:, 2] > .884) & (centre[:, 2] < 1.475) & (np.abs(centre[:, 0]) < end)
 form["i"] = tri[use]
 # Cylindrical coordinates split at the back seam. Sleeves are unwrapped around their long axes.
@@ -85,17 +86,18 @@ reduce("mail", form, (9600, 2800, 590))
 for name in ("trousers", "boots"):
     row = body_part(f"piece_{name}_0_near")
     p = row["p"]
+    x, y, z = p.T
+    centre = np.sign(x) * .112
     if name == "trousers":
-        centre = np.sign(p[:, 0]) * .106
-        p[:, 0] += (p[:, 0] - centre) * .16
-        p[:, 1] *= 1.08
-        # The gathered ankles disappear into the upper wraps.
+        gather = np.interp(z, [.23, .38, .51, .64, .98], [.65, .82, 1.21, 1.17, 1.08])
+        p[:, 0] = centre + (x - centre) * gather
+        p[:, 1] *= gather
     else:
-        centre = np.sign(p[:, 0]) * .118
-        p[:, 0] = centre + (p[:, 0] - centre) * .94
-        p[:, 1] += np.clip(-p[:, 1] - .09, 0, .2) * .12
+        sole = np.interp(z, [0, .06, .12, .49], [1.26, 1.26, 1.08, 1.08])
+        p[:, 0] = centre + (x - centre) * sole
+        p[:, 1] *= sole
     reduce(name, row, (7100, 2200, 610) if name == "trousers" else (3600, 1150, 390))
 
-for name, row, goals in make_kit(root, joint):
+for name, row, goals in make_kit(root, joint, form):
     reduce(name, row, goals)
 np.savez_compressed(root / "out/tailored.npz", **out)

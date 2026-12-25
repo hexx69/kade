@@ -15,8 +15,8 @@ from paint import face_ink, mesh, texture
 
 OUT = ROOT / "out"
 SLOT = {"mail": (0, 0, 1024), "skirt": (0, 0, 1024), "trousers": (1024, 0, 512),
-        "boots": (1536, 0, 512), "leather": (1024, 512, 512), "fittings": (1536, 512, 512),
-        "cloak": (0, 1024, 1024), "shield": (1024, 1024, 512), "sword": (1536, 1024, 512)}
+        "panels": (1024, 1536, 512), "collar": (1536, 1536, 512), "shafts": (1536, 0, 512), "boots": (1536, 0, 512), "leather": (1024, 512, 512), "fittings": (1536, 512, 512),
+        "cloak": (0, 1024, 1024), "mantle": (0, 1024, 1024), "shield": (1024, 1024, 512), "sword": (1536, 1024, 512)}
 
 
 def rgb(value):
@@ -27,60 +27,78 @@ def plate(name, size):
     y, x = np.mgrid[0:1:complex(size), 0:1:complex(size)]
     rng = np.random.default_rng(58)
     if name == "mail":
-        row = y * 91
-        column = x * 109 + .5 * (np.floor(row) % 2)
+        row = y * 55
+        column = x * 78 + .5 * (np.floor(row) % 2)
         dx, dy = column % 1 - .5, row % 1 - .5
-        ellipse = np.hypot(dx * .78 + .17 * dy * ((np.floor(row) % 2) * 2 - 1), dy * 1.2)
-        lip = np.exp(-((ellipse - .35) / .076)**2)
-        tone = 65 + 75 * lip + 39 * lip * (dy < -.13)
-        tone += 12 * np.sin(x * 133 + y * 62)
-        return Image.fromarray(np.uint8(np.clip(tone[..., None] * rgb("f2ede1") / 255, 0, 255)))
+        ellipse = np.hypot(dx * .85 + .14 * dy * ((np.floor(row) % 2) * 2 - 1), dy * 1.22)
+        ring = smooth(.23, .29, ellipse) * smooth(.49, .40, ellipse)
+        shine = ring * smooth(.08, -.26, dy)
+        group = smooth(-.42, .34, np.sin(x * 22 + y * 4) + .36 * np.cos(y * 22))
+        tone = 81 + 27 * group + 62 * ring + 55 * shine
+        return Image.fromarray(np.uint8(tone[..., None] * rgb("fffaed") / 255))
 
-    colors = {"trousers": ("3d2e23", "907d69"), "boots": ("271f18", "7d5941"),
-              "fittings": ("463125", "b49157"), "leather": ("3c2b21", "8d6950"),
-              "cloak": ("531e16", "ab583e"), "shield": ("423129", "8c694a"),
-              "sword": ("382923", "826450")}
+    colors = {
+        "trousers": ("302823", "a29179"), "boots": ("271e1a", "987450"),
+        "fittings": ("533c24", "d2ae6a"), "leather": ("36271e", "a57a51"),
+        "panels": ("382720", "a77951"), "collar": ("231c18", "665342"), "cloak": ("59251d", "b96045"),
+        "shield": ("46332a", "ae8c63"), "sword": ("382923", "9f8561"),
+    }
     dark, light = map(rgb, colors[name])
-    freq = 70 if name == "cloak" else 125
-    folds = .43 + .18 * np.sin(freq * x + 8 * np.sin(y * 7)) + .10 * np.sin(x * 18 + y * 15)
-    grain = .035 * np.sin(1630 * x + y * 125 + 3 * np.sin(10 * y))
+    tone = np.full_like(x, .66)
+    if name in ("boots", "leather", "panels", "collar"):
+        edges = np.minimum(y, 1 - y)
+        if name == "panels":
+            edges = np.minimum(edges, np.minimum(x, 1 - x))
+        tone -= .51 * smooth(.04, .009, edges)
+        tone += .28 * smooth(.018, .023, edges) * smooth(.062, .042, edges)
+        tone -= .26 * smooth(.088, .072, edges) * smooth(.050, .067, edges) * (np.cos(x * 136) > -.18)
+    if name in ("boots", "leather", "panels", "collar"):
+        taper = np.sin(math.pi * x)**.6
+        fold = np.sin(y * 29 + 1.3 * np.sin(x * 7) + x * 3)
+        tone -= (.13 * smooth(.58, .91, fold) + .19 * smooth(.94, .99, fold)) * taper
+    if name == "panels":
+        for u in (.16, .84):
+            for v in (.18, .49, .80):
+                d = np.hypot(x - u, y - v)
+                tone -= .42 * smooth(.041, .027, d)
+                tone += .86 * smooth(.024, .016, d) * smooth(v + .02, v - .008, y)
+    if name == "trousers":
+        for center, slope, length in ((.17, .31, .34), (.46, -.19, .28), (.76, .22, .44)):
+            crease = y - center - slope * (x - .5) - .05 * np.sin(x * 6)
+            tone -= .44 * np.exp(-(crease / .018)**2 - ((x - .53) / length)**4)
+            tone += .13 * np.exp(-((crease - .032) / .020)**2 - ((x - .53) / length)**4)
     if name == "cloak":
-        folds += .12 * np.sin(x * 52 - y * 13) + .10 * np.sin(y * 31 + x * 45)
-        folds -= .18 * np.exp(-((y - .92) / .08)**2)
-    if name in ("leather", "boots"):
-        # Extract short engraved creases from the CC0 scan; keep the drawn palette.
-        photo = np.asarray(Image.open(KADE / "packs/fabric_leather_02/diff.jpg")
-                           .convert("L").resize((size, size)), dtype=np.float32) / 255
-        grooves = photo - .5 * (np.roll(photo, 2, axis=0) + np.roll(photo, -2, axis=0))
-        grain += .18 * np.tanh(grooves * 11)
-    if name == "leather":
-        folds += .21 * np.exp(-((abs(y - .5) - .40) / .015)**2)
-        folds -= .19 * (np.sin(x * 300) > -.2) * np.exp(-((abs(y - .5) - .34) / .009)**2)
-    if name == "fittings":
-        folds += .2 + .12 * np.sin(x * 22 + y * 20)
+        fall = np.cos(x * 44 - (1 - y) * 9) + .53 * np.sin(x * 19 + (1 - y) * 4)
+        tone -= .26 * smooth(.17, .39, fall) + .28 * smooth(.96, 1.12, fall)
+        tone -= .10 * smooth(.16, .02, y)
     if name == "shield":
-        folds = .51 + .13 * np.sin(x * 155 + 2 * np.sin(y * 14))
-        folds -= .41 * np.exp(-((x * 6 + .4) % 1 - .5)**2 / .0008)
-        folds += .10 * np.sin(x * 632 + 3 * np.sin(y * 41))
-        metal = (1 - y) > .51
-        dark = np.where(metal[..., None], rgb("35312e"), dark)
-        light = np.where(metal[..., None], rgb("b5a691"), light)
-        folds += metal * (.13 + .13 * np.cos(y * 23))
+        grain = x + .006 * np.sin(y * 13 + x * 19)
+        tone -= .34 * smooth(.12, .025, abs((grain * 7 + .4) % 1 - .5))
+        tone -= .12 * smooth(.50, .75, np.sin(grain * 128))
+        metal = y < .23
+        dark = np.where(metal[..., None], rgb("45382b"), dark)
+        light = np.where(metal[..., None], rgb("cdb48a"), light)
+        spun = .51 + .33 * smooth(.15, .055, y) + .10 * np.sin(x * 2 * math.pi)
+        spun -= .32 * smooth(.028, .014, abs(y - .216))
+        spun += .26 * smooth(.023, .010, abs(y - .151))
+        tone = np.where(metal, spun, tone)
+        shaft = (y > .30) & (y < .44)
+        dark = np.where(shaft[..., None], rgb("2a1b14"), dark)
+        light = np.where(shaft[..., None], rgb("988261"), light)
+        tone = np.where(shaft, .34 + .22 * np.cos(x * 90) + .25 * smooth(.33, .30, y), tone)
     if name == "sword":
-        metal = (1 - y) > .38
-        dark = np.where(metal[..., None], rgb("514130"), dark)
-        light = np.where(metal[..., None], rgb("b89d76"), light)
-        folds += (metal * .26 + .19 * np.exp(-((x - .25) / .09)**2))
-    tone = np.clip(folds + grain, 0, 1)
-    image = Image.fromarray(np.uint8(dark + (light - dark) * tone[..., None]))
-    if name in ("cloak", "shield", "leather", "sword"):
+        tone += .19 * smooth(.18, .035, abs(x - .25))
+        light = np.where((y < .62)[..., None], rgb("c1ae8c"), light)
+    image = Image.fromarray(np.uint8(dark + (light - dark) * np.clip(tone, 0, 1)[..., None]))
+    if name != "fittings":
         draw = ImageDraw.Draw(image)
-        for _ in range(185 if name == "cloak" else 68):
-            x, y = rng.uniform(.03, .97, 2) * size
-            length = rng.uniform(3, size * .05)
-            dx = length * (.15 if name == "cloak" else .75)
-            shade = "#4b241c" if name == "cloak" else "#3a2a22"
-            draw.line((x, y, x + dx, y + length), fill=shade, width=max(1, size // 768))
+        for _ in range(230 if name in ("cloak", "shield") else 100):
+            px, py = rng.uniform(.02, .97, 2) * size
+            length = rng.uniform(4, size * .028)
+            vertical = name in ("cloak", "shield", "panels")
+            shade = tuple(np.uint8(dark if dark.ndim == 1 else dark[int(py), int(px)]))
+            dx, dy = (length * .11, length) if vertical else (length, length * .34)
+            draw.line((px, py, px + dx, py + dy), fill=shade, width=max(1, size // 512))
     return image
 
 
@@ -88,23 +106,27 @@ def head_shape(p):
     x, y, z = p.T
     front = smooth(.079, .126, -y)
     nose = front * np.exp(-((z - 1.587) / .024)**2 - (x / .025)**2)
-    x += .0084 * nose
-    y -= .0092 * nose
+    x += .011 * nose
+    y -= .013 * nose
     chin = front * np.exp(-((z - 1.513) / .042)**2)
     x *= 1 + .105 * chin
-    z -= .007 * chin
+    z += .012 * chin
+    neck = smooth(1.55, 1.47, z)
+    x *= 1 + .14 * neck
 
 
 def skin(body):
-    surface = Surface([mesh(body, "headnear"), mesh(body, "armsnear")], 1024)
+    head = mesh(body, "headnear")
+    head_shape(head["p"])
+    surface = Surface([head, mesh(body, "armsnear")], 1024)
     values = face_ink(surface, body["eyes_at"])
     x, y, z = surface.pos.T
-    mark = z - 1.577 - .90 * (x - .045) - .003 * np.sin(z * 575)
-    extent = smooth(1.539, 1.550, z) * smooth(1.660, 1.647, z)
-    extent *= smooth(.021, .046, x) * smooth(.064, .093, -y)
+    mark = z - 1.587 + 1.60 * (x - .045) - .003 * np.sin(z * 575)
+    extent = smooth(1.549, 1.566, z) * smooth(1.660, 1.647, z)
+    extent *= smooth(.012, .024, x) * smooth(.048, .078, -y)
     scar = extent * np.exp(-(mark / .0022)**2)
     edge = extent * np.exp(-((mark - .0024) / .0016)**2)
-    values += scar[:, None] * (rgb("825344") - values) * .79
+    values += scar[:, None] * (rgb("654037") - values) * .79
     values += edge[:, None] * (rgb("d8ada0") - values) * .73
     front = smooth(.059, .106, -y)
     cheeks = smooth(.024, .057, abs(x)) * smooth(1.539, 1.601, z)
@@ -113,7 +135,11 @@ def skin(body):
     finer = noise(surface.pos, .017, 172)
     direction = normalize(np.column_stack((np.ones(len(x)), x * 3, x * -11 + .20)))
     marks = strokes(surface, surface.flow(direction), front * wrinkle * (.3 + .7 * finer), .0021, .011, .00058, 74)
-    values += (rgb("654b38") - values) * (.37 * marks)[:, None]
+    lid_fold = z - (1.614 + .004 * np.exp(-((abs(x) - .032) / .012)**2))
+    hood = front * smooth(.014, .020, abs(x)) * smooth(.057, .044, abs(x))
+    hood *= np.exp(-(lid_fold / .0025)**2)
+    brow = hood * smooth(.017, .026, abs(x))
+    values += (rgb("4a3527") - values) * (.44 * marks + .52 * hood + .10 * brow)[:, None]
     image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=18)
     texture(OUT, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
@@ -122,11 +148,13 @@ def hair_texture():
     y, x = np.mgrid[0:1:512j, 0:1:512j]
     lean = .016 * np.sin(y * 13 + x * 17) + .012 * np.sin(24 * y - 33 * x)
     channel = x + lean
-    macro = .09 * np.sin(channel * 31 + np.sin(y * 9)) + .11 * np.sin(channel * 87)
-    fibres = .09 * np.sin(channel * 260 + y * 4) + .09 * np.sin(channel * 480)
+    macro = .13 * np.sin(channel * 31 + np.sin(y * 9)) + .13 * np.sin(channel * 87)
+    fibres = .15 * np.sin(channel * 260 + y * 4) + .09 * np.sin(channel * 437)
     ink = .10 * smooth(.26, .68, np.cos(y * 109 + 10 * np.cos(x * 37)))
     comb = np.clip(.53 + macro + fibres - ink, 0, 1)
-    tone = rgb("40332b") + comb[..., None] * (rgb("c6b79c") - rgb("40332b"))
+    shadow = rgb("28231c")
+    highlight = rgb("cbbb9f")
+    tone = shadow + comb[..., None] * (highlight - shadow)
     return Image.fromarray(np.uint8(tone))
 
 
@@ -136,11 +164,11 @@ def scalp(head, joint, lod):
     x, y, z = centre.T
     phi = np.arctan2(x, -y - .006)
     recede = np.interp(abs(phi), (0, .45, .93, 1.37, 2.0, 3.15), (1.684, 1.674, 1.663, 1.640, 1.545, 1.535))
-    recede += .004 * np.sin(phi * 16 + 1) + .008 * np.sin(phi * 2)
+    recede += .002 * np.sin(phi * 16 + 1) + .007 * np.sin(phi * 2)
     top = (z > recede) & ((abs(x) < .081) | (z > 1.645))
     front = (y < -.038) & (abs(x) < .079)
     beard_top = 1.548 + .86 * np.maximum(0, abs(x) - .019) + .003 * np.sin(x * 239)
-    beard_low = 1.459 + 7.4 * x * x
+    beard_low = 1.494 + 6.3 * x * x + .008 * np.sin(x * 236)
     beard = front & (z < beard_top) & (z > beard_low)
     beard |= front & (z < 1.569 - .36 * abs(x)) & (z > 1.553 - .12 * abs(x)) & (y < -.092)
     face = i[top | beard]
@@ -148,12 +176,12 @@ def scalp(head, joint, lod):
     core = p[ids].copy()
     bx, by, bz = core.T
     lower = smooth(1.56, 1.489, bz) * smooth(.078, .020, abs(bx))
-    core += n[ids] * (.003 + .012 * lower[:, None])
-    core[:, 2] -= lower * .011
+    core += n[ids] * (.004 + .007 * lower[:, None])
+    core[:, 2] -= lower * .004
     core[:, 1] -= lower * .008
     points, faces = [core], [remap.reshape(-1, 3)]
     theta = np.arctan2(core[:, 0], -core[:, 1] - .004)
-    flow = .54 + core[:, 0] * 4.3 + .16 * np.sin(8 * core[:, 2] + 24 * core[:, 0])
+    flow = .49 + core[:, 0] * 5.1 + .043 * np.sin(34 * core[:, 2] + 91 * core[:, 0])
     wrap = .5 + theta / (2 * math.pi)
     uv = [np.stack((np.where(core[:, 2] < 1.57, flow, wrap), (core[:, 2] - 1.43) * 3), 1)]
     rng = np.random.default_rng(1428)
@@ -171,12 +199,14 @@ def scalp(head, joint, lod):
         a = weights @ p[tri]
         normal = weights @ n[tri]
         beard_lock = beard[idx]
-        length = rng.uniform(.015, .047) if beard_lock else rng.uniform(.040, .096)
-        width = rng.uniform(.0008, .0029) if beard_lock else rng.uniform(.0014, .006)
-        direction = np.array((np.sign(a[0]) * rng.uniform(.07, .25), -.12 if beard_lock else .37, -.87 if beard_lock else -.48))
+        length = rng.uniform(.009, .026) if beard_lock else rng.uniform(.045, .108)
+        width = rng.uniform(.0011, .0030) if beard_lock else rng.uniform(.0007, .0037)
+        spread = rng.uniform(.08, .39)
+        direction = np.array((np.sign(a[0]) * spread, -.30 if beard_lock else .37,
+                              rng.uniform(-.93, -.62) if beard_lock else -.48))
         across = np.cross(direction, normal)
         across /= max(np.linalg.norm(across), .001)
-        bend = rng.uniform(.002, .007) if beard_lock else rng.uniform(.004, .015)
+        bend = rng.uniform(.002, .008) if beard_lock else rng.uniform(.004, .015)
         phase = rng.uniform(0, 6.28)
         u0 = rng.uniform(.02, .90)
         path, coords, indices = [], [], []
@@ -233,7 +263,7 @@ def run():
     pieces = np.load(OUT / "tailored.npz")
     atlas = Image.new("RGB", (2048, 2048), "#573d2e")
     for name, (x, y, size) in SLOT.items():
-        if name != "skirt":
+        if name not in ("skirt", "shafts", "mantle"):
             atlas.paste(plate(name, size), (x, y))
     texture(OUT, "wardrobe", atlas)
     texture(OUT, "locks", hair_texture())
