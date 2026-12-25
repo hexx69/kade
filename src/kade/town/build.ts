@@ -213,8 +213,8 @@ function draw(p: Piece, r: Random, shape: Shapes, places: Place[]) {
     case "deck": {
       timberTable(s, r, p.at, w, h, d, turn);
       const end = x < -9 ? -1 : 1;
-      places.push({ part: "FarmCrate_Apple", at: [x + end * (w / 2 - .62), y + h, z + d / 2 - .55], scale: .64, yaw: end * .18 },
-        { part: "Vase_2", at: [x + end * (w / 2 - .5), y + h, z - d / 2 + .53], scale: .65, tint: "#a36f51", yaw: r() * 6.28 });
+      places.push({ part: "FarmCrate_Apple", at: [x + end * (w / 2 - .62), y + h, z + d / 2 - .97], scale: .72, yaw: end * .18 },
+        { part: "Vase_2", at: [x + end * (w / 2 - .5), y + h, z - d / 2 + 1.0], scale: .82, tint: "#a36f51", yaw: r() * 6.28 });
       break;
     }
     case "crate": places.push({ part: "Crate_Wooden", at: p.at, yaw: between(r, -.12, .12), scale: [w / .85, h / .93, d / .9], vary: between(r, .9, 1.1) }); break;
@@ -302,4 +302,3 @@ function boat(s: Shape, cloth: Shape, r: Random, b: Decor["boats"][number]) {
   };
   for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) cloth.quad(q(i, k), q(i + 1, k), q(i + 1, k + 1), q(i, k + 1), { colour: shade(canvas, i % 2 ? .95 : 1.03), tone: "plaster", sway: b.sail ? .03 * Math.sin(i / n * 3.14) : 0 }, [sn, 0, c]);
 }
-

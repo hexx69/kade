@@ -63,7 +63,11 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null } = {})
   tone = tone.mul(smoothstep(.27, .33, patch).mul(.13).oneMinus());
   if (cliff) {
     const marks = texture(cliff, attribute("uv", "vec2")).r;
-    tone = mix(.085, 1, marks);
+    // Leave room for the future carving while preserving the major fractures through that face.
+    const panel = smoothstep(1, .4, length(vec2(P.x.add(44).div(27), P.y.sub(35).div(23))))
+      .mul(smoothstep(-295, -256, P.z)).mul(.57);
+    const paper = mix(marks, mix(.67, .98, smoothstep(.09, .87, marks)), panel);
+    tone = mix(.075, 1, paper);
   }
   if (atlas) {
     const card = texture(atlas, attribute("uv", "vec2"));

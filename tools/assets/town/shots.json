@@ -1,6 +1,7 @@
 [
   { "name": "start", "run": "await kade.sim(90)" },
   { "name": "cliff-zoom", "run": "await kade.sim(30); kade.view.frame = { eye: [0, 6, 5], at: [-38, 32, -265], fov: 19 }; await kade.sim(0); kade.view.frame = null" },
+  { "name": "rocks-close", "run": "kade.put(-18.8, 0, -18.8, -2.4); await kade.sim(30); kade.view.frame = { eye: [-19, 1.7, -19], at: [-22.15, -.15, -22.4], fov: 54 }; await kade.sim(0); kade.view.frame = null" },
   { "name": "cypress-close", "run": "kade.put(-4, 0, -11, 0); await kade.sim(30); kade.view.frame = { eye: [-2, 1.7, -8.3], at: [-4.7, 2.25, -9.8], fov: 55 }; await kade.sim(0); kade.view.frame = null" },
   { "name": "stairs-up", "run": "kade.put(0, 0, -14, 0); await kade.sim(100, (c) => {})" },
   { "name": "stairs-mid", "run": "kade.put(0.4, 2, -4.2, 0.12); kade.world.camera.pitch = -0.02; await kade.sim(60)" },

@@ -117,12 +117,15 @@ try {
   console.log("adapter:", adapter);
   if (!adapter.toLowerCase().includes(adapterKind)) throw Error(`Expected ${adapterKind}; stopping before anything is drawn.`);
 
-  await send("Page.navigate", { url: `${origin}/kade.html?capture&res=1` });
-  for (let i = 0; ; i++) {
-    if (await run(`!!globalThis.kade && !document.querySelector("#play").hidden`).catch(() => false)) break;
-    if (i > 900) throw Error("the game did not start: " + await run(`document.querySelector("#progress")?.textContent`));
-    await sleep(1000);
+  async function ready() {
+    for (let i = 0; ; i++) {
+      if (await run(`!!globalThis.kade && !document.querySelector("#play").hidden`).catch(() => false)) return;
+      if (i > 900) throw Error("the game did not start: " + await run(`document.querySelector("#progress")?.textContent`));
+      await sleep(1000);
+    }
   }
+  await send("Page.navigate", { url: `${origin}/kade.html?capture&res=1` });
+  await ready();
   await run(`localStorage.clear(); document.querySelector("#menu").hidden = true; document.querySelector("#notice").hidden = true; true`);
 
   const shots = JSON.parse(readFileSync(new URL("shots.json", import.meta.url), "utf8"));
@@ -162,6 +165,22 @@ try {
     }
     rmSync(frames, { recursive: true });
     console.log("route peak", { draws, triangles });
+  }
+  if (only.includes("reload")) {
+    const before = await run(`(async () => {
+      document.querySelector("#play").click();
+      kade.put(-.4, 4, 2.4, Math.PI);
+      await kade.sim(16, (c, i) => { c.cinema = i === 0; });
+      if (!kade.world.cinema.on) throw Error("The R camera did not start");
+      dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+      if (kade.playing || kade.world.cinema.on) throw Error("Pause did not interrupt the R camera");
+      return JSON.parse(localStorage.getItem("afterkade.save.auto")).heroes.kade.at;
+    })()`);
+    await send("Page.reload");
+    await ready();
+    const after = await run(`[kade.active().pos.x, kade.active().pos.y, kade.active().pos.z]`);
+    if (Math.hypot(...after.map((v, i) => v - before[i])) > .02) throw Error("The terrace save did not restore the player");
+    console.log("reload", JSON.stringify({ before, after }));
   }
   socket.close();
 } catch (error) {
