@@ -1057,3 +1057,5 @@ and share the game clock and the Quay wind rhythm.
 - The pulled-up boat uses the existing harbour clinker kit. The stones along the surf reuse the existing Poly Haven shore scans listed above. The shells, driftwood, nets, kelp and fish are original geometry.
 - The dry-stone wall, straw piles, tied sheaves, hay cart and twisted olive are original geometry. The walkable land and entry to the haystack are defined in `src/kade/data/terrace.json`.
 - The meadow poppies, thyme and beach squill use original bent petals and stems. Poppies have buds, open cups and spent blooms. The grass uses seeded clumps with original blade and seed-head geometry.
+
+- The drowned landing, amphorae, fractured statue, anchor, wreck and sea life use original geometry. The submerged boulders reuse the existing Poly Haven Boulder 01 scan (CC0). Sand and stone carry a moving caustic pattern drawn in their materials.

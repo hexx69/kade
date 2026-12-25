@@ -1,11 +1,12 @@
 // Sand and the drift line where the working harbour meets the water.
 import * as THREE from "three/webgpu";
-import { abs, attribute, color, fract, mix, positionLocal, positionWorld, sin, smoothstep, texture, vec2, vec3 } from "three/tsl";
+import { abs, attribute, color, mix, positionWorld, sin, smoothstep, texture, vec2 } from "three/tsl";
 import type { World } from "../world.ts";
 import { SEA } from "../swim.ts";
 import { beachHeight, beachSurface } from "../physics.ts";
 import { random, rgb, one, Shape, type P } from "../town/shape.ts";
 import { noise } from "./noise.ts";
+import { createBelow } from "./below.ts";
 import { ink, time, unlit } from "./materials.ts";
 
 export function shapeGeometry(s: Shape) {
@@ -64,7 +65,7 @@ function shoreDressing(x: number, z: number, w: number, d: number, ground: (x: n
   return s;
 }
 
-export async function createBeach(world: World, bytes: ArrayBuffer) {
+export async function createBeach(world: World, bytes: ArrayBuffer, rockBytes: ArrayBuffer) {
   const root = new THREE.Group();
   const bay = world.area.pieces.find(p => p.material === "beach");
   if (!bay) return { root, update() {} };
@@ -92,12 +93,8 @@ export async function createBeach(world: World, bytes: ArrayBuffer) {
   const detail = new THREE.Mesh(shapeGeometry(shoreDressing(x, z, w, d, ground)), ink(attribute("color", "vec3")));
   detail.receiveShadow = true;
   root.add(detail);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), unlit(
-    mix(color("#203b36"), color("#5b7763"), smoothstep(.75, .94, fract(q.y.mul(.42).add(q.x.mul(.21)).add(ripple.mul(2)).add(time.mul(.14)))))));
-  floor.rotation.x = -Math.PI / 2; floor.position.set(0, -8.2, -33);
-  root.add(floor);
-  const seaLife = underwater();
-  root.add(seaLife.root);
+  const seaLife = await createBelow(world, scan, rockBytes);
+  root.add(seaLife.floor, seaLife.root);
 
   const sole = new THREE.CircleGeometry(1, 9);
   sole.rotateX(-Math.PI / 2);
@@ -109,7 +106,6 @@ export async function createBeach(world: World, bytes: ArrayBuffer) {
   const bayCentre = new THREE.Vector3(x, y + h / 2, z + d / 2);
   return { root, update(camera: THREE.PerspectiveCamera, now: number, compiling: boolean) {
     const submerged = camera.position.y < SEA - .09;
-    floor.visible = compiling || submerged;
     const beachDistance = camera.position.distanceToSquared(bayCentre);
     detail.visible = compiling || beachDistance < 62 ** 2;
     detail.castShadow = beachDistance < 23 ** 2;
@@ -134,48 +130,5 @@ export async function createBeach(world: World, bytes: ArrayBuffer) {
     }
     prints.count = count; prints.visible = count > 0;
     if (count) prints.instanceMatrix.needsUpdate = true;
-  } };
-}
-
-function underwater() {
-  const root = new THREE.Group(), s = new Shape(), r = random(30);
-  // Weed anchors on the seabed and across the last metres of the beach slope.
-  for (let i = 0; i < 80; i++) {
-    const x = -23 + r() * 67, z = -35 - r() * 35;
-    const y = x > 3.4 && x < 40.3 && z > -50 ? (z + 50) * .17 - 3.4 : -8.18;
-    if (y > -1.9) continue;
-    const rock = tint(one(r, ["#284b48", "#45635a", "#132e2c"])), a = .18 + r() ** 2 * .65;
-    const p: P = [x - a, y, z - a * .6], q: P = [x + a, y, z - a * .3], top: P = [x + .14, y + a * .63, z];
-    s.tri(p, q, top, rock); s.tri(q, [x, y, z + a], top, tint("#5b7766")); s.tri([x, y, z + a], p, top, rock);
-    for (let j = 0; j < 5; j++) {
-      const b = x + (r() - .5) * a, long = .24 + r() * .86;
-      s.quad([b, y, z], [b + .07, y, z], [b + .19, y + long * .58, z + .09], [b + .26, y + long, z + .18], { ...tint("#294d38"), sway: [0, 0, .1, .22] });
-    }
-  }
-  const weed = unlit(attribute("color", "vec3"), { side: THREE.DoubleSide });
-  const strength = attribute("sway", "float");
-  // Displace only the tips, using the same time source as the surface.
-  const mesh = new THREE.Mesh(shapeGeometry(s), weed);
-  weed.positionNode = positionLocal.add(vec3(sin(time.mul(1.5).add(positionLocal.z)).mul(strength), 0, sin(time.add(positionLocal.x)).mul(strength).mul(.45)));
-  root.add(mesh);
-  const fish = new Shape();
-  fish.tri([-.18, 0, 0], [.04, .095, 0], [.22, 0, 0], tint("#9ba885"));
-  fish.tri([-.18, 0, 0], [.22, 0, 0], [.025, -.067, .01], tint("#425b51"));
-  fish.tri([-.12, 0, 0], [-.29, .086, 0], [-.282, -.075, .02], tint("#5d7866"));
-  const shoal = new THREE.InstancedMesh(shapeGeometry(fish), unlit(attribute("color", "vec3"), { side: THREE.DoubleSide }), 14);
-  shoal.frustumCulled = false; root.add(shoal);
-  const marker = new THREE.Object3D();
-  return { root, update(now: number, submerged: boolean, eye: THREE.Vector3, compiling: boolean) {
-    root.visible = compiling || (submerged && eye.z < -23 && eye.z > -78);
-    if (!root.visible) return;
-    for (let i = 0; i < shoal.count; i++) {
-      const a = now * .29 + i * .105, lane = 3.9 + (i % 4) * .31;
-      const offshore = i >= 7;
-      marker.position.set((offshore ? 14.9 : 17) + Math.cos(a) * lane, (offshore ? -4.65 : -2.32) + Math.sin(a * 1.3 + i) * .36,
-        (offshore ? -59.3 : -48) + Math.sin(a) * lane * .8);
-      marker.rotation.y = Math.atan2(-Math.cos(a) * .8, -Math.sin(a)) + Math.sin(now * 7 + i) * .11;
-      marker.updateMatrix(); shoal.setMatrixAt(i, marker.matrix);
-    }
-    shoal.instanceMatrix.needsUpdate = true;
   } };
 }

@@ -1,6 +1,6 @@
 // The one door to drawing. The game hands over a world and a blend between two steps; nothing here changes the world.
 import * as THREE from "three/webgpu";
-import { color } from "three/tsl";
+import { belowSky } from "./below.ts";
 import { SEA } from "../swim.ts";
 import cameraData from "../data/camera.json" with { type: "json" };
 import cinemaData from "../data/cinema.json" with { type: "json" };
@@ -42,13 +42,13 @@ export async function createView(world: World, capture = false, progress?: (got:
   const refreshShadow = shadowCadence();
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
-  const submergedSky = new THREE.Mesh(sky.geometry, unlit(color(0x1c403b), { side: THREE.BackSide, depthWrite: false }));
+  const submergedSky = new THREE.Mesh(sky.geometry, unlit(belowSky(), { side: THREE.BackSide, depthWrite: false }));
   submergedSky.scale.setScalar(.02);
   scene.add(submergedSky);
   const sea = createSea(world), waterEffects = createWaterEffects(world);
   scene.add(sea.mesh, waterEffects.root, createDrift(), sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
-  const beach = await createBeach(world, files.sand);
+  const beach = await createBeach(world, files.sand, files["boulder_01.glb"]);
   const meadow = createMeadow(world);
   scene.add(beach.root, meadow.root);
   const [figures, hound, terrace, life] = await loadModels(renderer, world, files);
