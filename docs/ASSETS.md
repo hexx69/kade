@@ -961,3 +961,13 @@ with dyed materials until his own exists.
 | Temple, cypress sprays, deck trestles and planks | Original project geometry | Uses the existing project stone and wood ink tones. Table stock reuses the credited town prop kit. |
 
 To rebuild on the asset server, copy the scripts in `tools/assets/cliff/` to `~/kade-build/after-kade/coast/cliff-work/` and link that directory to the existing build dependencies as `node_modules`. From `cliff-work`, run `../../bin/heavy bash build.sh` and copy only the contents of `game/` to `src/kade/assets/coast/`. The first two scans reuse the original coast bakes when available.
+
+## After Kade Halvar
+
+- The CC0 MakeHuman Community base, facial targets, eyes and Bip01 bind come from the [Kade build](#after-kade-hero-study). Halvar uses the fitted anatomical surface for the chain shirt, with extra shoulder and torso volume, an asymmetric nose and an inked cheek scar. The reused trousers are Cortu Johnstone’s cargo trousers, CC0. The boot base is Mindfront’s male biker boots, CC BY 4.0. The boot toes were narrowed and the tall wraps and buckles were made for Halvar.
+- Quaternius’s `Shield_Wooden`, `Sword_Bronze` and `Pouch_Large` OBJ files come from [Fantasy Props MegaKit Standard](https://quaternius.itch.io/fantasy-props-megakit). The archive’s `License_Standard.txt` dedicates these files under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The shield was enlarged and dented, with engraved wood and broken shafts. The sword and pouch were refitted to Halvar’s belt. Halvar’s scabbard, harness, brooch, cloak, beard and ink plates were made for After Kade.
+- [Fabric Leather 02](https://polyhaven.com/a/fabric_leather_02), Rob Tuytel, CC0. A high-pass treatment of the diffuse scan supplies short engraved creases on the belts, wraps and boots.
+
+[The Halvar builder](../tools/assets/halvar/) runs on the shared render host from `~/kade-build/after-kade/halvar`. It reads the existing `../kade2/out/body.npz` and bind inputs, and imports the three props from the read-only free pack. The game loads `lab/public/halvar.glb` for Halvar. Its three LODs share the original rig. The sword and shield have stowed and hand markers for later equip animation. Cape lift is an animated shape driven by a damped spring.
+
+The fourth Halvar pack is the reviewed version. It contains 60,888, 21,833 and 4,927 triangles and 8, 8 and 6 mesh primitives across the three LODs. The fifth beard study left visible breaks around the mouth at 1 m. The recorded terrace route exercised walking, running, stairs, climbing and landing on the server.
