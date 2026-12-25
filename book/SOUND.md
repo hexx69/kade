@@ -15,7 +15,7 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". Today
 | 2 | Places: sea, wind, gulls, harbour, meadow, under water | done | Sound step 2: verify the eight place mixes |
 | 3 | Footsteps and cloth | done | Sound step 3: play recorded footsteps from animation contacts |
 | 4 | Fights, bell, crab, dog | done | Sound step 4: verify recorded fight and story cues |
-| 5 | Music | unfinished | All three candidate sets and the coda packed. Browser lifecycle check pending. |
+| 5 | Music | done | Sound step 5: verify the adaptive score |
 | 6 | Listening page for the owner, final check | todo | |
 
 ## Material
@@ -84,6 +84,8 @@ The cue-bank test checks every name in `Sound`. Server Chrome decoded all 114 pa
 - Fight layer enters within one bar and leaves within four seconds of the end. A stronger one for the crab. A short ending under "The Quay, part one".
 - Work with three candidates for each of the three moods, switched by `?music=1..3`, until the owner has chosen.
 - Check: enter, leave, pause, hero switch and death leave no music hanging.
+
+The three candidate sets use original single-oud exploration phrases and eight-bar battle loops at 95 BPM. After Play, the game requests the selected set and the coda. On server Chrome, `?music=2` decoded exactly those four files. The fight and crab tracks started on entry, the crab track scheduled its release at 1.18 seconds, and the hero switch, death and pause stopped their old tracks. Resume started a new track, and the 4.95-second coda played once. A person still needs to choose the candidate set.
 
 ## Step 6: listening page and final check
 
