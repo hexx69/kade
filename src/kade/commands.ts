@@ -1,0 +1,11 @@
+// What the game is allowed to know about the player's hands. Devices write here; the simulation only reads this,
+// so a test, a recording or a second player can drive the game the same way a keyboard does.
+export type Commands = {
+  moveX: number; moveY: number; // right and forward, camera relative, length at most 1
+  lookX: number; lookY: number; // radians asked for since the last step
+  run: boolean;
+  jump: boolean; switch: boolean; // presses: held until one simulation step has seen them
+};
+export const commands = (): Commands => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, switch: false });
+/** Called after a step, so a press or a mouse movement is used exactly once however many steps a frame holds. */
+export function consume(c: Commands) { c.lookX = c.lookY = 0; c.jump = c.switch = false; }

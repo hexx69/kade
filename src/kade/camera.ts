@@ -1,0 +1,70 @@
+// Third-person camera. The arm is swept as a ball, so the eye and its near plane stay outside walls.
+import data from "./data/camera.json" with { type: "json" };
+import { STEP } from "./loop.ts";
+import { copy, RAPIER, set, v, type V } from "./physics.ts";
+import { active, type Hero, type World } from "./world.ts";
+
+const head = v(), side = v(), dir = v(), up = v(0, 1, 0);
+let ball: InstanceType<typeof RAPIER.Ball> | undefined, small: typeof ball;
+
+/** The eye that belongs to a pivot, two angles, a sideways offset and an arm length. Returns `out`. */
+export function eye(out: V, pivot: V, yaw: number, pitch: number, shoulder: number, arm: number) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), flat = Math.cos(pitch) * arm;
+  return set(out, pivot.x - c * shoulder - s * flat, pivot.y - Math.sin(pitch) * arm, pivot.z + s * shoulder - c * flat);
+}
+type Shot = World["camera"]["prev"];
+/** Where the camera stands and a point it looks through, for a state or a blend of two. */
+export function pose(from: V, to: V, s: Shot) {
+  eye(from, s.pivot, s.yaw, s.pitch, s.shoulder, s.arm);
+  from.y += s.lift;
+  const pitch = s.pitch + s.tilt, flat = Math.cos(pitch);
+  set(to, from.x + Math.sin(s.yaw) * flat, from.y + Math.sin(pitch), from.z + Math.cos(s.yaw) * flat);
+}
+/** Swaps to another hero with a short glide, or a cut if a wall stands between them. */
+export function glide(w: World, to: Hero) {
+  const cam = w.camera, p = cam.pivot, x = to.pos.x - p.x, y = to.pos.y + data.pivot - p.y, z = to.pos.z - p.z, far = Math.hypot(x, y, z);
+  const open = far < .01 || w.physics.ray(p.x, p.y, p.z, x / far, y / far, z / far, far) >= far;
+  copy(cam.from, p); cam.blend = open ? 1 : 0; cam.cut = !open;
+}
+/** Out to the shoulder, then back from there, so neither leg can pass through a wall. */
+function reach(w: World, cam: World["camera"]) {
+  const step = cam.cut ? Infinity : data.outSpeed * STEP;
+  // A short arm brings the camera in over the head, or the hero slides out of the side of the picture.
+  const wanted = data.shoulder * Math.min(1, cam.arm / data.squeeze);
+  set(dir, -Math.cos(cam.yaw), 0, Math.sin(cam.yaw));
+  const room = w.physics.sweep(cam.pivot, dir, data.shoulder, ball!);
+  cam.shoulder = Math.min(room, wanted, cam.cut ? Infinity : cam.shoulder + step);
+  eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, 0);
+  eye(dir, side, cam.yaw, cam.pitch, 0, 1);
+  set(dir, dir.x - side.x, dir.y - side.y, dir.z - side.z);
+  const length = w.physics.sweep(side, dir, data.distance, ball!);
+  cam.arm = Math.min(length, cam.cut ? length : cam.arm + step);
+}
+export function look(w: World, seconds: number) {
+  const cam = w.camera, c = w.commands, h = active(w), prev = cam.prev;
+  prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; prev.lift = cam.lift; prev.tilt = cam.tilt; copy(prev.pivot, cam.pivot);
+  cam.yaw -= c.lookX;
+  cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
+  set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
+  if (cam.blend > 0) {
+    cam.blend = Math.max(0, cam.blend - STEP / seconds);
+    const k = cam.blend * cam.blend * (3 - 2 * cam.blend);
+    set(head, head.x + (cam.from.x - head.x) * k, head.y + (cam.from.y - head.y) * k, head.z + (cam.from.z - head.z) * k);
+  } else if (!cam.cut) {
+    // Stairs move the capsule in small jumps; the camera rides over them.
+    head.y = cam.pivot.y + (head.y - cam.pivot.y) * Math.min(1, data.riseSpeed * STEP);
+    if (Math.abs(head.y - h.pos.y - data.pivot) > .5) head.y = h.pos.y + data.pivot;
+  }
+  copy(cam.pivot, head);
+  ball ??= new RAPIER.Ball(data.radius);
+  // A new view has no arm length yet, so it is measured once with the full shoulder first.
+  if (cam.cut) { cam.arm = data.distance; reach(w, cam); }
+  reach(w, cam);
+  // With a wall at his back the arm has nowhere to go: rise over his head and look down, so he stays in the picture.
+  const squeeze = Math.max(0, 1 - cam.arm / data.squeeze);
+  eye(side, cam.pivot, cam.yaw, cam.pitch, cam.shoulder, cam.arm);
+  const want = squeeze * data.rise, headroom = want > 0 ? w.physics.sweep(side, up, want, small ??= new RAPIER.Ball(data.radius * .8)) : 0;
+  cam.lift = Math.min(headroom, cam.cut ? want : cam.lift + Math.max(-data.liftSpeed * STEP, Math.min(data.liftSpeed * STEP, want - cam.lift)));
+  cam.tilt = Math.min(0, data.squeezePitch - cam.pitch) * (data.rise ? cam.lift / data.rise : 0);
+  if (cam.cut) { prev.lift = cam.lift; prev.tilt = cam.tilt; prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; copy(prev.pivot, cam.pivot); cam.cut = false; }
+}
