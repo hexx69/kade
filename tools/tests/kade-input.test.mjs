@@ -51,16 +51,16 @@ test("render size drops as far as a slow frame asks, at once and soon, and climb
     for (let i = 0; i < 1800; i++) { time += ms / 1000; if (q.frame(ms / 1000)) changes.push([time, q.ratio]); }
     return { q, changes };
   };
-  assert.equal(createQuality().ratio, 1.3, "starts at the sharper preset");
+  assert.equal(createQuality().ratio, 1.6, "starts at the sharper preset");
   const slow = run(52);
   assert.deepEqual(slow.changes.map(([, r]) => r), [1]);
   assert.ok(slow.changes[0][0] < 3.2, `took ${slow.changes[0][0]} s`);
   // A little over budget is one step per change.
   const near = run(19);
-  assert.deepEqual(near.changes.map(([, r]) => r), [1.2, 1.1, 1]);
+  assert.deepEqual(near.changes.map(([, r]) => r), [1.5, 1.4, 1.3, 1.2, 1.1, 1]);
   assert.ok(near.changes[1][0] - near.changes[0][0] >= 1.99);
   for (let i = 0; i < 60 * 120; i++) slow.q.frame(1 / 60);
-  assert.equal(slow.q.ratio, 1.5, "and climbs back when frames are fast again");
+  assert.equal(slow.q.ratio, 2, "and climbs back when frames are fast again");
 });
 
 test("slowest 1 % is the mean of the slowest hundredth", () => {

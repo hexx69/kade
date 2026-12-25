@@ -61,8 +61,8 @@
    "stage": 1,
    "group": "Engine",
    "name": "Measured on your MacBook",
-   "now": 5,
-   "status": "doing",
+   "now": 8,
+   "status": "look",
    "who": "Owner and Terra",
    "needs": [
     "look-proof"
@@ -72,7 +72,7 @@
    "picture": "",
    "files": "",
    "done": "Average, slowest 1 % and size after 1 and after 10 minutes, read from the owner's Mac; limits in BUILD.md corrected to match",
-   "note": "Being made faster first, so that there is room for more detail.",
+   "note": "60 pictures a second on your MacBook at full screen sharpness (2560 x 1600), also in a fight with three guards. About 9 to 11 ms each. Longer play is not tested.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -98,7 +98,7 @@
    "group": "Surfaces",
    "name": "Stone floor",
    "now": 7,
-   "status": "doing",
+   "status": "look",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -108,7 +108,7 @@
    "picture": "now-terrace",
    "files": "",
    "done": "Detail table row met at all four sizes; no repeat within 20 m; grass in joints; read at 1.5 m and 15 m",
-   "note": "Sharper stone with more detail is being made.",
+   "note": "Paving from scanned stone with cracks, chips and dark joints. Open: from far away the slabs still look alike.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -116,8 +116,8 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "Walls, steps, arches, columns",
-   "now": 6,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "look-proof"
@@ -127,7 +127,7 @@
    "picture": "now-terrace",
    "files": "",
    "done": "Kit of 24 pieces on a 0.5 m grid, three versions of common ones, carved capitals from drawn sheets, chipped edges in the silhouette",
-   "note": "New separate textures for stone, plaster, roof, wood and pottery are being made.",
+   "note": "Separate textures for blocks, rubble, plaster, roof tiles, wood, pottery, cloth and iron.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -858,8 +858,8 @@
    "stage": 3,
    "group": "Living things",
    "name": "Eight people with a day",
-   "now": 4,
-   "status": "doing",
+   "now": 5,
+   "status": "todo",
    "who": "Terra or Sonnet",
    "needs": [
     "quay",
@@ -870,7 +870,7 @@
    "picture": "now-life",
    "files": "",
    "done": "Home, work, meal, one wrong thing each; remember a theft for two days",
-   "note": "New hair, clothes and faces are being made.",
+   "note": "Loose work clothes, headscarves, hats and hair. Open: faces are still simple, hands do not hold things properly.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1412,19 +1412,19 @@
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
   {
-   "picture": "now-life",
-   "time": "25 Dec, 22:11",
-   "text": "First harbour people, birds and animals"
-  },
-  {
-   "picture": "now-title",
-   "time": "25 Dec, 21:26",
-   "text": "The new start screen"
+   "picture": "now-terrace",
+   "time": "25 Dec, 22:53",
+   "text": "New textures and a sharper picture"
   },
   {
    "picture": "now-crab",
    "time": "25 Dec, 21:19",
    "text": "The roof crab with real claws"
+  },
+  {
+   "picture": "now-title",
+   "time": "25 Dec, 21:26",
+   "text": "The start screen"
   }
  ]
 }
