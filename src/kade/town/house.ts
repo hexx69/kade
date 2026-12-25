@@ -4,7 +4,7 @@ import { ashlar, at, block, face, ridge, slope, STONE, type Face, type Hole } fr
 import { between, one, rgb, shade, type P, type Random, Shape } from "./shape.ts";
 
 /** A kit or generated part to stand somewhere. `at` is the middle of the underside of its bounding box. */
-export type Place = { part: string; at: P; yaw?: number; lean?: number; scale?: number | P; fit?: number[]; tint?: string; vary?: number };
+export type Place = { part: string; at: P; center?: P; yaw?: number; lean?: number; scale?: number | P; fit?: number[]; tint?: string; vary?: number };
 export type Opening = { face: "+x" | "-x" | "+z" | "-z"; u: number; v: number; kind: "door" | "window" | "slit" | "balcony"; shutters?: "open" | "closed"; paint?: string };
 export type House = {
   at: P; size: P; wall: string; roof?: "x" | "z"; rise?: number; openings?: Opening[]; patches?: number; plinth?: boolean;

@@ -123,7 +123,7 @@ export function wall(s: Shape, r: Random, p: P, w: number, h: number, d: number,
 }
 
 /** Slabs in uneven rows over a rectangle, with dark joints between them. */
-export function paving(s: Shape, r: Random, x0: number, x1: number, z0: number, z1: number, y: number, size = 1.15) {
+export function paving(s: Shape, r: Random, x0: number, x1: number, z0: number, z1: number, y: number, size = 1.15, tile = (_x: number, _z: number) => s) {
   s.quad([x0, y - .035, z0], [x1, y - .035, z0], [x1, y - .035, z1], [x0, y - .035, z1], { colour: JOINT, tone: "none" }, [0, 1, 0]);
   let z = z0;
   while (z < z1 - .02) {
@@ -138,12 +138,13 @@ export function paving(s: Shape, r: Random, x0: number, x1: number, z0: number, 
       if (r() < .07) colour = shade(colour, .8);
       else if (lane) colour = shade(colour, 1.06);
       const gap = between(r, .014, .04);
+      const target = tile(x + w / 2, z + d / 2);
       // A few are cracked in two and settled differently.
       if (r() < .17 && w > size) {
         const k = between(r, .35, .65);
-        slab(s, r, [x + w * k / 2, y - .075 + between(r, -.008, .008), z + d / 2], w * k - gap, .072, d - gap, between(r, -.02, .02), colour, false);
-        slab(s, r, [x + w * (1 + k) / 2, y - .08, z + d / 2], w * (1 - k) - gap * .6, .072, d - gap, between(r, -.03, .03), shade(colour, .92), false);
-      } else slab(s, r, [x + w / 2, y - .072 + between(r, -.01, .006), z + d / 2], w - gap, .072, d - gap, between(r, -.021, .021), colour, false);
+        slab(target, r, [x + w * k / 2, y - .075 + between(r, -.008, .008), z + d / 2], w * k - gap, .072, d - gap, between(r, -.02, .02), colour, false);
+        slab(target, r, [x + w * (1 + k) / 2, y - .08, z + d / 2], w * (1 - k) - gap * .6, .072, d - gap, between(r, -.03, .03), shade(colour, .92), false);
+      } else slab(target, r, [x + w / 2, y - .072 + between(r, -.01, .006), z + d / 2], w - gap, .072, d - gap, between(r, -.021, .021), colour, false);
       x += w;
     }
     z += d;

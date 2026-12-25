@@ -42,13 +42,23 @@ const chrome = spawn("nice", [CHROME, "--headless=new", `--user-data-dir=${PROFI
     "--disable-gpu-compositing", "--disable-gpu-rasterization", "--disable-accelerated-2d-canvas", "--in-process-gpu",
   ]),
   "--enable-unsafe-webgpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-  "--disable-background-networking", "--disable-component-update", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank",
+  "--renderer-process-limit=2", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank",
 ], { stdio: "ignore" });
 
 let peak = 0;
 const memory = () => {
-  const rows = execFileSync("ps", ["-axo", "rss=,command="]).toString().split("\n");
-  const sum = rows.filter((row) => row.includes(PROFILE)).reduce((total, row) => total + parseInt(row, 10), 0) / 1024 + process.memoryUsage().rss / 1e6;
+  const rows = execFileSync("ps", ["-axo", "pid=,rss=,command="]).toString().split("\n");
+  // On Linux, count shared Chrome pages once. The server scope also enforces its own hard cap.
+  const sum = rows.filter((row) => row.includes(PROFILE)).reduce((total, row) => {
+    const [pid, rss] = row.trim().split(/\s+/);
+    if (process.platform === "linux") {
+      try {
+        const pss = /^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, "utf8"));
+        if (pss) return total + Number(pss[1]);
+      } catch { /* Chrome may have exited, or the OS may restrict smaps. */ }
+    }
+    return total + Number(rss);
+  }, 0) / 1024 + process.memoryUsage().rss / 1048576;
   peak = Math.max(peak, sum);
   return sum;
 };

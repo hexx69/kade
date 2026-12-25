@@ -84,6 +84,7 @@ export async function createView(world: World, capture = false, progress?: (got:
         f.visible = i !== w.active || near > (f.visible ? .5 : .6) || over > .6;
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2));
       }
+      terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);
       renderer.info.reset();
