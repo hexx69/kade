@@ -68,6 +68,8 @@ for (const body of ["female", "male"]) {
           sourceChild.point.clone().sub(src.point).normalize());
       return { key, src, rest: quat(b.getWorldRotation()), align, parent: bones.indexOf(b.getParentNode()), desired: new Quaternion() };
     });
+    // Mesh2Motion’s compressed fishing clip applies an X-up root correction in its keys.
+    const basis = name === "fish" ? new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2) : new Quaternion();
     const hipSource = source.listNodes().find(n => n.getName() === "pelvis");
     const hipTrack = tracks.get("pelvistranslation");
     const up = quat(hipSource.getParentNode().getWorldRotation()).invert();
@@ -87,7 +89,7 @@ for (const body of ["female", "male"]) {
       };
       for (const m of match) {
         m.desired.copy(m.rest);
-        if (m.src) m.desired.premultiply(m.align).premultiply(m.src.world.clone().invert()).premultiply(pose(m.src));
+        if (m.src) m.desired.premultiply(m.align).premultiply(m.src.world.clone().invert()).premultiply(pose(m.src)).premultiply(basis);
       }
       let at = f * (bones.length * 4 + 1);
       for (const m of match) {

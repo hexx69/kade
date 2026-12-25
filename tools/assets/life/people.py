@@ -33,7 +33,7 @@ def load(pattern):
     staged.unlink()
     for buffer in data["buffers"]:
         (out / buffer["uri"]).unlink()
-    return list(set(bpy.data.objects) - before)
+    return sorted(set(bpy.data.objects) - before, key=lambda obj: obj.name)
 
 
 def active(obj):
@@ -131,10 +131,12 @@ for body in ('male', 'female'):
         tint(obj, face=True)
         parts.append(obj)
     bpy.data.objects.remove(donor, do_unlink=True)
-    active(parts[0])
+    bpy.context.view_layer.update()
+    active(next(obj for obj in parts if "Peasant_Body" in obj.name))
     for obj in parts:
         obj.select_set(True)
-    bpy.ops.object.join()
+    if bpy.ops.object.join() != {'FINISHED'}:
+        raise RuntimeError("Resident parts did not join")
     obj = bpy.context.object
     obj.name = "Quay resident"
     for polygon in obj.data.polygons:
@@ -143,5 +145,5 @@ for body in ('male', 'female'):
     while len(obj.data.materials) > 1:
         obj.data.materials.pop()
     bpy.ops.export_scene.gltf(filepath=str(out / (body + ".glb")), export_format='GLB',
-                              export_vertex_color='ACTIVE', export_all_vertex_colors=False,
+                              export_vertex_color='NAME', export_vertex_color_name='Ink', export_all_vertex_colors=False,
                               export_texcoords=False, export_normals=True, export_animations=False)
