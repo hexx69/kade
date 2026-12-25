@@ -959,3 +959,5 @@ with dyed materials until his own exists.
 - [Fabric Leather 02](https://polyhaven.com/a/fabric_leather_02), Rob Tuytel, CC0. A high-pass treatment of the diffuse scan supplies short engraved creases on the belts, wraps and boots.
 
 [The Halvar builder](../tools/assets/halvar/) runs on the shared render host from `~/kade-build/after-kade/halvar`. It reads the existing `../kade2/out/body.npz` and bind inputs, and imports the three props from the read-only free pack. The game loads `lab/public/halvar.glb` for Halvar. Its three LODs share the original rig. The sword and shield have stowed and hand markers for later equip animation. Cape lift is an animated shape driven by a damped spring.
+
+The fourth Halvar pack is the reviewed version. It contains 60,888, 21,833 and 4,927 triangles and 8, 8 and 6 mesh primitives across the three LODs. The fifth beard study left visible breaks around the mouth at 1 m. The recorded terrace route exercised walking, running, stairs, climbing and landing on the server.
