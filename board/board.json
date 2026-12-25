@@ -819,7 +819,7 @@
    "group": "Story",
    "name": "Opening: ten minutes",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "scenes",
@@ -833,7 +833,8 @@
    "picture": "",
    "files": "",
    "done": "All eight beats in STORY.md, first smile before minute 3",
-   "note": ""
+   "note": "First mission: talk to the harbour people, find the lost parts in meadow, market and sea, repair the bell, beat the crab.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "quay",
@@ -936,7 +937,7 @@
    "group": "Building",
    "name": "Notebook, looking, inventing",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "engine"
@@ -946,7 +947,8 @@
    "picture": "",
    "files": "",
    "done": "Sketch by looking; principles; first version fails as a joke",
-   "note": ""
+   "note": "First mission: talk to the harbour people, find the lost parts in meadow, market and sea, repair the bell, beat the crab.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "chop",
@@ -1028,7 +1030,7 @@
    "group": "Story",
    "name": "Dialogue for the Quay",
    "now": 0,
-   "status": "todo",
+   "status": "doing",
    "who": "Sol or Sonnet, Gemma drafts",
    "needs": [
     "people"
@@ -1038,7 +1040,8 @@
    "picture": "",
    "files": "",
    "done": "Meets the dialogue rules in STORY.md when read aloud; the title is spoken; nothing repeats within 10 minutes",
-   "note": ""
+   "note": "First mission: talk to the harbour people, find the lost parts in meadow, market and sea, repair the bell, beat the crab.",
+   "by": "GPT-6.2 Sol"
   },
   {
    "id": "title",
