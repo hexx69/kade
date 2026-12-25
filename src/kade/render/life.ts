@@ -1,3 +1,4 @@
+import { headwear } from "./life-headwear.ts";
 import { harbourDetails } from "./life-props.ts";
 import { animalModels } from "./life-animals.ts";
 import { birdModels } from "./life-birds.ts";
@@ -8,6 +9,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { angle, type Resident } from "../life/people.ts";
 import type { World } from "../world.ts";
+import { residentFace, residentFaceAtlas, residentFaceInk } from "./life-faces.ts";
 import { skinned } from "./materials.ts";
 
 type Clip = { frames: number; seconds: number; offset: number; pelvis: number; axis: number[] };
@@ -32,48 +34,6 @@ export function painted(parts: Part[]) {
 }
 const sphere = (x: number, y: number, z: number, a: number, b: number, c: number, rings = 6) =>
   new THREE.SphereGeometry(1, 12, rings).scale(a, b, c).translate(x, y, z);
-
-function headwear(id: string, x: number, y: number, z: number): Part[] {
-  if (id === "fisher") {
-    const braid = new THREE.TorusGeometry(.138, .009, 5, 20).rotateX(Math.PI / 2)
-      .scale(1.16, 1, 1).translate(x, y - .092, z);
-    return [
-      [sphere(x, y - .09, z, .181, .021, .153).rotateZ(-.02), "#83734a"],
-      [sphere(x, y - .057, z - .021, .101, .064, .105), "#af9a62"],
-      [sphere(x, y - .083, z - .017, .106, .023, .108), "#494330"],
-      [braid, "#bca76f"],
-    ];
-  }
-  if (id === "carrier" || id === "seller") {
-    const scarf = id === "carrier" ? "#c9bd9b" : "#8c847f";
-    const tails = new THREE.PlaneGeometry(.095, .19, 3, 7), vertices = tails.attributes.position;
-    for (let i = 0; i < vertices.count; i++) {
-      const u = vertices.getX(i), v = vertices.getY(i);
-      vertices.setXYZ(i, x + .044 + u + v * .28, y - .205 + v, z - .104 - .48 * v * v + .013 * Math.cos(u * 90));
-    }
-    tails.computeVertexNormals();
-    return [
-      [sphere(x, y - .074, z - .016, .114, .113, .110), scarf],
-      [sphere(x + .047, y - .162, z - .099, .044, .036, .03), scarf],
-      [tails, scarf],
-      [sphere(x - .076, y - .13, z + .029, .024, .057, .023), "#4c3f32"],
-    ];
-  }
-  const hair = id === "old" ? "#8c867a" : id === "child" ? "#4c3525" : "#3f2d23";
-  const pieces: Part[] = [[sphere(x, y - .048, z - .028, .091, .062, .103), hair]];
-  for (let i = 0; i < 7; i++) {
-    const a = (i - 3) * .34;
-    const lock = sphere(0, 0, 0, .022, .039 + .008 * Math.cos(i * 2), .05, 4)
-      .rotateZ(.28 - a * .38).translate(x + Math.sin(a) * .083, y - .057 - i * .004, z + Math.cos(a) * .059);
-    pieces.push([lock, i % 3 === 0 ? (id === "old" ? "#b3a591" : "#674732") : hair]);
-  }
-  if (id === "old" || id === "carpenter") {
-    pieces.push([sphere(x + .007, y - .202, z + .059, .061, .038, .041), hair]);
-    for (let i = 0; i < 4; i++)
-      pieces.push([sphere(x + (i - 1.4) * .022, y - .224 + i * .003, z + .065, .018, .041, .023, 4), hair]);
-  }
-  return pieces;
-}
 
 // The hem follows both thighs, with the upper band held at the waist.
 function overskirt(skin: THREE.SkinnedMesh, id: string, dye: THREE.Color) {
@@ -105,6 +65,7 @@ function overskirt(skin: THREE.SkinnedMesh, id: string, dye: THREE.Color) {
   hem.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(indices, 4));
   hem.setAttribute("skinWeight", new THREE.Float32BufferAttribute(weights, 4));
   hem.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  hem.setAttribute("faceInk", new THREE.Float32BufferAttribute(new Float32Array(vertices.length), 3));
   hem.computeVertexNormals();
   const original = skin.geometry.index ? skin.geometry.toNonIndexed() : skin.geometry.clone();
   for (const name of ["color", "skinWeight"]) {
@@ -128,41 +89,87 @@ function carried(id: string): Part[] {
       [new THREE.TorusGeometry(.148, .012, 5, 12).rotateX(Math.PI / 2).translate(0, -.065, 0), "#564736"],
       [new THREE.TorusGeometry(.138, .009, 5, 12, Math.PI).translate(0, -.075, 0), "#725635"]];
     for (let i = 0; i < 3; i++) basket.push([sphere(.065 * (i - 1), -.07, .018 * (i % 2), .05, .059, .046), "#79835b"]);
+    // The crown of the handle meets the middle finger, with its tangent across the knuckles.
+    for (const [geometry] of basket) geometry.translate(0, -.063, 0);
     return basket;
   }
+  if (id === "seller") return [
+    [new THREE.CylinderGeometry(.012, .014, .15, 8).rotateX(Math.PI / 2), "#76583c"],
+    [sphere(0, 0, .115, .046, .017, .063), "#9b784b"],
+    [sphere(0, .01, .115, .036, .011, .054), "#5f482f"],
+  ];
   if (id === "carpenter") return [
-    [new THREE.CylinderGeometry(.016, .021, .37, 7).translate(0, -.11, 0), "#755637"],
-    [new THREE.BoxGeometry(.17, .067, .063).translate(0, -.29, 0), "#39392d"],
+    [new THREE.CylinderGeometry(.016, .019, .35, 7).translate(0, -.10, 0).rotateX(Math.PI / 2), "#755637"],
+    [new THREE.BoxGeometry(.15, .060, .054).translate(0, -.255, 0).rotateX(Math.PI / 2), "#454740"],
   ];
   if (id === "fisher") return [
-    [new THREE.CylinderGeometry(.007, .021, 1.55, 5).translate(0, -.73, 0), "#685634"],
-    [new THREE.CylinderGeometry(.004, .007, .46, 5).translate(.035, -1.69, 0), "#9b8661"],
+    [new THREE.CylinderGeometry(.009, .016, 1.57, 7).translate(0, -.68, 0).rotateX(-Math.PI / 2), "#685634"],
+    [new THREE.CylinderGeometry(.003, .009, .46, 5).translate(.005, -1.695, 0).rotateX(-Math.PI / 2), "#9b8661"],
   ];
   return [];
 }
 
-function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array, ink: THREE.Material) {
+function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array, ink: THREE.Material, atlas: THREE.Texture) {
   const root = new THREE.Group(), rig = clone(model);
   root.add(rig);
   let skin!: THREE.SkinnedMesh;
   rig.traverse(o => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin = o as THREE.SkinnedMesh; });
   skin.geometry = skin.geometry.clone();
-  skin.material = ink;
+  const face = residentFaceInk(atlas);
+  face.ink.emissiveNode = vec3(.135);
+  skin.material = face.ink;
   skin.frustumCulled = false;
   const colours = skin.geometry.getAttribute("color"), bind = skin.geometry.getAttribute("position");
   const id = p.spec.id;
+  skin.geometry.computeBoundingBox();
+  const top = skin.geometry.boundingBox!.max.y;
+  const slots = new Float32Array(bind.count * 3);
   const dye = new THREE.Color(dyes[id]), apron = new THREE.Color(id === "seller" ? "#b2a083" : "#ac9474");
   const complexion = new THREE.Color({ carrier: "#d4a47b", seller: "#dc9a79", carpenter: "#ba805d",
     fisher: "#b78867", child: "#e5b68a", old: "#caa087" }[id] ?? "#d4a47b");
-  const pigment = new THREE.Color("#cf9e78"), leather = new THREE.Color("#66523d");
+  const pigment = new THREE.Color("#cf9e78"), leather = new THREE.Color("#4b382d");
+  const trousers = new THREE.Color({ carrier: "#504b44", seller: "#524052", old: "#4d463a",
+    fisher: "#424d4b", child: "#4b505b", carpenter: "#51453a" }[id] ?? "#51453a");
+  const binding = dye.clone().multiplyScalar(.55);
+  const jointIndices = skin.geometry.getAttribute("skinIndex"), weights = skin.geometry.getAttribute("skinWeight");
+  const dominant = skin.skeleton.bones.map(bone => bone.name);
+  const arms = dominant.map(name => /upperarm|lowerarm/.test(name));
+  const palms = dominant.map(name => /hand|thumb|index|middle|ring|pinky/.test(name));
+  const footwear = dominant.map(name => /foot|ball|toe/.test(name));
   for (let i = 0; i < colours.count; i++) {
     const r = colours.getX(i), g = colours.getY(i), b = colours.getZ(i);
     const y = bind.getY(i), px = bind.getX(i), x = Math.abs(px), front = bind.getZ(i);
-    if (b <= g + .06) {
-      if ((y > 1.48 || x > .31 && y > .75) && r > .35) {
+    if (y > top - .25 && x < .13 && b <= g + .06) {
+      const sculpt = residentFace(p.spec.body, id, top, px, y, front);
+      slots.set(sculpt.uv, i * 3);
+      bind.setXYZ(i, sculpt.x, sculpt.y, sculpt.z);
+      const tone = r > .35 ? .91 + (r - .58) * .43 : .82;
+      colours.setXYZ(i, complexion.r * tone, complexion.g * tone, complexion.b * tone);
+      continue;
+    }
+    let primary = 0;
+    for (let j = 1; j < 4; j++)
+      if (weights.getComponent(i, j) > weights.getComponent(i, primary)) primary = j;
+    const bone = jointIndices.getComponent(i, primary);
+    if (y < .92 && x < .25) {
+      const tint = y < .09 || footwear[bone] && y < .17 ? leather : trousers;
+      const crease = .87 + .11 * Math.cos(px * 49 + front * 18 + y * 12);
+      colours.setXYZ(i, tint.r * crease, tint.g * crease, tint.b * crease);
+      continue;
+    }
+    if (arms[bone] && x > (p.spec.body === "female" ? .25 : .23)) {
+      const limit = p.spec.body === "female" ? .49 : .39;
+      if (x < limit) {
+        const tint = x > limit - .035 ? binding : dye;
+        const crease = .87 + .13 * Math.cos(front * 51 + y * 41 + px * 28);
+        colours.setXYZ(i, tint.r * crease, tint.g * crease, tint.b * crease);
+        continue;
+      }
+    }
+    if (palms[bone] || b <= g + .06) {
+      if ((y > 1.48 || palms[bone] || x > .31 && y > .75) && r > .35) {
         const cheek = .99 + .06 * Math.sin(px * 37 + y * 94) * Math.max(0, front * 5);
         colours.setXYZ(i, r * (.51 + .7 * complexion.r) * cheek, g * (.74 + .8 * complexion.g), b * (.80 + complexion.b));
-        if (y > 1.56) bind.setX(i, px * (1 + (id === "old" ? -.055 : .035) * Math.sin(y * 13)));
       } else if (y < .16 && (id === "fisher" || id === "child" || id === "carrier")) {
         const strap = y < .021 || Math.abs(front + .032 + px * .21) < .019 || Math.abs(front - .035 - px * .24) < .012;
         const tint = strap ? leather : pigment;
@@ -178,6 +185,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
     const fold = .92 + .08 * Math.sin(px * 48 + y * 11);
     colours.setXYZ(i, tint.r * b * fold, tint.g * b * fold, tint.b * b * fold);
   }
+  skin.geometry.setAttribute("faceInk", new THREE.BufferAttribute(slots, 3));
   if (id === "seller" || id === "carrier" || id === "carpenter") {
     const prior = skin.geometry;
     skin.geometry = overskirt(skin, id, id === "carrier" ? dye : apron);
@@ -189,7 +197,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const capAt = head.getWorldPosition(new THREE.Vector3());
   skin.geometry.computeBoundingBox();
   const height = skin.geometry.boundingBox!.max.y;
-  const hat = new THREE.Mesh(painted(headwear(p.spec.id, capAt.x, height, capAt.z)), ink);
+  const hat = new THREE.Mesh(painted(headwear(p.spec.id, capAt.x, height, capAt.z, p.spec.body === "female")), ink);
   // Build the hat in the unscaled character's bind space, then let the head bone carry it.
   rig.add(hat);
   head.attach(hat);
@@ -198,13 +206,28 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const prop = parts.length ? new THREE.Mesh(painted(parts), ink) : null;
   if (prop) {
     hand.add(prop);
-    if (p.spec.id === "fisher") prop.rotation.set(.25, 0, -1.34);
-    if (p.spec.id === "carrier") prop.rotation.set(0, 0, .78);
+    prop.position.set(-.039, p.spec.body === "female" ? .096 : .116, 0);
+    if (id === "carrier") prop.rotation.y = Math.PI / 2;
   }
 
   const hip = joints[bank.clips.idle.pelvis], hipRest = hip.position.clone();
   const axis = new THREE.Vector3().fromArray(bank.clips.idle.axis);
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), look = new THREE.Quaternion();
+  const fingers = joints.flatMap((joint, index) => {
+    const match = /^(index|middle|ring|pinky|thumb)_0([123])_r$/.exec(joint.name);
+    if (!match) return [];
+    const digit = Number(match[2]);
+    const curl = match[1] === "thumb" ? [.26, .46, .41][digit - 1] : [.93, 1.31, .82][digit - 1];
+    return [{ index, closed: joint.quaternion.clone().multiply(new THREE.Quaternion()
+      .setFromAxisAngle(new THREE.Vector3(1, 0, 0), curl)) }];
+  });
+  let grip = 0;
+  const gestureArm = skin.skeleton.getBoneByName("upperarm_l");
+  const armTilt = new THREE.Quaternion(), relative = new THREE.Quaternion();
+  const right = new THREE.Vector3(), other = new THREE.Vector3(), target = new THREE.Vector3();
+  let speechAge = 0, talking = false, gazeYaw = 0, gazePitch = 0, gesture = 0;
+  let speakerLine = -1, nextBlink = -1;
+  const blinkLength = .15;
   const bounds = new THREE.Sphere(new THREE.Vector3(), p.spec.id === "fisher" ? 2.1 : 1.45);
   const up = new THREE.Vector3(0, 1, 0), exit = joints.map(j => j.quaternion.clone());
   const stride = joints.length * 4 + 1;
@@ -212,7 +235,7 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   let current = "", mix = 1, lastTime = -Infinity, lastDistance = 0, since = 0, exitY = 0, hipY = 0;
   return {
     root,
-    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum | null, compile: boolean) {
+    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum | null, compile: boolean, speaker: World["speech"], hero: World["heroes"][number]) {
       const x = THREE.MathUtils.lerp(p.prev.x, p.pos.x, blend), z = THREE.MathUtils.lerp(p.prev.z, p.pos.z, blend);
       const distance = Math.hypot(camera.x - x, camera.y - p.pos.y - .85, camera.z - z);
       bounds.center.set(x, p.pos.y + .85, z);
@@ -221,7 +244,21 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
       const dt = Math.max(0, Math.min(.1, time - lastTime));
       lastTime = time;
       root.rotation.y = p.prevYaw + angle(p.yaw - p.prevYaw) * blend;
-      const motion = p.action === "carry" && p.pace < .15 ? "basket"
+      const seated = p.spec.id === "old" && p.action === "sit" ? 1 : 0;
+      root.position.set(x + .42 * seated, p.pos.y + .035 * seated, z);
+      const addressed = speaker.person === p && !p.alarm && speaker.hero >= 0;
+      if (addressed && (!talking || speakerLine !== speaker.line)) {
+        speechAge = 0;
+        speakerLine = speaker.line;
+      }
+      talking = addressed;
+      speechAge += dt;
+      if (nextBlink < 0 || time - nextBlink > blinkLength) nextBlink = time + 2.6 + 1.9 * (.5 + .5 * Math.sin(time + p.spec.phase));
+      const blinkAge = time - nextBlink;
+      face.blink.value = 0;
+      if (blinkAge >= 0 && blinkAge <= blinkLength)
+        face.blink.value = Math.sin(Math.PI * blinkAge / blinkLength) ** .6;
+      const motion = (p.action === "carry" && p.pace < .15 || addressed && p.spec.id === "carrier") ? "basket"
         : p.action === "goods" && p.clock % 12 > 8 ? "call" : p.action;
       since += dt;
       const interval = distance > 45 ? .25 : distance > 23 ? .067 : 0;
@@ -250,17 +287,39 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
           q1.slerp(q2, f);
           joints[i].quaternion.copy(exit[i]).slerp(q1, mix);
         }
+        grip = THREE.MathUtils.lerp(grip, prop && (p.action === p.spec.job || p.action === "carry" || addressed) ? 1 : 0,
+          Math.min(1, since * 12));
+        for (const { index, closed } of fingers) joints[index].quaternion.slerp(closed, grip);
         hipY = THREE.MathUtils.lerp(exitY, THREE.MathUtils.lerp(frames[a + stride - 1], frames[b + stride - 1], f) / 1000, mix);
         hip.position.copy(hipRest).addScaledVector(axis, hipY);
-        // Convert the world-up glance to the head's parent coordinates.
-        up.set(0, 1, 0).applyQuaternion(head.parent!.getWorldQuaternion(q1).invert());
-        head.quaternion.premultiply(look.setFromAxisAngle(up, p.gaze));
+        // The hips settle in the job pose while the head and free arm respond to the speaker.
+        const dx = hero.pos.x - x, dz = hero.pos.z - z;
+        const headY = head.getWorldPosition(target).y;
+        const dy = hero.pos.y + hero.height * .92 - headY;
+        const yaw = addressed ? THREE.MathUtils.clamp(angle(Math.atan2(dx, dz) - root.rotation.y), -.62, .62) : p.gaze;
+        const pitch = addressed ? THREE.MathUtils.clamp(Math.atan2(dy, Math.hypot(dx, dz)), -.29, .29) : 0;
+        const follow = Math.min(1, since * 10);
+        face.gaze.value = addressed ? THREE.MathUtils.clamp((yaw - gazeYaw) * 8, -1, 1) : 0;
+        gazeYaw = THREE.MathUtils.lerp(gazeYaw, yaw, follow);
+        gazePitch = THREE.MathUtils.lerp(gazePitch, pitch, follow);
+        relative.copy(head.parent!.getWorldQuaternion(q1)).invert();
+        up.set(0, 1, 0).applyQuaternion(relative);
+        right.set(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y)).applyQuaternion(relative);
+        head.quaternion.premultiply(look.setFromAxisAngle(up, gazeYaw));
+        head.quaternion.premultiply(look.setFromAxisAngle(right, -gazePitch));
+        if (gestureArm) {
+          const beat = THREE.MathUtils.clamp((speechAge - .14) / .86, 0, 1);
+          const lift = addressed ? Math.sin(Math.PI * beat) ** 2 * (id === "old" ? .10 : .23) : 0;
+          gesture = THREE.MathUtils.lerp(gesture, lift, follow);
+          other.set(0, 0, 1);
+          gestureArm.quaternion.multiply(armTilt.setFromAxisAngle(other, gesture));
+        }
         since = 0;
       }
       lastDistance = distance;
-      const seated = p.spec.id === "old" && current === "sit" ? mix : 0;
-      root.position.set(x + .42 * seated, p.pos.y + .035 * seated, z);
-      if (prop) prop.visible = p.action === p.spec.job;
+      const settled = seated * mix;
+      root.position.set(x + .42 * settled, p.pos.y + .035 * settled, z);
+      if (prop) prop.visible = grip > .18;
     },
   };
 }
@@ -272,10 +331,10 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const bank: Data = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, bytes)));
   const frames = new Int16Array(data, 4 + bytes);
   const [male, female] = await Promise.all([loader.parseAsync(files.residentMale, ""), loader.parseAsync(files.residentFemale, "")]);
-  const ink = material(), residentInk = material();
+  const ink = material(), residentInk = material(), atlas = residentFaceAtlas();
   residentInk.emissiveNode = vec3(.135);
   const people = world.life.people.map(p =>
-    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, residentInk));
+    figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, residentInk, atlas));
   for (const p of people) root.add(p.root);
   const frustum = new THREE.Frustum(), projection = new THREE.Matrix4();
   const details = harbourDetails(root, ink);
@@ -289,7 +348,7 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
         projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         frustum.setFromProjectionMatrix(projection, camera.coordinateSystem);
       }
-      for (const p of people) p.update(time, blend, eye, camera ? frustum : null, compile);
+      for (const p of people) p.update(time, blend, eye, camera ? frustum : null, compile, world.speech, world.heroes[world.active]);
       birds(time, blend, eye, compile);
       details(time, eye, compile);
       animals?.(time, blend, eye, compile);
