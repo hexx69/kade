@@ -921,6 +921,8 @@ Second pass of `lab/public/kade.glb`. The base and suit jacket are carried forwa
 
 Not usable, although they sit in packs named CC BY: `punkduck_alpha7_curly`, `punkduck_alpha7_curly2`, `maciekg_leather_boots` and `scailman_low-heeled_boots` declare AGPL3 in their own files.
 
+The first head pass reshapes the MakeHuman brow, cheeks, nose and jaw and bakes a 2048 px skin atlas with original ink contours, short stubble and a separate iris highlight. It reuses the CC BY 4.0 hair cards listed above.
+
 ## After Kade hound
 
 The hound mesh, 47-bone rig, directional coat engraving, collar and seal are original KADE work. The side and front drawings in [the hound concept sheet](../lab/concepts/hound.jpg) guided proportions and relief placement. The team drew the signed relief strokes in model coordinates and displaced the dense Blender mesh before generating the three game LODs. The concept pixels and outside geometry are absent from the GLB.

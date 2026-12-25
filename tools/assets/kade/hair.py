@@ -81,11 +81,12 @@ def tips(points, faces, length):
 
 def hairline(a):
     """Elevation above which the scalp grows hair, by angle from the face. Uneven on purpose."""
+    signed = a
     a = abs(a)
     rows = ((0, .36), (.35, .39), (.62, .36), (.85, .22), (1.12, -.11), (1.34, -.18), (1.55, .04),
             (1.90, .08), (2.20, -.28), (2.70, -.50), (math.pi, -.54))
     base = np.interp(a, [r[0] for r in rows], [r[1] for r in rows])
-    return base + .045 * math.sin(a * 9.3 + .6) + .030 * math.sin(a * 23)
+    return base + .064 * math.sin(signed * 8.3 + .6) + .045 * math.sin(signed * 19)
 
 
 def angles(p):
@@ -148,7 +149,7 @@ def curls(points, faces, corner_uv, scalp, count, length, lift, seed, scale=1.0,
         front = math.cos(az) * .5 + .5
         top = max(0, min(1, (el - .35) / .6))
         # Combed up and across on top, falling at the sides and nape.
-        flow = np.array((.55 * top + .10 * math.sin(az * 3), -.9 * top * front + .35 * (1 - front) * top,
+        flow = np.array((.55 * top + .10 * math.sin(az * 3), -.9 * top * front - .22 * front + .35 * (1 - front) * top,
                          -1.0 * (1 - top) + .10 * top))
         flow += rng.normal(0, .30, 3)
         flow = normalize(flow - normal * (flow @ normal))
@@ -160,7 +161,7 @@ def curls(points, faces, corner_uv, scalp, count, length, lift, seed, scale=1.0,
         direction = normalize(flow + normal * (.10 + .55 * top * rng.random()))
         turn = rotation(axis, direction)
         turn = twist(direction, rng.uniform(-math.pi, math.pi)) @ turn
-        size = scale * rng.uniform(.8, 1.15) * (1.0 if el > hairline(az) + .2 else .72)
+        size = scale * rng.uniform(.8, 1.15) * (1.0 if el > hairline(az) + .2 else .88)
         local = (points[used] - start) @ turn.T * size
         # Lay the ringlet along the head instead of letting it poke straight through it.
         under = local @ normal
@@ -195,7 +196,7 @@ def cap(head_p, head_n, head_tri, lift=.0065, seed=3):
     depth = np.array([e - hairline(a) for a, e in zip(az, el)])
     # Stop short of the hairline: the curls alone make the broken edge.
     temples = (np.abs(az) > .94) & (np.abs(az) < 1.69)
-    edge = np.where(temples, -.008, .055)
+    edge = np.where(temples, -.006, .099)
     keep = (depth > edge) & (head_p[:, 2] > 1.55) & (np.abs(head_p[:, 0]) < .082)
     tri = head_tri[keep[head_tri].all(1)]
     used = np.unique(tri)
