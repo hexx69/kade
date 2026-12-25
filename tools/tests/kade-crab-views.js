@@ -10,22 +10,33 @@
   const sheet = document.createElement("canvas");
   sheet.width = 1920; sheet.height = 1080;
   const ctx = sheet.getContext("2d");
-  const labels = ["3 m", "15 m"];
+  const poses = [
+    ["Front · 3 m", 3, 0], ["Three-quarter · 3 m", 3, -.68], ["Side · 3 m", 3, -1.57],
+    ["15 m", 15, -.18], ["Silhouette · no roof", 4, -.88, true],
+  ];
   const c = w.crab;
-  for (let i = 0; i < 2; i++) {
-    const range = i ? 15 : 3;
-    const yaw = i ? -.18 : -.64, x = c.pos.x + Math.sin(yaw) * range, z = c.pos.z + Math.cos(yaw) * range;
+  c.yaw = c.prevYaw = 0;
+  c.move = "stalk";
+  for (let i = 0; i < poses.length; i++) {
+    const [label, range, yaw, crabSilhouette] = poses[i];
+    const x = c.pos.x + Math.sin(yaw) * range, z = c.pos.z + Math.cos(yaw) * range;
     const drop = w.physics.ray(x, 7, z, 0, -1, 0, 8);
-    view.frame = {eye:[x, 7 - drop + 1.76, z], at:[c.pos.x, c.pos.y + 1.1, c.pos.z], fov:58};
-    w.crab.time = w.crab.previous = 2.98;
+    view.frame = {eye:[x, Math.max(7 - drop, c.pos.y) + 1.76, z],
+      at:[c.pos.x, c.pos.y + 1.02, c.pos.z], fov:58, crabSilhouette};
     await view.draw(w, 1);
-    ctx.drawImage(view.canvas, 0, i * 540, 960, 540);
-    ctx.drawImage(view.canvas, 495, 255, 930, 600, 960, i * 540, 960, 540);
-    ctx.fillStyle = "#252019"; ctx.fillRect(8, i * 540 + 486, 118, 39);
-    ctx.fillStyle = "#f0e4d8"; ctx.font = "24px Georgia"; ctx.fillText(labels[i], 21, i * 540 + 513);
+    const left = i % 3 * 640, top = Math.floor(i / 3) * 540;
+    const crop = range === 15 ? [0,0,1920,1080] : [290,0,1340,1080];
+    ctx.drawImage(view.canvas, ...crop, left, top, 640, 515);
+    ctx.fillStyle = "#252019"; ctx.fillRect(left, top + 501, 640, 39);
+    ctx.fillStyle = "#f0e4d8"; ctx.font = "25px Georgia"; ctx.fillText(label, left + 14, top + 527);
   }
+  const concept = new Image();
+  concept.src = "/lab/concepts/monsters.jpg";
+  await concept.decode();
+  ctx.fillStyle = "#e7d4b4"; ctx.fillRect(1280, 540, 640, 540);
+  ctx.drawImage(concept, 650, 284, 576, 611, 1350, 550, 482, 510);
   view.canvas.style.display = "none";
   sheet.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh";
   document.body.append(sheet);
-  return {backend:view.backend, views:labels};
+  return {backend:view.backend, views:poses.map(p => p[0])};
 })()

@@ -1,13 +1,14 @@
 import * as T from "three/webgpu";
-import { attribute, color, mix, positionGeometry, smoothstep, texture } from "three/tsl";
+import { attribute, color, float, instanceColor, texture } from "three/tsl";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import cfg from "../data/crab.json" with { type: "json" };
 import { FOOT_X, FOOT_Z, type Crab } from "../crab/state.ts";
 import { skinned, unlit } from "./materials.ts";
-import { noise } from "./noise.ts";
 
 
+const smokeInk = new T.Color(0x827971), dustInk = new T.Color(0xb2a392);
+const bubbleInk = new T.Color(0xbcd2ce), crackInk = new T.Color(0x302721);
 const UP = new T.Vector3(0, 1, 0);
 const ease = (n: number) => { const t = Math.max(0, Math.min(1, n)); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -17,8 +18,9 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
   const root = new T.Group(), body = new T.Group();
   root.add(body); body.add(model, roof);
   const pigment = attribute("color", "vec3");
-  const stone = skinned(pigment, mix(.72, 1.0, smoothstep(-.48, .58, noise(positionGeometry.xy.mul(13)))), .94);
-  stone.emissiveNode = color(0x282623);
+  const stone = skinned(pigment, float(1), .48);
+  stone.emissiveNode = color(0x626262);
+  const silhouetteInk = unlit(color(0x090907));
   const levels: T.Mesh[] = [];
   model.traverse(o => {
     if (!(o as T.Mesh).isMesh) return;
@@ -28,12 +30,12 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
   const near = levels.find(m => m.name.startsWith("Close"))!, middle = levels.find(m => m.name.startsWith("Middle"))!, far = levels.find(m => m.name.startsWith("Far"))!;
   const bone = (name: string) => model.getObjectByName(name)!;
   const legs = Array.from({ length: 8 }, (_, i) => ({
-    hip: bone("Upper" + i), shin: bone("Shin" + i), joint: bone("Joint" + i), toe: bone("Toe" + i),
+    hip: bone("Upper" + i), shin: bone("Shin" + i), joint: bone("Joint" + i), toe: bone("Toe" + i), knuckle: bone("ToeJoint" + i),
     rest: bone("Upper" + i).position.clone(),
   }));
   const claws = [-1, 1].map(side => ({
-    side, arm: bone("Arm" + side), palm: bone("Palm" + side), finger: bone("Finger" + side), eye: bone("Eye" + side),
-    rest: bone("Arm" + side).position.clone(), eyeRest: bone("Eye" + side).position.clone(),
+    side, arm: bone("Arm" + side), palm: bone("Palm" + side), finger: bone("Finger" + side), eye: bone("Eye" + side), mouth: bone("Mouth" + side),
+    rest: bone("Arm" + side).position.clone(), mouthRest: bone("Mouth" + side).position.clone(), eyeRest: bone("Eye" + side).position.clone(),
   }));
 
   const card = document.createElement("canvas");
@@ -50,13 +52,14 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
   title.renderOrder = 1; root.add(title);
 
   const tile = new T.InstancedMesh(new T.CylinderGeometry(.15, .18, .055, 5, 1).scale(1, 1, 1.34), skinned(color(0x994e39), color(0xcac0ae).r, .55), 36);
-  const smoke = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), unlit(color(0x827971)), 9);
+  const smoke = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), unlit(instanceColor), 72);
+  smoke.setColorAt(0, smokeInk);
   tile.frustumCulled = smoke.frustumCulled = false;
   tile.castShadow = tile.receiveShadow = true;
   root.add(tile, smoke);
   const stamp = new T.Object3D(), point = new T.Vector3(), hip = new T.Vector3(), knee = new T.Vector3();
   const foot = new T.Vector3(), palm = new T.Vector3(), finger = new T.Vector3(), delta = new T.Vector3();
-  const mound = new T.Vector3();
+  const mound = new T.Vector3(), ankle = new T.Vector3(), target = new T.Vector3();
   const aim = (joint: T.Object3D, a: T.Vector3, b: T.Vector3, length: number) => {
     joint.position.copy(a); delta.subVectors(b, a);
     const reach = delta.length();
@@ -68,13 +71,14 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
 
   return {
     root,
-    update(k: number, clock: number, camera: T.Vector3, player: { x: number; y: number; z: number }, warming = false) {
+    update(k: number, clock: number, camera: T.PerspectiveCamera, player: { x: number; y: number; z: number }, warming = false, silhouette = false) {
       const t = lerp(c.previous, c.time, k), mode = c.move;
       const yaw = lerp(c.prevYaw, c.yaw, k);
       root.position.set(lerp(c.prev.x,c.pos.x,k), lerp(c.prev.y,c.pos.y,k), lerp(c.prev.z,c.pos.z,k));
       root.rotation.y = yaw;
       const shellOnly = mode === "heap" || mode === "roof" && t > .43 || mode === "dead" && t > .95;
       model.visible = !shellOnly || warming;
+      roof.visible = !silhouette;
       const rise = mode === "entrance" ? ease((t - .42) / 1.38) : mode === "heap" ? 0 :
         mode === "roof" ? 1 - ease(t / .43) : mode === "jump" ? c.rolled ? 1 : ease(t / .22) :
           mode === "dead" ? 1 - ease(t / .95) : 1;
@@ -93,22 +97,36 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
       const loading = mode === "snap" || mode === "sweep" || mode === "tiles";
       const coil = loading ? ease(Math.min(t, wind) / wind) * (1 - ease((t - wind) / .16)) : 0;
       const strike = loading ? ease((t - wind + .046) / .115) * (1 - ease((t - wind - .13) / .27)) : 0;
+      body.position.y -= (mode === "sweep" ? .23 : mode === "snap" ? .09 : 0) * coil;
+      body.position.y -= mode === "jump" ? Math.sin(Math.PI * ease((t - .54) / .20)) * .13 : 0;
       body.rotation.set((aft - fore) * .095 * motion + coil * .18 - strike * .11,
         (mode === "sweep" ? coil * -.26 + strike * .39 : 0), flipped * Math.PI + (right - left) * .07 * motion, "YXZ");
-      roof.position.y = .01 - (1 - rise) * .22;
+      roof.position.y = .01 - (1 - rise) * .22 + strike * Math.sin(t * 67) * .028;
+      roof.rotation.z = strike * Math.sin(t * 57) * .028;
       root.updateMatrixWorld(true);
       title.visible = warming || mode === "entrance" && t > .44;
       if (title.visible) {
-        point.copy(root.position).sub(camera).setY(0).normalize().multiplyScalar(1.55).add(root.position);
-        point.y += 3.35 + ease(t / 2) * .28;
-        root.worldToLocal(point);
-        title.position.copy(point);
-        title.lookAt(camera);
-        title.scale.setScalar(.90 + .1 * ease((t - .44) / .6));
+        point.copy(root.position).sub(camera.position).setY(0).normalize().multiplyScalar(2.7).add(root.position);
+        point.y += 4.45 + ease(t / 2) * .20;
+        camera.updateMatrixWorld();
+        target.copy(point).project(camera);
+        const depth = point.applyMatrix4(camera.matrixWorldInverse).z;
+        const halfHeight = Math.max(.01, -depth * Math.tan(T.MathUtils.degToRad(camera.fov * .5)));
+        const width = Math.min(8.2, halfHeight * camera.aspect * 1.64);
+        const halfNdc = width / (2 * halfHeight * camera.aspect);
+        target.x = T.MathUtils.clamp(target.x, -.96 + halfNdc, .96 - halfNdc);
+        target.y = T.MathUtils.clamp(target.y, .35, .94 - width / (halfHeight * 8));
+        root.worldToLocal(target.unproject(camera));
+        title.position.copy(target);
+        camera.getWorldDirection(point);
+        title.getWorldPosition(target).sub(point);
+        title.lookAt(target);
+        title.scale.setScalar(width / 6.3);
       }
 
-      const range = camera.distanceTo(root.position);
+      const range = camera.position.distanceTo(root.position);
       near.visible = range < 11; middle.visible = range >= 11 && range < 22; far.visible = range >= 22;
+      (near.visible ? near : middle.visible ? middle : far).material = silhouette ? silhouetteInk : stone;
       if (model.visible) {
         for (let i = 0; i < legs.length; i++) {
           const leg = legs[i], side = i < 4 ? -1 : 1, f = c.feet[i].at, z = FOOT_Z[i % 4];
@@ -120,10 +138,13 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           }
           hip.copy(leg.rest);
           knee.lerpVectors(hip, foot, .49);
-          knee.x += side * (.18 + rise * .06);
-          knee.y += .31 * rise;
-          aim(leg.hip, hip, knee, .42); aim(leg.shin, knee, foot, .55);
-          leg.joint.position.copy(knee); aim(leg.toe, foot, knee, .50);
+          knee.x += side * (.18 + rise * .12);
+          knee.y += .40 * rise;
+          ankle.lerpVectors(knee, foot, .68);
+          ankle.x -= side * .06;
+          aim(leg.hip, hip, knee, .42); aim(leg.shin, knee, ankle, .52);
+          leg.joint.position.copy(knee); leg.knuckle.position.copy(ankle);
+          aim(leg.toe, ankle, foot, .28);
         }
         point.set(player.x, player.y + 1.4, player.z); body.worldToLocal(point);
         for (const limb of claws) {
@@ -133,16 +154,20 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           palm.set(side * (.61 + rise * (big ? .46 : .31)), -.29 + Math.sin(clock * 4 + side) * motion * .035, .86);
           if (attack) {
             palm.x += side * coil * .53 - side * strike * (sweeping ? .95 : .19);
-            palm.y += coil * .46 + strike * .14;
+            palm.y += coil * (sweeping ? .95 : .81) - strike * .23;
             palm.z += strike * (sweeping ? .56 : .65) - coil * .28;
           }
           palm.multiplyScalar(.45 + .55 * rise);
-          finger.set(palm.x - side * .045, palm.y - .08, palm.z + (big ? .45 : .34) * rise);
+          finger.set(palm.x - side * .08, palm.y + coil * .49 - strike * .20 - .11, palm.z + .43);
           aim(limb.arm, hip, palm, .46);
-          aim(limb.palm, palm, finger, .34);
-          palm.lerp(finger, big ? .57 : .54);
-          finger.x += side * (coil * .35 + (attack ? .03 : .14));
-          aim(limb.finger, palm, finger, .19);
+          aim(limb.palm, palm, finger, .43);
+          target.set(side * (big ? .135 : .082), .294 * limb.palm.scale.y, 0)
+            .applyQuaternion(limb.palm.quaternion).add(palm);
+          limb.finger.position.copy(target);
+          delta.set(side * (.24 + .50 * coil * Number(attack) - .48 * strike * Number(attack)), 1, 0).normalize();
+          limb.finger.quaternion.setFromUnitVectors(UP, delta).premultiply(limb.palm.quaternion);
+          limb.mouth.position.copy(limb.mouthRest);
+          limb.mouth.rotation.set(Math.sin(clock * 15 + side) * .20, 0, side * (.10 + Math.sin(clock * 9) * .21));
           limb.eye.position.copy(limb.eyeRest);
           delta.copy(point).sub(limb.eyeRest).normalize().multiplyScalar(.29).add(UP);
           limb.eye.quaternion.setFromUnitVectors(UP, delta.normalize());
@@ -156,7 +181,8 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           const j = i % 4, side = i < 4 ? -1 : 1;
           stamp.position.set(-.93 + j * .62, .33, side * .795);
           body.localToWorld(stamp.position); root.worldToLocal(stamp.position);
-          stamp.rotation.set(side * -.49, .12 * (j - 2), 0);
+          stamp.position.y += strike * .032 * Math.sin(t * 74 + i);
+          stamp.rotation.set(side * -.49 + strike * .12 * Math.sin(t * 56 + i), .12 * (j - 2), 0);
           stamp.scale.setScalar(1); inst(tile, count++);
         } else if (d.state) {
           const pieces = d.state === 3 ? 4 : 1;
@@ -169,17 +195,45 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           }
         }
       }
+      tile.visible = smoke.visible = !silhouette;
       tile.count = count; tile.instanceMatrix.needsUpdate = true;
-      smoke.visible = mode !== "dead";
-      if (smoke.visible) for (let i = 0; i < smoke.count; i++) {
-        const u = (clock * .58 + i / smoke.count) % 1;
+      count = 0;
+      if (mode !== "dead") for (let i = 0; i < 9; i++) {
+        const u = (clock * .58 + i / 9) % 1;
         stamp.position.set(.48 + u * .57, .90 + u * .61, -.13 + Math.sin(clock * 2 + i) * u * .08);
         body.localToWorld(stamp.position); root.worldToLocal(stamp.position);
         stamp.rotation.set(0, i, u);
         const w = Math.sin(Math.PI * u) * .092;
-        stamp.scale.set(w * 1.35, w * .68, w); inst(smoke, i);
+        stamp.scale.set(w * 1.35, w * .68, w); inst(smoke, count);
+        smoke.setColorAt(count++, smokeInk);
       }
+      if (model.visible && (mode !== "entrance" || t > .68)) for (let i = 0; i < 5; i++) {
+        const u = (clock * 1.6 + i * .2) % 1;
+        stamp.position.set(Math.sin(i * 2.4) * u * .14, -.22 + u * .26, .82 + u * .27);
+        body.localToWorld(stamp.position); root.worldToLocal(stamp.position);
+        stamp.scale.setScalar(.037 * Math.sin(Math.PI * u));
+        inst(smoke, count); smoke.setColorAt(count++, bubbleInk);
+      }
+      for (const mark of c.marks) {
+        if (mark.age >= (mark.crack ? 12 : .42)) continue;
+        for (let i = 0; i < 4; i++) {
+          const angle = mark.yaw + (i - 1.5) * 1.51;
+          const spread = mark.crack ? .115 : mark.age * (.4 + i * .11);
+          stamp.position.set(mark.at.x + Math.sin(angle) * spread,
+            mark.at.y + (mark.crack ? .013 : mark.age * .41 + .045), mark.at.z + Math.cos(angle) * spread);
+          root.worldToLocal(stamp.position);
+          stamp.rotation.set(0, angle - yaw + i * .25, 0);
+          if (mark.crack) stamp.scale.set(.017, .009, .16 + i * .028);
+          else {
+            const w = Math.sin(Math.PI * mark.age / .42) * (.055 + i * .015);
+            stamp.scale.set(w * 1.8, w * .78, w);
+          }
+          inst(smoke, count); smoke.setColorAt(count++, mark.crack ? crackInk : dustInk);
+        }
+      }
+      smoke.count = count;
       smoke.instanceMatrix.needsUpdate = true;
+      smoke.instanceColor!.needsUpdate = true;
     },
   };
 }

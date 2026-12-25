@@ -18,6 +18,13 @@ export const crabGround = (w: World, x: number, z: number, y: number) => {
   return fall < 1.62 ? y + .76 - fall : y;
 };
 
+function mark(c: Crab, x: number, y: number, z: number, crack = false) {
+  const m = c.marks[c.markIndex];
+  c.markIndex = (c.markIndex + 1) % c.marks.length;
+  set(m.at, x, y, z);
+  m.age = 0; m.yaw = c.yaw; m.crack = crack;
+}
+
 function footPlan(w: World, reset = false) {
   const c = w.crab, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
   let steps = 0;
@@ -31,12 +38,16 @@ function footPlan(w: World, reset = false) {
       const leadX = .54 * (c.pos.x - c.prev.x) / STEP, leadZ = .54 * (c.pos.z - c.prev.z) / STEP;
       const tx = x + clamp(leadX, -.33, .33), tz = z + clamp(leadZ, -.33, .33);
       copy(f.from, f.at); set(f.to, tx, crabGround(w, tx, tz, c.pos.y), tz); f.t = 0; steps++;
-      cue(w.fight, "crabStep", f.at);
+      if (Math.abs(f.to.y - f.from.y) < .08) mark(c, f.at.x, f.at.y, f.at.z);
     }
     if (f.t === 1) continue;
     f.t = Math.min(1, f.t + STEP / .23);
     const t = f.t * f.t * (3 - 2 * f.t);
-    set(f.at, f.from.x + (f.to.x - f.from.x) * t, f.from.y + (f.to.y - f.from.y) * t + Math.sin(Math.PI * t) * .19, f.from.z + (f.to.z - f.from.z) * t);
+    set(f.at, f.from.x + (f.to.x - f.from.x) * t, f.from.y + (f.to.y - f.from.y) * t + Math.sin(Math.PI * t) * .14, f.from.z + (f.to.z - f.from.z) * t);
+    if (f.t === 1) {
+      cue(w.fight, "crabStep", f.at);
+      mark(c, f.at.x, f.at.y, f.at.z);
+    }
   }
 }
 
@@ -55,6 +66,8 @@ export function resetCrab(w: World, won = w.crab.won, at: number[] = cfg.spawn) 
       d.at.y = crabGround(w, d.at.x, d.at.z, d.at.y) + .04;
     }
   }
+  for (const m of c.marks) m.age = Infinity;
+  c.markIndex = 0;
   footPlan(w, true);
 }
 
@@ -168,6 +181,7 @@ export function crabStep(w: World) {
   copy(c.prev, c.pos); c.prevYaw = c.yaw; c.previous = c.time;
   if (f.freeze > 0 || c.move === "heap" || f.mode === "lost") return;
   c.time += STEP; debris(w);
+  for (const m of c.marks) m.age += STEP;
   c.tileDelay = Math.max(0, c.tileDelay - STEP);
   const tiles = Math.min(8, Math.floor((1 - c.hp / cfg.hp) * 8));
   if (c.damageTiles < tiles && c.tileDelay === 0) {
@@ -220,8 +234,15 @@ export function crabStep(w: World) {
     case "sweep": {
       const big = c.move === "sweep", wind = big ? cfg.sweep : cfg.snap;
       if (t < wind * .54) c.yaw += clamp(face, -.035, .035);
+      if (c.previous < wind && t >= wind) {
+        const x = c.pos.x + Math.sin(c.yaw) * 1.40, z = c.pos.z + Math.cos(c.yaw) * 1.40;
+        const floor = crabGround(w, x, z, c.pos.y);
+        mark(c, x, floor, z, true);
+        mark(c, x, floor, z);
+        cue(f, "crabClaw", c.pos);
+      }
       if (t >= wind && !c.struck && open && gap < (big ? 2.75 : 2.3) && Math.abs(face) < (big ? 1.52 : .72)) {
-        c.struck = true; cue(f, "crabClaw", c.pos); injury(w, c.pos, big ? 30 : 18, big);
+        c.struck = true; injury(w, c.pos, big ? 30 : 18, big);
       }
       if (c.time > 0 && t > wind + .54) { c.side *= -1; next(c, "stalk"); }
       break;
@@ -241,6 +262,10 @@ export function crabStep(w: World) {
     case "jump":
       if (t > .54 && !c.struck) {
         c.struck = true; f.shake = .21; cue(f, "crabStep", c.pos);
+        for (let i = 0; i < c.feet.length; i += 2) {
+          const p = c.feet[i].at;
+          mark(c, p.x, p.y, p.z);
+        }
         if (open && gap < 1.85) injury(w, c.pos, 21);
       }
       if (t > .74) { c.rolled = false; next(c, "stalk"); }

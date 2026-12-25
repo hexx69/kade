@@ -119,3 +119,46 @@ test("roof armor rejects cuts and a shield stops a thrown tile", async () => {
   assert.ok(c.debris.slice(8).some(tile => tile.state === 3));
   assert.ok(w.fight.cue.some(event => event.sound === "guard"));
 });
+
+test("close claw tells raise and widen the chase camera, then release it during recovery", async () => {
+  const w = await battle(), c = w.crab;
+  near(w, 1.94);
+  c.move = "stalk";
+  const {look, pose} = await import("../../src/kade/camera.ts");
+  const {v} = await import("../../src/kade/physics.ts");
+  const eye = v(), at = v();
+  const settle = () => {
+    for (let i = 0; i < 48; i++) look(w, 1);
+    pose(eye, at, w.camera);
+  };
+  settle();
+  const base = { ...eye, arm: w.camera.arm };
+  for (const move of ["snap", "sweep"]) {
+    Object.assign(c, {move, time: .35});
+    settle();
+    assert.ok(w.camera.arm > base.arm + .5);
+    assert.ok(eye.y > base.y + .4);
+    assert.equal(Math.sign(eye.x - c.pos.x), move === "snap" ? 1 : -1);
+    c.time = cfg[move] + .23;
+    settle();
+    assert.ok(Math.abs(w.camera.arm - base.arm) < .01);
+    assert.ok(Math.abs(eye.y - base.y) < .03);
+  }
+});
+
+test("a wall behind the attacking claw sends the close camera to the open flank", async () => {
+  const w = await battle(), c = w.crab;
+  near(w, 1.94);
+  const {look, pose} = await import("../../src/kade/camera.ts");
+  const {RAPIER, v} = await import("../../src/kade/physics.ts");
+  w.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(.2, 3, 1.1)
+    .setTranslation(c.pos.x + .82, c.pos.y + 1, c.pos.z + 3.6));
+  w.physics.world.step();
+  Object.assign(c, {move: "snap", time: .35});
+  for (let i = 0; i < 48; i++) look(w, 1);
+  const eye = v();
+  pose(eye, v(), w.camera);
+  assert.ok(eye.x < c.pos.x - .5);
+  assert.ok(w.camera.arm > 2.5);
+  assert.ok(w.physics.free(eye, .18));
+});
