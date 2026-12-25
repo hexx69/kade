@@ -12,8 +12,8 @@ head = (192, 192)
 board = Image.new("RGB", (7 * cells[0], 4 * cells[1]), "#d8cebd")
 draw = ImageDraw.Draw(board)
 frames = sorted(folder.glob("head-*.png"), key=lambda path: int(path.stem.split("-")[-1]))
-if len(frames) != 13:
-    raise ValueError(f"Expected 13 review frames, found {len(frames)}")
+if len(frames) != 14:
+    raise ValueError(f"Expected 14 review frames, found {len(frames)}")
 
 def tile(image, column, row, label, size=head):
     image = ImageOps.contain(image, size, Image.Resampling.LANCZOS)
@@ -42,4 +42,5 @@ for i, label in enumerate(("1.5 m", "3 m", "8 m", "15 m")):
 for i, label in enumerate(("Blink", "Speech", "Look left", "Look right", "Anger", "Pain")):
     frame = crop(Image.open(frames[i + 7]), (.32, .21, .68, .73))
     tile(frame, i, 2, label)
+tile(Image.open(frames[13]), 6, 2, "Silhouette · 3 m")
 board.crop((0, 0, board.width, 3 * cells[1])).save(folder / "heads.jpg", quality=90)

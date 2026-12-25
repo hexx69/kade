@@ -140,10 +140,10 @@ def skin(body):
     values = face_ink(surface, body["eyes_at"], weathered=True)
     x, y, z = surface.pos.T
     # Cross the brow and upper cheek while keeping the open eye clear.
-    scar_x = .033 + .29 * (1.657 - z) + .0014 * np.sin(z * 385)
+    scar_x = .030 + .34 * (1.657 - z) + .0014 * np.sin(z * 385)
     extent = smooth(1.547, 1.565, z) * smooth(1.690, 1.672, z)
     extent *= smooth(.057, .098, -y)
-    extent *= 1 - .93 * np.exp(-((z - 1.621) / .007)**4)
+    extent *= 1 - .96 * np.exp(-((z - 1.622) / .010)**4)
     mark = x - scar_x
     scar = extent * smooth(.0022, .00060, abs(mark))
     edge = extent * smooth(.0014, .00038, abs(mark - .0022))
@@ -162,7 +162,7 @@ def skin(body):
     hood = front * smooth(.020, .011, abs(abs(x) - .033)) * smooth(.0021, .00062, abs(hood))
     moustache = front * smooth(.027, .015, abs(x)) * smooth(.0042, .0017, abs(z - 1.548 + .18 * abs(x)))
     moustache *= .53 + .47 * np.cos(x * 2600 + z * 720)**2
-    values += (rgb("46352b") - values) * np.clip(.53 * marks + .63 * hood + .72 * age + .69 * moustache, 0, 1)[:, None]
+    values += (rgb("46352b") - values) * np.clip(.53 * marks + .63 * hood + .50 * age + .73 * moustache, 0, 1)[:, None]
     image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=24)
     texture(OUT, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
@@ -181,17 +181,17 @@ def hair_texture():
     return Image.fromarray(np.uint8(tone))
 
 
-def scalp(head, joint, lod):
+def scalp(head, joint, lod, morph):
     p, n, i = (head[a] for a in ("p", "n", "i"))
     centre = p[i].mean(axis=1)
     x, y, z = centre.T
     phi = np.arctan2(x, -y - .006)
     recede = np.interp(abs(phi), (0, .45, .93, 1.37, 2.0, 3.15), (1.702, 1.694, 1.673, 1.627, 1.548, 1.535))
     recede += .002 * np.sin(phi * 16 + 1) + .007 * np.sin(phi * 2)
-    top = (z > recede) & ((abs(x) < .081) | (z > 1.645))
+    top = (z > recede) & ((abs(x) < .093) | (z > 1.645))
     front = (y < -.038) & (abs(x) < .079)
-    beard_top = 1.529 + 1.13 * np.maximum(0, abs(x) - .019) + .003 * np.sin(x * 239)
-    beard_low = 1.494 + 6.3 * x * x + .008 * np.sin(x * 236)
+    beard_top = 1.536 + .87 * np.maximum(0, abs(x) - .018) + .0022 * np.sin(x * 239)
+    beard_low = 1.483 + 5.0 * x * x + .004 * np.sin(x * 236)
     beard = front & (z < beard_top) & (z > beard_low)
     moustache = front & (abs(x) > .009) & (abs(x) < .032) & (y < -.104)
     moustache &= (z < 1.554 - .22 * abs(x)) & (z > 1.547 - .22 * abs(x))
@@ -204,55 +204,67 @@ def scalp(head, joint, lod):
     core[:, 2] -= lower * .004
     core[:, 1] -= lower * .008
     points, faces = [core], [remap.reshape(-1, 3)]
+    deformation = {name: [delta[ids]] for name, delta in (morph or {}).items()}
     theta = np.arctan2(core[:, 0], -core[:, 1] - .004)
     flow = .49 + core[:, 0] * 5.1 + .043 * np.sin(34 * core[:, 2] + 91 * core[:, 0])
     wrap = .5 + theta / (2 * math.pi)
     uv = [np.stack((np.where(core[:, 2] < 1.57, flow, wrap), (core[:, 2] - 1.43) * 3), 1)]
     rng = np.random.default_rng(1428)
     picks = []
-    for mask, count in ((top, (278, 62, 2)[lod]), (beard, (365, 79, 1)[lod]),
-                        (moustache, (58, 17, 0)[lod])):
+    for mask, count in ((top, (166, 24, 0)[lod]), (beard, (150, 26, 0)[lod]),
+                        (moustache, (32, 7, 0)[lod])):
         triangles = i[mask]
         if len(triangles):
             area = np.linalg.norm(np.cross(p[triangles[:, 1]] - p[triangles[:, 0]], p[triangles[:, 2]] - p[triangles[:, 0]]), axis=1)
             picks.extend(rng.choice(np.flatnonzero(mask), count, p=area / area.sum()))
-    steps = (8, 4, 3)[lod]
+    steps = (6, 3, 0)[lod]
+    sides = 3
+    t = np.linspace(0., 1., steps + 1)
+    angle = np.arange(sides) * math.tau / sides
     offset = len(core)
     for idx in picks:
         tri = i[idx]
         weights = rng.dirichlet([1, 1, 1])
         a = weights @ p[tri]
-        normal = weights @ n[tri]
+        normal = normalize(weights @ n[tri])
         lip_lock = moustache[idx]
         beard_lock = beard[idx] or lip_lock
-        length = rng.uniform(.010, .019) if beard_lock else rng.uniform(.033, .082)
-        width = rng.uniform(.00085, .0027) if beard_lock else rng.uniform(.0011, .0036)
-        spread = rng.uniform(.08, .39)
-        direction = np.array((np.sign(a[0]) * spread, -.30 if beard_lock else .37,
-                              rng.uniform(-.93, -.62) if beard_lock else -.48))
+        length = rng.uniform(.009, .021) if beard_lock else rng.uniform(.030, .078)
+        width = rng.uniform(.0015, .0034) if beard_lock else rng.uniform(.0013, .0039)
+        direction = np.array((np.sign(a[0]) * rng.uniform(.08, .39), .15, -.85))
+        if not beard_lock:
+            direction[1] += .24
         if lip_lock:
-            direction = np.array((np.sign(a[0]) * .83, -.21, -.32))
+            direction = np.array((np.sign(a[0]) * .91, -.31, -.25))
+            length *= .66
+            width *= .59
+        direction = normalize(direction - normal * (direction @ normal))
         across = np.cross(direction, normal)
-        across /= max(np.linalg.norm(across), .001)
-        bend = rng.uniform(.002, .008) if beard_lock else rng.uniform(.004, .015)
-        phase = rng.uniform(0, 6.28)
+        bend = rng.uniform(.002, .007) if beard_lock else rng.uniform(.003, .013)
+        phase = rng.uniform(0, math.tau)
+        shell = .004 if beard_lock else .002
+        lift = shell + np.sin(t * 2.80) * (bend if beard_lock else .010 + bend)
+        wave = (np.sin(t * 8 + phase) - np.sin(phase)) * bend * .63
+        path = a + lift[:, None] * normal + (length * t)[:, None] * direction + wave[:, None] * across
+        tangent = normalize(np.gradient(path, axis=0))
+        above = normalize(normal - (tangent @ normal)[:, None] * tangent)
+        across = np.cross(tangent, above)
+        radial = above[:, None] * np.cos(angle)[None, :, None] + across[:, None] * np.sin(angle)[None, :, None]
+        taper = np.interp(t, (0, .23, .62, 1), (.38, 1, .86, .02))
+        lock = (path[:, None] + radial * (width * taper[:, None, None])).reshape(-1, 3)
+        points.append(lock)
         u0 = rng.uniform(.02, .90)
-        path, coords, indices = [], [], []
-        for k in range(steps + 1):
-            t = k / steps
-            wave = math.sin(t * 8 + phase) - math.sin(phase)
-            lift = math.sin(t * 2.80) * (bend if beard_lock else .018 + bend)
-            along = a + normal * (.003 + lift) + direction * length * t + across * bend * .55 * wave
-            for j in (-1, 1):
-                path.append(along + across * j * width * (1.03 - .98 * t**2))
-                coords.append((u0 + j * .009, t))
-            if k:
-                v = offset + k * 2
-                indices.extend(((v - 2, v - 1, v), (v - 1, v + 1, v)))
-        points.append(np.array(path))
-        uv.append(np.array(coords))
-        faces.append(np.array(indices))
-        offset += len(path)
+        uv.append(np.stack(np.broadcast_arrays(u0 + np.array((.015, .002, -.013))[None, :], t[:, None]), axis=-1).reshape(-1, 2))
+        indices = []
+        for k in range(steps):
+            for j in range(sides):
+                v = offset + k * sides + j
+                w = offset + k * sides + (j + 1) % sides
+                indices.extend(((v, w, v + sides), (w, w + sides, v + sides)))
+        faces.append(np.asarray(indices))
+        for name, segments in deformation.items():
+            segments.append(np.tile(weights @ morph[name][tri], (len(lock), 1)))
+        offset += len(lock)
     p, i, u = np.concatenate(points), np.concatenate(faces), np.concatenate(uv)
     normal = np.zeros_like(p)
     vec = np.cross(p[i[:, 1]] - p[i[:, 0]], p[i[:, 2]] - p[i[:, 0]])
@@ -261,7 +273,8 @@ def scalp(head, joint, lod):
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
     j, w = np.zeros((len(p), 4), np.uint8), np.zeros((len(p), 4), np.float32)
     j[:, 0], w[:, 0] = joint, 1
-    return dict(p=p, n=normal, i=i, u=u, j=j, w=w)
+    row = dict(p=p, n=normal, i=i, u=u, j=j, w=w)
+    return row, {name: np.concatenate(segments) for name, segments in deformation.items()}
 
 
 class HalvarPack(Pack):
@@ -327,7 +340,8 @@ def run():
         arms = mesh(body, "arms" + lod)
         arms["i"] = arms["i"][np.abs(arms["p"][arms["i"], 0].mean(1)) > .495]
         add("Hands", "Skin", arms)
-        add("Locks", "Locks", scalp(head, list(body["joints"]).index("Bip01_Head"), lod_index))
+        locks, locks_morph = scalp(head, list(body["joints"]).index("Bip01_Head"), lod_index, morph)
+        add("Locks", "Locks", locks, morph=locks_morph)
         if lod != "far":
             add("Eyes", "Eyes", mesh(body, "eyes"))
         for part in SLOT:
