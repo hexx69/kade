@@ -67,64 +67,84 @@
   const down = () => path([.1, 2], [.1, -9.8]);
   const up = () => path([.1, -9.8], [.1, 2.3]);
   const buy = () => path([4, -9], [6.75, -11.15, .68]);
+  const checkpoint = new URLSearchParams(location.search).has("storyCheckpoint");
+  if (checkpoint) {
+    // Resume the first film's saved story state at the carpenter's table.
+    world.story.flags = 511;
+    kade.put(13.88, 4.018, 19.81, 1.45);
+  }
   let error = "";
   recorder.start(800);
   try {
-    await stage("Upper terrace", async () => { await path([2.4, 4.55], [6.5, 4.55]); await talk("old"); });
-    await stage("Harbour market", async () => { await down(); await buy(); await talk("seller"); });
-    await stage("Perrin", async () => { await path([3.8, -9.5]); await up(); await talk("child"); });
-    await stage("Trade", async () => { await down(); await buy(); await talk("seller"); });
-    await stage("Meadow", async () => {
-      await path([3.8, -9.5]); await up();
-      await path([1, 7.4], [-15.6, 7.4], [-25, 7.4], [-25.45, -5.5]); await tap("KeyE");
-    });
-    await stage("Outer quay", async () => {
-      await path([-25, 7.4], [-15.6, 7.4], [1, 7.4]); await down();
-      await path([-.25, -23.2], [-1.5, -26.5], [-4.2, -27.25]); await talk("fisher");
-    });
-    await stage("East beach", () => path([-.7, -25.7], [5, -25.7], [8.4, -27], [12, -34.7], [12, -44]));
-    await stage("Dive", async () => {
-      const p = world.story.ring;
-      await travel(p.x, p.z, .78, "dive");
-      keys("KeyC"); await wait(850); keys(); await tap("KeyE");
-      if (!(world.story.flags & 128)) throw Error(" missed ring at " + JSON.stringify(state()));
-    });
-    await stage("Bram’s table", async () => {
-      await path([12, -45, .9, "shore"], [12, -34, .9, "shore"], [8.4, -27], [5, -24], [2.1, -18], [.3, -9.8]);
-      await up(); await path([2, 12], [9.5, 16.3], [13.84, 19.5, .35]); await wait(400); await tap("KeyE");
-      if (!(world.story.flags & 256)) await tap("KeyE");
-      if (!(world.story.flags & 256)) throw Error(" missed table at " + JSON.stringify(state()));
-    });
+    if (!checkpoint) {
+      await stage("Upper terrace", async () => { await path([2.4, 4.55], [6.5, 4.55]); await talk("old"); });
+      await stage("Harbour market", async () => { await down(); await buy(); await talk("seller"); });
+      await stage("Perrin", async () => { await path([3.8, -9.5]); await up(); await talk("child"); });
+      await stage("Trade", async () => { await down(); await buy(); await talk("seller"); });
+      await stage("Meadow", async () => {
+        await path([3.8, -9.5]); await up();
+        await path([1, 7.4], [-15.6, 7.4], [-25, 7.4], [-25.45, -5.5]); await tap("KeyE");
+      });
+      await stage("Outer quay", async () => {
+        await path([-25, 7.4], [-15.6, 7.4], [1, 7.4]); await down();
+        await path([-.25, -23.2], [-1.5, -26.5], [-4.2, -27.25]); await talk("fisher");
+      });
+      await stage("East beach", () => path([-.7, -25.7], [5, -25.7], [8.4, -27], [12, -34.7], [12, -44]));
+      await stage("Dive", async () => {
+        const p = world.story.ring;
+        await travel(p.x, p.z, .78, "dive");
+        keys("KeyC"); await wait(850); keys(); await tap("KeyE");
+        if (!(world.story.flags & 128)) throw Error(" missed ring at " + JSON.stringify(state()));
+      });
+      await stage("Bram’s table", async () => {
+        await path([12, -45, .9, "shore"], [12, -34, .9, "shore"], [8.4, -27], [5, -24], [2.1, -18], [.3, -9.8]);
+        await up(); await path([2, 12], [9.5, 16.3], [13.84, 19.5, .35]); await wait(400); await tap("KeyE");
+        if (!(world.story.flags & 256)) await tap("KeyE");
+        if (!(world.story.flags & 256)) throw Error(" missed table at " + JSON.stringify(state()));
+      });
+    }
     await stage("Bell and guard", async () => {
       await tap("Tab"); await down(); await travel(-1.3, -9.1);
       await tap("KeyE"); await wait(850); await tap("KeyT");
       const end = performance.now() + 42000;
+      let attacked = 0;
       while (world.fight.mode === "active" && performance.now() < end) {
-        const p = world.guards[0].pos, h = active();
-        if (Math.hypot(p.x - h.pos.x, p.z - h.pos.z) > 1.37) drive(p.x, p.z, []);
-        else {
-          keys();
-          const s = world.guards[0].fight;
-          if (s.move === "broken") await tap("KeyF");
-          else if (s.move === "guardHeavy" || s.move === "guardLight") await mouse("right", 230);
-          else await mouse("left", 335);
-        }
-        await wait(50);
+        const g = world.guards[0], p = g.pos, h = active();
+        const gap = Math.hypot(p.x - h.pos.x, p.z - h.pos.z), move = g.fight.move;
+        const wind = move === "guardHeavy" ? .75 : move === "guardCut" ? .55 : 0;
+        const left = wind - g.fight.time;
+        if (h.fight.move === "idle") {
+          if (move === "broken" && gap < 1.7 && world.fight.turn < 0) {
+            keys(); await tap("KeyF");
+          } else if (wind && left >= -.008 && left < .12) {
+            keys(); await mouse("right", 170);
+          } else if (gap > 1.43 && (!wind || left > .24)) {
+            drive(p.x, p.z, []);
+          } else if (!wind && gap <= 1.43 && performance.now() - attacked > 500) {
+            keys(); attacked = performance.now(); await mouse("left", 52);
+          } else keys();
+        } else keys();
+        await wait(14);
       }
       if (!(world.story.flags & 1024)) throw Error(" guard was not beaten at " + JSON.stringify(state()));
     });
     await stage("Roof crab", async () => {
       await travel(-1.3, -9.1); await tap("KeyE"); await wait(3000);
       const end = performance.now() + 130000;
+      let guarded = -1;
       while (world.fight.mode === "active" && performance.now() < end) {
         const c = world.crab, p = c.pos, h = active(), gap = Math.hypot(p.x - h.pos.x, p.z - h.pos.z);
-        if (c.move === "tipped" && gap < 2.9) { keys(); await tap("KeyF"); }
-        else if (c.move === "sweep" && c.time > .69 && c.time < .78 && gap < 3.1) { keys(); await mouse("right", 170); }
-        else if (gap > (c.move === "tipped" ? 1.65 : 1.95)) drive(p.x, p.z, []);
-        else if (c.move === "roof") { keys(); await tap("Tab"); await tap("KeyF"); await tap("Tab"); }
-        else if (c.move === "stalk") { keys(); await mouse("left", 50); }
+        if (h.fight.move !== "idle") keys();
+        else if (c.move === "tipped" && gap < 1.94) { keys(); await tap("KeyF"); }
+        else if (guarded !== c.choice && c.move === "sweep" && c.time > .71 && c.time < .8 && gap < 2.74) {
+          keys(); guarded = c.choice; await mouse("right", 125);
+        } else if (guarded !== c.choice && c.move === "tiles" && c.time > .55 && c.time < .69) {
+          keys(); guarded = c.choice; await mouse("right", 400);
+        } else if (guarded !== c.choice && c.move === "snap" && c.time > .48 && c.time < .55 && gap < 2.3) {
+          keys(); guarded = c.choice; await tap("Space");
+        } else if ((c.move === "stalk" || c.move === "tipped") && gap > (c.move === "tipped" ? 1.7 : 1.92)) drive(p.x, p.z, []);
         else keys();
-        await wait(25);
+        await wait(12);
       }
       if (!world.crab.won) throw Error(" crab was not beaten at " + JSON.stringify(state()));
     });
