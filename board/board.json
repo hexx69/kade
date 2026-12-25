@@ -282,18 +282,18 @@
    "stage": 1,
    "group": "People",
    "name": "Kade",
-   "now": 6,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "look-proof"
    ],
    "book": "ASSETS",
    "goal": "goal-kade",
-   "picture": "now-halvar",
+   "picture": "now-kade",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "Face lighter, curls fuller, boots slimmer. Open: still a stiff expression. Faces, hair and beard are being redone.",
+   "note": "Real curls, clean ink face, new clothes. Open: he looks sad rather than tired and clever; the face is flatter than the drawing.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -420,8 +420,8 @@
    "stage": 2,
    "group": "People",
    "name": "Halvar, the knight",
-   "now": 6,
-   "status": "doing",
+   "now": 7,
+   "status": "look",
    "who": "Sol",
    "needs": [
     "kade"
@@ -431,7 +431,7 @@
    "picture": "now-halvar",
    "files": "",
    "done": "Broad, broken nose, beard, mail, russet cloak, round shield; told from Kade at 60 m; survives fight poses",
-   "note": "Clear chain mail, crossed straps, studded skirt and tall buckled boots. Open: beard is one block, trousers are plain, cloak folds are stiff, sword hilt is hard to see. Faces, hair and beard are being redone.",
+   "note": "Beard and hair of single strands, scar, clear mail, brass sword handle. Open: too gentle for an old fighter; trousers plain.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1038,7 +1038,7 @@
    "group": "Screens",
    "name": "Title, map, pause, settings, saves",
    "now": 3,
-   "status": "todo",
+   "status": "doing",
    "who": "Terra or Sonnet",
    "needs": [
     "terrace",
@@ -1049,7 +1049,8 @@
    "picture": "",
    "files": "",
    "done": "Terrace live behind the title; map is the drawn notebook; keys and pad",
-   "note": ""
+   "note": "Small addition: a proper start screen and a page with the controls.",
+   "by": "Claude Sonnet 5.6"
   },
   {
    "id": "music",
@@ -1403,6 +1404,11 @@
  "play": "http://127.0.0.1:4199/",
  "news": [
   {
+   "picture": "now-halvar",
+   "time": "25 Dec, 21:14",
+   "text": "New faces, hair and beard for both men"
+  },
+  {
    "picture": "now-crab",
    "time": "25 Dec, 21:08",
    "text": "The first monster: the roof crab"
@@ -1411,11 +1417,6 @@
    "picture": "now-crab-roof",
    "time": "25 Dec, 21:07",
    "text": "The moment he opens his eyes"
-  },
-  {
-   "picture": "now-fight",
-   "time": "25 Dec, 20:43",
-   "text": "The first fight with the harbour guards"
   }
  ]
 }
