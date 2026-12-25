@@ -277,8 +277,14 @@ def make_kit(root, joint, mail):
     def sword_fit(x, y, z):
         along = (y - .02) * .80
         return (-.217 - .225 * along + x * .74, -.092 + .22 * along - z * .74, 1.062 - along)
-    prop(sword, props / "Sword_Bronze.obj", sword_fit, pelvis,
-         lambda p, material: (.4 + (p[0] + .45), .40 + .29 * ((p[2] * 13) % 1)))
+    def sword_uv(p, material):
+        u = .4 + (p[0] + .45)
+        if p[2] > 1.192:
+            return u, .89 + .08 * ((p[2] * 13) % 1)
+        if 1.035 < p[2] < 1.084:
+            return u, .04 + .09 * ((p[2] * 13) % 1)
+        return u, .40 + .29 * ((p[2] * 13) % 1)
+    prop(sword, props / "Sword_Bronze.obj", sword_fit, pelvis, sword_uv)
     yield "sword", sword.row(), (700, 410, 160)
     sheath = Mesh()
     def scabbard(u, v):

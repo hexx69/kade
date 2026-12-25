@@ -62,14 +62,20 @@ def plate(name, size):
                 d = np.hypot(x - u, y - v)
                 tone -= .42 * smooth(.041, .027, d)
                 tone += .86 * smooth(.024, .016, d) * smooth(v + .02, v - .008, y)
+    if name == "boots":
+        band = abs((y * 5.5 + .22 * x) % 1 - .5)
+        tone -= .27 * smooth(.10, .024, band)
+        tone += .18 * smooth(.12, .060, abs((band - .107)))
     if name == "trousers":
-        for center, slope, length in ((.17, .31, .34), (.46, -.19, .28), (.76, .22, .44)):
+        for center, slope, length in ((.15, .45, .28), (.27, -.27, .25), (.46, -.23, .31), (.69, .31, .37), (.81, -.28, .24)):
             crease = y - center - slope * (x - .5) - .05 * np.sin(x * 6)
-            tone -= .44 * np.exp(-(crease / .018)**2 - ((x - .53) / length)**4)
+            taper = np.exp(-((x - .53) / length)**4)
+            tone -= (.28 * np.exp(-(crease / .020)**2) + .26 * np.exp(-(crease / .005)**2)) * taper
             tone += .13 * np.exp(-((crease - .032) / .020)**2 - ((x - .53) / length)**4)
     if name == "cloak":
         fall = np.cos(x * 44 - (1 - y) * 9) + .53 * np.sin(x * 19 + (1 - y) * 4)
-        tone -= .26 * smooth(.17, .39, fall) + .28 * smooth(.96, 1.12, fall)
+        shoulder = .38 + .62 * smooth(.10, .52, y)
+        tone -= shoulder * (.26 * smooth(.17, .44, fall) + .28 * smooth(.89, 1.12, fall))
         tone -= .10 * smooth(.16, .02, y)
     if name == "shield":
         grain = x + .006 * np.sin(y * 13 + x * 19)
@@ -88,7 +94,10 @@ def plate(name, size):
         tone = np.where(shaft, .34 + .22 * np.cos(x * 90) + .25 * smooth(.33, .30, y), tone)
     if name == "sword":
         tone += .19 * smooth(.18, .035, abs(x - .25))
-        light = np.where((y < .62)[..., None], rgb("c1ae8c"), light)
+        brass = (y < .18) | (y > .82)
+        dark = np.where(brass[..., None], rgb("57401f"), dark)
+        light = np.where(brass[..., None], rgb("dfb86b"), rgb("c1ae8c"))
+        tone += brass * (.16 * smooth(.41, .59, np.sin(x * 33)))
     image = Image.fromarray(np.uint8(dark + (light - dark) * np.clip(tone, 0, 1)[..., None]))
     if name != "fittings":
         draw = ImageDraw.Draw(image)
@@ -105,42 +114,56 @@ def plate(name, size):
 def head_shape(p):
     x, y, z = p.T
     front = smooth(.079, .126, -y)
-    nose = front * np.exp(-((z - 1.587) / .024)**2 - (x / .025)**2)
-    x += .011 * nose
-    y -= .013 * nose
-    chin = front * np.exp(-((z - 1.513) / .042)**2)
+    crown = smooth(1.640, 1.696, z)
+    temple = smooth(.043, .077, abs(x)) * smooth(1.588, 1.650, z)
+    x *= 1 + .078 * np.maximum(crown, temple)
+    z += .009 * crown
+    nose = front * np.exp(-((z - 1.582) / .027)**2 - (x / .025)**2)
+    break_at_bridge = np.exp(-((z - 1.601) / .007)**2)
+    x += nose * (.009 + .006 * break_at_bridge)
+    y -= nose * (.008 - .009 * break_at_bridge)
+    ridge = front * np.exp(-((z - 1.639 + .003 * np.sign(x)) / .008)**2
+                           - ((abs(x) - .031) / .020)**2)
+    y -= .005 * ridge
+    cheek = front * np.exp(-((z - 1.575) / .019)**2 - ((abs(x) - .056) / .016)**2)
+    y -= .0035 * cheek
+    chin = front * np.exp(-((z - 1.513) / .035)**2)
     x *= 1 + .105 * chin
-    z += .012 * chin
-    neck = smooth(1.55, 1.47, z)
-    x *= 1 + .14 * neck
+    z += .005 * chin
+    x *= 1 + .14 * smooth(1.55, 1.47, z)
 
 
 def skin(body):
     head = mesh(body, "headnear")
     head_shape(head["p"])
-    surface = Surface([head, mesh(body, "armsnear")], 1024)
-    values = face_ink(surface, body["eyes_at"])
+    surface = Surface([head, mesh(body, "armsnear")], 2048)
+    values = face_ink(surface, body["eyes_at"], weathered=True)
     x, y, z = surface.pos.T
-    mark = z - 1.587 + 1.60 * (x - .045) - .003 * np.sin(z * 575)
-    extent = smooth(1.549, 1.566, z) * smooth(1.660, 1.647, z)
-    extent *= smooth(.012, .024, x) * smooth(.048, .078, -y)
-    scar = extent * np.exp(-(mark / .0022)**2)
-    edge = extent * np.exp(-((mark - .0024) / .0016)**2)
-    values += scar[:, None] * (rgb("654037") - values) * .79
-    values += edge[:, None] * (rgb("d8ada0") - values) * .73
-    front = smooth(.059, .106, -y)
-    cheeks = smooth(.024, .057, abs(x)) * smooth(1.539, 1.601, z)
-    upper = smooth(1.620, 1.675, z) * smooth(1.706, 1.696, z)
-    wrinkle = np.maximum(cheeks * smooth(1.642, 1.619, z), upper * smooth(.069, .023, abs(x)))
-    finer = noise(surface.pos, .017, 172)
-    direction = normalize(np.column_stack((np.ones(len(x)), x * 3, x * -11 + .20)))
-    marks = strokes(surface, surface.flow(direction), front * wrinkle * (.3 + .7 * finer), .0021, .011, .00058, 74)
-    lid_fold = z - (1.614 + .004 * np.exp(-((abs(x) - .032) / .012)**2))
-    hood = front * smooth(.014, .020, abs(x)) * smooth(.057, .044, abs(x))
-    hood *= np.exp(-(lid_fold / .0025)**2)
-    brow = hood * smooth(.017, .026, abs(x))
-    values += (rgb("4a3527") - values) * (.44 * marks + .52 * hood + .10 * brow)[:, None]
-    image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=18)
+    # Cross the brow and upper cheek while keeping the open eye clear.
+    scar_x = .033 + .29 * (1.657 - z) + .0014 * np.sin(z * 385)
+    extent = smooth(1.547, 1.565, z) * smooth(1.690, 1.672, z)
+    extent *= smooth(.057, .098, -y)
+    extent *= 1 - .93 * np.exp(-((z - 1.621) / .007)**4)
+    mark = x - scar_x
+    scar = extent * smooth(.0022, .00060, abs(mark))
+    edge = extent * smooth(.0014, .00038, abs(mark - .0022))
+    values += scar[:, None] * (rgb("684439") - values) * .83
+    values += edge[:, None] * (rgb("e1b299") - values) * .76
+    front = smooth(.055, .109, -y)
+    cheek = smooth(.031, .055, abs(x)) * smooth(1.549, 1.579, z) * smooth(1.626, 1.598, z)
+    upper = smooth(1.646, 1.661, z) * smooth(1.698, 1.675, z)
+    direction = normalize(np.column_stack((np.ones(len(x)), x * 3, x * -13 + .20)))
+    marks = strokes(surface, surface.flow(direction), front * cheek * .67, .0034, .010, .00065, 74)
+    forehead = z - (1.658 + .009 * x / .062 + 2.7 * x*x)
+    age = upper * front * smooth(.069, .023, abs(x)) * (
+        smooth(.0018, .00049, abs(forehead)) +
+        .73 * smooth(.00145, .0004, abs(forehead - .012)))
+    hood = (z - 1.629 + .13 * (abs(x) - .033) - .0024 * np.sin(x * 120))
+    hood = front * smooth(.020, .011, abs(abs(x) - .033)) * smooth(.0021, .00062, abs(hood))
+    moustache = front * smooth(.027, .015, abs(x)) * smooth(.0042, .0017, abs(z - 1.548 + .18 * abs(x)))
+    moustache *= .53 + .47 * np.cos(x * 2600 + z * 720)**2
+    values += (rgb("46352b") - values) * np.clip(.53 * marks + .63 * hood + .72 * age + .69 * moustache, 0, 1)[:, None]
+    image = pad(surface.image(values, fill=np.median(values, axis=0)), surface.mask, rounds=24)
     texture(OUT, "skin", Image.fromarray(np.uint8(np.clip(image, 0, 255))))
 
 
@@ -152,8 +175,8 @@ def hair_texture():
     fibres = .15 * np.sin(channel * 260 + y * 4) + .09 * np.sin(channel * 437)
     ink = .10 * smooth(.26, .68, np.cos(y * 109 + 10 * np.cos(x * 37)))
     comb = np.clip(.53 + macro + fibres - ink, 0, 1)
-    shadow = rgb("28231c")
-    highlight = rgb("cbbb9f")
+    shadow = rgb("201b17")
+    highlight = rgb("c4a782")
     tone = shadow + comb[..., None] * (highlight - shadow)
     return Image.fromarray(np.uint8(tone))
 
@@ -163,14 +186,15 @@ def scalp(head, joint, lod):
     centre = p[i].mean(axis=1)
     x, y, z = centre.T
     phi = np.arctan2(x, -y - .006)
-    recede = np.interp(abs(phi), (0, .45, .93, 1.37, 2.0, 3.15), (1.684, 1.674, 1.663, 1.640, 1.545, 1.535))
+    recede = np.interp(abs(phi), (0, .45, .93, 1.37, 2.0, 3.15), (1.702, 1.694, 1.673, 1.627, 1.548, 1.535))
     recede += .002 * np.sin(phi * 16 + 1) + .007 * np.sin(phi * 2)
     top = (z > recede) & ((abs(x) < .081) | (z > 1.645))
     front = (y < -.038) & (abs(x) < .079)
-    beard_top = 1.548 + .86 * np.maximum(0, abs(x) - .019) + .003 * np.sin(x * 239)
+    beard_top = 1.529 + 1.13 * np.maximum(0, abs(x) - .019) + .003 * np.sin(x * 239)
     beard_low = 1.494 + 6.3 * x * x + .008 * np.sin(x * 236)
     beard = front & (z < beard_top) & (z > beard_low)
-    beard |= front & (z < 1.569 - .36 * abs(x)) & (z > 1.553 - .12 * abs(x)) & (y < -.092)
+    moustache = front & (abs(x) > .009) & (abs(x) < .032) & (y < -.104)
+    moustache &= (z < 1.554 - .22 * abs(x)) & (z > 1.547 - .22 * abs(x))
     face = i[top | beard]
     ids, remap = np.unique(face, return_inverse=True)
     core = p[ids].copy()
@@ -186,7 +210,8 @@ def scalp(head, joint, lod):
     uv = [np.stack((np.where(core[:, 2] < 1.57, flow, wrap), (core[:, 2] - 1.43) * 3), 1)]
     rng = np.random.default_rng(1428)
     picks = []
-    for mask, count in ((top, (360, 85, 2)[lod]), (beard, (350, 76, 1)[lod])):
+    for mask, count in ((top, (278, 62, 2)[lod]), (beard, (365, 79, 1)[lod]),
+                        (moustache, (58, 17, 0)[lod])):
         triangles = i[mask]
         if len(triangles):
             area = np.linalg.norm(np.cross(p[triangles[:, 1]] - p[triangles[:, 0]], p[triangles[:, 2]] - p[triangles[:, 0]]), axis=1)
@@ -198,12 +223,15 @@ def scalp(head, joint, lod):
         weights = rng.dirichlet([1, 1, 1])
         a = weights @ p[tri]
         normal = weights @ n[tri]
-        beard_lock = beard[idx]
-        length = rng.uniform(.009, .026) if beard_lock else rng.uniform(.045, .108)
-        width = rng.uniform(.0011, .0030) if beard_lock else rng.uniform(.0007, .0037)
+        lip_lock = moustache[idx]
+        beard_lock = beard[idx] or lip_lock
+        length = rng.uniform(.010, .019) if beard_lock else rng.uniform(.033, .082)
+        width = rng.uniform(.00085, .0027) if beard_lock else rng.uniform(.0011, .0036)
         spread = rng.uniform(.08, .39)
         direction = np.array((np.sign(a[0]) * spread, -.30 if beard_lock else .37,
                               rng.uniform(-.93, -.62) if beard_lock else -.48))
+        if lip_lock:
+            direction = np.array((np.sign(a[0]) * .83, -.21, -.32))
         across = np.cross(direction, normal)
         across /= max(np.linalg.norm(across), .001)
         bend = rng.uniform(.002, .008) if beard_lock else rng.uniform(.004, .015)
@@ -214,7 +242,7 @@ def scalp(head, joint, lod):
             t = k / steps
             wave = math.sin(t * 8 + phase) - math.sin(phase)
             lift = math.sin(t * 2.80) * (bend if beard_lock else .018 + bend)
-            along = a + normal * (.004 + lift) + direction * length * t + across * bend * .55 * wave
+            along = a + normal * (.003 + lift) + direction * length * t + across * bend * .55 * wave
             for j in (-1, 1):
                 path.append(along + across * j * width * (1.03 - .98 * t**2))
                 coords.append((u0 + j * .009, t))

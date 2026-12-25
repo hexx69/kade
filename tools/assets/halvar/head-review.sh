@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+hero=${1:?Pass a hero}
+round=${2:?Pass a round}
+[[ $hero =~ ^(kade|halvar)$ && $round =~ ^[a-z0-9-]+$ ]]
+exec ../bin/heavy bash -euo pipefail -c '
+hero=$1
+round=$2
+mkdir -p "pictures/$round" tmp
+export TMPDIR="$PWD/tmp"
+export CHROME="$(find -L ../kade2/chrome -type f -name chrome -print -quit)"
+export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
+export VK_DRIVER_FILES="$VK_ICD_FILENAMES"
+export CHROME_FLAGS="--enable-features=Vulkan,DefaultANGLEVulkan --use-angle=vulkan --use-vulkan=native --ignore-gpu-blocklist --disable-vulkan-surface --no-sandbox"
+port=$(node -e '"'"'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); });'"'"')
+node node_modules/vite/bin/vite.js --config vite.config.mjs --port "$port" --strictPort >"pictures/$round/vite.log" 2>&1 &
+server=$!
+trap '"'"'kill "$server" 2>/dev/null || true'"'"' EXIT
+for ((i=0; i<30; i++)); do
+  if curl -fsS "http://127.0.0.1:$port/kade.html" >/dev/null 2>&1; then break; fi
+  sleep .2
+done
+args=
+for shot in "0,1.30" ".63,1.30" "1.57,1.30" ".43,1.5" ".43,3" ".43,8" ".43,15" \
+            "0,1.30,\"blink\"" "0,1.30,\"speech\"" "0,1.30,\"left\"" \
+            "0,1.30,\"right\"" "0,1.30,\"anger\"" "0,1.30,\"pain\""; do
+  args+="headFrame(\"$hero\",$shot);;"
+done
+flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 150 node ../kade2/scripts/shot.mjs \
+  "http://127.0.0.1:$port/kade.html?capture&res=1" "pictures/$round/head.png" \
+  --wait 13000 --size 1920x1080 --no-shot --gap 160 \
+  --do '"'"'import("/head-frames.js")'"'"' --strip "${args%;;}"
+python3 head-sheet.py "pictures/$round" "lab/concepts/$hero.jpg" "$hero"
+' review "$hero" "$round"

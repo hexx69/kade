@@ -978,6 +978,8 @@ To rebuild on the asset server, copy the scripts in `tools/assets/cliff/` to `~/
 
 The current tailoring pass contains 63,206, 21,954 and 4,946 triangles and 8, 8 and 6 mesh primitives across the three LODs, with a packed size of 3,386,980 bytes. Its custom mip chain averages the drawn rings and creases in linear light. The 80-joint bind, attachment markers and cloak lift match the fourth pack.
 
+The first head pass resculpts the skull and nose on the CC0 MakeHuman base and bakes original brow, cheek scar and forehead ink into a 2048 px skin atlas. Its trousers, wraps, cloak and brass colours use original drawn plates over the sources above.
+
 ## After Kade carved face
 
 | Asset | Source and licence | Changes |
