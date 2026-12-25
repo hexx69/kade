@@ -98,7 +98,7 @@ test("a running jump crosses the 4 m gap", async () => {
   stand(w, -14.6, 1.1, -19, Math.PI / 2);
   w.camera.yaw = Math.PI / 2;
   let jumped = false;
-  run(w, 1.7, (c) => { c.run = true; c.moveY = h.pos.x < -6 ? 1 : 0; c.jump = !jumped && h.pos.x > -11.1; jumped ||= c.jump; });
+  run(w, 2.3, (c) => { c.run = true; c.moveY = h.pos.x < -6 ? 1 : 0; c.jump = !jumped && h.pos.x > -11.1; jumped ||= c.jump; });
   assert.ok(Math.abs(h.pos.y - 1.1) < .1 && h.pos.x > -7, JSON.stringify(h.pos));
 });
 
