@@ -16,6 +16,22 @@
       view.harbourLife.root.visible = false;
       await view.draw(world, 1);
       sample.baseline = view.stats({});
+      const differences = [];
+      for (let i = 0; i < 20; i++) {
+        let on = 0, off = 0;
+        for (let pass = 0; pass < 2; pass++) {
+          const visible = (i + pass) % 2 === 0;
+          view.harbourLife.root.visible = visible;
+          const start = performance.now(), pending = view.draw(world, 1);
+          const elapsed = performance.now() - start;
+          if (visible) on = elapsed;
+          else off = elapsed;
+          await pending;
+        }
+        if (i >= 4) differences.push(on - off);
+      }
+      differences.sort((a, b) => a - b);
+      sample.submitDeltaMs = (differences[7] + differences[8]) / 2;
       view.harbourLife.root.visible = true;
       await view.draw(world, 1);
     }
