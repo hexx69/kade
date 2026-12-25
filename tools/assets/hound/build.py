@@ -624,6 +624,20 @@ def ramp(t):
 
 stationary = {"Stand":3.6,"Sit":3,"Sniff":2.8,"Look up":2.8}
 slip = {g:0.0 for g in GAITS}
+tail_contact = set()
+
+
+def keep_tail_above_floor(matrix, length, clearance):
+    head = matrix.translation
+    direction = matrix.to_3x3() @ V((0,length,0))
+    if head.z+direction.z >= clearance:
+        return matrix,False
+    # Redirect the tip in the floor plane while retaining the joint's length and roll.
+    rise = max(-length,min(length,clearance-head.z))
+    horizontal = V((direction.x,direction.y,0)).normalized()
+    aim_floor = horizontal*math.sqrt(length*length-rise*rise)+V((0,0,rise))
+    rotation = direction.rotation_difference(aim_floor).to_matrix().to_4x4()
+    return Matrix.Translation(head) @ rotation @ Matrix.Translation(-head) @ matrix,True
 
 
 def pose(name, f):
@@ -687,7 +701,7 @@ def pose(name, f):
             m = Matrix.Translation(m.translation) @ turn(jaw_pitch) @ Matrix.Translation(-m.translation) @ m
         if name_bone in tail:
             i = tail.index(name_bone)
-            raise_tail = .32*hunch if i<3 else 0
+            raise_tail = .47*hunch if i<3 else 0
             if name == "Gallop" and i<4:
                 raise_tail = .26+.17*coil if i==0 else .26
             m = Matrix.Translation(m.translation) @ turn(raise_tail) @ Matrix.Translation(-m.translation) @ m
@@ -697,7 +711,13 @@ def pose(name, f):
         if name_bone.startswith("Eyelid"):
             blink = ramp(1-abs(f-.66)*37) if name in stationary else 0
             m.translation.z -= blink*.008
-        result[name_bone] = m @ local
+        m = m @ local
+        if name_bone in tail:
+            clearance = .036-.026*i/(len(tail)-1)
+            m,clamped = keep_tail_above_floor(m,(b-a).length,clearance)
+            if clamped:
+                tail_contact.add(name)
+        result[name_bone] = m
     foot_order = (("Fore","L"),("Fore","R"),("Hind","L"),("Hind","R"))
     for index, (kind,side) in enumerate(foot_order):
         chain = legs[kind,side]
@@ -795,6 +815,7 @@ for name, seconds in {**stationary,**{k:v[1] for k,v in GAITS.items()}}.items():
     track.mute = True
     rig.animation_data.action = None
 print("Maximum stance reach error (metres):",slip,flush=True)
+print("Tail floor correction:",sorted(tail_contact),flush=True)
 
 for track in rig.animation_data.nla_tracks:
     track.mute = False
