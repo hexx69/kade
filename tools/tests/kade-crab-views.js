@@ -22,7 +22,7 @@
     const x = c.pos.x + Math.sin(yaw) * range, z = c.pos.z + Math.cos(yaw) * range;
     const drop = w.physics.ray(x, 7, z, 0, -1, 0, 8);
     view.frame = {eye:[x, Math.max(7 - drop, c.pos.y) + 1.76, z],
-      at:[c.pos.x, c.pos.y + 1.02, c.pos.z], fov:58, crabSilhouette};
+      at:[c.pos.x, c.pos.y + 1.02, c.pos.z], fov: range === 3 ? 67 : 58, crabSilhouette};
     await view.draw(w, 1);
     const left = i % 3 * 640, top = Math.floor(i / 3) * 540;
     const crop = range === 15 ? [0,0,1920,1080] : [290,0,1340,1080];

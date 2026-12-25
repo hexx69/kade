@@ -53,7 +53,7 @@ STONE = (.60, .57, .50)
 PALE = (.82, .77, .67)
 BELLY = (.71, .48, .35)
 BLACK = (.044, .044, .037)
-CRACK = (.105, .087, .064)
+CRACK = (.055, .043, .032)
 
 def bake(name, size):
     vertices, faces, inks, groups = [], [], [], []
@@ -107,9 +107,11 @@ def bake(name, size):
             start = base + row * sides
             for j in range(sides):
                 k = (j+1) % sides
-                faces.append((start+j, start+sides+j, start+sides+k, start+k))
-                tone = (.69, .87, 1.0)[(j + (row == 0)) % 3]
-                inks.append((*[v * tone for v in tint], 1))
+                a, b, c, d = start+j, start+sides+j, start+sides+k, start+k
+                faces.extend([(a,b,c), (a,c,d)])
+                tone = (.77, .91, 1.0)[(j + (row == 0)) % 3]
+                ink = (*[v * tone for v in tint], 1)
+                inks.extend([ink, ink])
         faces.append(tuple(base+j for j in range(sides)))
         start = base + (len(rings)-1)*sides
         faces.append(tuple(start+j for j in reversed(range(sides))))
@@ -117,37 +119,52 @@ def bake(name, size):
 
         if not seams or sides < 8:
             return
-        for j in range(0, sides, 2):
-            k = (j+1) % sides
-            for band in range(2):
-                # Inlay strips lie on a single facet, with an irregular kink and tapered end.
-                r = (j + band) % (len(rings)-1)
-                a, b = surface[r][j], surface[r][k]
-                c, d = surface[r+1][j], surface[r+1][k]
-                out = math.tau * (j+.5) / sides
-                def mark(u, v):
-                    low = tuple(l+(h-l)*u for l,h in zip(a,b))
-                    high = tuple(l+(h-l)*u for l,h in zip(c,d))
-                    append((low[0]+(high[0]-low[0])*v + .002*math.cos(out),
-                            low[1]+(high[1]-low[1])*v,
-                            low[2]+(high[2]-low[2])*v + .002*math.sin(out)))
-                start = len(vertices)
-                for u, v in [(.16,.08),(.36,.52),(.70,.96),(.29,.58)]:
-                    mark(u, v)
-                faces.append((start,start+1,start+2,start+3))
-                inks.append((*CRACK,1))
+        for r in range(len(rings)-1):
+            if rings[r+1][0] - rings[r][0] < .065:
+                continue
+            for j in range(sides):
+                if (r + j) % 3 == 0 or n < 12 and (r + j) % 2:
+                    continue
+                # Enamel cuts sit on the same triangles as the plate. This avoids gaps on chipped facets.
+                k = (j+1) % sides
+                a, b, c, d = surface[r][j], surface[r+1][j], surface[r+1][k], surface[r][k]
+                heading = math.tau * (j+.5) / sides
+                def cut(u, v):
+                    if v >= u:
+                        w, x, y, z = 1-v, v-u, u, 0
+                    else:
+                        w, x, y, z = 1-u, 0, v, u-v
+                    point = tuple(w*a[i]+x*b[i]+y*c[i]+z*d[i] for i in range(3))
+                    append((point[0]+.006*math.cos(heading), point[1], point[2]+.006*math.sin(heading)))
+                skew = rng.uniform(-.09,.09)
+                strokes = [
+                    ([(.06,.16),(.31,.32),(.53,.53),(.47+skew,.74),(.84,.91)], CRACK),
+                    ([(.11,.49),(.26,.61),(.40,.79)], (.29,.25,.20)),
+                    ([(.63,.19),(.73,.31),(.81,.47)], (.26,.23,.18)),
+                ]
+                for path, ink in strokes if n >= 12 else strokes[:1]:
+                    for (u,v), (q,t) in zip(path,path[1:]):
+                        width = .038 if ink == CRACK else .019
+                        start = len(vertices)
+                        for u2,v2 in [(u-width,v),(u+width,v),(q+width*.55,t),(q-width*.55,t)]:
+                            cut(u2,v2)
+                        faces.extend([(start,start+3,start+2),(start,start+2,start+1)])
+                        inks.extend([(*ink,1)] * 2)
 
     n, m = size
     edges = 12 if n >= 12 else 8 if n >= 8 else 5
     plate("Shell", [(-.43,0,.06,.49,.42),(-.27,0,.03,.77,.59),
                     (-.06,0,.02,.98,.78),(.04,0,.01,1.12,.86),
                     (.11,0,0,1.13,.86),(.26,0,-.03,.88,.65)], PALE, edges*2)
-    plate("Shell", [(-.41,0,.52,.22,.15),(-.32,0,.59,.42,.21),
-                    (-.15,0,.61,.46,.23),(.03,0,.52,.35,.23)], STONE, edges)
-    orb("Shell", (0,-.24,.76), (.24,.105,.063), BLACK, n, m, .02)
+    orb("Shell", (0,-.24,.74), (.27,.16,.084), BLACK, n, m, .02)
     for side in (-1, 1):
-        plate(f"Mouth{side}", [(-.18,side*.035,.01,.047,.035),(-.105,0,.062,.104,.058),
-                              (-.03,side*.018,.060,.100,.056),(.04,side*.036,.009,.061,.04)], BELLY, edges)
+        plate("Shell", [(-.39,side*.27,.47,.091,.095),(-.28,side*.29,.53,.157,.183),
+                        (-.11,side*.33,.62,.191,.241),(.01,side*.33,.62,.145,.223),
+                        (.09,side*.35,.58,.081,.143)], STONE, edges)
+        plate(f"Mouth{side}", [(-.185,side*.042,.08,.021,.023),(-.127,side*.026,.136,.078,.054),
+                              (-.04,side*.021,.148,.085,.06),(.03,side*.035,.086,.057,.037)], BELLY, edges)
+        plate(f"Mouth{side}", [(-.15,-side*.10,.123,.014,.017),(-.09,-side*.065,.164,.030,.024),
+                              (.018,-side*.05,.118,.032,.024)], STONE, edges, False)
         orb(f"Eye{side}", (0,.15,.045), (.050,.20,.047), BLACK, n, m)
         orb(f"Eye{side}", (0,.31,.054), (.078,.086,.068), STONE, n, m)
         orb(f"Eye{side}", (0,.327,.103), (.057,.057,.029), BLACK, n, m)
@@ -180,7 +197,9 @@ def bake(name, size):
                             (.27,0,0,.129,.111),(.38,0,0,.074,.071)], STONE, edges)
         plate(f"Shin{i}", [(.03,0,0,.085,.077),(.14,.014,0,.115,.103),
                            (.31,.025,0,.083,.076),(.48,.012,0,.051,.05)], PALE, edges)
-        orb(f"Joint{i}", (0,.008,0), (.099,.090,.095), BLACK, max(5,n//2), max(3,m//2))
+        joint = [(-.095,0,0,.064,.071),(-.042,0,0,.096,.092),
+                 (-.007,0,0,.082,.084),(.028,0,0,.091,.087),(.072,0,0,.060,.067)]
+        plate(f"Joint{i}", joint if n >= 8 else joint[::2], BLACK, edges, False)
         plate(f"Toe{i}", [(0,0,0,.066,.059),(.09,.013,0,.072,.065),
                            (.19,.016,0,.048,.049),(.28,.028,0,.004,.006)], CRACK, edges, False)
         orb(f"ToeJoint{i}", (0,0,0), (.070,.071,.071), BLACK, max(5,n//2), max(3,m//2))

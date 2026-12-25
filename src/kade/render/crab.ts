@@ -101,7 +101,7 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
       body.position.y -= mode === "jump" ? Math.sin(Math.PI * ease((t - .54) / .20)) * .13 : 0;
       body.rotation.set((aft - fore) * .095 * motion + coil * .18 - strike * .11,
         (mode === "sweep" ? coil * -.26 + strike * .39 : 0), flipped * Math.PI + (right - left) * .07 * motion, "YXZ");
-      roof.position.y = .01 - (1 - rise) * .22 + strike * Math.sin(t * 67) * .028;
+      roof.position.y = .01 - (1 - rise) * .22 + (mode === "tiles" ? .09 * coil : 0) + strike * Math.sin(t * 67) * .028;
       roof.rotation.z = strike * Math.sin(t * 57) * .028;
       root.updateMatrixWorld(true);
       title.visible = warming || mode === "entrance" && t > .44;
@@ -143,7 +143,7 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           ankle.lerpVectors(knee, foot, .68);
           ankle.x -= side * .06;
           aim(leg.hip, hip, knee, .42); aim(leg.shin, knee, ankle, .52);
-          leg.joint.position.copy(knee); leg.knuckle.position.copy(ankle);
+          aim(leg.joint, knee, ankle, .40); leg.knuckle.position.copy(ankle);
           aim(leg.toe, ankle, foot, .28);
         }
         point.set(player.x, player.y + 1.4, player.z); body.worldToLocal(point);
@@ -153,8 +153,8 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           hip.copy(limb.rest);
           palm.set(side * (.61 + rise * (big ? .46 : .31)), -.29 + Math.sin(clock * 4 + side) * motion * .035, .86);
           if (attack) {
-            palm.x += side * coil * .53 - side * strike * (sweeping ? .95 : .19);
-            palm.y += coil * (sweeping ? .95 : .81) - strike * .23;
+            palm.x += side * coil * (sweeping ? .60 : .78) - side * strike * (sweeping ? .95 : .19);
+            palm.y += coil * (sweeping ? .95 : 1.03) - strike * .23;
             palm.z += strike * (sweeping ? .56 : .65) - coil * .28;
           }
           palm.multiplyScalar(.45 + .55 * rise);
@@ -164,7 +164,7 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           target.set(side * (big ? .135 : .082), .294 * limb.palm.scale.y, 0)
             .applyQuaternion(limb.palm.quaternion).add(palm);
           limb.finger.position.copy(target);
-          delta.set(side * (.24 + .50 * coil * Number(attack) - .48 * strike * Number(attack)), 1, 0).normalize();
+          delta.set(side * (.37 + .50 * coil * Number(attack) - .48 * strike * Number(attack)), 1, 0).normalize();
           limb.finger.quaternion.setFromUnitVectors(UP, delta).premultiply(limb.palm.quaternion);
           limb.mouth.position.copy(limb.mouthRest);
           limb.mouth.rotation.set(Math.sin(clock * 15 + side) * .20, 0, side * (.10 + Math.sin(clock * 9) * .21));
@@ -209,7 +209,7 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
       }
       if (model.visible && (mode !== "entrance" || t > .68)) for (let i = 0; i < 5; i++) {
         const u = (clock * 1.6 + i * .2) % 1;
-        stamp.position.set(Math.sin(i * 2.4) * u * .14, -.22 + u * .26, .82 + u * .27);
+        stamp.position.set(Math.sin(i * 2.4) * u * .14, -.27 + u * .26, .88 + u * .27);
         body.localToWorld(stamp.position); root.worldToLocal(stamp.position);
         stamp.scale.setScalar(.037 * Math.sin(Math.PI * u));
         inst(smoke, count); smoke.setColorAt(count++, bubbleInk);
