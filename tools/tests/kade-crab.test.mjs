@@ -100,3 +100,22 @@ test("Kade levers the armoured roof, switching preserves the tip, and defeat rel
   assert.equal(w.fight.mode, "quiet");
   assert.equal(w.fight.cleared, 3);
 });
+
+test("roof armor rejects cuts and a shield stops a thrown tile", async () => {
+  const w = await battle(), c = w.crab, h = active(w);
+  near(w, 1.65);
+  h.fight.drawn = true;
+  Object.assign(c, {move:"roof", time:.8});
+  begin(h.fight, "idle");
+  run(w, 26, {light:true});
+  assert.equal(c.hp, cfg.hp);
+
+  begin(h.fight, "idle");
+  Object.assign(c, {move:"tiles", time:cfg.tiles - .02, struck:false, yaw:0});
+  Object.assign(c.aim, h.pos);
+  const hp = h.fight.hp;
+  run(w, 21, {guard:true});
+  assert.equal(h.fight.hp, hp);
+  assert.ok(c.debris.slice(8).some(tile => tile.state === 3));
+  assert.ok(w.fight.cue.some(event => event.sound === "guard"));
+});

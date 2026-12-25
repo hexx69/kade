@@ -20,11 +20,12 @@ flags=(--size 1920x1080 --wait 3000 --keys)
 query="capture&live&res=1"
 if [[ "$REVIEW_MODE" == won || "$REVIEW_MODE" == lost || "$REVIEW_MODE" == crab ]]; then
   flags=(--size 1280x720 --wait 3000 --keys --audio-data --no-shot)
-elif [[ "$REVIEW_MODE" == poses ]]; then
+elif [[ "$REVIEW_MODE" == poses || "$REVIEW_MODE" == crab-views ]]; then
   query="capture&res=1"
 fi
 script=tools/tests/kade-fight-review.js
 if [[ "$REVIEW_MODE" == crab ]]; then script=tools/tests/kade-crab-review.js; fi
+if [[ "$REVIEW_MODE" == crab-views ]]; then script=tools/tests/kade-crab-views.js; fi
 if [[ "$REVIEW_MODE" == poses ]]; then script=tools/tests/kade-fight-poses.js; fi
 flock -w 300 ~/kade-build/audio/studio/gpu.lock timeout 155 node ../kade2/scripts/shot.mjs \
   "http://127.0.0.1:$port/kade.html?$query" "pictures/$REVIEW_MODE.png" "${flags[@]}" \

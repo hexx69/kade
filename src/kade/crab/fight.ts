@@ -44,7 +44,7 @@ export function resetCrab(w: World, won = w.crab.won, at: number[] = cfg.spawn) 
   const c = w.crab;
   next(c, won ? "dead" : "heap");
   c.won = won; c.hp = won ? 0 : cfg.hp; c.choice = 0; c.side = 1; c.cut = false;
-  c.damageTiles = won ? 8 : 0; c.yaw = c.prevYaw = 0; c.rolled = false;
+  c.tileDelay = 0; c.damageTiles = won ? 8 : 0; c.yaw = c.prevYaw = 0; c.rolled = false;
   set(c.pos, at[0], at[1], at[2]); copy(c.prev, c.pos);
   for (let i = 0; i < c.debris.length; i++) {
     const d = c.debris[i];
@@ -132,8 +132,9 @@ function debris(w: World) {
     if (d.state === 3) {
       d.age += STEP;
       if (d.age < .9) {
-        const floor = crabGround(w, d.at.x, d.at.z, d.at.y) + .035;
-        d.at.y = Math.max(floor < d.at.y + .05 ? floor : -Infinity, d.at.y - (1.6 + d.age * 8) * STEP);
+        const drop = (1.6 + d.age * 8) * STEP;
+        const floor = w.physics.ray(d.at.x, d.at.y, d.at.z, 0, -1, 0, drop + .035);
+        d.at.y -= Math.min(drop, Math.max(0, floor - .035));
       }
     }
     if (d.state !== 1) continue;
@@ -153,8 +154,6 @@ function debris(w: World) {
 function damage(w: World, amount: number) {
   const c = w.crab;
   c.hp = Math.max(0, c.hp - amount);
-  const tiles = Math.min(8, Math.floor((1 - c.hp / cfg.hp) * 8));
-  while (c.damageTiles < tiles) { const i = c.damageTiles++; throwTile(w, i, i * 2.39996, false); }
   w.fight.shake = .13; cue(w.fight, "crabTile", c.pos);
 }
 
@@ -169,6 +168,14 @@ export function crabStep(w: World) {
   copy(c.prev, c.pos); c.prevYaw = c.yaw; c.previous = c.time;
   if (f.freeze > 0 || c.move === "heap" || f.mode === "lost") return;
   c.time += STEP; debris(w);
+  c.tileDelay = Math.max(0, c.tileDelay - STEP);
+  const tiles = Math.min(8, Math.floor((1 - c.hp / cfg.hp) * 8));
+  if (c.damageTiles < tiles && c.tileDelay === 0) {
+    const i = c.damageTiles++;
+    throwTile(w, i, i * 2.39996, false);
+    cue(f, "crabTile", c.pos);
+    c.tileDelay = .085;
+  }
   if (c.move === "dead") return;
   if (s.hp <= 0) { f.mode = "lost"; f.reset = 0; return; }
 

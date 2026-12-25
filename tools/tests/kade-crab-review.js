@@ -28,6 +28,7 @@
   const start = performance.now(), events = [], sample = {};
   const peak = {draws:0, triangles:0};
   await key("KeyE");
+  let settledView = false;
   let previous = "", parried = false, jumped = false, finished = false, snapDodge = false, guarded = -1;
   const encountered = new Set();
   while (performance.now() - start < 40000) {
@@ -39,6 +40,10 @@
     }
     if (m !== "heap" && m !== "dead") {
       view.stats(sample); peak.draws = Math.max(peak.draws, sample.draws); peak.triangles = Math.max(peak.triangles, sample.triangles);
+    }
+    if (finished && m === "dead" && t > 2.6 && !settledView) {
+      settledView = true;
+      await key("KeyS", 580);
     }
     if (s.move === "idle" && !finished) {
       if (m === "sweep" && distance < 2.74 && t > .716 && t < .789 && guarded !== boss.choice) {
