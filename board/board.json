@@ -288,7 +288,7 @@
    "picture": "",
    "files": "",
    "done": "Matches the sheet from three sides; believable from 1 m; poses run, crouch, arms up, sit without cracks; blinking eyes",
-   "note": "Drawing approved by you. No model yet."
+   "note": "Drawn. No model yet. Side view stoops too much: build him only slightly bent, chin level."
   },
   {
    "id": "walk",
@@ -400,11 +400,11 @@
     "kade"
    ],
    "book": "ASSETS",
-   "goal": "",
+   "goal": "goal-halvar",
    "picture": "",
    "files": "",
    "done": "Broad, broken nose, beard, mail, russet cloak, round shield; told from Kade at 60 m; survives fight poses",
-   "note": "Needs a design sheet first."
+   "note": "Drawn. No model yet."
   },
   {
    "id": "cloak",
@@ -679,11 +679,11 @@
     "engine"
    ],
    "book": "STORY",
-   "goal": "",
+   "goal": "goal-workshop",
    "picture": "",
    "files": "",
    "done": "Playable 5 minutes; same ink look; machine starts, works four seconds, breaks",
-   "note": "Needs a design sheet. City parts can be used outside the window."
+   "note": "Drawn. Build the floor without mirror reflections."
   },
   {
    "id": "machine",
@@ -695,11 +695,11 @@
    "who": "Sol",
    "needs": [],
    "book": "STORY",
-   "goal": "",
+   "goal": "goal-machine",
    "picture": "",
    "files": "",
    "done": "One design; every piece recognisable later as ring, halo, core, altar object",
-   "note": "Most important object in the game. Design first."
+   "note": "Drawn: six pieces with clear outlines. Regulator still too ordinary."
   },
   {
    "id": "scenes",
@@ -976,7 +976,7 @@
    "picture": "now-desert",
    "files": "",
    "done": "Nine map steps, ripples that split and join, tracks stay, ships as landmarks",
-   "note": "Colours work. The bone snake and the text in the sky are out."
+   "note": "Colours work. Text in the sky and bone snake are out."
   },
   {
    "id": "oldtide",
@@ -992,11 +992,11 @@
     "gadgets"
    ],
    "book": "SYSTEMS",
-   "goal": "",
+   "goal": "goal-oldtide",
    "picture": "",
    "files": "",
    "done": "A living old sea animal; hand-made head; six body pieces; chase, climb, core, sea returns",
-   "note": "Moving body proven cheap. Design starts again."
+   "note": "Drawn as a living animal. The bone snake is out. Moving body proven cheap."
   },
   {
    "id": "horse",
