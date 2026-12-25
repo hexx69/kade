@@ -1,3 +1,4 @@
+import { SEA, senseWater } from "./swim.ts";
 import { stepAnimals } from "./life/animals.ts";
 import { stepBirds } from "./life/birds.ts";
 import { crabOn } from "./crab/state.ts";
@@ -34,14 +35,15 @@ export function endCinema(w: World, blend = true) {
 const input: System = (w) => {
   for (const h of w.heroes) { copy(h.prev, h.pos); h.prevYaw = h.yaw; }
   for (let i = 0; i < w.fight.round; i++) { const g = w.guards[i]; copy(g.prev, g.pos); g.prevYaw = g.yaw; }
-  if (w.commands.cinema && w.fight.mode !== "active") {
+  for (const h of w.heroes) senseWater(w, h);
+  if (!active(w).water.mode && w.commands.cinema && w.fight.mode !== "active") {
     if (w.cinema.on) endCinema(w);
     else start(w.cinema, subject(w), w.camera.yaw, held(w.commands));
   }
   if (!w.commands.switch) return;
   const from = active(w), to = w.heroes[1 - w.active];
   if (from.move.kind || w.fight.mode === "lost" || w.fight.switchSafe > 0) return;
-  if (Math.hypot(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z) > movementData.switchRange) return say(w, "Too far apart to switch");
+  if (!from.water.mode && !to.water.mode && Math.hypot(to.pos.x - from.pos.x, to.pos.y - from.pos.y, to.pos.z - from.pos.z) > movementData.switchRange) return say(w, "Too far apart to switch");
   endCinema(w);
   swapFight(w, from, to);
   from.vel.x = from.vel.z = 0;
@@ -61,10 +63,14 @@ const decide: System = (w) => {
     i.run = mine && c.run; i.jump = mine && c.jump;
   }
   fightDecide(w);
+  if (active(w).water.mode) {
+    if (w.cinema.on) endCinema(w, false);
+    active(w).intent.jump = c.jump;
+  }
   if (w.fight.mode === "active" && w.cinema.on) endCinema(w, false);
 };
 const movement: System = (w) => {
-  for (const h of w.heroes) { if (!combatMotion(w, h)) walk(w, h); combatFacing(w, h); }
+  for (const h of w.heroes) { if (h.water.mode || !combatMotion(w, h)) walk(w, h); if (!h.water.mode) combatFacing(w, h); }
   if (w.fight.mode === "active") for (let i = 0; i < w.fight.round; i++) {
     const h = w.guards[i]; if (h.fight.hp > 0 && !combatMotion(w, h)) walk(w, h);
   }
@@ -73,7 +79,11 @@ const movement: System = (w) => {
 };
 const physics: System = (w) => {
   if (w.fight.freeze > 0) return;
-  for (const h of w.heroes) collide(w, h);
+  for (const h of w.heroes) {
+    collide(w, h);
+    // Resolve the shoreline transition before attacks and reactions see the new position.
+    if (!h.move.kind && h.pos.y < SEA - .055 && h.water.mode === "") senseWater(w, h);
+  }
   if (w.fight.mode === "active") for (let i = 0; i < w.fight.round; i++) if (w.guards[i].fight.hp > 0) collide(w, w.guards[i]);
   w.physics.world.step();
 };

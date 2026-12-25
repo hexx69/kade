@@ -123,7 +123,7 @@ function throwTile(w: World, index: number, fan: number, thrown: boolean) {
 
 function injury(w: World, p: V, damage: number, big = false) {
   const h = active(w), s = h.fight, f = w.fight;
-  if (f.switchSafe > 0 || s.move === "dodge" && s.time <= fight.invulnerable) return;
+  if (h.water.mode || f.switchSafe > 0 || s.move === "dodge" && s.time <= fight.invulnerable) return;
   if (s.move === "guard" && aware(h, p)) {
     if (big && s.time <= fight.parry + 1e-8) {
       tip(w); cue(f, "parry", h.pos); f.freeze = .09; return;

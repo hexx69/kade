@@ -1,5 +1,6 @@
 // Third-person camera. The arm is swept as a ball, so the eye and its near plane stay outside walls.
 import data from "./data/camera.json" with { type: "json" };
+import { swimming, SEA } from "./swim.ts";
 import { crabFraming, crabOn } from "./crab/state.ts";
 import { living } from "./fight/round.ts";
 import { STEP } from "./loop.ts";
@@ -84,12 +85,14 @@ export function look(w: World, seconds: number) {
     cam.yaw -= c.lookX;
     cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
   }
-  set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
+  const pivotHeight = swimming(h) ? h.height * .88 + .26 : data.pivot;
+  set(head, h.pos.x, h.pos.y + pivotHeight, h.pos.z);
+  if (swimming(h) && h.pos.y + h.height < SEA - .3) cam.pitch = Math.max(-.18, cam.pitch);
   const f = w.fight, focus = f.finisher >= 0 ? f.finisher : f.turn >= 0 ? f.turn : f.lock;
   const boss = crabOn(w.crab);
   let extra = 0;
   ball ??= new RAPIER.Ball(data.radius);
-  if (f.mode === "active" && (living(w, focus) || boss)) {
+  if (!h.water.mode && f.mode === "active" && (living(w, focus) || boss)) {
     const target = boss ? w.crab.pos : w.guards[focus].pos;
     const dx = target.x - h.pos.x, dz = target.z - h.pos.z;
     const gap = Math.hypot(dx, dz), bearing = Math.atan2(dx, dz);
@@ -120,7 +123,7 @@ export function look(w: World, seconds: number) {
   } else if (!cam.cut) {
     // Stairs move the capsule in small jumps; the camera rides over them.
     head.y = cam.pivot.y + (head.y - cam.pivot.y) * Math.min(1, data.riseSpeed * STEP);
-    if (Math.abs(head.y - h.pos.y - data.pivot) > .5) head.y = h.pos.y + data.pivot;
+    if (Math.abs(head.y - h.pos.y - pivotHeight) > .5) head.y = h.pos.y + pivotHeight;
   }
   copy(cam.pivot, head);
   // A new view has no arm length yet, so it is measured once with the full shoulder first.

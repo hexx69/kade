@@ -5,5 +5,6 @@
   "vaultMin": 0.45, "vaultMax": 1.3, "climbMax": 3.2, "reach": 0.55,
   "vaultSeconds": 0.55, "climbSeconds": 1.0,
   "switchRange": 40, "switchSeconds": 0.4, "fallLimit": -12,
+  "water": { "wade": 0.5, "speed": 2.05, "fast": 3.35, "vertical": 1.65, "breath": 40, "currentStart": 51, "currentCentreZ": -33, "floorDepth": 7, "wetSeconds": 14 },
   "heroes": { "kade": { "height": 1.75, "radius": 0.3 }, "halvar": { "height": 1.92, "radius": 0.36 } }
 }

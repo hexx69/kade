@@ -15,7 +15,9 @@ import { sky as skyInk, SUN, time } from "./materials.ts";
 import { fightScenery } from "./fight-fx.ts";
 import { FILES, loadModels } from "./models.ts";
 import { SILHOUETTE_LAYER } from "./shadow.ts";
-import { createDrift, createSea } from "./sea.ts";
+import { SEA } from "../swim.ts";
+import { createBeach } from "./beach.ts";
+import { createDrift, createSea, createWaterEffects } from "./sea.ts";
 
 export type View = Awaited<ReturnType<typeof createView>>;
 export async function createView(world: World, capture = false, progress?: (got: number, total: number) => void) {
@@ -38,7 +40,9 @@ export async function createView(world: World, capture = false, progress?: (got:
   let shadowTime = -1;
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
-  scene.add(createSea(), createDrift(), sky);
+  const beach = createBeach(world.area), bottom = beach.getObjectByName("seabed");
+  const sea = createSea(world), waterEffects = createWaterEffects(world);
+  scene.add(sea.mesh, waterEffects.root, createDrift(), beach, sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
   const [figures, hound, terrace, life] = await loadModels(renderer, world, files);
   const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());
@@ -109,6 +113,8 @@ export async function createView(world: World, capture = false, progress?: (got:
       if (this.frame) { set(from, this.frame.eye[0], this.frame.eye[1], this.frame.eye[2]); set(at, this.frame.at[0], this.frame.at[1], this.frame.at[2]); fov = this.frame.fov; }
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
+      sea.update(); waterEffects.update(camera, time.value);
+      if (bottom) bottom.visible = compiling || from.y < SEA;
       for (let i = 0; i < w.heroes.length; i++) {
         const h = w.heroes[i], f = figures[i].root;
         // Right over or inside his head there is nothing to show of him but the inside of it.

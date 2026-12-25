@@ -131,7 +131,7 @@ export async function createFigures(world, files, ktx) {
         const grip = ledgeOf(hero, ledge);
         poser.update(at, hero.anim, k, dt, ground, grip);
         combat.update(k, ground, dt);
-        const drawn = hero.fight.drawn || (hero.fight.kind === 0 && hero.fight.move === "tool");
+        const drawn = !hero.water.mode && (hero.fight.drawn || (hero.fight.kind === 0 && hero.fight.move === "tool"));
         for (const mesh of sheathed) mesh.visible = !drawn;
         for (const mesh of shields) mesh.visible = !drawn;
         mounted.visible = root.visible;
@@ -151,7 +151,7 @@ export async function createFigures(world, files, ktx) {
             heldShield.position.copy(shieldPoint).sub(weaponOffset.set(-.027, 1.182, -.211).multiplyScalar(scale).applyQuaternion(heldShield.quaternion));
           }
         }
-        cloak?.update(Math.min(8, travel / Math.max(dt, 1e-3)), !!grip, dt);
+        cloak?.update(hero.water.mode === "swim" ? 1.1 : Math.min(8, travel / Math.max(dt, 1e-3)), !!grip || hero.water.mode === "swim", dt);
       },
       /** All detail levels at once, only while materials are being built. */
       warm(on: boolean) { warm = on; if (on) { for (const group of lods.values()) group.visible = true; } else { level = ""; detail(guard ? "far" : "middle"); } },

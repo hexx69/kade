@@ -93,7 +93,7 @@ function trace(w: World, attacker: Hero, index: number, enemy: boolean) {
 
 export function fightHits(w: World) {
   const f = w.fight, h = active(w);
-  if (f.mode !== "active" || f.freeze > 0) return;
+  if (h.water.mode || f.mode !== "active" || f.freeze > 0) return;
   if (f.finisher >= 0) {
     const g = w.guards[f.finisher];
     if (g.fight.hp > 0 && h.fight.time >= .57) {

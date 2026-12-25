@@ -34,7 +34,10 @@
     {"look": "crate", "kit": "box", "at": [8, 0, -16], "size": [1.2, 1.1, 1.2], "material": "wood"},
     {"look": "crate", "kit": "box", "at": [9.6, 0, -16.4], "size": [1.2, 1.1, 1.2], "material": "wood"},
     {"look": "none", "kit": "box", "at": [13, 0, -22], "size": [6, 3.8, 5], "material": "stone"},
-    {"look": "kerb", "kit": "box", "at": [0, 0, -29.75], "size": [40, 0.35, 0.5], "material": "stone"},
+    {"look": "kerb", "kit": "box", "at": [-14, 0, -29.75], "size": [12, 0.35, 0.5], "material": "stone"},
+    {"look": "stairs", "kit": "stairs", "at": [-4, -2.4, -34.5], "size": [4, 2.4, 4.5], "material": "stone"},
+    {"look": "none", "kit": "ramp", "at": [22.8, -3.4, -50], "size": [35, 3.4, 20], "material": "beach"},
+    {"look": "none", "kit": "box", "at": [0, -9.2, -33], "size": [200, 1, 200], "material": "seabed"},
     {"look": "wall", "kit": "box", "at": [-20.25, 4, 15], "size": [0.5, 1.2, 30], "material": "stone"},
     {"look": "wall", "kit": "box", "at": [-20.25, 0, -15], "size": [0.5, 1.2, 30], "material": "stone"},
     {"look": "wall", "kit": "box", "at": [20.25, 4, 15], "size": [0.5, 1.2, 30], "material": "stone"},
@@ -45,7 +48,6 @@
     {"at": [-20.25, 0, 0], "size": [0.5, 12, 60]},
     {"at": [20.25, 0, 0], "size": [0.5, 12, 60]},
     {"at": [0, 0, 30.25], "size": [40, 12, 0.5]},
-    {"at": [0, 0, -30.25], "size": [40, 8, 0.5]},
     {"at": [4.75, 4, 0.8], "size": [0.55, 2.6, 0.55], "note": "column"},
     {"at": [7.75, 4, 3.4], "size": [0.55, 0.55, 2.2], "note": "bench"},
     {"at": [7.3, 4, 6.05], "size": [1.1, 0.9, 0.8], "note": "barrel and sack"},
@@ -87,6 +89,7 @@
     {"name": "stairs", "eye": [9, 7, -18], "at": [0, 2, -4]}
   ],
   "triggers": [
+    {"name": "sandy bay", "at": [22.8, -2, -37], "size": [35, 5, 14], "event": "place"},
     {"name": "quay", "at": [0, 0, -12], "size": [12, 3, 6], "event": "place"},
     {"name": "terrace", "at": [0, 4, 3], "size": [8, 3, 4], "event": "place"}
   ],

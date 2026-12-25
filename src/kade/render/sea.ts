@@ -2,17 +2,18 @@
 // The sea and what drifts on the wind. The sea is flat colour with drawn strokes, not light: a swell that moves,
 // dark backs and pale crests to the waves, paler water over the shallows and white foam where it meets stone.
 import * as THREE from "three/webgpu";
-import { abs, attribute, cameraPosition, color, cos, float, fract, length, max, min, mix, positionLocal, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
+import { abs, attribute, cameraPosition, color, cos, float, fract, length, max, min, mix, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3 } from "three/tsl";
 import { time, unlit } from "./materials.ts";
 import { noise } from "./noise.ts";
 import decor from "../data/town.json" with { type: "json" };
 import { shoreRocks } from "../town/coast.ts";
 
-export const SEA = -1.2;
+import type { World } from "../world.ts";
+import { SEA } from "../swim.ts";
 /** Rectangles of stone that stand in the water: centre x, z, half width, half depth. */
 const LAND = [[0, 4.6, 20.5, 34.7], [24, -42, .85, 16.2], [18.5, -60.5, 5.6, 1.1]];
 
-export function createSea() {
+export function createSea(world: World) {
   // Rings that widen with distance: fine near the quay, where the swell shows.
   const radii = [0];
   for (let r = 6; r < 1600; r *= 1.22) radii.push(r);
@@ -44,6 +45,11 @@ export function createSea() {
     edge = min(edge, length(span).sub(1).max(0).mul(Math.min(w, d) * .39));
   }
   const far = length(P.sub(cameraPosition));
+  const beachSide = smoothstep(5.3, 6.2, q.x).mul(smoothstep(40.3, 39.4, q.x));
+  const shore = -30 - (-SEA / .17);
+  const shoal = smoothstep(shore - 11, shore - .4, q.y).mul(beachSide);
+  const wash = abs(q.y.sub(shore).add(sin(q.x.mul(.25).add(time.mul(1.2)))));
+  const swash = smoothstep(.36, .04, abs(wash.sub(.32))).mul(beachSide);
   // Waves: lines that run across the view, broken into strokes and bent by the noise.
   const wobble = noise(q.mul(.13).add(vec2(time.mul(.03), 0))).mul(2.6).add(noise(q.mul(.47)).mul(.7));
   const lines = (spacing) => fract(q.y.div(spacing).add(wobble.mul(1.4 / spacing)).add(time.mul(.11)));
@@ -59,6 +65,15 @@ export function createSea() {
   c = mix(color(0x1c6b86), c, smoothstep(1.2, 9, edge.add(noise(q.mul(.6)).mul(2.2))));
   c = mix(c, color(0x061238), s.x.mul(fade));
   c = mix(c, color(0x6f9bd6), s.y.mul(fade));
+  c = mix(c, color(0x507965), shoal.mul(float(.84).sub(s.x.mul(.35))));
+  c = mix(c, color(0xd0dfcc), swash);
+  const swimmers = world.heroes.map(() => uniform(new THREE.Vector4()));
+  for (const h of swimmers) {
+    const gap = length(q.sub(h.xy));
+    const ripple = smoothstep(.82, .96, fract(gap.mul(2.8).sub(time.mul(1.9))));
+    const wake = smoothstep(1.65, .1, gap).mul(smoothstep(.19, .43, gap));
+    c = mix(c, color(0xc1dfcd), ripple.mul(wake).mul(h.z));
+  }
   // Far water pales into the sky.
   c = mix(c, color(0x40669f), smoothstep(150, 900, far));
   const lap = sin(time.mul(1.1).add(q.x.mul(.45)).add(q.y.mul(.31))).mul(.22);
@@ -67,12 +82,19 @@ export function createSea() {
   const ring = smoothstep(.13, .07, abs(edge.sub(float(.95).add(lap)))).mul(smoothstep(-.05, .1, broken));
   const outer = smoothstep(.09, .04, abs(edge.sub(float(2.0).sub(lap)))).mul(smoothstep(.15, .3, broken));
   c = mix(c, color(0xe9f0ee), max(max(contact, ring), outer.mul(.7)));
-  const material = unlit(c);
+  c = mix(c, mix(color(0x173c3b), color(0x8ab59b), s.y.mul(.65).add(shoal.mul(.2))), smoothstep(SEA + .1, SEA - .2, cameraPosition.y));
+  const material = unlit(c, { side: THREE.DoubleSide });
   const swell = sin(q.x.mul(.21).add(time.mul(.9))).mul(sin(q.y.mul(.33).add(time.mul(1.2)))).mul(.11).add(sin(q.x.add(q.y).mul(.71).add(time.mul(1.7))).mul(.04));
   material.positionNode = positionLocal.add(vec3(0, swell.mul(smoothstep(120, 40, far)), 0));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.y = SEA;
-  return mesh;
+  return { mesh, update() {
+    for (let i = 0; i < swimmers.length; i++) {
+      const h = world.heroes[i];
+      const near = h.pos.y + h.height > SEA - .25;
+      swimmers[i].value.set(h.pos.x, h.pos.z, near && h.water.mode ? .42 + Math.min(.53, h.anim.speed * .21) : 0, 0);
+    }
+  } };
 }
 
 /** Petals and leaves that lift off the flowers, drift down the wind and start again. */
@@ -113,4 +135,57 @@ export function createDrift() {
   const mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;
   return mesh;
+}
+
+
+// One small batch for surface spray and one for breath. The pool is reused on every frame.
+export function createWaterEffects(world: World) {
+  const root = new THREE.Group();
+  const opacity = color(0xb7dacc);
+  const spray = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), unlit(opacity), 24);
+  const bubbles = new THREE.InstancedMesh(new THREE.RingGeometry(.62, 1, 9), unlit(opacity, { side: THREE.DoubleSide }), 18);
+  const matrix = new THREE.Object3D();
+  const last = world.heroes.map(() => ({ wet: false, at: new THREE.Vector3(), x: 0, z: 0, since: -10, next: 0 }));
+  for (const mesh of [spray, bubbles]) {
+    mesh.count = 0; mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    root.add(mesh);
+  }
+  return { root, update(camera: THREE.PerspectiveCamera, now: number) {
+    let s = 0, b = 0;
+    const underwater = camera.position.y < SEA - .07;
+    for (let n = 0; n < last.length; n++) {
+      const h = world.heroes[n], p = h.pos, event = last[n];
+      const wet = !!h.water.mode, wading = h.water.mode === "wade";
+      const distance = camera.position.distanceToSquared(event.at.set(p.x, p.y, p.z));
+      if (distance > 24 ** 2) { event.wet = wet; continue; }
+      if (wet && (!event.wet || (wading && h.anim.speed > .4 && now >= event.next))) {
+        event.since = now; event.x = p.x; event.z = p.z;
+        event.next = now + .37;
+      }
+      event.wet = wet;
+      const t = now - event.since;
+      if (!underwater && t < .44 && t >= 0) for (let i = 0; i < 12; i++) {
+        const a = i * 2.4 + event.since, speed = .55 + (i % 5) * .35;
+        matrix.position.set(event.x + Math.cos(a) * speed * t, SEA + .04 + t * (2.1 + (i % 5) * .31 - t * 6), event.z + Math.sin(a) * speed * t);
+        matrix.quaternion.identity();
+        matrix.scale.set(.025, .06, .026).multiplyScalar(1 - t / .48);
+        matrix.updateMatrix(); spray.setMatrixAt(s++, matrix.matrix);
+      }
+      if (!underwater || h.water.mode !== "swim") continue;
+      matrix.quaternion.copy(camera.quaternion);
+      // A cluster of air pearls next to the diver depletes one by one.
+      const count = Math.ceil(h.water.breath / 5);
+      for (let i = 0; i < count; i++) {
+        const k = (now * .4 + i * .31) % 1;
+        matrix.position.set(p.x + .42 + Math.sin(i * 2.4 + now) * .15, Math.min(SEA - .025, p.y + h.height * .72 + k * .72), p.z + Math.cos(i * 2.4) * .29);
+        matrix.scale.setScalar((.026 + i * .002) * (.65 + k * .55));
+        matrix.updateMatrix(); bubbles.setMatrixAt(b++, matrix.matrix);
+      }
+    }
+    spray.count = s; bubbles.count = b;
+    spray.visible = s > 0; bubbles.visible = b > 0;
+    if (s) spray.instanceMatrix.needsUpdate = true;
+    if (b) bubbles.instanceMatrix.needsUpdate = true;
+  } };
 }

@@ -222,7 +222,12 @@ const UAL1 = `${free}/universal-animation-library/files/Universal Animation Libr
 const UAL2 = `${free}/universal-animation-library-2/files/Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb`;
 const PEOPLE = "public/city/people/motions.glb", M2M = (n) => `${downloads}/m2m/${n}.glb`;
 const loop = { loop: true }, gait = (speed) => ({ loop: true, speed });
-const list = [
+const swims = [
+  ["swimIdle", UAL1, "Swim_Idle_Loop", { loop: true, air: true }],
+  ["swimForward", UAL1, "Swim_Fwd_Loop", { loop: true, air: true }],
+];
+const list = rest.includes("--swim-only") ? swims : [
+  ...swims,
   ["idle", PEOPLE, "idle_1", loop],
   ["walk", PEOPLE, "walk_hurried_m", gait(1.486)],
   ["jog", PEOPLE, "run", gait(3.189)],

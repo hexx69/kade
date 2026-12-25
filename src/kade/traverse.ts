@@ -18,7 +18,7 @@ function clear(w: World, h: Hero, d0: number, y0: number, d1: number, y1: number
   return true;
 }
 /** Starts a vault or climb if there is a ledge in reach of the right height; says whether it did. */
-export function traverse(w: World, h: Hero, dx: number, dz: number) {
+export function traverse(w: World, h: Hero, dx: number, dz: number, waterline?: number) {
   const P = w.physics, m = h.move, { x, y, z } = h.pos, far = h.radius + movement.reach;
   let near = far + 1;
   for (const height of HEIGHTS) near = Math.min(near, P.ray(x, y + height, z, dx, 0, dz, far + 1));
@@ -26,8 +26,8 @@ export function traverse(w: World, h: Hero, dx: number, dz: number) {
   const from = y + movement.climbMax + .35;
   const top = (d: number) => from - P.ray(x + dx * d, from, z + dz * d, 0, -1, 0, from - y + 3);
   const high = top(near + .05), rise = high - y;
-  if (rise < movement.vaultMin || rise > movement.climbMax) return false;
-  const vault = rise <= movement.vaultMax;
+  if ((waterline !== undefined && (high < waterline || high > waterline + 1.65)) || rise < movement.vaultMin || rise > movement.climbMax) return false;
+  const vault = waterline === undefined && rise <= movement.vaultMax;
   let land = near + h.radius + .12, landY = high;
   // A thin low obstacle is cleared; anything deep or tall is stood on.
   if (vault) for (let depth = .2; depth <= 1.01; depth += .2) {
