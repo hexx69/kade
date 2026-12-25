@@ -4,6 +4,17 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export const SILHOUETTE_LAYER = 1;
 
+/** Keep the combined sun map between animation ticks. Cuts duplicate static submissions on fast displays. */
+export function shadowCadence() {
+  let previous = -1;
+  return (seconds: number, force: boolean) => {
+    const tick = Math.floor(seconds * 30 + .0001);
+    if (tick === previous && !force) return false;
+    previous = tick;
+    return true;
+  };
+}
+
 export function skinSilhouette(lod: THREE.Object3D) {
   const sources: THREE.SkinnedMesh[] = [];
   lod.traverse((object) => {

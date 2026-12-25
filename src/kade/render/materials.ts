@@ -91,7 +91,7 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null, carved
     }
   }
   m.colorNode = vec3(1);
-  m.positionNode = wind(attribute("sway", "float"));
+  if (kind !== "solid") m.positionNode = wind(attribute("sway", "float"));
   // What is turned from the sun is drawn hatched; only a shadow cast on it is solid ink.
   const away = smoothstep(.08, -.12, normalWorld.dot(vec3(...SUN).normalize()));
   m.emissiveNode = vec3(kind === "leaf" || kind === "card" ? float(.15) : cliff ? float(.18) : away.mul(.14));

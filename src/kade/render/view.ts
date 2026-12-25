@@ -14,7 +14,7 @@ import { fetchAll } from "./assets.ts";
 import { sky as skyInk, SUN, time } from "./materials.ts";
 import { fightScenery } from "./fight-fx.ts";
 import { FILES, loadModels } from "./models.ts";
-import { SILHOUETTE_LAYER } from "./shadow.ts";
+import { shadowCadence, SILHOUETTE_LAYER } from "./shadow.ts";
 import { createDrift, createSea } from "./sea.ts";
 
 export type View = Awaited<ReturnType<typeof createView>>;
@@ -35,7 +35,7 @@ export async function createView(world: World, capture = false, progress?: (got:
   scene.add(sun, sun.target);
 
   sun.shadow.autoUpdate = false;
-  let shadowTime = -1;
+  const refreshShadow = shadowCadence();
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
   scene.add(createSea(), createDrift(), sky);
@@ -78,8 +78,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       pose3d(k, dt);
       // The wind keeps the game's own time, so that a pause holds it and pictures can be repeated.
       time.value = (w.steps + k) * STEP;
-      sun.shadow.needsUpdate = capture || time.value !== shadowTime;
-      shadowTime = time.value;
+      sun.shadow.needsUpdate = refreshShadow(time.value, compiling || capture);
       const c = w.camera, p = c.prev;
       shot.pivot.x = lerp(p.pivot.x, c.pivot.x, k); shot.pivot.y = lerp(p.pivot.y, c.pivot.y, k); shot.pivot.z = lerp(p.pivot.z, c.pivot.z, k);
       shot.yaw = lerp(p.yaw, c.yaw, k); shot.pitch = lerp(p.pitch, c.pitch, k); shot.shoulder = lerp(p.shoulder, c.shoulder, k);
@@ -119,7 +118,7 @@ export async function createView(world: World, capture = false, progress?: (got:
       }
       effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
       crab.update(k, time.value, camera, w.heroes[w.active].pos, compiling, capture && this.frame?.crabSilhouette);
-      life.update(time.value, k, camera.position, compiling);
+      life.update(time.value, k, camera, compiling);
       terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);

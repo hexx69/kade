@@ -113,16 +113,18 @@ function figure(p: Resident, model: THREE.Group, bank: Bank, frames: Int16Array,
   const hip = joints[bank.clips.idle.pelvis], hipRest = hip.position.clone();
   const axis = new THREE.Vector3().fromArray(bank.clips.idle.axis);
   const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), look = new THREE.Quaternion();
+  const bounds = new THREE.Sphere(new THREE.Vector3(), p.spec.id === "fisher" ? 2.1 : 1.45);
   const up = new THREE.Vector3(0, 1, 0), exit = joints.map(j => j.quaternion.clone());
   const stride = joints.length * 4 + 1;
   const upper = bank.names.map(name => /clavicle|upperarm|lowerarm|hand/i.test(name));
   let current = "", mix = 1, lastTime = -Infinity, lastDistance = 0, since = 0, exitY = 0, hipY = 0;
   return {
     root,
-    update(time: number, blend: number, camera: THREE.Vector3, compile: boolean) {
+    update(time: number, blend: number, camera: THREE.Vector3, frustum: THREE.Frustum, compile: boolean) {
       const x = THREE.MathUtils.lerp(p.prev.x, p.pos.x, blend), z = THREE.MathUtils.lerp(p.prev.z, p.pos.z, blend);
       const distance = Math.hypot(camera.x - x, camera.y - p.pos.y - .85, camera.z - z);
-      root.visible = compile || distance <= 65;
+      bounds.center.set(x, p.pos.y + .85, z);
+      root.visible = compile || (distance <= 65 && frustum.intersectsSphere(bounds));
       if (!root.visible) return;
       const dt = Math.max(0, Math.min(.1, time - lastTime));
       lastTime = time;
@@ -181,16 +183,20 @@ export async function createLifeView(world: World, files: Record<string, ArrayBu
   const ink = material(), people = world.life.people.map(p =>
     figure(p, (p.spec.body === "male" ? male : female).scene, bank[p.spec.body], frames, ink));
   for (const p of people) root.add(p.root);
+  const frustum = new THREE.Frustum(), projection = new THREE.Matrix4();
   const details = harbourDetails(root, ink);
   const birds = birdModels(root, world.life.birds, ink);
   const animals = world.life.animals && animalModels(root, world.life.animals, ink);
   return {
     root,
-    update(time: number, blend: number, camera: THREE.Vector3, compile: boolean) {
-      for (const p of people) p.update(time, blend, camera, compile);
-      birds(time, blend, camera, compile);
-      details(time, camera, compile);
-      animals?.(time, blend, camera, compile);
+    update(time: number, blend: number, camera: THREE.PerspectiveCamera, compile: boolean) {
+      camera.updateMatrixWorld();
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projection, camera.coordinateSystem);
+      for (const p of people) p.update(time, blend, camera.position, frustum, compile);
+      birds(time, blend, camera.position, compile);
+      details(time, camera.position, compile);
+      animals?.(time, blend, camera.position, compile);
     },
   };
 }
