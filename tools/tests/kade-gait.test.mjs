@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createWorld, place, active } from "../../src/kade/world.ts";
 import { step } from "../../src/kade/systems.ts";
 import { commands } from "../../src/kade/commands.ts";
-import { CLIPS } from "../../src/kade/gait.ts";
+import { climbAt, CLIPS } from "../../src/kade/gait.ts";
 import { STEP } from "../../src/kade/loop.ts";
 
 const json = (name) => JSON.parse(readFileSync(new URL(`../../src/kade/data/${name}.json`, import.meta.url)));
@@ -84,7 +84,8 @@ test("vault and climb clips follow the move the physics makes", async () => {
       c.jump = n === 0;
       if (h.move.kind !== kind || h.move.t < .3) return;
       assert.equal(top(h), kind);
-      assert.ok(Math.abs(h.anim.time[CLIPS.indexOf(kind)] - h.move.t * anim.clips[kind].seconds) < 1e-5);
+      const share = kind === "climb" ? climbAt(h.move.t) : h.move.t;
+      assert.ok(Math.abs(h.anim.time[CLIPS.indexOf(kind)] - share * anim.clips[kind].seconds) < 1e-5);
       checked++;
     });
     assert.ok(checked > 10, `${kind}: ${checked}`);
@@ -100,4 +101,12 @@ test("a turn at speed leans, a straight line does not", async () => {
   assert.ok(Math.abs(most) > .08 && Math.abs(most) <= anim.lean + 1e-6, `lean ${most}`);
   // Turning to the right (moveX 1, seen from behind) lowers the yaw.
   assert.ok(most < 0);
+});
+
+test("a steady jog never stalls on flat ground", async () => {
+  const [w, h] = await stand(-17, 4, 24, Math.PI / 2);
+  run(w, .5, (c) => { c.moveY = 1; });
+  let slowest = 9;
+  run(w, 7, (c, n) => { c.moveY = 1; if (n) slowest = Math.min(slowest, h.anim.speed); });
+  assert.ok(slowest > movement.jog * .97, `slowest step ${slowest} m/s`);
 });

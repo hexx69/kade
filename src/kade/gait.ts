@@ -16,12 +16,24 @@ const SPEEDS = [data.clips.walk.speed, data.clips.jog.speed, data.clips.sprint.s
 /** Metres covered in one cycle, two steps. */
 const STRIDES = [data.clips.walk, data.clips.jog, data.clips.sprint].map((c) => c.speed * c.seconds);
 
-export function createGait() {
+/** `size` is the figure's scale: longer legs cover more ground in one cycle. */
+export function createGait(size = 1) {
   const weight = new Float32Array(CLIPS.length);
   weight[IDLE] = 1;
-  return { state: "idle" as State, since: 0, air: 0, phase: 0, clock: 0, speed: 0, lean: 0, weight, time: new Float32Array(CLIPS.length), want: new Float32Array(CLIPS.length) };
+  return {
+    state: "idle" as State, since: 0, air: 0, phase: 0, clock: 0, speed: 0, lean: 0, size, weight, time: new Float32Array(CLIPS.length), want: new Float32Array(CLIPS.length),
+    /** The step before, so that drawing can blend between the two. */
+    wasWeight: Float32Array.from(weight), wasTime: new Float32Array(CLIPS.length), wasLean: 0,
+  };
 }
 export type Gait = ReturnType<typeof createGait>;
+
+/** The climb clip is stored by how far the body has come up, not by the clock: up first, then over. */
+export const climbAt = (t: number) => {
+  if (t >= .55) return .8 + .2 * (t - .55) / .45;
+  const k = t / .55;
+  return .8 * k * k * (3 - 2 * k);
+};
 
 /** What the hero is doing now, from the body the physics moved. */
 function choose(g: Gait, h: Mover): State {
@@ -40,11 +52,13 @@ function choose(g: Gait, h: Mover): State {
 
 /** One simulation step. */
 export function animate(g: Gait, h: Mover) {
+  g.wasWeight.set(g.weight); g.wasTime.set(g.time); g.wasLean = g.lean;
   g.speed = Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) / STEP;
   const state = choose(g, h);
   if (state !== g.state) {
-    // Setting off starts on a heel strike.
-    if (state === "gait" && g.state === "idle") g.phase = 0;
+    // Setting off starts just after the left heel is down, with the right foot already leaving: from a
+    // standing pose any earlier point drags the back foot along the floor.
+    if (state === "gait" && g.state === "idle") g.phase = .1;
     g.state = state; g.since = 0;
   } else g.since += STEP;
   g.clock += STEP;
@@ -58,7 +72,7 @@ export function animate(g: Gait, h: Mover) {
     want[IDLE] = 1 - moving;
     want[GAITS[i]] += moving * (1 - k); want[GAITS[i + 1]] += moving * k;
     // The legs follow the ground covered, not a clock, or the feet would slide.
-    g.phase = (g.phase + STEP * s / (STRIDES[i] + (STRIDES[i + 1] - STRIDES[i]) * k)) % 1;
+    g.phase = (g.phase + STEP * s / ((STRIDES[i] + (STRIDES[i + 1] - STRIDES[i]) * k) * g.size)) % 1;
   } else want[at(state === "jump" ? (g.since < data.clips.jumpStart.seconds ? "jumpStart" : "jumpLoop") : state === "fall" ? "jumpLoop" : state === "land" ? "jumpLand" : state)] = 1;
 
   const fade = state === "gait" ? data.gaitFadeSeconds : state === "vault" || state === "climb" ? data.moveFadeSeconds : data.fadeSeconds;
@@ -73,7 +87,8 @@ export function animate(g: Gait, h: Mover) {
     if (!want[i] && i !== IDLE) continue;
     if (i === IDLE) g.time[i] = g.clock % clip.seconds;
     // The climb and vault clips are stretched over the move the physics is making.
-    else if (state === "vault" || state === "climb") g.time[i] = h.move.t * clip.seconds;
+    else if (state === "climb") g.time[i] = climbAt(h.move.t) * clip.seconds;
+    else if (state === "vault") g.time[i] = h.move.t * clip.seconds;
     else if (CLIPS[i] === "jumpLoop") g.time[i] = g.clock % clip.seconds;
     else g.time[i] = Math.min(g.since, clip.seconds);
   }

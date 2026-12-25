@@ -24,8 +24,9 @@ export function walk(w: World, h: Hero) {
     const k = gap > step ? step / gap : 1;
     h.vel.x += (wantX - h.vel.x) * k; h.vel.z += (wantZ - h.vel.z) * k;
   }
-  // A small push down keeps the feet on slopes and stairs.
-  h.vel.y = h.grounded && h.vel.y <= 0 ? -1 : Math.max(-movement.maxFall, h.vel.y - movement.gravity * STEP);
+  // Snapping keeps the feet on slopes and stairs. A push into the floor as well made the controller stand
+  // still for a step now and then, which showed as a stutter.
+  h.vel.y = h.grounded && h.vel.y <= 0 ? 0 : Math.max(-movement.maxFall, h.vel.y - movement.gravity * STEP);
   if (amount > .1) h.yaw = turnTo(h.yaw, Math.atan2(i.x, i.z), movement.turn * STEP);
 }
 

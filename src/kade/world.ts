@@ -20,7 +20,7 @@ function hero(name: Name, physics: Physics, area: Area) {
     name, height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
     pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
     action: "idle" as Action, intent: { x: 0, z: 0, run: false, walk: false, jump: false } as Intent,
-    anim: createGait(),
+    anim: createGait(size.height / movement.heroes.kade.height),
     move: { kind: "", t: 0, seconds: 0, x: 0, y: 0, z: 0, dx: 0, dz: 0, hang: 0, crest: 0, land: 0, landY: 0 } as Traverse,
   };
 }

@@ -914,3 +914,19 @@ The CPU build uses Blender 4.5.16 and the MPFB2 extension from the Juneit Athena
 The hound mesh, 47-bone rig, directional coat engraving, collar and seal are original KADE work. The side and front drawings in [the hound concept sheet](../lab/concepts/hound.jpg) guided proportions and relief placement. The team drew the signed relief strokes in model coordinates and displaced the dense Blender mesh before generating the three game LODs. The concept pixels and outside geometry are absent from the GLB.
 
 The hind-right, hind-left, fore-left, fore-right footfall sequence and the collected and extended aerial phases follow the University of Minnesota's veterinary anatomy gait reference. The build includes original Stand, Walk, Trot, Gallop, Sit, Sniff and Look up clips. [Rotatory gallop reference](https://vanat.ahc.umn.edu/gaits/rotGallop.html)
+
+## After Kade movements
+
+All are retargeted to Kade's Bip01 skeleton by `tools/assets/motion/bake.mjs`, resampled to 30 a second, stripped of
+travel and packed into `src/kade/assets/moves.bin`.
+
+| Clips in the game file | Source and author | Licence |
+|---|---|---|
+| idle, walk, jog, sprint, turnLeft, turnRight | Microsoft Rocketbox motion takes already in `public/city/people/motions.glb` ([repository](https://github.com/microsoft/Microsoft-Rocketbox)) | MIT |
+| jumpStart, jumpLoop, jumpLand, crouchIdle, crouchWalk, roll, push, kneel, hit, death | [Universal Animation Library](https://quaternius.itch.io/universal-animation-library), Quaternius, Standard (free) | CC0 1.0 |
+| vault, slide, swordA, swordB, swordC, block | [Universal Animation Library 2](https://quaternius.itch.io/universal-animation-library-2), Quaternius, Standard (free) | CC0 1.0 |
+| climb, turnAround | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) `ledge-climb-up` and `turn-left-180` (art CC0) | CC0 1.0 |
+
+Walk, jog and sprint were compared from the side with the library's own loops. The recorded takes were kept: the
+library jog never puts a foot down and its sprint is hunched. No 100STYLE or CMU take in this checkout walks or
+runs forward, so none is used here.
