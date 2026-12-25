@@ -6,6 +6,7 @@ import { createFightHud } from "./fight/hud.ts";
 import { createFightSound } from "./fight/sound.ts";
 import { createInput } from "./input.ts";
 import { createLoop, STEP } from "./loop.ts";
+import { createMenu } from "./menu.ts";
 import { createQuality } from "./quality.ts";
 import { createView } from "./render/view.ts";
 import { load, restore, snapshot, store } from "./save.ts";
@@ -39,40 +40,45 @@ export async function start() {
   let playing = false, started = false, shown = "", since = 0, switches = 0, blend = 1, filming = false, last = performance.now();
 
   const save = () => { if (started) store(world); since = 0; };
-  const menu = $("menu"), play = $("play"), again = $("fresh");
+  const play = $("play"), again = $("fresh");
+  const menu = createMenu({ resume: () => resume(), started: () => started });
+  // True while input.read runs. It asks to resume on a pad's A too, which in the menu chooses an item instead.
+  let reading = false;
   const resume = () => {
     // Esc or a pad button during loading must not start a game that is not ready.
     if (play.hidden) return;
-    playing = started = true; menu.hidden = true; consume(c);
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    playing = started = true; menu.close(); consume(c);
     input.lock(); sound.resume();
   };
   const pause = () => {
     endCinema(world, false);
     playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause(); hud(false);
-    menu.hidden = false; play.textContent = "Resume"; again.hidden = false; play.focus();
+    menu.pause();
   };
-  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active", pause, resume, stats: stats.toggle, record: stats.record });
+  // Esc is one step back: out of the controls, then back into a game that has begun.
+  const esc = () => { if (!reading && !menu.back() && started) resume(); };
+  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active", pause, resume: esc, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
-  again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); resume(); save(); });
+  again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); menu.hints.reset(); resume(); save(); });
   addEventListener("pagehide", save);
   document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause(); });
 
   await view.compile(world);
   await view.draw(world, 1);
-  play.hidden = false; again.hidden = !saved;
-  if (saved) play.textContent = "Continue";
-  play.focus();
+  menu.ready(!!saved);
 
   function frame(now: number) {
     const dt = Math.max(0, (now - last) / 1000); last = now;
-    input.read(c, dt);
+    const inMenu = !playing;
+    reading = true; input.read(c, dt); reading = false;
+    menu.pad(inMenu && !playing);
     if (playing) {
       blend = loop.advance(dt, c);
       sound.update();
       if (!fixed && sizes.frame(dt)) resize();
       if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
       if ((since += dt) >= AUTOSAVE) save();
+      menu.help(world, dt);
     }
     if (playing || stale) { view.draw(world, blend, playing ? dt : 0); stale = false; }
     // Bars and a clear screen while the cinema films.
