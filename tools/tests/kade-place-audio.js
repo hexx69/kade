@@ -26,7 +26,7 @@
   recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
   const start = performance.now();
   recorder.start();
-  const timer = setTimeout(() => recorder.stop(), 60_000);
+  const timer = setTimeout(() => recorder.stop(), 60_150);
   try {
     for (let index = 0; index < stops.length; index++) {
       const [name, point] = stops[index];
@@ -41,7 +41,7 @@
         });
         if (!sampled) {
           const hero = kade.active();
-          rows.push({ name, pos: { ...hero.pos }, mode: hero.water.mode, submerged: hero.water.mode === "swim" && hero.pos.y + hero.height < -1.29 });
+          rows.push({ name, pos: { ...hero.pos }, mode: hero.water.mode, submerged: kade.view.underwater });
           sampled = true;
         }
         const left = Math.min(until - performance.now(), 167 - (performance.now() - frame));

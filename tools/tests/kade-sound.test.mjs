@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { statSync } from "node:fs";
+import { SOUNDS } from "../../src/kade/fight/state.ts";
+import { actionClips, duck } from "../../src/kade/sound/action.ts";
 import { clipLoader } from "../../src/kade/sound/clips.ts";
 import { chooseVariant, voicePool } from "../../src/kade/sound/voices.ts";
 
@@ -47,4 +50,27 @@ test("missing, unreachable and corrupt recordings are silent and concurrent load
   assert.equal(load("/missing"), missing);
   assert.deepEqual(await Promise.all([missing, load("/offline"), load("/corrupt")]), [undefined, undefined, undefined]);
   assert.equal(calls, 3);
+});
+
+test("each fight or story cue has its own shipped recordings", () => {
+  const clips = new Set();
+  for (const sound of SOUNDS) {
+    assert.equal(actionClips[sound].length, sound === "bell" ? 1 : 3);
+    for (const url of actionClips[sound]) {
+      assert.ok(statSync(new URL(`../../public${url}`, import.meta.url)).size > 0);
+      assert.ok(!clips.has(url));
+      clips.add(url);
+    }
+  }
+});
+
+test("ducking holds the ambience and music 4 dB down for four tenths of a second", () => {
+  const schedule = [];
+  duck({
+    cancelAndHoldAtTime: time => schedule.push(["hold", time]),
+    linearRampToValueAtTime: (level, time) => schedule.push(["ramp", level, time]),
+    setValueAtTime: (level, time) => schedule.push(["set", level, time]),
+  }, 0);
+  const target = 10 ** (-4 / 20);
+  assert.deepEqual(schedule, [["hold", 0], ["ramp", target, .014], ["set", target, .414], ["ramp", 1, .494]]);
 });

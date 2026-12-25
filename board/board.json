@@ -375,7 +375,7 @@
    "picture": "harbour-footsteps",
    "files": "",
    "done": "Recorded steps for stone, sand, wood, grass, water, six each foot, old step fades; a person has listened",
-   "note": "The live game plays recorded surface and clothing sounds from foot contacts. The mix awaits a listening pass.",
+   "note": "Server Chrome played recorded steps on the harbour walk and three splashes on the swim route, with owner listening pending.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -394,7 +394,7 @@
    "picture": "sea-detail",
    "files": "",
    "done": "Recorded, change with place and hour, no audible loop in 5 minutes",
-   "note": "The live game plays recorded inland, coast and underwater beds. Place transitions are recorded and the mix awaits a listening pass.",
+   "note": "Server Chrome played wind and the underwater bed and moved the filter from 22 kHz to 380 Hz and back with the player camera, with owner listening pending.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -730,17 +730,17 @@
    "group": "Sound",
    "name": "Blades, stone, bodies, music",
    "now": 1,
-   "status": "doing",
+   "status": "look",
    "who": "Terra or Sonnet",
    "needs": [
     "impact"
    ],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "fightsound",
    "files": "",
    "done": "Material pairs, three versions each; music enters and leaves with the fight; a person has listened",
-   "note": "Today only computer-made beeps. Real steel, wood and bell recordings come next. Step 4 of the sound plan.",
+   "note": "Server Chrome played six recorded light and heavy impacts with a maximum 9.0 ms from cue to sample onset, with owner listening pending.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1008,7 +1008,7 @@
    "picture": "diving-controls",
    "files": "",
    "done": "40 s breath without a bar; full 3D moves; climb out anywhere sensible",
-   "note": "Shift and forward steer through the camera aim and Space surfaces the swimmer and camera. The underwater distance line remains visible.",
+   "note": "The server recording shows Shift and forward steering through the camera aim, Space surfacing the swimmer and camera, and the audio filter following the camera across the waterline.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1072,15 +1072,15 @@
    "group": "Sound",
    "name": "Music for the Quay",
    "now": 1,
-   "status": "doing",
+   "status": "look",
    "who": "Terra or Sonnet",
    "needs": [],
    "book": "SYSTEMS",
    "goal": "",
-   "picture": "",
+   "picture": "music",
    "files": "",
    "done": "One instrument; quiet by default; a person has listened",
-   "note": "360 free pieces are on the server. You will choose by ear from a page with play buttons. Step 5 of the sound plan.",
+   "note": "Server Chrome verified the adaptive score and the saved Music volume control, with candidate choice and owner listening pending.",
    "by": "GPT-6.2 Sol"
   },
   {

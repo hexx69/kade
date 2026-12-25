@@ -43,7 +43,7 @@ export async function start() {
     view.look(look); view.shadows(quality.shadow); stale = true;
     if (held !== quality.ratio) { held = quality.ratio; resize(); }
   });
-  const hud = createFightHud(world), sound = createSound(world, view.moves, $<HTMLInputElement>("fight-volume"));
+  const hud = createFightHud(world), sound = createSound(world, view.moves, $<HTMLInputElement>("fight-volume"), $<HTMLInputElement>("music-volume"), query.get("music"));
   const c = commands(), simulateStep = (c: ReturnType<typeof commands>) => { step(world, c); sound.tick(); };
   const loop = createLoop(simulateStep);
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
@@ -76,7 +76,7 @@ export async function start() {
     bookOpen = !bookOpen;
     consume(c);
     if (bookOpen) {
-      playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause();
+      playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause(true);
       hud(false); book.open();
     } else {
       book.close(); resume();
@@ -86,8 +86,8 @@ export async function start() {
   const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, notebook: toggleBook, bookOpen: () => bookOpen, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
   again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); menu.hints.reset(); resume(); save(); });
-  addEventListener("pagehide", () => { if (playing) pause(); else save(); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause(); });
+  addEventListener("pagehide", () => { if (playing) pause(); else { save(); sound.pause(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (playing) pause(); else sound.pause(); });
 
   await view.compile(world);
   await view.draw(world, 1);

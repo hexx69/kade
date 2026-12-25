@@ -35,6 +35,9 @@ export function voicePool(limit = 32) {
       else source.start(at);
       if (duration !== undefined) source.stop(at + duration);
     },
-    stop() { for (const source of active.keys()) release(source, true); },
+    stop(source?: Voice) {
+      if (source) release(source, true);
+      else for (const voice of active.keys()) release(voice, true);
+    },
   };
 }

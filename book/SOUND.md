@@ -1,6 +1,6 @@
 # Sound: the work plan
 
-Owner, 25 December 2026: "the audio also needs to be worked upon heavily". The game now uses `src/kade/sound/` for recorded ambience and contact sounds. The action bus still synthesizes most combat cues. This plan is written so that any worker can stop after any step and another can go on from the last commit.
+Owner, 25 December 2026: "the audio also needs to be worked upon heavily". At the start of this plan, `src/kade/fight/sound.ts` produced every sound from beeps and hiss. There were no recordings, footsteps, sea sounds or music. This plan is written so that any worker can stop after any step and another can go on from the last commit.
 
 ## How to go on after a stop
 
@@ -14,9 +14,9 @@ Owner, 25 December 2026: "the audio also needs to be worked upon heavily". The g
 | 1 | Choose and pack recordings, sound engine | done | Sound step 1: ship the mixer and first recordings |
 | 2 | Places: sea, wind, gulls, harbour, meadow, under water | done | Sound step 2: verify the eight place mixes |
 | 3 | Footsteps and cloth | done | Sound step 3: play recorded footsteps from animation contacts |
-| 4 | Fights, bell, crab, dog | todo | |
-| 5 | Music | todo | |
-| 6 | Listening page for the owner, final check | todo | |
+| 4 | Fights, bell, crab, dog | done | Sound step 4: verify recorded fight and story cues |
+| 5 | Music | done | Sound step 5: verify the adaptive score |
+| 6 | Listening page for the owner, final check | unfinished | Listening page and independent mission verified on the server. Owner listening and target Mac performance pending. |
 
 ## Material
 
@@ -29,7 +29,7 @@ A title is not proof. Freesound search returns wrong matches: check length, loud
 ## Step 1: engine and files
 
 - New folder `src/kade/sound/`. Move the job out of `fight/sound.ts`; keep its cue list (`cue()` in `fight/state.ts`) as the way the game asks for a sound.
-- Buses: places, steps, action, music, one master with the compressor that exists. The master volume slider stays. Add a second one when the music tracks ship.
+- Buses: places, steps, action, music, one master with the compressor that exists. One volume slider stays; add a second one for music in the menu, next to it, saved the same way.
 - Files: mono for things with a place, stereo for places and music. Trimmed, no clicks at the ends, loudness set per group with ffmpeg `loudnorm`, true peak under -1 dB. Format that plays in Chrome and Safari: AAC in m4a, or Opus with an m4a second choice.
 - Total at most 6 MB, of which at most 1.5 MB before Play. The rest loads after the game has started. A missing file is silent, never an error.
 - At most 32 voices at once; the quietest is dropped first. Stop everything on pause and when the tab is hidden, start again on resume.
@@ -76,6 +76,8 @@ The hero test compared each emitted step with the shipped clip's foot contacts f
 - Sound falls in the same frame as the hit. Music and places go down 4 dB under a parry or a heavy hit, for .4 s.
 - Check: every name in `Sound` has a recording; measured delay between hit and sound under 30 ms.
 
+The cue-bank test checks every name in `Sound`. Server Chrome decoded all 114 packed recordings. Six light and heavy impacts used a fixed blade trace through the real hit and cue logic. The longest measured time from hit cue to decoded sample onset was 9.194 ms, including scheduling and the sample attack. Chrome reported 10 ms of base output latency. The measurement ends at the sample and does not include a physical speaker. FFmpeg checked loudness, true peak, spectral centroid and silence for the 52 new clips.
+
 ## Step 5: music
 
 - Quiet by default, silence is allowed: one plucked instrument (lute, oud or close to it) every two to four minutes while exploring.
@@ -83,8 +85,26 @@ The hero test compared each emitted step with the shipped clip's foot contacts f
 - Work with three candidates for each of the three moods, switched by `?music=1..3`, until the owner has chosen.
 - Check: enter, leave, pause, hero switch and death leave no music hanging.
 
+The three candidate sets use original single-oud exploration phrases and eight-bar battle loops at 95 BPM. After Play, the game requests the selected set and the coda. On server Chrome, `?music=2` decoded exactly those four files. The fight and crab tracks started on entry, the crab track scheduled its release at 1.18 seconds, and the hero switch, death and pause stopped their old tracks. Resume started a new track, and the 4.95-second coda played once. A person still needs to choose the candidate set.
+
 ## Step 6: listening page and final check
 
 - One HTML page with play buttons, grouped as above: the chosen sound, up to two others, and three music candidates per mood. No download from the game's page. The lead shows it to the owner.
 - Final check by a model that did not build it: play the mission from the first talk to the end card with sound on, type check, all tests, build, sizes, licence list complete, 60 frames on the MacBook. Fix what it finds.
 - Board items `steps`, `ambience`, `fightsound`, `music` go to `look`, never to `done`, before the owner has listened.
+
+The private listening page is `tools/assets/sound/listen.html`. It compares up to three takes per group, includes all nine music candidates, and has a single player. Server Chrome verified that all 109 buttons resolve to packed clips, that the bell and the third crab music candidate play, and that changing selections or stopping leaves only the intended clip playing.
+
+The independent server playthrough reached the visible “The Quay, part one” card from a fresh start with all 12 mission flags set. Its 130.788-second stereo recording had signal in every mission segment and logged zero decode errors. It contains the two bell cues, fighting, crab, underwater and mission effects, with distinct fight and crab tracks and a single coda onset. The browser music test separately verified that the coda finishes. The complete take, live card evidence and summary are in `~/kade-build/runs/after-kade-sound-7eb49c24/out/final-independent.webm`, `final-independent-endcard.jsonl`, and `final-independent-summary.json` on the server.
+
+The final build’s eight-place pass recorded 60.059 seconds (967,978 bytes) in `~/kade-build/runs/after-kade-sound-7eb49c24/out/final-ambience.webm`, with both the sea surface and submerged stops confirmed.
+
+There are 124 packed AAC files and 124 source entries in `docs/ASSETS.md`. The game requests zero audio before Play and the full three-candidate bundle is 5,704,076 bytes. The highest encoded true peak is −1.99 dBTP. No human listening or MacBook Air frame-rate run has been performed. The lead can move `steps`, `ambience`, `fightsound`, and `music` to `look` from the server evidence.
+
+## Integrated harbour and swim check
+
+Server Chrome ran the merged WebGPU game with candidate 2. It requested zero audio files before Play and decoded all 118 selected files after Play. The 12-second stereo swim take recorded wind, three swimmer splashes and the underwater bed. The low-pass cutoff went from 22 kHz at the surface to 380 Hz on the dive and back to 22 kHz after Space surfaced the camera. The same route checked Detail distance and Depth of field. The take and trace are in `~/kade-build/runs/after-kade-audio-1d55683/out/swim-final.webm` and `swim-final.txt`.
+
+Six light and heavy impact trials measured up to 8.989 ms from cue to decoded sample onset. The score test verified the saved Music volume, mute and restore, a 1.18-second crab release, the single coda and cleanup across hero switch, death and pause. The traces are `action-proof.txt` and `music-proof.txt` in the same run. Type check, all 276 tests and the production build passed. The audio bundle is 5,704,076 bytes and the largest JavaScript chunk is 821,681 bytes. Owner listening and MacBook Air M4 performance remain pending.
+
+The integrated eight-place check also passed, with the player camera above water at the sea-surface stop and below water at the sea-floor stop. The minute of stereo audio and all eight waypoints are in `places-proof.webm` and `places-proof.txt`.
