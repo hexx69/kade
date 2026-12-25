@@ -109,6 +109,47 @@ function bladeClump(near: boolean) {
   return shapeGeometry(s);
 }
 
+function wildflowers() {
+  const s = new Shape(), r = random(1024), stem = paint("#4d5832"), inkCentre = paint("#201b18");
+  const reds = ["#a33a32", "#c74d3b", "#d36651", "#8a302b"].map(paint);
+  // Poppies follow open soil on the path edge. Thyme fills the sheltered cracks along the wall.
+  for (let i = 0; i < 125; i++) {
+    const x = -21.5 - r() * 19, z = path(x) + (r() < .62 ? -1 : 1) * (1.15 + r() * 1.6), y = ground(x);
+    const h = .27 + r() * .41, a = r() * 6.28, stage = i % 7, w = stage === 0 ? .023 : stage === 1 ? .043 : .06 + r() * .025;
+    const top: P = [x + .065, y + h, z + .027];
+    s.quad([x, y, z], [x + .013, y, z], [top[0] + .009, top[1], top[2]], top, { ...stem, sway: [0, 0, .054, .054] });
+    s.tri([x + .022, y + h * .38, z + .006], [x - .065, y + h * .52, z - .018], [x - .021, y + h * .57, z + .028],
+      { ...stem, sway: [.02, .032, .034] });
+    for (let j = 0; j < (stage === 1 ? 2 : 4); j++) {
+      const t = a + j * Math.PI / 2, tilt = stage === 1 ? -.45 : .31 + r() * .3;
+      const edge = (turn: number, size: number, lift: number): P => [top[0] + Math.cos(t + turn) * w * size, top[1] + w * lift, top[2] + Math.sin(t + turn) * w * size];
+      const left = edge(-.66, .8, tilt), right = edge(.63, .84, tilt), middle = edge(.07, 1.18, tilt + .18);
+      const crease = edge(0, .54, tilt * -.28);
+      const dye = stage === 0 ? stem : reds[stage === 1 ? 3 : (i + j) % 3];
+      s.tri(top, left, crease, { ...dye, sway: [.054, .07, .064] }, [0, 1, 0]);
+      s.tri(left, middle, crease, { ...dye, sway: [.07, .076, .064] }, [0, 1, 0]);
+      s.tri(crease, middle, right, { ...dye, sway: [.064, .076, .07] }, [0, 1, 0]);
+      s.tri(crease, right, top, { ...dye, sway: [.064, .07, .054] }, [0, 1, 0]);
+      s.tri(edge(-.6, .22, .02), edge(0, .28, .06), edge(.61, .21, .02), { ...inkCentre, sway: .054 }, [0, 1, 0]);
+    }
+  }
+  const thyme = ["#6c7252", "#ab8294", "#c5a2af", "#8e738f"].map(paint);
+  for (let i = 0; i < 35; i++) {
+    const cx = -31 - r() * 17, cz = -13.43 + r() * .68;
+    for (let j = 0; j < 8; j++) {
+      const a = j * 2.4, d = .04 + r() * .27, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, y = ground(x);
+      const h = .11 + r() * .18, top: P = [x, y + h, z], base: P = [cx, ground(cx), cz];
+      s.tri(base, [x + .018, y + .06, z], top, { ...thyme[0], sway: [0, .015, .025] });
+      for (let k = 0; k < 3; k++) {
+        const t = a + k * 2.4, dx = Math.cos(t) * .029, dz = Math.sin(t) * .029;
+        s.tri(top, [x + dx - dz * .45, top[1] + .019, z + dz + dx * .45],
+          [x + dx + dz * .45, top[1] + .026, z + dz - dx * .45], { ...thyme[1 + (i + k) % 3], sway: .025 });
+      }
+    }
+  }
+  return s;
+}
+
 export function createMeadow(world: World) {
   const root = new THREE.Group(), land = world.area.pieces.find(p => p.material === "meadow");
   if (!land) return { root, update() {} };
@@ -127,6 +168,9 @@ export function createMeadow(world: World) {
   objects.positionNode = positionLocal.add(vec3(sin(time.mul(1.4).add(positionLocal.z.mul(.45))).mul(attribute("sway", "float")), 0, 0));
   const dressingMesh = new THREE.Mesh(shapeGeometry(dressing(world)), objects);
   dressingMesh.castShadow = true; dressingMesh.receiveShadow = true; root.add(dressingMesh);
+  const flowers = new THREE.Mesh(shapeGeometry(wildflowers()), objects);
+  flowers.receiveShadow = true; root.add(flowers);
+  flowers.geometry.computeBoundingSphere();
 
   const near = bladeClump(true), far = bladeClump(false), blades = attribute("clump", "vec3"), seed = attribute("variance", "vec2");
   const actors = [world.heroes[0].pos, world.heroes[1].pos, world.dog.pos].map(() => uniform(new THREE.Vector3()));
@@ -170,6 +214,7 @@ export function createMeadow(world: World) {
   }
   return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean) {
     const eye = camera.position;
+    flowers.visible = compiling || eye.distanceToSquared(flowers.geometry.boundingSphere!.center) < 35 ** 2;
     for (let i = 0; i < actors.length; i++) {
       const a = i < 2 ? world.heroes[i].pos : world.dog.pos;
       actors[i].value.set(a.x, a.y, a.z);
