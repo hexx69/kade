@@ -163,6 +163,11 @@ function move(w: World, dog: Dog, h: Hero) {
 export function stepDog(w: World) {
   const dog = w.dog, h = active(w);
   copy(dog.prev, dog.pos); dog.prevYaw = dog.yaw; dog.prevPitch = dog.pitch; dog.wasWeight.set(dog.weight); dog.wasTime.set(dog.time);
+  if (w.fight.mode !== "quiet") {
+    dog.speed = 0; dog.pitch = 0; dog.mood = "stand";
+    dog.weight.fill(0); dog.weight[0] = 1;
+    return;
+  }
   dog.clock += STEP; dog.since += STEP;
   // A hero put somewhere else in one step: go with them.
   if (Math.hypot(h.pos.x - dog.hero.x, h.pos.y - dog.hero.y, h.pos.z - dog.hero.z) > 2.5) warp(w, dog);

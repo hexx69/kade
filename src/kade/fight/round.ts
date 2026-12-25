@@ -1,6 +1,6 @@
 import cfg from "../data/fight.json" with { type: "json" };
 import { STEP } from "../loop.ts";
-import { copy, type V } from "../physics.ts";
+import { copy, set, type V } from "../physics.ts";
 import { active, place, say, type Hero, type World } from "../world.ts";
 import { begin, cue, fighter } from "./state.ts";
 
@@ -37,7 +37,10 @@ export function startRound(w: World) {
     place(g, x, y, z, bearing(g.pos, h.pos)); g.yaw = g.prevYaw = bearing(g.pos, h.pos);
     g.walker.shape.setEnabled(true);
   }
-  cue(f, "bell", h.pos);
+  set(w.dog.pos, -.85, .2, -7.75);
+  copy(w.dog.prev, w.dog.pos); copy(w.dog.hero, h.pos);
+  w.dog.trail.length = 0; w.dog.yaw = Math.PI; w.dog.speed = 0;
+  f.nextBark = f.step + 60; cue(f, "bell", h.pos);
   say(w, `Round ${f.round} · ${f.round === 1 ? "one guard" : f.round + " guards"}`, 2);
 }
 
@@ -80,11 +83,12 @@ export function fightEvents(w: World) {
   }
   if (f.mode !== "active") return;
   const h = active(w);
+  if (f.step >= f.nextBark) { cue(f, "bark", w.dog.pos); f.nextBark = f.step + 290; }
   if (h.fight.hp <= 0) {
     f.mode = "lost"; f.reset = 0; f.turn = f.finisher = -1;
     for (const guard of w.guards) if (guard.fight.hp > 0) begin(guard.fight, "idle");
   } else if (nearest(w, h.pos) < 0 && w.guards[f.round - 1].fight.time > .9 &&
-      w.guards.slice(0, f.round).every((g) => g.fight.move === "fall" && g.fight.time >= .9)) {
+      w.guards.every((g, i) => i >= f.round || (g.fight.move === "fall" && g.fight.time >= .9))) {
     for (let i = 0; i < f.round; i++) w.guards[i].walker.shape.setEnabled(false);
     f.cleared = f.round; f.mode = "quiet"; f.lock = f.turn = f.finisher = -1;
     say(w, f.cleared === 3 ? "The harbour is quiet" : "Round won · ring the bell again", 3);

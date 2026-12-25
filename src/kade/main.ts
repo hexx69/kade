@@ -2,6 +2,8 @@
 import type { Area } from "./area.ts";
 import { commands, consume } from "./commands.ts";
 import terrace from "./data/terrace.json" with { type: "json" };
+import { createFightHud } from "./fight/hud.ts";
+import { createFightSound } from "./fight/sound.ts";
 import { createInput } from "./input.ts";
 import { createLoop, STEP } from "./loop.ts";
 import { createQuality } from "./quality.ts";
@@ -30,6 +32,7 @@ export async function start() {
   const resize = () => { view.resize(innerWidth, innerHeight, ratio()); stale = true; };
   addEventListener("resize", resize); resize();
 
+  const hud = createFightHud(world), sound = createFightSound(world, $<HTMLInputElement>("fight-volume"));
   const c = commands(), loop = createLoop((c) => step(world, c));
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
   const about = { backend: view.backend, dpr: devicePixelRatio, agent: navigator.userAgent };
@@ -42,14 +45,14 @@ export async function start() {
     if (play.hidden) return;
     playing = started = true; menu.hidden = true; consume(c);
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-    input.lock();
+    input.lock(); sound.resume();
   };
   const pause = () => {
     endCinema(world, false);
-    playing = false; stale = true; save(); input.unlock();
+    playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause(); hud(false);
     menu.hidden = false; play.textContent = "Resume"; again.hidden = false; play.focus();
   };
-  const input = createInput(view.canvas, { playing: () => playing, pause, resume, stats: stats.toggle, record: stats.record });
+  const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active", pause, resume, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
   again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); resume(); save(); });
   addEventListener("pagehide", save);
@@ -66,6 +69,7 @@ export async function start() {
     input.read(c, dt);
     if (playing) {
       blend = loop.advance(dt, c);
+      sound.update();
       if (!fixed && sizes.frame(dt)) resize();
       if (world.switches !== switches) { switches = world.switches; say(world, active(world).name === "kade" ? "Kade" : "Halvar", 1.2); save(); }
       if ((since += dt) >= AUTOSAVE) save();
@@ -73,6 +77,7 @@ export async function start() {
     if (playing || stale) { view.draw(world, blend, playing ? dt : 0); stale = false; }
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
+    hud(playing);
     if (world.notice !== shown) $("notice").textContent = shown = world.notice;
     // Only play is measured: the menu and the first compile would spoil the figures.
     if (playing) stats.frame(dt, view.stats(info), ratio(), about);

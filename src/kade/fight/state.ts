@@ -27,7 +27,7 @@ export const begin = (s: Fighter, move: Move) => {
 export function createFight() {
   return {
     mode: "quiet" as "quiet" | "active" | "lost", cleared: 0, round: 0,
-    freeze: 0, slow: 0, lock: -1, turn: -1, gap: 0, switchSafe: 0, reset: 0,
+    freeze: 0, slow: 0, lock: -1, turn: -1, gap: 0, switchSafe: 0, reset: 0, nextBark: 0,
     heldGuard: -1, finisher: -1, shake: 0, drawReminder: 0,
     sampler: null as null | ((index: number, out: Blade) => void),
     cue: Array.from({ length: 24 }, () => ({ sound: "bell" as Sound, x: 0, z: 0 })),

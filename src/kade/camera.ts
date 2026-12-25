@@ -1,5 +1,6 @@
 // Third-person camera. The arm is swept as a ball, so the eye and its near plane stay outside walls.
 import data from "./data/camera.json" with { type: "json" };
+import { living } from "./fight/round.ts";
 import { STEP } from "./loop.ts";
 import { copy, RAPIER, set, v, type V } from "./physics.ts";
 import { active, type Hero, type World } from "./world.ts";
@@ -80,6 +81,15 @@ export function look(w: World, seconds: number) {
     cam.pitch = Math.max(data.minPitch, Math.min(data.maxPitch, cam.pitch - c.lookY));
   }
   set(head, h.pos.x, h.pos.y + data.pivot, h.pos.z);
+  const f = w.fight, focus = f.turn >= 0 ? f.turn : f.lock;
+  if (f.mode === "active" && living(w, focus)) {
+    const g = w.guards[focus], dx = g.pos.x - h.pos.x, dz = g.pos.z - h.pos.z;
+    const yaw = Math.atan2(dx, dz) + .19, difference = Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw));
+    cam.yaw += difference * Math.min(1, 12 * STEP);
+    cam.pitch += (-.28 - cam.pitch) * 6 * STEP;
+    const follow = Math.min(.32, .65 / Math.max(.1, Math.hypot(dx, dz)));
+    head.x += dx * follow; head.z += dz * follow;
+  }
   if (cam.blend > 0) {
     cam.blend = Math.max(0, cam.blend - STEP / seconds);
     const k = cam.blend * cam.blend * (3 - 2 * cam.blend);
@@ -93,7 +103,7 @@ export function look(w: World, seconds: number) {
   ball ??= new RAPIER.Ball(data.radius);
   // A new view has no arm length yet, so it is measured once with the full shoulder first.
   if (cam.cut) { cam.arm = data.distance; reach(w, cam); cam.still = 0; cam.swing = NaN; }
-  else swing(w, cam);
+  else if (f.mode !== "active") swing(w, cam);
   reach(w, cam);
   // While the arm has nowhere to go: rise just over his head and keep looking ahead, never down at the floor.
   const squeeze = Math.max(0, 1 - cam.arm / data.squeeze);

@@ -1,14 +1,19 @@
 // One automatic slot for both heroes. The version number decides how an old save is read.
+import { clearRound } from "./fight/round.ts";
 import { place, HEROES, type Name, type World } from "./world.ts";
 
 export const VERSION = 1, SLOT = "afterkade.save.auto";
 type Spot = { at: number[]; yaw: number };
-export type Save = { version: number; area: string; active: Name; camera: { yaw: number; pitch: number }; heroes: Record<Name, Spot> };
+export type Save = { version: number; area: string; active: Name; camera: { yaw: number; pitch: number }; heroes: Record<Name, Spot>; fight?: { cleared: number; drawn: boolean } };
 type Store = Pick<Storage, "getItem" | "setItem">;
 
 export function snapshot(w: World): Save {
-  const spot = (i: number): Spot => { const h = w.heroes[i]; return { at: [h.safe.x, h.safe.y, h.safe.z], yaw: h.yaw }; };
-  return { version: VERSION, area: w.area.name, active: HEROES[w.active], camera: { yaw: w.camera.yaw, pitch: w.camera.pitch }, heroes: { kade: spot(0), halvar: spot(1) } };
+  const spot = (i: number): Spot => {
+    const h = w.heroes[i], spawn = w.area.spawns[h.name];
+    if (w.fight.mode !== "quiet") return { at: [...spawn.at], yaw: spawn.yaw };
+    return { at: [h.safe.x, h.safe.y, h.safe.z], yaw: h.yaw };
+  };
+  return { version: VERSION, area: w.area.name, active: HEROES[w.active], camera: { yaw: w.camera.yaw, pitch: w.camera.pitch }, heroes: { kade: spot(0), halvar: spot(1) }, fight: { cleared: w.fight.cleared, drawn: w.fight.mode === "quiet" && w.heroes[1].fight.drawn } };
 }
 /** Returns null for anything that cannot be trusted, so a damaged save never strands a player. */
 export function read(text: string | null): Save | null {
@@ -16,12 +21,18 @@ export function read(text: string | null): Save | null {
     const s = JSON.parse(text ?? "null") as Save | null;
     // Later versions add their upgrade steps here, oldest first.
     if (!s || s.version !== VERSION || !HEROES.includes(s.active)) return null;
+    if (s.fight && (!Number.isInteger(s.fight.cleared) || s.fight.cleared < 0 || s.fight.cleared > 3 || typeof s.fight.drawn !== "boolean")) return null;
     const good = HEROES.every((n) => s.heroes[n].at.length === 3 && [...s.heroes[n].at, s.heroes[n].yaw].every(Number.isFinite));
     return good && Number.isFinite(s.camera.yaw) && Number.isFinite(s.camera.pitch) ? s : null;
   } catch { return null; }
 }
 export function restore(w: World, s: Save) {
   if (s.area !== w.area.name) return false;
+  clearRound(w);
+  w.fight.cleared = s.fight?.cleared ?? 0;
+  w.heroes[1].fight.drawn = s.fight?.drawn ?? false;
+  w.fight.markIndex = 0;
+  for (const m of w.fight.marks) m.age = Infinity;
   HEROES.forEach((n, i) => { const { at, yaw } = s.heroes[n]; place(w.heroes[i], at[0], at[1], at[2], yaw); });
   w.active = HEROES.indexOf(s.active);
   w.camera.yaw = s.camera.yaw; w.camera.pitch = s.camera.pitch; w.camera.cut = true; w.camera.blend = 0;

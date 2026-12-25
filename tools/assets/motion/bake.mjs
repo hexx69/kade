@@ -248,6 +248,13 @@ const list = [
   ["block", UAL2, "Sword_Block"],
   ["hit", UAL1, "Hit_Chest"],
   ["death", UAL1, "Death01"],
+  ["swordHeavy", UAL2, "Sword_Heavy_Combo", { trim: [0, .47] }],
+  ["swordFinish", UAL2, "Sword_Dash"],
+  ["swordDraw", M2M("weapon-draw"), ""],
+  ["shieldIdle", UAL2, "Idle_Shield_Loop", loop],
+  ["dodgeBack", M2M("dodge-back"), ""],
+  ["dodgeLeft", M2M("dodge-left"), ""],
+  ["dodgeRight", M2M("dodge-right"), ""],
 ];
 // The hand-made game gaits, only to be compared with the recorded ones by eye.
 if (compare) list.push(["libWalk", UAL1, "Walk_Loop", gait(1.45)], ["libJog", UAL1, "Jog_Fwd_Loop", gait(3.0)], ["libSprint", UAL1, "Sprint_Loop", gait(5.1)]);

@@ -11,6 +11,7 @@ import { captureDevice, presenter } from "./capture.ts";
 import { composite } from "./composite.ts";
 import { fetchAll } from "./assets.ts";
 import { sky as skyInk, SUN, time } from "./materials.ts";
+import { fightScenery } from "./fight-fx.ts";
 import { FILES, loadModels } from "./models.ts";
 import { SILHOUETTE_LAYER } from "./shadow.ts";
 import { createDrift, createSea } from "./sea.ts";
@@ -39,7 +40,10 @@ export async function createView(world: World, capture = false, progress?: (got:
   scene.add(createSea(), createDrift(), sky);
   const files = await fetchAll(FILES, progress ?? (() => {}));
   const [figures, hound, terrace] = await loadModels(renderer, world, files);
-  scene.add(terrace, hound.root, ...figures.map((f: (typeof figures)[number]) => f.root));
+  const effects = fightScenery(world.fight);
+  scene.add(terrace, hound.root, effects.root);
+  for (const f of figures) scene.add(f.root, f.mounted);
+  let compiling = false;
 
   const pipe = composite(renderer, scene, camera, quality.samples);
   const photo = capture && backend === "WebGPU" ? presenter(renderer) : null;
@@ -48,7 +52,16 @@ export async function createView(world: World, capture = false, progress?: (got:
   const mixPoint = (out: V, a: V, b: V, k: number) => set(out, lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k));
 
   /** Poses the heroes for the moment between two steps. Kept apart from drawing so that tools can step the game without it. */
-  const pose3d = (k: number, dt: number) => { for (let i = 0; i < figures.length; i++) figures[i].update(k, dt); hound.update(k, dt); };
+  const pose3d = (k: number, dt: number) => {
+    for (let i = 0; i < figures.length; i++) {
+      const f = figures[i];
+      if (i >= 2) f.root.visible = compiling || i - 2 < world.fight.round;
+      if (i < 2 || f.root.visible) f.update(k, dt);
+      else f.mounted.visible = false;
+    }
+    hound.update(k, dt);
+    effects.update(world.fight.lock < 0 ? undefined : world.guards[world.fight.lock].pos);
+  };
   return {
     figures, pose: pose3d,
     /** For pictures: a fixed eye instead of the game's camera. */
@@ -81,14 +94,19 @@ export async function createView(world: World, capture = false, progress?: (got:
         const s = film.back * film.back * (3 - 2 * film.back);
         mixPoint(from, from, film.fromEye, s); mixPoint(at, at, film.fromAt, s); fov = lerp(fov, film.fromFov, s);
       }
+      if (w.fight.shake > 0) {
+        const offset = .02 * Math.min(1, w.fight.shake / .15) * Math.cos(w.steps * 1.63);
+        from.y += offset; at.y += offset * .25;
+      }
       if (this.frame) { set(from, this.frame.eye[0], this.frame.eye[1], this.frame.eye[2]); set(at, this.frame.at[0], this.frame.at[1], this.frame.at[2]); fov = this.frame.fov; }
       if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
-      for (let i = 0; i < figures.length; i++) {
+      for (let i = 0; i < w.heroes.length; i++) {
         const h = w.heroes[i], f = figures[i].root;
         // Right over or inside his head there is nothing to show of him but the inside of it.
         const near = Math.hypot(from.x - f.position.x, from.z - f.position.z), over = from.y - f.position.y - h.height;
         f.visible = i !== w.active || near > (f.visible ? .5 : .6) || over > .6;
+        figures[i].mounted.visible = f.visible;
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2));
       }
       terrace.userData.detail(camera);
@@ -106,9 +124,11 @@ export async function createView(world: World, capture = false, progress?: (got:
       await renderer.compileAsync(scene, camera);
       const culled: THREE.Object3D[] = [];
       scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+      compiling = true;
       for (const f of figures) f.warm(true);
       hound.warm(true);
       this.draw(w, 1);
+      compiling = false;
       for (const f of figures) f.warm(false);
       hound.warm(false);
       for (const o of culled) o.frustumCulled = true;
