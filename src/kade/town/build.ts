@@ -4,10 +4,10 @@ import type { Area, Piece } from "../area.ts";
 import { house, type House, type Place } from "./house.ts";
 import { arch, ashlar, column, coping, face, paving, ridge, slope, stairs, STONE, PAVING, wall } from "./masonry.ts";
 import { climber, cypress, ivy, plantParts, tufts } from "./plants.ts";
-import { add, between, cross, one, random, rgb, shade, unit, type P, type Random, Shape } from "./shape.ts";
+import { add, between, one, random, rgb, shade, type P, type Random, Shape } from "./shape.ts";
 
-/** solid casts shadows; face is drawn only (paving, the dressed front of walls); cloth moves; far is the other shore. */
-export type Kind = "face" | "solid" | "cloth" | "far";
+/** solid casts shadows; face is drawn only (paving, the dressed front of walls); cloth moves. */
+export type Kind = "face" | "solid" | "cloth";
 export type Town = {
   /** Merged still geometry: one mesh per kind and 20 m tile. */
   chunks: Map<string, { kind: Kind; shape: Shape }>;
@@ -36,7 +36,7 @@ const WOOD = ["#8a6445", "#7a5538", "#96704d", "#6c4a30"].map(rgb);
 export function buildTown(area: Area, decor: Decor): Town {
   const chunks: Town["chunks"] = new Map(), places: Place[] = [];
   const shape = (kind: Kind, x: number, z: number) => {
-    const key = kind === "far" ? kind : `${kind},${Math.floor((x + 20) / 20)},${Math.floor(z / 30)}`;
+    const key = `${kind},${Math.floor((x + 20) / 20)},${Math.floor(z / 30)}`;
     let c = chunks.get(key);
     if (!c) {
       chunks.set(key, (c = { kind, shape: new Shape() }));
@@ -78,7 +78,14 @@ export function buildTown(area: Area, decor: Decor): Town {
   for (const v of decor.ivy) ivy(r, places, v.from, v.to, v.drop, v.strands);
   for (const [x, y, z, h] of decor.cypresses) cypress(shape("solid", x, z), r, places, [x, y, z], h);
   for (const t of decor.tufts) tufts(r, places, t.from, t.to, t.count, t.side);
-  places.push(...decor.props);
+  for (const prop of decor.props) {
+    if (prop.part !== "Table_Large") {
+      places.push(prop);
+      continue;
+    }
+    const [x, , z] = prop.at, size = typeof prop.scale === "number" ? prop.scale : 1;
+    timberTable(shape("solid", x, z), r, prop.at, 2.7 * size, .814 * size, 1.1 * size, prop.yaw ?? 0);
+  }
 
   // Fallen petals, thickest near the middle of each drift.
   for (const d of decor.petals) for (let i = 0; i < d.count; i++) {
@@ -94,7 +101,6 @@ export function buildTown(area: Area, decor: Decor): Town {
     const s = shape("solid", w.from[0], w.from[2]), dx = w.to[0] - w.from[0], dz = w.to[2] - w.from[2];
     wall(s, r, [w.from[0] + dx / 2, -2, w.from[2] + dz / 2], 1.7, 2.45, Math.hypot(dx, dz), Math.atan2(dx, dz), { course: .5 });
   }
-  farShore(shape("far", 0, -200), random(5));
   return { chunks, places, parts };
 }
 
@@ -105,10 +111,8 @@ function draw(p: Piece, r: Random, shape: Shapes, places: Place[]) {
   switch (p.look) {
     case "ground": case "quay": {
       const top = y + h;
-      // Paved in pieces, so that what is behind the camera is not drawn, and round the stairs.
-      for (let ax = x - w / 2; ax < x + w / 2 - .1; ax += 20) for (let az = z - d / 2; az < z + d / 2 - .1; az += 15) {
-        paving(shape("face", ax + 10, az + 7), r, ax, Math.min(ax + 20, x + w / 2), az, Math.min(az + 15, z + d / 2), top, top > 1 && az >= 15 ? 1.25 : 1.05);
-      }
+      // Generate each course across the square. Tile only the finished stones, so they cross render boundaries.
+      paving(ground, r, x - w / 2, x + w / 2, z - d / 2, z + d / 2, top, 1.13, (cx, cz) => shape("face", cx, cz));
       if (p.look === "quay") {
         // The quay wall down into the water.
         const f = face([x + w / 2, -1.9, z - d / 2], Math.PI);
@@ -207,16 +211,35 @@ function draw(p: Piece, r: Random, shape: Shapes, places: Place[]) {
       break;
     }
     case "deck": {
-      // Timber staging on stone feet, for the jump across.
-      for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) wall(s, r, [x + sx * (w / 2 - .25), y, z + sz * (d / 2 - .25)], .46, h - .24, .46, 0, { cap: false, course: .28 });
-      for (let bx = x - w / 2; bx < x + w / 2 - .05; bx += .4) {
-        const colour = shade(one(r, WOOD), between(r, .9, 1.15));
-        s.box([bx + .2, y + h - .09 + between(r, -.012, 0), z + between(r, -.02, .02)], .375, .09, d - between(r, 0, .06), 0, { colour, tone: "wood", uv: [r(), r()] }, true);
-      }
-      for (const bz of [-d / 2 + .12, d / 2 - .12]) s.box([x, y + h - .26, z + bz], w, .17, .16, 0, { colour: WOOD[3], tone: "wood" }, true);
+      timberTable(s, r, p.at, w, h, d, turn);
+      const end = x < -9 ? -1 : 1;
+      places.push({ part: "FarmCrate_Apple", at: [x + end * (w / 2 - .62), y + h, z + d / 2 - .97], scale: .72, yaw: end * .18 },
+        { part: "Vase_2", at: [x + end * (w / 2 - .5), y + h, z - d / 2 + 1.0], scale: .82, tint: "#a36f51", yaw: r() * 6.28 });
       break;
     }
     case "crate": places.push({ part: "Crate_Wooden", at: p.at, yaw: between(r, -.12, .12), scale: [w / .85, h / .93, d / .9], vary: between(r, .9, 1.1) }); break;
+  }
+}
+
+/** Planked market furniture with trestles below the original walkable surface. */
+function timberTable(s: Shape, r: Random, at: P, w: number, h: number, d: number, yaw: number) {
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  const p = (x: number, y: number, z: number): P => [at[0] + x * c + z * sn, at[1] + y, at[2] + z * c - x * sn];
+  const wood = { colour: WOOD[3], tone: "wood" as const };
+  for (const side of [-1, 1]) {
+    const bx = side * (w / 2 - Math.min(.48, w * .18));
+    s.box(p(bx, h - .22, 0), .13, .135, d - .083, yaw, wood);
+    for (const end of [-1, 1]) {
+      const bz = end * (d / 2 - Math.min(.38, d * .18));
+      s.tube([p(bx + side * .12, 0, bz), p(bx, h - .09, bz - end * .10)], .076, .064, 4, wood);
+    }
+  }
+  const boards = Math.round(d / .27), step = d / boards;
+  for (let i = 0; i < boards; i++) {
+    const z = -d / 2 + step * (i + .5);
+    const colour = shade(one(r, WOOD), between(r, .92, 1.19));
+    s.box(p(between(r, -.016, .016), h - .083, z), w - between(r, 0, .04), .083, step - .010, yaw,
+      { colour, tone: "wood", uv: [r(), r()] }, true);
   }
 }
 
@@ -278,46 +301,4 @@ function boat(s: Shape, cloth: Shape, r: Random, b: Decor["boats"][number]) {
       : p(.34 + Math.sin(v * 3.14) * .13, u * spread, top * .86 - v * .36 - Math.abs(Math.sin(i * 1.9)) * v * .14);
   };
   for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) cloth.quad(q(i, k), q(i + 1, k), q(i + 1, k + 1), q(i, k + 1), { colour: shade(canvas, i % 2 ? .95 : 1.03), tone: "plaster", sway: b.sail ? .03 * Math.sin(i / n * 3.14) : 0 }, [sn, 0, c]);
-}
-
-/** Continuous headlands with stepped bedding, recesses and a hazy ridge behind. */
-function farShore(s: Shape, r: Random) {
-  const limestone = ["#b6b4ab", "#c6c4b8", "#a4a6a3", "#d1cabc"].map(rgb);
-  const scrub = ["#737e70", "#8b9180", "#637367"].map(rgb);
-  const hill = (x: number, middle: number, radius: number) => Math.exp(-(((x - middle) / radius) ** 2));
-  const height = (x: number) => 8 + 58 * hill(x, -56, 82) + 28 * hill(x, 114, 78)
-    + 16 * hill(x, -221, 75) + 4 * Math.sin(x * .05) + 2 * Math.sin(x * .21);
-  const coast = (x: number) => -265 + 19 * Math.cos(x * .023) + 6 * Math.sin(x * .071);
-  let cursor = -374;
-  const sections = Array.from({ length: 140 }, () => {
-    const x = cursor, h = height(x), z = coast(x), split = between(r, -1.7, 1.7);
-    cursor += between(r, 2.5, 8.1);
-    const fold = between(r, -2.5, 2.5);
-    return [
-      [x, -2, z + 8 + split], [x, h * .17, z + 2 + split + fold],
-      [x, h * .40 + split + fold, z - 1 + split], [x, h * .43 + split + fold, z - 4],
-      [x, h * .76 + split, z - 10 + fold], [x, h, z - 21 + fold],
-      [x, h * .93, z - 53], [x, h * .7, z - 88],
-    ] as P[];
-  });
-  for (let i = 0; i + 1 < sections.length; i++) {
-    const a = sections[i], b = sections[i + 1];
-    for (let j = 0; j + 1 < a.length; j++) {
-      const normal = unit(cross([b[j][0] - a[j][0], b[j][1] - a[j][1], b[j][2] - a[j][2]],
-        [a[j + 1][0] - a[j][0], a[j + 1][1] - a[j][1], a[j + 1][2] - a[j][2]]));
-      const colour = j >= 5 || (j === 2 && r() < .7) ? one(r, scrub) : shade(one(r, limestone), j === 0 ? .79 : 1);
-      s.quad(a[j], b[j], b[j + 1], a[j + 1], { colour, tone: "stone", uv: [r(), r()] }, normal);
-    }
-    if (r() > .55) continue;
-    const [x, y, z] = a[5], top = between(r, 2, 5);
-    s.tube([[x, y - .5, z], [x + .4, y + top * .64, z], [x + .55, y + top, z]], top * .22, .05, 5,
-      { colour: one(r, scrub), tone: "none" });
-  }
-  const x = -46, z = coast(x) - 20, y = height(x) - 1;
-  const ruin = { colour: rgb("#cec8b8"), tone: "stone" as const };
-  s.box([x, y - 2, z], 22, 2, 8, 0, ruin, true);
-  for (const dx of [-8, -4, 0, 4, 8]) {
-    s.tube([[x + dx, y, z + 2], [x + dx, y + 6, z + 2]], .72, .54, 7, ruin);
-  }
-  s.box([x - 3, y + 6, z + 2], 13, 1.25, 2.2, 0, ruin, true);
 }

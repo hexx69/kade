@@ -951,3 +951,13 @@ with dyed materials until his own exists.
 - Quaternius, CC0 1.0. [Medieval Village MegaKit](https://quaternius.itch.io/medieval-village-megakit) supplies doors, shutters, balcony rails and chimneys. [Fantasy Props MegaKit](https://quaternius.itch.io/fantasy-props-megakit) supplies the market furniture, crates, jars and dock props. [Stylized Nature MegaKit](https://quaternius.itch.io/stylized-nature-megakit) supplies foliage details and leaf masks. The selection in `tools/assets/town/parts.json` is recoloured, weathered and packed into `src/kade/assets/town.glb` and `leaves.webp`.
 - The RGB tone tile combines the project's engraved scans and original ink sheets from the quay lab with [Weathered Planks](https://polyhaven.com/a/weathered_planks), Poly Haven, CC0. `tools/assets/town/tones.mjs` extracts the plank grain and quantizes the surface marks. Linear channels retain the mean tone in mipmaps. The headlands also use the quay lab’s original `cliff-strata.webp` ink sheet.
 - The terrace walls, arches, stone and plaster house shells, tiles, paving, cloth, ships, headlands, sea and foam are original procedural work in `src/kade`. The companion uses the original hound asset credited above.
+
+## After Kade cliffs
+
+| Asset | Source and licence | Changes |
+|---|---|---|
+| Headland slabs | Poly Haven [Mountainside](https://polyhaven.com/a/mountainside), [Rock Face 01](https://polyhaven.com/a/rock_face_01), [Rock Face 02](https://polyhaven.com/a/rock_face_02), [Namaqualand Cliff 01](https://polyhaven.com/a/namaqualand_cliff_01), CC0 | Uprighted and decimated scan shells with silhouette levels, staggered and overlapped. The original normals, cavities and undersides become grayscale ink. The game supplies limestone colour and scrub. |
+| Talus and quay rocks | Poly Haven [Boulder 01](https://polyhaven.com/a/boulder_01), CC0 | Decimated at two levels, buried at varied angles and scales, with wet stone tones and wave contact. |
+| Temple, cypress sprays, deck trestles and planks | Original project geometry | Uses the existing project stone and wood ink tones. Table stock reuses the credited town prop kit. |
+
+To rebuild on the asset server, copy the scripts in `tools/assets/cliff/` to `~/kade-build/after-kade/coast/cliff-work/` and link that directory to the existing build dependencies as `node_modules`. From `cliff-work`, run `../../bin/heavy bash build.sh` and copy only the contents of `game/` to `src/kade/assets/coast/`. The first two scans reuse the original coast bakes when available.

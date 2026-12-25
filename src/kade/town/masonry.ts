@@ -16,7 +16,7 @@ export const at = (f: Face, u: number, v: number, d = 0): P => add(add(add(f.o, 
 export type Hole = { u0: number; u1: number; v0: number; v1: number };
 
 /** One dressed block: a face a little proud of the wall, chamfered back to it, sometimes with a corner knocked off. */
-export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: number, v1: number, depth: number, colour: P) {
+export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: number, v1: number, depth: number, colour: P, recessed = false) {
   s = s.flat ?? s;
   const j = .012, bevel = Math.min(.035, (u1 - u0) / 4, (v1 - v0) / 4);
   const corner = (u: number, v: number) => [u + between(r, -j, j), v + between(r, -j, j)];
@@ -37,6 +37,8 @@ export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: 
   } else s.quad(T[0], T[1], T[2], T[3], paint, f.n);
   const out: P[] = [[-f.v[0], -f.v[1], -f.v[2]], f.u, f.v, [-f.u[0], -f.u[1], -f.u[2]]];
   for (let i = 0; i < 4; i++) {
+    // The recess on large dressed faces reads as ink. Only the exposed arrises catch light.
+    if (recessed && (i === 0 || i === 3)) continue;
     const n = (i + 1) % 4;
     s.quad(B[i], B[n], T[n], T[i], paint, add(out[i], f.n, .5));
   }
@@ -44,6 +46,7 @@ export function block(s: Shape, r: Random, f: Face, u0: number, u1: number, v0: 
 
 /** Courses of blocks over a face, leaving the openings free. `back` draws the dark mortar behind them. */
 export function ashlar(s: Shape, r: Random, f: Face, width: number, height: number, holes: Hole[] = [], options: { course?: number; back?: boolean; stain?: number; colours?: P[] } = {}) {
+  const recessed = width * height > 13;
   const course = options.course ?? .36, gap = .014, colours = options.colours ?? STONE;
   const cuts = [...new Set([0, height, ...holes.flatMap((h) => [h.v0, h.v1]).filter((v) => v > 0 && v < height)])].sort((a, b) => a - b);
   for (let c = 0; c + 1 < cuts.length; c++) {
@@ -64,7 +67,7 @@ export function ashlar(s: Shape, r: Random, f: Face, width: number, height: numb
           if (r() < (options.stain ?? .07)) colour = shade(colour, .76);
           // Splashed and trodden at the foot of a wall.
           if (v < .2) colour = shade(colour, .84);
-          block(s, r, f, u + gap / 2, u + w - gap / 2, v + gap / 2, v1 - gap / 2, .03, colour);
+          block(s, r, f, u + gap / 2, u + w - gap / 2, v + gap / 2, v1 - gap / 2, .03, colour, recessed);
           u += w;
         }
       }
@@ -123,7 +126,7 @@ export function wall(s: Shape, r: Random, p: P, w: number, h: number, d: number,
 }
 
 /** Slabs in uneven rows over a rectangle, with dark joints between them. */
-export function paving(s: Shape, r: Random, x0: number, x1: number, z0: number, z1: number, y: number, size = 1.15) {
+export function paving(s: Shape, r: Random, x0: number, x1: number, z0: number, z1: number, y: number, size = 1.15, tile = (_x: number, _z: number) => s) {
   s.quad([x0, y - .035, z0], [x1, y - .035, z0], [x1, y - .035, z1], [x0, y - .035, z1], { colour: JOINT, tone: "none" }, [0, 1, 0]);
   let z = z0;
   while (z < z1 - .02) {
@@ -138,12 +141,13 @@ export function paving(s: Shape, r: Random, x0: number, x1: number, z0: number, 
       if (r() < .07) colour = shade(colour, .8);
       else if (lane) colour = shade(colour, 1.06);
       const gap = between(r, .014, .04);
+      const target = tile(x + w / 2, z + d / 2);
       // A few are cracked in two and settled differently.
       if (r() < .17 && w > size) {
         const k = between(r, .35, .65);
-        slab(s, r, [x + w * k / 2, y - .075 + between(r, -.008, .008), z + d / 2], w * k - gap, .072, d - gap, between(r, -.02, .02), colour, false);
-        slab(s, r, [x + w * (1 + k) / 2, y - .08, z + d / 2], w * (1 - k) - gap * .6, .072, d - gap, between(r, -.03, .03), shade(colour, .92), false);
-      } else slab(s, r, [x + w / 2, y - .072 + between(r, -.01, .006), z + d / 2], w - gap, .072, d - gap, between(r, -.021, .021), colour, false);
+        slab(target, r, [x + w * k / 2, y - .075 + between(r, -.008, .008), z + d / 2], w * k - gap, .072, d - gap, between(r, -.02, .02), colour, false);
+        slab(target, r, [x + w * (1 + k) / 2, y - .08, z + d / 2], w * (1 - k) - gap * .6, .072, d - gap, between(r, -.03, .03), shade(colour, .92), false);
+      } else slab(target, r, [x + w / 2, y - .072 + between(r, -.01, .006), z + d / 2], w - gap, .072, d - gap, between(r, -.021, .021), colour, false);
       x += w;
     }
     z += d;
@@ -250,11 +254,12 @@ export function slope(s: Shape, r: Random, a: P, b: P, ridge: P) {
     let colour = shade(one(r, TILES), between(r, .88, 1.12));
     if (r() < .06) colour = shade(colour, .65);
     const paint = { colour, tone: "plaster" as const, uv: [r(), r()] };
-    const profile = [[.02, 0], [.5, .075], [.98, 0]];
-    for (let k = 0; k < 2; k++) {
-      const [s0, h0] = profile[k], [s1, h1] = profile[k + 1];
-      (s.flat ?? s).quad(p(x + s0 * w, y - .03, h0 + lift), p(x + s1 * w, y - .03, h1 + lift), p(x + s1 * w, y + step, h1 * .8), p(x + s0 * w, y + step, h0 * .8), paint, n);
-    }
+    const face = s.flat ?? s;
+    const lip = p(x + w * .5, y - .03, .075 + lift);
+    const left = p(x + .02 * w, y + step, 0), right = p(x + .98 * w, y + step, 0);
+    face.tri(p(x + .02 * w, y - .03, lift), lip, left, paint, n);
+    face.tri(lip, p(x + .98 * w, y - .03, lift), right, paint, n);
+    face.tri(left, lip, right, paint, n);
     const front: P = [-v[0], -v[1], -v[2]], dark = { colour: shade(colour, .6), tone: "none" as const };
     (s.flat ?? s).tri(p(x + .02 * w, y - .03, 0), p(x + .98 * w, y - .03, 0), p(x + .5 * w, y - .03, .075 + lift), dark, front);
   }

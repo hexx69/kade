@@ -62,9 +62,12 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null } = {})
   let tone = mix(float(1), drawn.r, pick.x).mul(mix(float(1), drawn.g, pick.y)).mul(mix(float(1), drawn.b, pick.z));
   tone = tone.mul(smoothstep(.27, .33, patch).mul(.13).oneMinus());
   if (cliff) {
-    const strata = flat(P, normalWorld).div(vec2(19, 14));
-    const marks = texture(cliff, strata).r;
-    tone = mix(.59, .99, smoothstep(.17, .82, marks));
+    const marks = texture(cliff, attribute("uv", "vec2")).r;
+    // Leave room for the future carving while preserving the major fractures through that face.
+    const panel = smoothstep(1, .4, length(vec2(P.x.add(44).div(27), P.y.sub(35).div(23))))
+      .mul(smoothstep(-295, -256, P.z)).mul(.57);
+    const paper = mix(marks, mix(.67, .98, smoothstep(.09, .87, marks)), panel);
+    tone = mix(.075, 1, paper);
   }
   if (atlas) {
     const card = texture(atlas, attribute("uv", "vec2"));
@@ -75,7 +78,7 @@ export function town(tones, { kind = "solid", atlas = null, cliff = null } = {})
   m.positionNode = wind(attribute("sway", "float"));
   // What is turned from the sun is drawn hatched; only a shadow cast on it is solid ink.
   const away = smoothstep(.08, -.12, normalWorld.dot(vec3(...SUN).normalize()));
-  m.emissiveNode = vec3(kind === "leaf" || kind === "card" ? float(.15) : cliff ? float(.22) : away.mul(.14));
+  m.emissiveNode = vec3(kind === "leaf" || kind === "card" ? float(.15) : cliff ? float(.16) : away.mul(.14));
   const hatching = hatch(flat(positionWorld, normalWorld), length(positionWorld.sub(cameraPosition)));
   m.mrtNode = mrt({ albedo: vec4(base, tone), shape: vec4(normalView.mul(.5).add(.5), kind === "leaf" ? hatching.mul(.45) : hatching) });
   return m;

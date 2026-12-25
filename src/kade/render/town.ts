@@ -7,7 +7,11 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import decor from "../data/town.json" with { type: "json" };
 import { buildTown } from "../town/build.ts";
-import { town as townInk } from "./materials.ts";
+import { cliffs, headland, scrub, shoreRocks, talus, temple } from "../town/coast.ts";
+import { random, rgb, Shape } from "../town/shape.ts";
+import { SEA } from "./sea.ts";
+import { attribute, positionLocal, positionWorld, sin, vec3 } from "three/tsl";
+import { time, town as townInk, unlit } from "./materials.ts";
 
 const LINEAR = new THREE.Color();
 
@@ -34,12 +38,12 @@ const plain = (g, tint) => {
   return g;
 };
 
-async function images(files) {
-  const load = async (buffer) => new THREE.Texture(await createImageBitmap(new Blob([buffer]), { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
-  const [tones, leaves, cliff] = await Promise.all([load(files.tones), load(files.leaves), load(files.cliff)]);
-  for (const t of [tones, leaves, cliff]) { t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; }
-  for (const t of [tones, cliff]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return { tones, leaves, cliff };
+async function image(buffer) {
+  const texture = new THREE.Texture(await createImageBitmap(new Blob([buffer]), { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** The kit's parts by name: up to a solid and a cut-out geometry each. */
@@ -62,14 +66,15 @@ async function kit(buffer) {
 }
 
 export async function createTown(world, files) {
-  const [{ tones, leaves, cliff }, parts] = await Promise.all([images(files), kit(files.town)]);
+  const [tones, leaves, parts] = await Promise.all([image(files.tones), image(files.leaves), kit(files.town)]);
+  tones.wrapS = tones.wrapT = THREE.RepeatWrapping;
   const built = buildTown(world.area, decor);
   for (const [name, shape] of Object.entries(built.parts)) parts.set(name, [{ kind: "leaf", geometry: fromShape(shape) }]);
 
   const materials = {
-    solid: townInk(tones), far: townInk(tones, { cliff }), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth" }), card: townInk(tones, { kind: "card", atlas: leaves }),
+    solid: townInk(tones), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth" }), card: townInk(tones, { kind: "card", atlas: leaves }),
   };
-  const group = new THREE.Group(), merged = new Map();
+  const group = new THREE.Group(), merged = new Map(), trees = [];
   const add = (mesh, cast, receive = true) => { mesh.castShadow = cast; mesh.receiveShadow = receive; group.add(mesh); };
   const into = (key, kind, cast, g) => {
     let m = merged.get(key);
@@ -79,7 +84,7 @@ export async function createTown(world, files) {
   for (const [key, chunk] of built.chunks) {
     if (!chunk.shape.position.length) continue;
     const g = plain(fromShape(chunk.shape), [1, 1, 1, 1]);
-    into(key, chunk.kind === "cloth" || chunk.kind === "far" ? chunk.kind : "solid", chunk.kind === "solid" || chunk.kind === "cloth", g);
+    into(key, chunk.kind === "cloth" ? chunk.kind : "solid", chunk.kind === "solid" || chunk.kind === "cloth", g);
   }
 
   // Where each part stands, as matrices, grouped by part and by the half of the level, so that what is behind
@@ -109,22 +114,32 @@ export async function createTown(world, files) {
     const matrix = new THREE.Matrix4().compose(at.fromArray(p.at), q.setFromEuler(euler), scale).multiply(anchor);
     LINEAR.set(p.tint ?? "#ffffff");
     const vary = p.vary ?? 1, tint = [LINEAR.r, LINEAR.g, LINEAR.b, vary];
-    const key = `${p.part},${p.at[2] < -2 ? 0 : p.at[2] < 14 ? 1 : 2}`;
-    if (!groups.has(key)) groups.set(key, { name: p.part, list: [] });
+    const key = `${p.part},${p.at[2] < -2 ? 0 : p.at[2] < 14 ? 1 : 2}${p.center ? "," + p.center.join(",") : ""}`;
+    if (!groups.has(key)) groups.set(key, { name: p.part, center: p.center, list: [] });
     groups.get(key).list.push({ matrix, tint });
   }
-  const casts = (name) => !["tuft", "Petal_1", "ivy", "sprig", "bloom", "cypress"].includes(name);
-  for (const [key, { name, list }] of groups) {
+  const instance = (g, kind, list) => {
+    const copy = g.clone(), mesh = new THREE.InstancedMesh(copy, materials[kind], list.length), tints = new Float32Array(list.length * 4);
+    list.forEach(({ matrix, tint }, i) => { mesh.setMatrixAt(i, matrix); tints.set(tint, i * 4); });
+    copy.setAttribute("tint", new THREE.InstancedBufferAttribute(tints, 4));
+    mesh.computeBoundingSphere();
+    return mesh;
+  };
+  const major = /^(Stall|Table)/;
+  for (const [key, { name, center, list }] of groups) {
     for (const { kind, geometry: g } of parts.get(name)) {
-      if (list.length < 6) {
-        for (const { matrix, tint } of list) into(`${kind},${key.split(",")[1]}`, kind, casts(name), plain(g.clone().applyMatrix4(matrix), tint));
-        continue;
+      const cast = kind === "solid" && major.test(name);
+      if (center) {
+        const near = instance(g, kind, list);
+        near.visible = false;
+        const far = instance(parts.get("cypressFar")[0].geometry, kind, list);
+        trees.push({ center, near, far });
+        add(near, false); add(far, false);
+      } else if (list.length < 18 && !built.parts[name]) {
+        for (const { matrix, tint } of list) into(`${kind},${key.split(",")[1]},${cast}`, kind, cast, plain(g.clone().applyMatrix4(matrix), tint));
+      } else {
+        add(instance(g, kind, list), cast);
       }
-      const copy = g.clone(), mesh = new THREE.InstancedMesh(copy, materials[kind], list.length), tints = new Float32Array(list.length * 4);
-      list.forEach(({ matrix, tint }, i) => { mesh.setMatrixAt(i, matrix); tints.set(tint, i * 4); });
-      copy.setAttribute("tint", new THREE.InstancedBufferAttribute(tints, 4));
-      mesh.computeBoundingSphere();
-      add(mesh, casts(name));
     }
   }
   for (const { kind, cast, list } of merged.values()) {
@@ -133,6 +148,133 @@ export async function createTown(world, files) {
     g.computeBoundingSphere();
     add(new THREE.Mesh(g, materials[kind]), cast);
   }
+  const coast = await createCoast(group, tones, materials.solid, files);
+  group.userData.detail = (camera) => {
+    for (const { center, near, far } of trees) {
+      const { x, z } = camera.position;
+      const distance = Math.hypot(x - center[0], z - center[2]);
+      near.visible = distance < (near.visible ? 6.5 : 5.8);
+      far.visible = !near.visible;
+    }
+    coast(camera);
+  };
   group.traverse((o) => { o.matrixAutoUpdate = false; });
   return group;
+}
+
+/** Fit the scans in metres and batch by atlas. Open shells face the harbour (positive Z). */
+async function createCoast(group, tones, solid, files) {
+  const shore = headland(), foam = new Shape(), r = random(701);
+  const lods = [];
+  const sets = new Map();
+  for (const rock of [...cliffs, ...talus, ...shoreRocks]) {
+    if (!sets.has(rock.scan)) sets.set(rock.scan, []);
+    sets.get(rock.scan).push(rock);
+  }
+  const put = (shape, material) => {
+    const mesh = new THREE.Mesh(plain(fromShape(shape), [1, 1, 1, 1]), material);
+    group.add(mesh);
+  };
+  const matrix = new THREE.Matrix4(), center = new THREE.Vector3(), point = new THREE.Vector3();
+  const scale = new THREE.Vector3(), turn = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, "YXZ");
+  const foamPaint = { colour: rgb("#c9e8e9"), tone: "none" };
+  for (const [scan, rocks] of sets) {
+    const [model, map] = await Promise.all([
+      new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(files[`${scan}.glb`], ""),
+      image(files[`${scan}-tone.webp`]),
+    ]);
+    const material = townInk(tones, { cliff: map });
+    const sources = Object.fromEntries(model.scene.children.map((mesh) => [mesh.name, mesh.geometry]));
+    const far = [], near = [], nearShore = [];
+    for (const rock of rocks) {
+      const shoreRock = shoreRocks.includes(rock), fallen = talus.includes(rock);
+      const build = (lod) => {
+        const source = sources[lod];
+        source.computeBoundingBox();
+        const bounds = source.boundingBox, size = bounds.getSize(point);
+        bounds.getCenter(center); center.y = bounds.min.y;
+        scale.set(rock.size[0] / size.x, rock.size[1] / size.y, rock.size[2] / size.z);
+        turn.setFromEuler(euler.set(0, rock.yaw, rock.roll ?? 0));
+        matrix.compose(point.fromArray(rock.at), turn, scale);
+        const g = source.clone().translate(-center.x, -center.y, -center.z).applyMatrix4(matrix);
+        const colour = rgb(rock.tint), colors = new Float32Array(g.attributes.position.count * 3);
+        const pos = g.attributes.position, norm = g.attributes.normal;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i), x = pos.getX(i);
+          const patch = Math.sin(x * .31 + y * .45) * Math.cos(x * .13 - y * .28);
+          const green = !shoreRock && !fallen && y > rock.at[1] + 9 && norm.getY(i) > .49 && patch > -.23;
+          const wet = y < SEA + (shoreRock ? .35 : 3);
+          const tint = green ? rgb("#777b61") : colour;
+          const shade = wet ? .72 : 1;
+          for (let j = 0; j < 3; j++) colors[i * 3 + j] = tint[j] * shade;
+        }
+        g.deleteAttribute("tangent");
+        g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+        g.setAttribute("pick", new THREE.BufferAttribute(new Float32Array(pos.count * 4), 4));
+        g.setAttribute("sway", new THREE.BufferAttribute(new Float32Array(pos.count), 1));
+        return plain(g, [1, 1, 1, 1]);
+      };
+      const low = build("far");
+      if (shoreRock) {
+        nearShore.push(build(rock.at[2] > -31 ? "near" : "far"));
+        continue;
+      }
+      far.push(low);
+      near.push(fallen ? low : build("near"));
+      const pos = low.attributes.position;
+      const crest = new Map(), tide = new Map(), step = fallen ? 2.8 : 4;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), bin = Math.floor(x / step);
+        if (y > (crest.get(bin)?.[1] ?? -Infinity)) crest.set(bin, [x, y, z]);
+        if (!fallen && y > 13 && i % 57 === 0 && low.attributes.normal.getY(i) > .56 && r() < .54) scrub(shore, [x, y - .35, z], 2.75, r);
+      }
+      // Follow the actual intersection of the scan and water, including the detached blocks.
+      const ids = low.index.array;
+      for (let i = 0; i < ids.length; i += 3) for (let k = 0; k < 3; k++) {
+        const a = ids[i + k], b = ids[i + (k + 1) % 3], ay = pos.getY(a), by = pos.getY(b);
+        if ((ay < SEA) === (by < SEA)) continue;
+        const t = (SEA - ay) / (by - ay);
+        const x = THREE.MathUtils.lerp(pos.getX(a), pos.getX(b), t);
+        const z = THREE.MathUtils.lerp(pos.getZ(a), pos.getZ(b), t), bin = Math.floor(x / step);
+        if (z > (tide.get(bin)?.[2] ?? -Infinity)) tide.set(bin, [x, SEA + .035, z]);
+      }
+      if (!fallen) for (const [bin, p] of crest) {
+        if (scan === "rock_face_01" && Math.abs(p[0] + 44) < 10) continue;
+        if (bin % 2 === 0 && r() < .78) scrub(shore, [p[0], p[1] - .44, p[2]], 2.65, r);
+      }
+      if (scan === "rock_face_01" && Math.abs(rock.at[0] + 44) < 1) {
+        const top = [...crest.values()].filter((p) => Math.abs(p[0] - rock.at[0]) < 9).sort((a, b) => b[1] - a[1])[0];
+        if (top) temple(shore, [rock.at[0], top[1] + .2, top[2] - 1.9]);
+      }
+      for (const [bin, a] of tide) {
+        const b = tide.get(bin + 1);
+        if (!b || Math.abs(a[2] - b[2]) > step * 1.8 || r() < .10) continue;
+        const p = [a[0], a[1], a[2] + 1.2], q = [b[0], b[1], b[2] + 1.2];
+        foam.quad(p, q, [q[0], q[1], q[2] + .99], [p[0], p[1], p[2] + r() * 1.38], foamPaint, [0, 1, 0]);
+        if (fallen && r() < .6) foam.tri([p[0], p[1], p[2] + 2.2],
+          [q[0], q[1], q[2] + 2.35], [p[0] + step * .57, p[1], p[2] + 2.65], foamPaint, [0, 1, 0]);
+      }
+    }
+    const merged = (list) => {
+      if (!list.length) return null;
+      const g = mergeGeometries(list);
+      const mesh = new THREE.Mesh(g, material);
+      group.add(mesh);
+      return mesh;
+    };
+    const distant = merged(far), detailed = scan === "boulder_01" ? null : merged(near);
+    merged(nearShore);
+    if (detailed) lods.push([distant, detailed]);
+  }
+  put(shore, solid);
+  const whitewater = unlit(attribute("color", "vec3"));
+  whitewater.positionNode = positionLocal.add(vec3(0, 0, sin(time.mul(1.2).add(positionWorld.x.mul(.38))).mul(.34)));
+  put(foam, whitewater);
+  return (camera) => {
+    const detailed = camera.fov < 30 || camera.position.z < -125;
+    for (const [far, near] of lods) {
+      far.visible = !detailed;
+      near.visible = detailed;
+    }
+  };
 }

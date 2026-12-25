@@ -12,6 +12,7 @@ import { composite } from "./composite.ts";
 import { fetchAll } from "./assets.ts";
 import { sky as skyInk, SUN, time } from "./materials.ts";
 import { FILES, loadModels } from "./models.ts";
+import { SILHOUETTE_LAYER } from "./shadow.ts";
 import { createDrift, createSea } from "./sea.ts";
 
 export type View = Awaited<ReturnType<typeof createView>>;
@@ -27,8 +28,12 @@ export async function createView(world: World, capture = false, progress?: (got:
   sun.position.set(SUN[0], SUN[1], SUN[2]).normalize().multiplyScalar(100); sun.castShadow = true;
   // One map over the whole terrace; a second far map comes with larger areas.
   Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 20, far: 200 });
+  sun.shadow.camera.layers.enable(SILHOUETTE_LAYER);
   sun.shadow.mapSize.set(quality.shadowSize, quality.shadowSize); sun.shadow.bias = -.0003; sun.shadow.normalBias = .04;
   scene.add(sun, sun.target);
+
+  sun.shadow.autoUpdate = false;
+  let shadowTime = -1;
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
   scene.add(createSea(), createDrift(), sky);
@@ -57,6 +62,8 @@ export async function createView(world: World, capture = false, progress?: (got:
       pose3d(k, dt);
       // The wind keeps the game's own time, so that a pause holds it and pictures can be repeated.
       time.value = (w.steps + k) * STEP;
+      sun.shadow.needsUpdate = capture || time.value !== shadowTime;
+      shadowTime = time.value;
       const c = w.camera, p = c.prev;
       shot.pivot.x = lerp(p.pivot.x, c.pivot.x, k); shot.pivot.y = lerp(p.pivot.y, c.pivot.y, k); shot.pivot.z = lerp(p.pivot.z, c.pivot.z, k);
       shot.yaw = lerp(p.yaw, c.yaw, k); shot.pitch = lerp(p.pitch, c.pitch, k); shot.shoulder = lerp(p.shoulder, c.shoulder, k);
@@ -84,6 +91,7 @@ export async function createView(world: World, capture = false, progress?: (got:
         f.visible = i !== w.active || near > (f.visible ? .5 : .6) || over > .6;
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2));
       }
+      terrace.userData.detail(camera);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z));
       if (photo) return photo.render(pipe);
       renderer.info.reset();

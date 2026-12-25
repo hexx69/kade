@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 import { abs, attribute, cameraPosition, color, cos, float, fract, length, max, min, mix, positionLocal, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
 import { time, unlit } from "./materials.ts";
 import { noise } from "./noise.ts";
+import { shoreRocks } from "../town/coast.ts";
 
 export const SEA = -1.2;
 /** Rectangles of stone that stand in the water: centre x, z, half width, half depth. */
@@ -14,8 +15,8 @@ const BOATS = [[-3.5, -36.5, 1.9, 7], [11, -47, 1.25, 9.5], [-30, -82, 2.2, 9]];
 export function createSea() {
   // Rings that widen with distance: fine near the quay, where the swell shows.
   const radii = [0];
-  for (let r = 6; r < 1600; r *= 1.14) radii.push(r);
-  const around = 96, positions = [], index = [];
+  for (let r = 6; r < 1600; r *= 1.22) radii.push(r);
+  const around = 64, positions = [], index = [];
   for (const r of radii) for (let i = 0; i < around; i++) { const a = i / around * Math.PI * 2; positions.push(Math.cos(a) * r, 0, Math.sin(a) * r - 20); }
   for (let ring = 0; ring + 1 < radii.length; ring++) for (let i = 0; i < around; i++) {
     const a = ring * around + i, b = ring * around + (i + 1) % around, c = a + around, d = b + around;
@@ -36,6 +37,11 @@ export function createSea() {
     const dx = q.x.sub(x), dz = q.y.sub(z), s = Math.sin(yaw), c = Math.cos(yaw);
     const along = dx.mul(s).add(dz.mul(c)), across = dx.mul(c).sub(dz.mul(s));
     edge = min(edge, length(vec2(along.div(len * .5), across.div(len * .17))).sub(1).max(0).mul(len * .17));
+  }
+  for (const { at: [x, , z], size: [w, , d], yaw } of shoreRocks) {
+    const dx = q.x.sub(x), dz = q.y.sub(z), s = Math.sin(yaw), c = Math.cos(yaw);
+    const span = vec2(dx.mul(c).sub(dz.mul(s)).div(w * .39), dx.mul(s).add(dz.mul(c)).div(d * .39));
+    edge = min(edge, length(span).sub(1).max(0).mul(Math.min(w, d) * .39));
   }
   const far = length(P.sub(cameraPosition));
   // Waves: lines that run across the view, broken into strokes and bent by the noise.

@@ -42,13 +42,23 @@ const chrome = spawn("nice", [CHROME, "--headless=new", `--user-data-dir=${PROFI
     "--disable-gpu-compositing", "--disable-gpu-rasterization", "--disable-accelerated-2d-canvas", "--in-process-gpu",
   ]),
   "--enable-unsafe-webgpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
-  "--disable-background-networking", "--disable-component-update", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank",
+  "--renderer-process-limit=2", "--disable-background-networking", "--disable-component-update", "--disable-sync", "--mute-audio", "--hide-scrollbars", "about:blank",
 ], { stdio: "ignore" });
 
 let peak = 0;
 const memory = () => {
-  const rows = execFileSync("ps", ["-axo", "rss=,command="]).toString().split("\n");
-  const sum = rows.filter((row) => row.includes(PROFILE)).reduce((total, row) => total + parseInt(row, 10), 0) / 1024 + process.memoryUsage().rss / 1e6;
+  const rows = execFileSync("ps", ["-axo", "pid=,rss=,command="]).toString().split("\n");
+  // On Linux, count shared Chrome pages once. The server scope also enforces its own hard cap.
+  const sum = rows.filter((row) => row.includes(PROFILE)).reduce((total, row) => {
+    const [pid, rss] = row.trim().split(/\s+/);
+    if (process.platform === "linux") {
+      try {
+        const pss = /^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, "utf8"));
+        if (pss) return total + Number(pss[1]);
+      } catch { /* Chrome may have exited, or the OS may restrict smaps. */ }
+    }
+    return total + Number(rss);
+  }, 0) / 1024 + process.memoryUsage().rss / 1048576;
   peak = Math.max(peak, sum);
   return sum;
 };
@@ -107,12 +117,15 @@ try {
   console.log("adapter:", adapter);
   if (!adapter.toLowerCase().includes(adapterKind)) throw Error(`Expected ${adapterKind}; stopping before anything is drawn.`);
 
-  await send("Page.navigate", { url: `${origin}/kade.html?capture&res=1` });
-  for (let i = 0; ; i++) {
-    if (await run(`!!globalThis.kade && !document.querySelector("#play").hidden`).catch(() => false)) break;
-    if (i > 900) throw Error("the game did not start: " + await run(`document.querySelector("#progress")?.textContent`));
-    await sleep(1000);
+  async function ready() {
+    for (let i = 0; ; i++) {
+      if (await run(`!!globalThis.kade && !document.querySelector("#play").hidden`).catch(() => false)) return;
+      if (i > 900) throw Error("the game did not start: " + await run(`document.querySelector("#progress")?.textContent`));
+      await sleep(1000);
+    }
   }
+  await send("Page.navigate", { url: `${origin}/kade.html?capture&res=1` });
+  await ready();
   await run(`localStorage.clear(); document.querySelector("#menu").hidden = true; document.querySelector("#notice").hidden = true; true`);
 
   const shots = JSON.parse(readFileSync(new URL("shots.json", import.meta.url), "utf8"));
@@ -152,6 +165,22 @@ try {
     }
     rmSync(frames, { recursive: true });
     console.log("route peak", { draws, triangles });
+  }
+  if (only.includes("reload")) {
+    const before = await run(`(async () => {
+      document.querySelector("#play").click();
+      kade.put(-.4, 4, 2.4, Math.PI);
+      await kade.sim(16, (c, i) => { c.cinema = i === 0; });
+      if (!kade.world.cinema.on) throw Error("The R camera did not start");
+      dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+      if (kade.playing || kade.world.cinema.on) throw Error("Pause did not interrupt the R camera");
+      return JSON.parse(localStorage.getItem("afterkade.save.auto")).heroes.kade.at;
+    })()`);
+    await send("Page.reload");
+    await ready();
+    const after = await run(`[kade.active().pos.x, kade.active().pos.y, kade.active().pos.z]`);
+    if (Math.hypot(...after.map((v, i) => v - before[i])) > .02) throw Error("The terrace save did not restore the player");
+    console.log("reload", JSON.stringify({ before, after }));
   }
   socket.close();
 } catch (error) {
