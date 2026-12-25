@@ -106,10 +106,10 @@ test("switch swaps control only near each other", async () => {
   const w = await make(), [kade, halvar] = w.heroes;
   run(w, .5, (c, n) => { c.switch = n === 1; });
   assert.equal(w.active, 1);
-  const before = { ...kade.pos };
+  const before = { ...kade.pos }, other = { ...halvar.pos };
   run(w, 1, forward);
-  assert.ok(Math.hypot(halvar.pos.x + 1.8, halvar.pos.z - 3) > 1 && Math.hypot(kade.pos.x - before.x, kade.pos.z - before.z) < .01);
-  place(halvar, 19, 0, -29); w.physics.world.step();
+  assert.ok(Math.hypot(halvar.pos.x - other.x, halvar.pos.z - other.z) > 1 && Math.hypot(kade.pos.x - before.x, kade.pos.z - before.z) < .01);
+  place(kade, -18, 4, 26); place(halvar, 19, 0, -29); w.physics.world.step();
   run(w, .5, (c, n) => { c.moveY = 0; c.switch = n === 1; });
   assert.equal(w.active, 1);
   assert.match(w.notice, /Too far/);
@@ -191,4 +191,16 @@ test("save keeps both heroes and survives a round trip", async () => {
 test("damaged or unknown saves are ignored", () => {
   for (const bad of [null, "", "{", "{}", '{"version":99}', '{"version":1,"active":"kade","heroes":{}}']) assert.equal(read(bad), null);
   assert.equal(load({ getItem() { throw Error("refused"); }, setItem() {} }), null);
+});
+
+
+test("the hound follows down the stairs and settles beside the active hero", async () => {
+  const w = await make(), d = w.dog, h = active(w);
+  run(w, 8, (c) => { c.walk = true; c.moveY = 1; });
+  const moods = new Set();
+  run(w, 24, () => { moods.add(d.mood); });
+  assert.ok(h.pos.y < .1 && d.pos.y < .1);
+  const gap = Math.hypot(h.pos.x - d.pos.x, h.pos.z - d.pos.z);
+  assert.ok(gap > .7 && gap < 2, `hound is ${gap} m away`);
+  for (const mood of ["look", "sit", "sniff"]) assert.ok(moods.has(mood), mood);
 });

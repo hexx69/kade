@@ -933,3 +933,9 @@ runs forward, so none is used here.
 
 Kade's model in the game is the project's own `lab/public/kade.glb` (see its entry above); Halvar is the same model
 with dyed materials until his own exists.
+
+## After Kade town kit
+
+- Quaternius, CC0 1.0. [Medieval Village MegaKit](https://quaternius.itch.io/medieval-village-megakit) supplies doors, shutters, balcony rails and chimneys. [Fantasy Props MegaKit](https://quaternius.itch.io/fantasy-props-megakit) supplies the market furniture, crates, jars and dock props. [Stylized Nature MegaKit](https://quaternius.itch.io/stylized-nature-megakit) supplies foliage details and leaf masks. The selection in `tools/assets/town/parts.json` is recoloured, weathered and packed into `src/kade/assets/town.glb` and `leaves.webp`.
+- The RGB tone tile combines the project's engraved scans and original ink sheets from the quay lab with [Weathered Planks](https://polyhaven.com/a/weathered_planks), Poly Haven, CC0. `tools/assets/town/tones.mjs` extracts the plank grain and quantizes the surface marks. Linear channels retain the mean tone in mipmaps. The headlands also use the quay lab’s original `cliff-strata.webp` ink sheet.
+- The terrace walls, arches, stone and plaster house shells, tiles, paving, cloth, ships, headlands, sea and foam are original procedural work in `src/kade`. The companion uses the original hound asset credited above.

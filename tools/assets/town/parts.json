@@ -1,0 +1,86 @@
+{
+  "note": "Parts taken from three free CC0 Quaternius packs. Add a name here, fetch its pack, run pack.mjs --pick and pack.mjs. `jitter` is the seeded roughening in metres; `paint` lets the game colour the wood per copy.",
+  "packs": {
+    "village": "medieval-village-megakit",
+    "props": "fantasy-props-megakit",
+    "nature": "stylized-nature-megakit"
+  },
+  "parts": {
+    "village": {
+      "Door_1_Round": { "paint": true },
+      "Door_4_Round": { "paint": true },
+      "Door_8_Flat": { "paint": true },
+      "DoorFrame_Flat_Brick": { "jitter": 0.015 },
+      "DoorFrame_Round_WoodDark": {},
+      "WindowShutters_Thin_Round_Open": { "paint": true },
+      "WindowShutters_Wide_Flat_Open": { "paint": true },
+      "WindowShutters_Wide_Round_Closed": { "paint": true },
+      "Window_Thin_Round1": {},
+      "Window_Wide_Flat1": {},
+      "Balcony_Simple_Straight": {},
+      "Balcony_Cross_Straight": {},
+      "Prop_Chimney2": { "jitter": 0.02 },
+      "Prop_Vine1": {},
+      "Prop_Vine2": {},
+      "Prop_Vine5": {},
+      "Prop_Vine6": {},
+      "Prop_Wagon": {},
+      "Prop_WoodenFence_Single": { "jitter": 0.012 }
+    },
+    "props": {
+      "Barrel": {},
+      "Barrel_Apples": {},
+      "Bag": { "jitter": 0.015 },
+      "Crate_Wooden": {},
+      "FarmCrate_Apple": {},
+      "FarmCrate_Empty": {},
+      "Vase_2": { "paint": "all" },
+      "Vase_4": { "paint": "all" },
+      "Vase_Rubble_Medium": { "paint": "all" },
+      "Rope_1": {},
+      "Rope_2": {},
+      "Rope_3": {},
+      "Stall_Cart_Empty": {},
+      "Bench": {},
+      "Stool": {},
+      "Bucket_Wooden_1": {},
+      "Table_Large": {},
+      "Pouch_Large": {}
+    },
+    "nature": {
+      "Petal_1": {},
+      "Flower_3_Group": {},
+      "Flower_4_Group": {},
+      "Plant_1": {},
+      "Plant_7": {},
+      "Grass_Wispy_Tall": {},
+      "Grass_Wispy_Short": {},
+      "Grass_Common_Short": {},
+      "Fern_1": {}
+    }
+  },
+  "cards": {
+    "MI_Vine": { "file": "village/T_VineLeaf_png.png", "slot": 0 },
+    "Leaves": { "file": "nature/Leaves.png", "slot": 1 },
+    "Flowers": { "file": "nature/Flowers.png", "slot": 2 },
+    "Grass": { "file": "nature/Grass.png", "slot": 3 }
+  },
+  "colours": {
+    "MI_WoodTrim": { "colour": "#8a6445", "tone": "wood" },
+    "MI_WoodTrim_Wear": { "colour": "#8f6c4c", "tone": "wood" },
+    "MI_Trim_Furniture": { "colour": "#9a7351", "tone": "wood" },
+    "MI_Trim_Metal": { "colour": "#4a4540", "tone": "none" },
+    "MI_MetalOrnaments": { "colour": "#3d3834", "tone": "none" },
+    "MI_WindowGlass": { "colour": "#263445", "tone": "none" },
+    "MI_RockTrim": { "colour": "#d6c6ae", "tone": "stone" },
+    "MI_Brick": { "colour": "#cdb89c", "tone": "stone" },
+    "MI_UnevenBrick": { "colour": "#cdb89c", "tone": "stone" },
+    "MI_Trim_Cloth": { "colour": "#b59c78", "tone": "plaster" },
+    "MI_Banner": { "colour": "#b4432f", "tone": "plaster" },
+    "MI_Trim_Props_Vertex": { "colour": "vertex", "tone": "plaster" },
+    "MI_Vine": { "colour": "#5d7236" },
+    "Leaves": { "colour": "#6c8040" },
+    "Flowers": { "colour": "#d93a2c" },
+    "Grass": { "colour": "#a3a35c" }
+  }
+}

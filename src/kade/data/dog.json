@@ -1,0 +1,17 @@
+{
+  "note": "Speeds are those the paws of hound.glb were animated for. heel and rest are [metres to its side, metres ahead] of the hero, tried in turn. idle is what it does, in order, while the hero stands.",
+  "walk": { "speed": 1.2, "seconds": 0.6167 },
+  "trot": { "speed": 3.0, "seconds": 0.4833 },
+  "gallop": { "speed": 11.0, "seconds": 0.4375 },
+  "standSeconds": 3.6, "sitSeconds": 3.0, "sitHold": 1.5, "sniffSeconds": 2.8, "lookSeconds": 2.8,
+  "walkUnder": 1.9, "gallopOver": 5.6, "fade": 0.16,
+  "top": 8.5, "eager": 1.6, "accel": 9, "brake": 12, "turnSlow": 6, "turnFast": 9, "turnIdle": 2.6,
+  "stillUnder": 0.2, "slack": 0.18, "restSlack": 0.75, "personal": 0.72, "chest": 0.34, "step": 0.34,
+  "heel": [[0.9, -1.0], [-0.9, -1.0], [0.5, -1.5], [0, -1.6], [1.0, 0.2]],
+  "rest": [[1.05, 0.45], [-1.05, 0.45], [1.0, -0.4], [-1.0, -0.4], [0.3, 1.2]],
+  "turns": [0, 0.5, -0.5, 1.0, -1.0, 1.55, -1.55],
+  "settle": 0.8,
+  "idle": [["look", 2.8], ["sit", 8], ["sniff", 5.6], ["look", 2.8], ["sit", 11], ["stand", 3], ["sniff", 2.8]],
+  "leapUp": 1.35, "leapDown": 4.3, "leapFar": 2.6, "leapSeconds": 0.5,
+  "lost": 16, "giveUp": 4
+}

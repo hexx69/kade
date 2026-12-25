@@ -1,0 +1,138 @@
+// @ts-nocheck
+// Turns the town's shapes and places into meshes: still things merged per tile, repeated parts instanced.
+// Draws are few because everything shares one ink material of each kind.
+import * as THREE from "three/webgpu";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import decor from "../data/town.json" with { type: "json" };
+import { buildTown } from "../town/build.ts";
+import { town as townInk } from "./materials.ts";
+
+const LINEAR = new THREE.Color();
+
+/** Any attribute, as plain floats of `size`, so that everything can be merged. */
+function floats(attribute, size, fill = 0) {
+  const n = attribute.count, out = new Float32Array(n * size).fill(fill);
+  for (let i = 0; i < n; i++) for (let k = 0; k < Math.min(size, attribute.itemSize); k++) out[i * size + k] = attribute.getComponent(i, k);
+  return new THREE.BufferAttribute(out, size);
+}
+function geometry(position, normal, uv, color, pick, sway) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", position); g.setAttribute("normal", normal); g.setAttribute("uv", uv);
+  g.setAttribute("color", color); g.setAttribute("pick", pick); g.setAttribute("sway", sway);
+  return g;
+}
+const fromShape = (s) => geometry(
+  new THREE.Float32BufferAttribute(s.position, 3), new THREE.Float32BufferAttribute(s.normal, 3), new THREE.Float32BufferAttribute(s.uv, 2),
+  new THREE.Float32BufferAttribute(s.color, 3), new THREE.Float32BufferAttribute(s.pick, 4), new THREE.Float32BufferAttribute(s.sway, 1),
+);
+const plain = (g, tint) => {
+  const n = g.attributes.position.count, out = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) out.set(tint, i * 4);
+  g.setAttribute("tint", new THREE.BufferAttribute(out, 4));
+  return g;
+};
+
+async function images(files) {
+  const load = async (buffer) => new THREE.Texture(await createImageBitmap(new Blob([buffer]), { premultiplyAlpha: "none", colorSpaceConversion: "none" }));
+  const [tones, leaves, cliff] = await Promise.all([load(files.tones), load(files.leaves), load(files.cliff)]);
+  for (const t of [tones, leaves, cliff]) { t.flipY = false; t.anisotropy = 4; t.needsUpdate = true; }
+  for (const t of [tones, cliff]) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return { tones, leaves, cliff };
+}
+
+/** The kit's parts by name: up to a solid and a cut-out geometry each. */
+async function kit(buffer) {
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(buffer, "");
+  const parts = new Map();
+  for (const node of gltf.scene.children) {
+    const list = [];
+    node.traverse((o) => {
+      if (!o.isMesh) return;
+      const a = o.geometry.attributes;
+      const g = geometry(floats(a.position, 3), floats(a.normal, 3), floats(a.uv, 2), floats(a.color, 3), floats(a._pick, 4), floats(a.position, 1));
+      g.attributes.sway.array.fill(0);
+      g.setIndex(o.geometry.index);
+      list.push({ kind: o.material.name === "card" ? "card" : "solid", geometry: g.toNonIndexed() });
+    });
+    parts.set(node.userData.name ?? node.name, list);
+  }
+  return parts;
+}
+
+export async function createTown(world, files) {
+  const [{ tones, leaves, cliff }, parts] = await Promise.all([images(files), kit(files.town)]);
+  const built = buildTown(world.area, decor);
+  for (const [name, shape] of Object.entries(built.parts)) parts.set(name, [{ kind: "leaf", geometry: fromShape(shape) }]);
+
+  const materials = {
+    solid: townInk(tones), far: townInk(tones, { cliff }), leaf: townInk(tones, { kind: "leaf" }), cloth: townInk(tones, { kind: "cloth" }), card: townInk(tones, { kind: "card", atlas: leaves }),
+  };
+  const group = new THREE.Group(), merged = new Map();
+  const add = (mesh, cast, receive = true) => { mesh.castShadow = cast; mesh.receiveShadow = receive; group.add(mesh); };
+  const into = (key, kind, cast, g) => {
+    let m = merged.get(key);
+    if (!m) merged.set(key, (m = { kind, cast, list: [] }));
+    m.list.push(g);
+  };
+  for (const [key, chunk] of built.chunks) {
+    if (!chunk.shape.position.length) continue;
+    const g = plain(fromShape(chunk.shape), [1, 1, 1, 1]);
+    into(key, chunk.kind === "cloth" || chunk.kind === "far" ? chunk.kind : "solid", chunk.kind === "solid" || chunk.kind === "cloth", g);
+  }
+
+  // Where each part stands, as matrices, grouped by part and by the half of the level, so that what is behind
+  // the camera can be left out.
+  const boxes = new Map(), groups = new Map();
+  const bounds = (name) => {
+    let b = boxes.get(name);
+    if (!b) {
+      b = new THREE.Box3();
+      for (const { geometry: g } of parts.get(name)) { g.computeBoundingBox(); b.union(g.boundingBox); }
+      boxes.set(name, b);
+    }
+    return b;
+  };
+  const q = new THREE.Quaternion(), euler = new THREE.Euler(0, 0, 0, "YXZ"), size = new THREE.Vector3(), scale = new THREE.Vector3(), at = new THREE.Vector3(), anchor = new THREE.Matrix4();
+  for (const p of built.places) {
+    if (!parts.has(p.part)) throw Error(`No part called ${p.part}`);
+    const box = bounds(p.part);
+    box.getSize(size);
+    if (p.fit) scale.set(p.fit[0] / size.x, p.fit[1] / size.y, Math.min(1.15, p.fit[0] / size.x));
+    else if (Array.isArray(p.scale)) scale.fromArray(p.scale);
+    else scale.setScalar(p.scale ?? 1);
+    // Clumps turn about their middle and tumble; everything else stands on the middle of its underside.
+    const clump = built.parts[p.part] && p.part !== "tuft";
+    anchor.makeTranslation(clump ? 0 : -(box.min.x + box.max.x) / 2, clump ? 0 : -box.min.y, clump ? 0 : -(box.min.z + box.max.z) / 2);
+    euler.set(clump ? (p.lean ?? 0) : 0, p.yaw ?? 0, clump ? 0 : (p.lean ?? 0));
+    const matrix = new THREE.Matrix4().compose(at.fromArray(p.at), q.setFromEuler(euler), scale).multiply(anchor);
+    LINEAR.set(p.tint ?? "#ffffff");
+    const vary = p.vary ?? 1, tint = [LINEAR.r, LINEAR.g, LINEAR.b, vary];
+    const key = `${p.part},${p.at[2] < -2 ? 0 : p.at[2] < 14 ? 1 : 2}`;
+    if (!groups.has(key)) groups.set(key, { name: p.part, list: [] });
+    groups.get(key).list.push({ matrix, tint });
+  }
+  const casts = (name) => !["tuft", "Petal_1", "ivy", "sprig", "bloom", "cypress"].includes(name);
+  for (const [key, { name, list }] of groups) {
+    for (const { kind, geometry: g } of parts.get(name)) {
+      if (list.length < 6) {
+        for (const { matrix, tint } of list) into(`${kind},${key.split(",")[1]}`, kind, casts(name), plain(g.clone().applyMatrix4(matrix), tint));
+        continue;
+      }
+      const copy = g.clone(), mesh = new THREE.InstancedMesh(copy, materials[kind], list.length), tints = new Float32Array(list.length * 4);
+      list.forEach(({ matrix, tint }, i) => { mesh.setMatrixAt(i, matrix); tints.set(tint, i * 4); });
+      copy.setAttribute("tint", new THREE.InstancedBufferAttribute(tints, 4));
+      mesh.computeBoundingSphere();
+      add(mesh, casts(name));
+    }
+  }
+  for (const { kind, cast, list } of merged.values()) {
+    const g = list.length === 1 ? list[0] : mergeGeometries(list);
+    if (!g) throw Error("town geometry does not merge");
+    g.computeBoundingSphere();
+    add(new THREE.Mesh(g, materials[kind]), cast);
+  }
+  group.traverse((o) => { o.matrixAutoUpdate = false; });
+  return group;
+}

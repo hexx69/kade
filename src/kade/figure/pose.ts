@@ -3,7 +3,7 @@
 import { AnimationMixer, LoopOnce, Object3D, Quaternion, Vector3 } from "three";
 import data from "../data/anim.json" with { type: "json" };
 import { CLIPS, type Gait } from "../gait.ts";
-import { face, reach } from "./ik.ts";
+import { face, reach, twist } from "./ik.ts";
 import type { Physics } from "../physics.ts";
 import type { Hero } from "../world.ts";
 import type { Moves } from "./moves.ts";
@@ -31,6 +31,7 @@ export function ledgeOf(h: Hero, out: Ledge) {
 
 const UP = new Vector3(0, 1, 0), FORWARD = new Vector3(0, 0, 1), flat = new Vector3();
 const a = new Vector3(), b = new Vector3(), sum = new Vector3(), q = new Quaternion(), tilt = new Quaternion();
+const SPRINT = CLIPS.indexOf("sprint");
 const smooth = (from: number, to: number, x: number) => { const k = Math.max(0, Math.min(1, (x - from) / (to - from))); return k * k * (3 - 2 * k); };
 
 export function createPoser(root: Object3D, moves: Moves) {
@@ -46,12 +47,12 @@ export function createPoser(root: Object3D, moves: Moves) {
     action.play(); action.weight = 0;
     return action;
   });
-  const hips = bone("Bip01");
+  const hips = bone("Bip01"), spine = bone("Bip01_Spine");
   const limb = (names: string[]) => names.map(bone) as [Object3D, Object3D, Object3D];
   const legs = ["L", "R"].map((s) => limb([`Bip01_${s}_Thigh`, `Bip01_${s}_Calf`, `Bip01_${s}_Foot`]));
   const arms = ["L", "R"].map((s) => limb([`Bip01_${s}_UpperArm`, `Bip01_${s}_Forearm`, `Bip01_${s}_Hand`]));
   // The mixer writes a bone only when the clip's value changes, so what was bent afterwards is put back first.
-  const bent = [...legs.flat(), ...arms.flat()], clean = bent.map((o) => o.quaternion.clone()), cleanHips = hips.position.clone();
+  const bent = [...legs.flat(), ...arms.flat(), spine], clean = bent.map((o) => o.quaternion.clone()), cleanHips = hips.position.clone();
   let posed = false;
 
   const feet = moves.sole.map((sole) => ({
@@ -98,7 +99,7 @@ export function createPoser(root: Object3D, moves: Moves) {
       const level = gait.state === "idle" || gait.state === "gait" || gait.state.startsWith("turn");
       height = level && Math.abs(at.y - height) < .4 ? height + (at.y - height) * Math.min(1, 14 * dt) : at.y;
       // The physics carries the body a hand's width above the top it crosses; draw him down onto it.
-      root.position.set(at.x, height - (ledge ? .09 * smooth(.45, .55, ledge.t) * (1 - smooth(.85, 1, ledge.t)) : 0), at.z);
+      root.position.set(at.x, height - (ledge ? (ledge.climb ? .09 : .19) * smooth(.24, .52, ledge.t) * (1 - smooth(.68, .97, ledge.t)) : 0), at.z);
       root.quaternion.setFromAxisAngle(UP, at.yaw).multiply(tilt.setFromAxisAngle(FORWARD, -lean));
       let contact0 = 0, contact1 = 0;
       for (let i = 0; i < CLIPS.length; i++) {
@@ -115,13 +116,17 @@ export function createPoser(root: Object3D, moves: Moves) {
       mixer.update(0);
       bent.forEach((o, i) => clean[i].copy(o.quaternion)); cleanHips.copy(hips.position); posed = true;
       root.updateMatrixWorld(true);
+      const sprint = gait.wasWeight[SPRINT] + (gait.weight[SPRINT] - gait.wasWeight[SPRINT]) * k;
+      if (sprint > 0) twist(spine, tilt.setFromAxisAngle(a.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw)), -Math.PI / 18 * sprint));
 
       // Climbing: the body is drawn where its hands meet the ledge, then comes home as the move ends.
-      weight = !ledge ? 0 : ledge.climb ? smooth(0, .14, ledge.t) * (1 - smooth(.42, .7, ledge.t)) : smooth(.02, .2, ledge.t) * (1 - smooth(.4, .62, ledge.t));
-      if (ledge?.climb && weight > 0) {
+      weight = !ledge ? 0 : ledge.climb ? smooth(0, .14, ledge.t) * (1 - smooth(.42, .7, ledge.t)) : smooth(.08, .3, ledge.t) * (1 - smooth(.49, .65, ledge.t));
+      if (ledge && weight > 0) {
         a.setFromMatrixPosition(arms[0][2].matrixWorld); b.setFromMatrixPosition(arms[1][2].matrixWorld);
         sum.addVectors(a, b).multiplyScalar(.5);
-        a.set(ledge.x, ledge.y + .04, ledge.z).sub(sum).clampLength(0, 2.2);
+        a.set(ledge.x, ledge.y + .04, ledge.z).sub(sum);
+        if (ledge.climb) a.clampLength(0, 2.2);
+        else a.set(0, Math.max(-.28, Math.min(0, a.y)), 0);
         root.position.addScaledVector(a, weight);
         root.updateMatrixWorld(true);
       }

@@ -2,14 +2,14 @@
 // Ink materials, copied from lab/ink.ts with flat tones. Each object writes `albedo` (colour, tone) and `shape`
 // (view normal, hatch); the light pass is white Lambert, and composite.ts turns the three into the print.
 import * as THREE from "three/webgpu";
-import { Fn, abs, cameraPosition, color, float, floor, fract, length, log2, max, mix, mrt, normalGeometry, normalView, normalWorld, positionGeometry, positionWorld, select, smoothstep, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, abs, attribute, cameraPosition, color, float, floor, fract, length, log2, max, mix, mrt, normalGeometry, normalView, normalViewGeometry, normalWorld, positionGeometry, positionLocal, positionWorld, select, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { noise } from "./noise.ts";
 
 export const UNLIT = vec4(0, 0, 0, 0);
 /** The face of a box a point belongs to, so hatching lies flat without texture coordinates. */
-const flat = (p, n) => { const a = abs(n); return select(a.y.greaterThan(.62), p.xz, select(a.x.greaterThan(a.z), p.zy, p.xy)); };
+export const flat = (p, n) => { const a = abs(n); return select(a.y.greaterThan(.62), p.xz, select(a.x.greaterThan(a.z), p.zy, p.xy)); };
 /** Engraver's lines that belong to the surface. Spacing doubles with distance, so they never swim. */
-const hatch = Fn(([q, dist]) => {
+export const hatch = Fn(([q, dist]) => {
   const l = log2(max(dist, .5).mul(.0052)), k = floor(l), f = fract(l), w = noise(q.mul(1.7)).mul(.25);
   const lines = (s) => smoothstep(.45, .75, abs(fract(q.x.add(q.y.mul(.9)).div(s).add(w)).sub(.5)).mul(2));
   const gaps = smoothstep(-.25, .30, noise(vec2(q.x.sub(q.y).mul(1.3).div(k.exp2()).mul(.05), q.x.add(q.y).div(k.exp2()).mul(.45))));
@@ -33,12 +33,54 @@ export function unlit(colour, options = {}) {
   m.colorNode = colour; m.mrtNode = mrt({ albedo: vec4(colour, 1), shape: UNLIT });
   return m;
 }
-/** Every material of this area, made once: all compile behind the loading screen. */
-export function palette() {
+/** Where the sun stands: high and from the left, a little behind the first view. */
+export const SUN = [-.45, .76, .47];
+/** Seconds of game time, for everything the wind moves. */
+export const time = uniform(0);
+/** The one wind: a slow lean and a quick flutter, in gusts that travel across the land. */
+const wind = (amount) => {
+  const p = positionLocal, gust = sin(time.mul(.7).add(p.x.mul(.19)).add(p.z.mul(.13))).mul(.45).add(.8);
+  const a = sin(time.mul(1.9).add(p.x.mul(1.7)).add(p.z.mul(1.1))), b = sin(time.mul(3.7).add(p.y.mul(4.3)).add(p.x.mul(2.9)));
+  return p.add(vec3(a.mul(.8).add(.5), b.mul(.35), b.mul(.55).add(a.mul(.25))).mul(amount).mul(gust));
+};
+
+/**
+ * The town's ink: flat colour from the vertices, the drawn tone from one channel of the tone map, warm and cool
+ * weathering in large patches. `leaf` keeps the normal of the clump on both sides, `card` cuts leaves out of an
+ * atlas, `cloth` turns its normal to whoever looks.
+ */
+export function town(tones, { kind = "solid", atlas = null, cliff = null } = {}) {
+  const two = kind !== "solid";
+  const m = new THREE.MeshLambertNodeMaterial({ side: two ? THREE.DoubleSide : THREE.FrontSide });
+  // Walls are facings with nothing behind them, so they must throw their shadows from the front.
+  m.shadowSide = THREE.DoubleSide;
+  if (kind === "leaf" || kind === "card") m.normalNode = normalViewGeometry;
+  const pick = attribute("pick", "vec4"), tint = attribute("tint", "vec4"), drawn = texture(tones, attribute("uv", "vec2"));
+  const P = positionWorld, stain = noise(P.xz.mul(.23).add(vec2(P.y.mul(.31), P.y.mul(.17)))), patch = noise(P.xz.mul(.83).add(vec2(P.y.mul(1.13), 7.3)));
+  let base = attribute("color", "vec3").mul(mix(vec3(tint.a), tint.rgb, pick.w));
+  base = base.mul(mix(vec3(.93, .955, 1.02), vec3(1.05, 1.0, .925), smoothstep(-.28, .28, stain)));
+  let tone = mix(float(1), drawn.r, pick.x).mul(mix(float(1), drawn.g, pick.y)).mul(mix(float(1), drawn.b, pick.z));
+  tone = tone.mul(smoothstep(.27, .33, patch).mul(.13).oneMinus());
+  if (cliff) {
+    const strata = flat(P, normalWorld).div(vec2(19, 14));
+    const marks = texture(cliff, strata).r;
+    tone = mix(.59, .99, smoothstep(.17, .82, marks));
+  }
+  if (atlas) {
+    const card = texture(atlas, attribute("uv", "vec2"));
+    tone = card.r;
+    m.maskNode = card.a.greaterThan(.45);
+  }
+  m.colorNode = vec3(1);
+  m.positionNode = wind(attribute("sway", "float"));
+  // What is turned from the sun is drawn hatched; only a shadow cast on it is solid ink.
+  const away = smoothstep(.08, -.12, normalWorld.dot(vec3(...SUN).normalize()));
+  m.emissiveNode = vec3(kind === "leaf" || kind === "card" ? float(.15) : cliff ? float(.22) : away.mul(.14));
+  const hatching = hatch(flat(positionWorld, normalWorld), length(positionWorld.sub(cameraPosition)));
+  m.mrtNode = mrt({ albedo: vec4(base, tone), shape: vec4(normalView.mul(.5).add(.5), kind === "leaf" ? hatching.mul(.45) : hatching) });
+  return m;
+}
+export function sky() {
   const height = positionWorld.sub(cameraPosition).normalize().y;
-  return {
-    stone: ink(color(0xd8c7b2), float(.86)), paving: ink(color(0xf0e4d8)), wood: ink(color(0x7a4a2e), float(.8)),
-    sea: unlit(color(0x0a2a80)),
-    sky: unlit(mix(color(0x6f9fe8), color(0x123f9e), smoothstep(0, .5, height)), { side: THREE.BackSide, depthWrite: false }),
-  };
+  return unlit(mix(color(0x86addf), color(0x17418f), smoothstep(-.02, .45, height)), { side: THREE.BackSide, depthWrite: false });
 }

@@ -4,6 +4,7 @@ import cameraData from "./data/camera.json" with { type: "json" };
 import { solids, type Area } from "./area.ts";
 import { createCinema, type Subject } from "./cinema.ts";
 import { commands } from "./commands.ts";
+import { createDog } from "./dog.ts";
 import { createGait } from "./gait.ts";
 import { makePhysics, copy, v, type Physics } from "./physics.ts";
 
@@ -32,16 +33,19 @@ export async function createWorld(area: Area) {
   const list = solids(area), physics = await makePhysics(list), heroes = HEROES.map((n) => hero(n, physics, area));
   // Queries see colliders only after a step.
   physics.world.step();
-  const yaw = area.spawns.kade.yaw, p = heroes[0].pos;
+  const yaw = area.spawns.kade.yaw, p = heroes[0].pos, pitch = area.spawns.kade.pitch ?? cameraData.pitch;
+  const hound = area.spawns.dog ?? { at: [p.x + 1, p.y, p.z], yaw }, dog = createDog(hound.at, hound.yaw);
+  Object.assign(dog.hero, p);
   return {
     area, solids: list, physics, heroes, active: 0, commands: commands(), place: "", notice: "", noticeTime: 0, steps: 0, switches: 0,
     inside: new Set<string>(),
+    dog,
     cinema: createCinema(),
     /** What the cinema films; refreshed every step from the hero being played. */
     subject: { pos: heroes[0].pos, yaw, speed: 0, height: heroes[0].height, grounded: true, collider: heroes[0].walker.shape } as Subject,
     camera: {
-      yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
-      prev: { yaw, pitch: cameraData.pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
+      yaw, pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
+      prev: { yaw, pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
       from: v(), blend: 0, cut: true,
       // With his back to a wall: seconds since the player last turned the view, and the yaw it swings round to.
       still: 0, swing: NaN,

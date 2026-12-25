@@ -1,9 +1,10 @@
 // Turns an area file into solids. Pieces are both what is seen and what is walked on; `collision` adds unseen walls.
 export type Vec = [number, number, number];
-export type Piece = { kit: string; at: Vec; size: Vec; turn?: number; variant?: string; material?: string; solid?: boolean; glb?: string };
+/** `look` says how the piece is drawn (see town/build.ts); it has no say in what is walked on. */
+export type Piece = { kit: string; at: Vec; size: Vec; turn?: number; variant?: string; material?: string; solid?: boolean; glb?: string; look?: string };
 export type Area = {
   name: string; tile: number; size: number[]; vista?: number; pieces: Piece[]; collision: { at: Vec; size: Vec; turn?: number }[];
-  spawns: Record<string, { at: number[]; yaw: number }>; views: { name: string; eye: number[]; at: number[] }[];
+  spawns: Record<string, { at: number[]; yaw: number; pitch?: number }>; views: { name: string; eye: number[]; at: number[] }[];
   triggers: { name: string; at: number[]; size: number[]; event: string }[]; sounds: unknown[];
 };
 /** A box, or a wedge that rises towards its own +z. x, y, z is the middle of the bounding box. */
