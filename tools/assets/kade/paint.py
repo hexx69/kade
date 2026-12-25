@@ -12,9 +12,9 @@ from ink import Surface, cloth, mips, noise, normalize, pad, smooth, strokes
 
 LEVELS = ("near", "middle", "far")
 PALETTES = {
-    "jacket": ("211916", "544234", "79634e", "ac9472"),
+    "jacket": ("211916", "524237", "725d4e", "a48971"),
     "shirt": ("1d1918", "393030", "51413a", "756355"),
-    "trousers": ("24221c", "524e3e", "766f57", "a59a7a"),
+    "trousers": ("24221c", "42382f", "615142", "927c64"),
     "boots": ("1c1614", "44342b", "6e5240", "97765c"),
     "rag": ("351615", "783026", "ad4738", "c9765e"),
 }
@@ -43,7 +43,12 @@ def bake_cloth(name, row, size, maps=(None, None), details=()):
     print(f"Baking {name}", flush=True)
     surface = Surface([row], size)
     palette = list(zip((0, .28, .55, .78), map(rgb, PALETTES[name])))
-    value = cloth(surface, {0: maps}, palette, grain=1.25, lines=.38)
+    folds = getattr(design, name.upper(), None) if details else None
+    relief = design.fold_ink(surface.pos, surface.nor, folds) if folds else None
+    value = cloth(surface, {0: (None, None) if relief else maps}, palette, grain=.82, lines=.36, folds=relief)
+    if name == "boots":
+        sole = smooth(.065, .036, surface.pos[:, 2])
+        value += (rgb("362820") - value) * (sole * .66)[:, None]
     if details:
         dark, light = design.seams(surface.pos, surface.nor, details)
         value += (palette[-1][1] - value) * (light * .54)[:, None]
@@ -61,18 +66,24 @@ def face_ink(surface, eye):
     h = z - ez + .002 * np.sign(x)
     # The lids and eyeballs supply the eye boundary. Painted marks stay above or below it.
     brow = front * smooth(-.022, -.013, offset) * smooth(.023, .013, offset)
-    brow *= np.exp(-((h - .020 + .33 * offset + 11 * offset**2) / .0040)**2)
+    brow *= np.exp(-((h - .016 + .23 * offset + 9 * offset**2) / .0033)**2)
+    forehead = front * smooth(.024, .043, h) * smooth(.084, .068, h)
+    forehead *= smooth(.077, .017, np.abs(x))
+    wrinkle = forehead * smooth(.65, .98, np.sin(h * 510 + 24 * x**2 + x * 14))
+    temple = front * smooth(.025, .055, np.abs(x)) * smooth(-.018, .041, h)
+    philtrum = front * np.exp(-(x / .011)**2 - ((h + .071) / .013)**2)
     tired = front * np.exp(-((offset - .004) / .023)**4 - ((h + .013 + 7 * offset**2) / .006)**2)
     jaw = smooth(-.120, -.084, h) * smooth(-.027, -.056, h) * smooth(.032, .088, -y)
     cheeks = front * np.exp(-((np.abs(x) - .041 - (h + .041) * .28) / .013)**2 - ((h + .048) / .030)**2)
     warmth = noise(surface.pos, .023, 42)
-    shade = .66 * (1 - surface.open) + .19 * (1 - nz) + .31 * tired + .15 * cheeks + .16 * jaw
+    shade = .61 * (1 - surface.open) + .19 * (1 - nz) + .23 * tired + .15 * cheeks + .13 * jaw
+    shade += .12 * temple + .20 * wrinkle + .20 * philtrum
     middle = smooth(.26, .31, shade)
     shadow = smooth(.51, .57, shade) * .8
     value = rgb("cfaa86") + (rgb("a57b5e") - rgb("cfaa86")) * middle[:, None]
     value += (rgb("674d3e") - value) * shadow[:, None]
     direction = normalize(np.column_stack((np.ones(len(x)), x * 2, -x * 11 + .40)))
-    stack = strokes(surface, surface.flow(direction), smooth(.21, .55, shade), .0019, .009, .00055, 22)
+    stack = strokes(surface, surface.flow(direction), smooth(.21, .55, shade), .0018, .010, .00063, 22)
     beard = strokes(surface, surface.flow(direction), jaw * (.45 + .55 * warmth), .0016, .0037, .00049, 80, angle=1.1)
     lip = front * smooth(.032, .023, np.abs(x))
     lip *= np.exp(-((h + .092 + .0018 * np.sign(x) - 2.2 * x**2) / .0021)**2)
@@ -125,14 +136,14 @@ def assembled_hair(data, obj):
     scalp = hair.Scalp(near["p"], near["i"])
     uv = hair.read_obj_uv(obj)
     joint = list(data["joints"]).index("Bip01_Head")
-    for lod, count in zip(LEVELS, (185, 56, 0)):
+    for lod, count in zip(LEVELS, (208, 60, 0)):
         head = mesh(data, "head" + lod)
         p, n, u, i = hair.cap(head["p"], head["n"], head["i"])
         u = np.tile((.75, .52), (len(p), 1)) + p[:, [0, 2]] * (2.3, 2.7) - (0, 4.51)
         u[:, 0] = np.clip(u[:, 0], .52, .98)
         if count:
             cp, cn, cu, ci = hair.curls(data["hair_p"], data["hair_f"], uv, scalp, count,
-                                        .041, .020, 52, scale=1.04, gap=.0064)
+                                        .044, .023, 52, scale=1.07, gap=.0065)
             i = np.concatenate((i, ci + len(p)))
             p, n, u = np.concatenate((p, cp)), np.concatenate((n, cn)), np.concatenate((u, cu * (.5, 1)))
         j = np.zeros((len(p), 4), np.uint8)
@@ -175,6 +186,12 @@ def run(root, out):
         slots[name] = (k * 128, 1664, 128, 128)
         x, y, w, h = slots[name]
         draw.rectangle((x, y, x + w - 1, y + h - 1), fill=color)
+        if name == "Card":
+            draw.rectangle((x + 10, y + 10, x + 117, y + 117), outline="#5f4b3e", width=4)
+            draw.rectangle((x + 40, y + 27, x + 88, y + 69), outline="#655044", width=4)
+            draw.line((x + 45, y + 61, x + 74, y + 35, x + 81, y + 59), fill="#655044", width=5)
+            for length, height in ((69, 84), (47, 95), (57, 105)):
+                draw.line((x + 26, y + height, x + 26 + length, y + height), fill="#776252", width=3)
     texture(out, "wardrobe", wardrobe)
     bake_skin(out, data)
     bake_eyes(out)

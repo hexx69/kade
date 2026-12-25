@@ -298,7 +298,7 @@ def ramp(t, stops):
     return np.stack([np.interp(t, x, [s[1][k] for s in stops]) for k in range(3)], -1)
 
 
-def cloth(surface, maps, palette, seed=7, grain=1.0, lines=1.0):
+def cloth(surface, maps, palette, seed=7, grain=1.0, lines=1.0, folds=None):
     """Ink tone for cloth and leather. `maps` = {part index: (normal image or None, colour image or None)}."""
     curve, direction = surface.geometry()
     broad = np.tanh(curve / (np.percentile(np.abs(curve), 85) + 1e-6))
@@ -330,7 +330,13 @@ def cloth(surface, maps, palette, seed=7, grain=1.0, lines=1.0):
     tone = (.52 + .13 * broad + .17 * np.tanh(medium) + .10 * np.tanh(fine)
             - .55 * (1 - open_) + .10 * wobble + .13 * patches + .055 * seam * lines)
     # Two or three flat tones with narrow, clean steps between them.
-    flat = .28 + .27 * smooth(.37, .42, tone) + .23 * smooth(.63, .68, tone)
+    if folds is not None:
+        crease, ridge, relief, drawn, proximity = folds
+        amount = smooth(.16, .75, proximity)[:, None] * .78
+        drawn *= np.where(np.sum(drawn * direction, axis=1, keepdims=True) < 0, -1, 1)
+        direction = normalize(direction * (1 - amount) + drawn * amount)
+        tone = .61 + .061 * broad + .18 * relief - .29 * (1 - open_) + .055 * wobble
+    flat = .36 + .22 * smooth(.40, .47, tone) + .15 * smooth(.61, .68, tone)
     flow = surface.flow(direction)
     dark_weight = smooth(.80, .30, tone) * .9 + .12
     dark = strokes(surface, flow, dark_weight, .0046 * grain, .022 * grain, .00115 * grain, seed + 2)
@@ -343,12 +349,16 @@ def cloth(surface, maps, palette, seed=7, grain=1.0, lines=1.0):
     black = np.array(palette[0][1], np.float32)
     ink = np.clip(dark * .82 + cross * .7, 0, 1)
     # Creases are solid ink, with the grooves of the normal map as the thinnest lines.
-    crease = np.maximum(smooth(-.55, -1.15, medium), smooth(-.8, -1.5, fine) * .85)
-    crease = np.maximum(crease, smooth(.30, .10, tone))
-    crease = np.maximum(crease, smooth(-1.1, -2.2, seam) * .8 * lines)
+    if folds is None:
+        crease = np.maximum(smooth(-.70, -1.37, medium) * .72, smooth(-1.05, -1.70, fine) * .64)
+        crease = np.maximum(crease, smooth(.25, .10, tone))
+        crease = np.maximum(crease, smooth(-1.3, -2.3, seam) * .58 * lines)
+        ridge = np.maximum(smooth(.85, 1.65, fine) * .30, smooth(1.3, 2.6, seam) * .30 * lines)
+    else:
+        crease = np.maximum(crease * .92, smooth(.38, .25, tone) * .85)
+        ridge *= .45
     ink = np.maximum(ink, np.clip(crease, 0, 1) * .96)
     colour = colour * (1 - ink[:, None]) + black * ink[:, None]
-    ridge = np.maximum(smooth(.75, 1.5, fine) * .55, smooth(1.1, 2.4, seam) * .5 * lines)
     return colour + (np.array(palette[-1][1]) - colour) * ridge[:, None]
 
 

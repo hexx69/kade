@@ -11,7 +11,7 @@ export TMPDIR="$PWD/tmp"
 export CHROME="$(find -L chrome -type f -name chrome -print -quit)"
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json
 export VK_DRIVER_FILES="$VK_ICD_FILENAMES"
-gpu_flags='--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan --use-angle=vulkan --use-vulkan=native --ignore-gpu-blocklist --disable-vulkan-surface --no-sandbox'
+gpu_flags=${KADE_GPU_FLAGS:-'--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan --use-angle=vulkan --use-vulkan=native --ignore-gpu-blocklist --disable-vulkan-surface --no-sandbox'}
 mkdir -p "$TMPDIR" pictures
 port=$(node -e 'const server = require("net").createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });')
 node scripts/play.mjs "$game" "$port" >"pictures/$name-server.log" 2>&1 &
@@ -24,6 +24,15 @@ done
 attempts=(1 2 3)
 if [[ ${KADE_SOFTWARE:-0} == 1 ]]; then attempts=(2 3); fi
 if [[ ${KADE_RENDER_BACKEND:-} == webgl ]]; then attempts=(3); fi
+evaluation=(--eval '({ready: kadeReview.ready, backend: kadeReview.backend, status: document.querySelector("#fps").textContent})')
+expected='"ready":true'
+for arg in "$@"; do
+    if [[ $arg == --eval ]]; then
+        evaluation=()
+        expected='"backend":"Web'
+        break
+    fi
+done
 for attempt in "${attempts[@]}"; do
     export CHROME_FLAGS="$gpu_flags"
     if [[ $attempt == 2 || $attempt == 3 ]]; then
@@ -41,11 +50,11 @@ for attempt in "${attempts[@]}"; do
     fi
     code=0
     flock -w 300 "$HOME/kade-build/audio/studio/gpu.lock" timeout 50 taskset -c 16-23 node scripts/shot.mjs \
-        "http://localhost:$port/kade.html?${capture_query}" "pictures/$name.png" --size 1920x1080 --wait 4700 \
+        "http://localhost:$port/kade.html?${capture_query}" "pictures/$name.png" --size "${KADE_CAPTURE_SIZE:-1920x1080}" --wait 4700 \
         "${preflight[@]}" "$@" \
-        --eval '({ready: kadeReview.ready, backend: kadeReview.backend, status: document.querySelector("#fps").textContent})' \
+        "${evaluation[@]}" \
         >"pictures/$name.log" 2>&1 || code=$?
-    if [[ $code == 0 ]] && grep -q '"ready":true' "pictures/$name.log"; then
+    if [[ $code == 0 ]] && grep -Fq "$expected" "pictures/$name.log"; then
         tail -3 "pictures/$name.log"
         exit 0
     fi
