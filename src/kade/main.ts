@@ -6,7 +6,7 @@ import type { Area } from "./area.ts";
 import { commands, consume } from "./commands.ts";
 import terrace from "./data/terrace.json" with { type: "json" };
 import { createFightHud } from "./fight/hud.ts";
-import { createFightSound } from "./fight/sound.ts";
+import { createSound } from "./sound/index.ts";
 import { createInput } from "./input.ts";
 import { createLoop, STEP } from "./loop.ts";
 import { createLook } from "./look.ts";
@@ -38,7 +38,7 @@ export async function start() {
   addEventListener("resize", resize); resize();
 
   createLook((look) => { view.look(look); stale = true; });
-  const hud = createFightHud(world), sound = createFightSound(world, $<HTMLInputElement>("fight-volume"));
+  const hud = createFightHud(world), sound = createSound(world, $<HTMLInputElement>("fight-volume"), $<HTMLInputElement>("music-volume"));
   const c = commands(), loop = createLoop((c) => step(world, c));
   const stats = createStats($("stats"), $("numbers"), $<HTMLTextAreaElement>("line")), info: Info = { width: 0, height: 0, draws: 0, triangles: 0 };
   const about = { backend: view.backend, dpr: devicePixelRatio, agent: navigator.userAgent };
@@ -80,7 +80,7 @@ export async function start() {
   const input = createInput(view.canvas, { playing: () => playing, fighting: () => world.fight.mode === "active" && !active(world).water.mode, inWater: () => !!active(world).water.mode, pause, resume: esc, notebook: toggleBook, bookOpen: () => bookOpen, stats: stats.toggle, record: stats.record });
   play.addEventListener("click", resume);
   again.addEventListener("click", () => { stale = true; endCinema(world, false); restore(world, fresh); loop.reset(); menu.hints.reset(); resume(); save(); });
-  addEventListener("pagehide", save);
+  addEventListener("pagehide", () => { save(); sound.pause(); });
   document.addEventListener("visibilitychange", () => { if (document.hidden && playing) pause(); });
 
   await view.compile(world);
@@ -144,7 +144,7 @@ export async function start() {
   const sim = (steps: number, hands: (commands: typeof c, n: number) => void = () => {}) => {
     for (let n = 0; n < steps; n++) {
       c.moveX = c.moveY = 0; c.run = c.walk = false;
-      hands(c, n); step(world, c); consume(c); view.pose(1, STEP);
+      hands(c, n); step(world, c); sound.update(); consume(c); view.pose(1, STEP);
     }
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
     showSpeech();
