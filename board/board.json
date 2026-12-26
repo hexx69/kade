@@ -485,7 +485,7 @@
    "group": "Fight",
    "name": "Sword and shield",
    "now": 6,
-   "status": "look",
+   "status": "doing",
    "who": "Sol",
    "needs": [
     "halvar",
@@ -493,10 +493,10 @@
    ],
    "book": "FIGHT",
    "goal": "",
-   "picture": "now-fight",
+   "picture": "now-f1",
    "files": "",
    "done": "Chain, heavy, guard, parry, dodge with the times in FIGHT.md; three forms; weapon path a clean arc",
-   "note": "New plan: cuts as paths in space, not fixed clips; the sword leaves a brush stroke; every blow reaches its target.",
+   "note": "F1 brings eight blade paths, timed approaches and recovery windows into the guard fight. Independent and Mac review pending.",
    "by": "GPT-6.2 Sol"
   },
   {
