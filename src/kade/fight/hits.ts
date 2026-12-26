@@ -4,6 +4,7 @@ import { active, type Hero, type World } from "../world.ts";
 import { clearLine, inCapsule, sweepBlade } from "./blade.ts";
 import { distance, living } from "./round.ts";
 import { attackOf, begin, cue, type Blade } from "./state.ts";
+import { cutBlade, cutOf } from "./cuts.ts";
 
 const centre = v(), wall = v(), floor = v();
 const storeBlade = (a: Blade, b: Blade) => { copy(a.base, b.base); copy(a.tip, b.tip); };
@@ -47,7 +48,7 @@ function impact(w: World, attacker: Hero, target: Hero, at: V, a: NonNullable<Re
       f.freeze = .09; cue(f, "parry", at);
     } else {
       balance(target, a.balance);
-      attacker.fight.stopped = true;
+      attacker.fight.stopped = true; attacker.fight.stoppedAt = attacker.fight.time;
       f.freeze = .06; cue(f, "guard", at);
     }
     f.shake = .17;
@@ -63,10 +64,18 @@ function impact(w: World, attacker: Hero, target: Hero, at: V, a: NonNullable<Re
 
 function trace(w: World, attacker: Hero, index: number, enemy: boolean) {
   const f = w.fight, s = attacker.fight, a = attackOf(s.move);
-  if (!a || s.stopped || s.time > a.startup + a.active || s.time < a.startup) return;
-  f.sampler?.(index, s.blade);
-  if (!f.sampler) return;
-  if (s.previous < a.startup) storeBlade(s.oldBlade, s.blade);
+  if (!a || s.stopped || s.time < a.startup) return;
+  const end = a.startup + a.active, cut = s.kind === 1 && cutOf(s.move);
+  if (cut) {
+    if (s.previous >= end) return;
+    const now = Math.min(s.time, end), interval = Math.max(1e-8, s.time - s.previous);
+    cutBlade(cut, a, now, attacker, (now - s.previous) / interval, s.blade);
+    if (s.previous < a.startup) cutBlade(cut, a, a.startup, attacker, (a.startup - s.previous) / interval, s.oldBlade);
+  } else {
+    if (!f.sampler || s.time > end) return;
+    f.sampler(index, s.blade);
+    if (s.previous < a.startup) storeBlade(s.oldBlade, s.blade);
+  }
   const move = s.move;
   const count = enemy ? 1 : f.round, origin = attacker.pos;
   const blocked = sweepBlade(s.oldBlade, s.blade, w.physics.ray, wall, (at) => {
@@ -86,7 +95,7 @@ function trace(w: World, attacker: Hero, index: number, enemy: boolean) {
   if (blocked && s.move === move) {
     copy(trace.b.tip, wall);
     const spark = f.sparks[f.sparkIndex++ % f.sparks.length]; copy(spark.at, wall); spark.age = 0;
-    s.stopped = true; s.time = a.startup + a.active + .001;
+    s.stopped = true; s.stoppedAt = s.time; s.time = s.previous = a.startup + a.active + .001;
     f.freeze = Math.max(f.freeze, .05); f.shake = .17; cue(f, "stone", wall);
   }
 }

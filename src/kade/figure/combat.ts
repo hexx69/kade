@@ -1,14 +1,21 @@
 import { Object3D, Quaternion, Vector3 } from "three";
 import cfg from "../data/fight.json" with { type: "json" };
-import { reach, twist } from "./ik.ts";
+import { createSwordArm, reach, twist } from "./ik.ts";
 import type { Ground } from "./pose.ts";
 import type { Hero } from "../world.ts";
-import { attackOf, type Blade } from "../fight/state.ts";
+import { attackOf, blade, type Blade, type Move } from "../fight/state.ts";
+import { cutBlade, cutOf, GRIP_TO_EDGE, SWORD_REACH } from "../fight/cuts.ts";
 import type { Moves } from "./moves.ts";
 
 export const SWORD_GRIP = new Vector3(-.217, 1.062, .092);
 export const SWORD_AXIS = new Vector3(-.225, -1, -.22).normalize();
 const UP = new Vector3(0, 1, 0);
+const READY_AXIS = new Vector3(-.414, .629, .659).normalize();
+const READY_SWORD = new Quaternion().setFromUnitVectors(SWORD_AXIS, READY_AXIS);
+// Shield-idle wrist in the baked rig. This fixes the hilt and crossguard in the same palm space
+// during the draw, the cut and the move that follows it.
+const HAND_TO_SWORD = new Quaternion(-.07909086, -.297200835, -.790509730, .529632418).normalize().invert().multiply(READY_SWORD);
+const SWORD_TO_HAND = HAND_TO_SWORD.clone().invert();
 const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -62,6 +69,12 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
   }));
   let settling = 0, played = false;
   let lastCombat = false;
+  const authored = blade(), cutGrip = new Vector3(), wrist = new Vector3(), cutAim = new Vector3();
+  const sword = new Quaternion(), wristTurn = new Quaternion(), yawTurn = new Quaternion(), swing = new Quaternion();
+  const swordArm = createSwordArm(arms[1].upper, arms[1].lower, hand);
+  const bodyBasis = ["Bip01", "Bip01_Pelvis", "Bip01_Spine", "Bip01_Spine1", "Bip01_Spine2", "Bip01_Neck", "Bip01_R_Clavicle"].map(name => bones.indexOf(root.getObjectByName(name)!));
+  const lastSword = new Quaternion(), lastGrip = new Vector3(), entrySword = new Quaternion(), entryGrip = new Vector3();
+  let previousCut: Move = "idle", blendTime = 0, entryWeight = 0, lastWeight = 0, swordSeen = false;
 
   function weapon(t: number, yaw: number) {
     const s = hero.fight, a = attackOf(s.move);
@@ -104,7 +117,21 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
       tilt.setFromAxisAngle(tmp.set(tmp.z, 0, -tmp.x).normalize(), k);
       bend.quaternion.premultiply(tilt);
     }
-    root.updateMatrixWorld(true);
+    const cut = s.kind === 1 && cutOf(s.move);
+    if (cut && a) {
+      const base = poses.shieldIdle;
+      for (const index of bodyBasis) bones[index].quaternion.fromArray(base.samples[index].evaluate(0));
+      pelvis.fromArray(base.samples[bones.length].evaluate(0));
+      bones[0].position.lerp(pelvis, .84);
+      root.updateMatrixWorld(true);
+      const wind = ease(t / a.startup), drive = ease((t - a.startup) / a.active);
+      const settle = ease((t - a.startup - a.active) / a.recovery);
+      const yaw = cut.coil * wind * (1 - 1.72 * drive) * (1 - settle);
+      // The ribs wind before the stroke, then follow the wrist through it.
+      twist(shoulder, limitTurn.setFromAxisAngle(UP, yaw));
+      bendAxis.set(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y));
+      twist(shoulder, limitTurn.setFromAxisAngle(bendAxis, (.14 * wind + .12 * drive) * (1 - settle)));
+    } else root.updateMatrixWorld(true);
     if (s.kind === 1 && (a || s.move === "takedown")) {
       pelvis.setFromMatrixPosition(spine.matrixWorld);
       chest.setFromMatrixPosition(neck.matrixWorld).sub(pelvis).normalize();
@@ -189,8 +216,91 @@ export function createCombatPose(root: Object3D, moves: Moves, hero: Hero) {
         if (!combat) for (const f of feet) f.planted = false;
       }
     },
+    resetSword() { swordSeen = false; lastWeight = 0; blendTime = 0; },
+    /** Solve the weapon arm after the display springs so a fast blade can lead the rest of the body. */
+    driveSword(k: number, dt: number) {
+      const s = hero.fight;
+      if (s.kind !== 1) return;
+      const cut = cutOf(s.move), a = attackOf(s.move);
+      const t = mix(s.previous, s.time, k), yaw = root.rotation.y;
+      grip.copy(handOffset).applyMatrix4(hand.matrixWorld);
+      hand.getWorldQuaternion(sword).multiply(HAND_TO_SWORD);
+      if (!swordSeen) {
+        lastGrip.copy(grip).sub(root.position).applyAxisAngle(UP, -yaw);
+        lastSword.copy(sword).premultiply(yawTurn.setFromAxisAngle(UP, -yaw));
+        entryGrip.copy(lastGrip); entrySword.copy(lastSword);
+        swordSeen = true;
+        previousCut = s.move; blendTime = 0; entryWeight = lastWeight = 0;
+      }
+      if (s.move !== previousCut) {
+        entryGrip.copy(lastGrip); entrySword.copy(lastSword);
+        blendTime = .24; entryWeight = lastWeight; previousCut = s.move;
+      }
+      let weight = 0;
+      if (cut && a) {
+        const stopped = s.stoppedAt >= 0;
+        cutBlade(cut, a, stopped ? s.stoppedAt : t, hero, k, authored);
+        cutAim.set(authored.tip.x - authored.base.x, authored.tip.y - authored.base.y, authored.tip.z - authored.base.z).normalize();
+        grip.set(authored.base.x, authored.base.y, authored.base.z).addScaledVector(cutAim, -GRIP_TO_EDGE);
+        yawTurn.setFromAxisAngle(UP, yaw);
+        swing.setFromUnitVectors(READY_AXIS, cutAim.applyAxisAngle(UP, -yaw)).multiply(READY_SWORD);
+        sword.copy(swing).premultiply(yawTurn);
+        const take = ease(t / (a.startup * .92));
+        weight = mix(entryWeight, 1, take);
+        if (take < 1) {
+          cutGrip.copy(entryGrip).applyAxisAngle(UP, yaw).add(root.position);
+          grip.lerp(cutGrip, 1 - take);
+          sword.slerp(swing.copy(entrySword).premultiply(yawTurn), 1 - take);
+        }
+        if (stopped) weight *= 1 - ease((t - a.startup - a.active) / a.recovery);
+      } else {
+        if (s.move === "guard" || s.move === "takedown") {
+          cutAim.copy(weapon(t, yaw));
+          if (s.move === "takedown") {
+            const p = s.contact, follow = ease((t - .36) / .21) * (1 - ease((t - .67) / .41));
+            tmp.set(p.x, p.y, p.z).sub(grip).normalize();
+            cutAim.lerp(tmp, follow).normalize();
+          }
+          yawTurn.setFromAxisAngle(UP, yaw);
+          swing.setFromUnitVectors(READY_AXIS, cutAim.applyAxisAngle(UP, -yaw)).multiply(READY_SWORD).premultiply(yawTurn);
+          weight = ease(t / .25);
+          sword.slerp(swing, weight);
+        }
+        const keep = entryWeight * ease(blendTime / .24);
+        if (keep > 0) {
+          cutGrip.copy(entryGrip).applyAxisAngle(UP, yaw).add(root.position);
+          grip.lerp(cutGrip, keep);
+          sword.slerp(swing.copy(entrySword).premultiply(yawTurn.setFromAxisAngle(UP, yaw)), keep);
+          weight = Math.max(weight, keep);
+        }
+      }
+      blendTime = Math.max(0, blendTime - dt);
+      if (weight > 0) {
+        wristTurn.copy(sword).multiply(SWORD_TO_HAND);
+        wrist.copy(handOffset).multiplyScalar(root.scale.x).applyQuaternion(wristTurn).negate().add(grip);
+        swordArm(wrist, yaw, wristTurn, weight);
+      }
+      lastWeight = weight;
+      lastGrip.copy(handOffset).applyMatrix4(hand.matrixWorld).sub(root.position).applyAxisAngle(UP, -yaw);
+      hand.getWorldQuaternion(lastSword).multiply(HAND_TO_SWORD).premultiply(yawTurn.setFromAxisAngle(UP, -yaw));
+    },
+    mountSword(out: Blade, orientation: Quaternion) {
+      grip.copy(handOffset).applyMatrix4(hand.matrixWorld);
+      hand.getWorldQuaternion(orientation).multiply(HAND_TO_SWORD);
+      direction.copy(SWORD_AXIS).applyQuaternion(orientation);
+      const far = SWORD_REACH * root.scale.x;
+      out.base.x = grip.x + direction.x * GRIP_TO_EDGE; out.base.y = grip.y + direction.y * GRIP_TO_EDGE; out.base.z = grip.z + direction.z * GRIP_TO_EDGE;
+      out.tip.x = grip.x + direction.x * far; out.tip.y = grip.y + direction.y * far; out.tip.z = grip.z + direction.z * far;
+      return grip;
+    },
     blade(out: Blade, k = 1) {
       const t = mix(hero.fight.previous, hero.fight.time, k), yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
+      const s = hero.fight, cut = s.kind === 1 && cutOf(s.move), a = attackOf(s.move);
+      if (cut && a) {
+        cutBlade(cut, a, t, hero, k, out);
+        direction.set(out.tip.x - out.base.x, out.tip.y - out.base.y, out.tip.z - out.base.z).normalize();
+        return grip.set(out.base.x, out.base.y, out.base.z).addScaledVector(direction, -GRIP_TO_EDGE);
+      }
       grip.copy(handOffset).applyMatrix4(hand.matrixWorld);
       const dir = weapon(t, yaw);
       if (hero.fight.move === "takedown") {

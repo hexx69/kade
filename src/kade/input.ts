@@ -95,7 +95,8 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       c.dive = held(keys.dive) || !!device?.buttons[data.pad.dive[0]]?.pressed;
       c.ascend = held(keys.ascend) || !!device?.buttons[data.pad.ascend[0]]?.pressed;
       // Added, not set: a fast screen may read input several times between two steps.
-      c.jump ||= !fighting && (jump || stick.jump); c.dodge ||= fighting && (jump || stick.dodge);
+      c.jump ||= !fighting && (jump || stick.jump) || fighting && c.run && (jump || stick.dodge);
+      c.dodge ||= fighting && !c.run && (jump || stick.dodge);
       c.switch ||= swap || (!fighting && stick.switch) || (fighting && stick.draw && stick.guard);
       c.light ||= light || (fighting && stick.light); c.heavy ||= heavy || (fighting && stick.heavy);
       c.guard = guard || stick.guard; c.draw ||= draw || (stick.draw && !stick.guard); c.target ||= target || stick.target; c.cycleTarget ||= stick.cycleTarget;

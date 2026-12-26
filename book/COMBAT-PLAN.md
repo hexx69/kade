@@ -4,7 +4,7 @@ Owner, 26 December 2026: fights, enemies and monsters should be much better, wit
 
 FIGHT.md holds the rules, numbers and enemies. This file says how to build it. Where they differ, this file is newer.
 
-## What is wrong today
+## Baseline from Batch B
 
 | Seen in the code | What the player feels |
 |---|---|
@@ -97,3 +97,15 @@ Its list is for a photo-like racing game. Of use here: parallax depth in paving 
 | F8 | Kade's fight with two tools and the place | One fight won without a sword |
 
 One great fight first (F1 to F3 on the existing guard), then more of everything.
+
+### F1 playable stop
+
+F1 is in review. Halvar’s four light cuts, heavy cut, thrust, running cut and rising cut share a blade path between the hit sweep and his hand. The cut can step into range before it commits. Recovery has separate windows for another cut, dodge, guard, sprint and jump. The listed controls and timings are in [FIGHT.md](FIGHT.md).
+
+Each cut landed once from .8, 1.6 and 2.6 m in the displayed-pose tests. In those tests the largest tip error during the cut was 0.10 cm. The biggest joint change in the sword arm was .426 rad per sixtieth. The other joints retained the .3 rad limit. The first arm solve flipped at some wind-ups and could miss the heavy cut’s path by 25 cm. The final solve keeps the elbow on the same side of the wrist path and attaches the hilt to the hand through the step and hit stop.
+
+The full-speed player-camera film shows all eight cuts, a four-cut chain with no return to idle, and a won duel. The overhead and rising cuts read clearly. The shield and guard can hide part of the blade at .8 m, and the thrust is foreshortened from behind Halvar. The rendered sword tip was within 0.081 cm of the hit sweep at the sampled contact frames. See `board/img/now-f1.jpg`. The full and quarter-speed films are `f1-eight-cuts.webm` and `f1-eight-cuts-quarter.mp4` under `~/kade-build/runs/after-kade-now-f1/out/`.
+
+On server build `d8bbb57`, type check, build and all 301 tests passed. The WebGPU mission beat the guard and Roofcrab and showed the end card with all 12 flags. In the matched 1920 × 1080 three-guard view, both builds recorded 154 draws and 717,510 triangles at idle. At peak, both used 155 draws, with 719,649 triangles before and 719,677 after. Mac frame time and independent review are pending.
+
+First Mac pass: start two or three steps from the guard. Chain the four light cuts, then dodge out of recovery. Compare W + click with Shift + W + click and click as the dodge ends. Watch the thrust and first light cut at close range, then measure the three-guard fight.

@@ -4,7 +4,7 @@ import { v, type V } from "../physics.ts";
 export const LIGHTS = ["light1", "light2", "light3", "light4"] as const;
 export type Attack = keyof typeof cfg.attacks;
 export type Move = Attack | "guard" | "dodge" | "draw" | "stagger" | "broken" | "takedown" | "fall" | "idle";
-export type Press = "light" | "heavy" | "dodge" | "draw" | "takedown";
+export type Press = "light" | "heavy" | "dodge" | "draw" | "takedown" | "jump";
 export type Blade = { base: V; tip: V };
 export const blade = (): Blade => ({ base: v(), tip: v() });
 export const attackOf = (move: Move) => Object.hasOwn(cfg.attacks, move) ? cfg.attacks[move as Attack] : undefined;
@@ -15,7 +15,8 @@ export function fighter(kind: 0 | 1 | 2) {
     kind, hp: cfg.health[kind], balance: cfg.balance[kind], charge: 0, unhurt: 0,
     move: "idle" as Move, time: 0, previous: 0, drawn: kind === 2, chain: 0, link: 0,
     guardHeld: false, dodged: false, dodgeClip: "roll", dx: 0, dz: 0,
-    buffer: null as Press | null, buffered: 0, stopped: false, struck: 0,
+    buffer: null as Press | null, buffered: 0, stopped: false, stoppedAt: -1, struck: 0,
+    lunge: { target: -1, left: 0, vx: 0, vz: 0 },
     contact: v(), recoil: v(), zone: .55, blade: blade(), oldBlade: blade(),
   };
 }
@@ -26,7 +27,8 @@ export const SOUNDS = [
 ] as const;
 export type Sound = typeof SOUNDS[number];
 export const begin = (s: Fighter, move: Move) => {
-  s.move = move; s.time = s.previous = 0; s.struck = 0; s.stopped = false; s.dodged = false;
+  s.move = move; s.time = s.previous = 0; s.struck = 0; s.stopped = false; s.stoppedAt = -1; s.dodged = false;
+  s.lunge.target = -1; s.lunge.left = s.lunge.vx = s.lunge.vz = 0;
 };
 export function createFight() {
   return {

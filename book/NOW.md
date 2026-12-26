@@ -49,7 +49,7 @@ On the Mac, start with W, hold Shift through the run, release it, and let the la
 
 ## Batch F: the fight (COMBAT-PLAN.md), after B and before C
 
-Rows F1 to F8 stand in [COMBAT-PLAN.md](COMBAT-PLAN.md) with what counts as done. F1, F2 and F3 make one batch: "one great fight". Then F4 and F5, then C, with F6 to F8 in between as they fit the story.
+Rows F1 to F8 stand in [COMBAT-PLAN.md](COMBAT-PLAN.md) with what counts as done. F1, F2 and F3 make one batch: "one great fight". F1 has a playable handoff in the combat plan with films and measurements. The lead plays F1 before F2 starts. Then F4 and F5, then C, with F6 to F8 in between as they fit the story.
 
 ## Batch C: the first ten minutes (STORY.md)
 

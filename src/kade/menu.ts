@@ -35,9 +35,12 @@ export const CONTROLS: { title: string; rows: Control[] }[] = [
   { title: "Fighting (Halvar)", rows: [
     own("Draw or sheathe", ["KeyQ"], [10]),
     own("Light cut", [], [2], { key: "Left click" }),
+    own("Thrust or running cut", [], [2], { key: "Forward + left click, add Shift for a running cut", stick: "Forward + X, add RB for a running cut" }),
     own("Heavy cut", [], [3], { key: "Hold left click" }),
     own("Guard and parry", [], [4], { key: "Right click" }),
     own("Dodge", keys.jump, [1]),
+    own("Rising cut", [], [2], { key: "Left click as the dodge ends", stick: "X as the dodge ends" }),
+    own("Jump in a fight", [], [5, 1], { key: "Shift + Space", chord: true }),
     own("Lock on", ["KeyT"], [11]),
     own("Finish", ["KeyF"], [3]),
   ] },

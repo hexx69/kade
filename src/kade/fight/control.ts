@@ -6,6 +6,7 @@ import { STEP } from "../loop.ts";
 import { active, say, type Hero, type World } from "../world.ts";
 import { bearing, distance, living, nearest, startRound } from "./round.ts";
 import { attackOf, begin, cue, duration, LIGHTS, phase, type Attack, type Press } from "./state.ts";
+import { cutFlows, cutOf } from "./cuts.ts";
 
 const angle = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 const face = (h: Hero, yaw: number, max = .3) => { h.yaw += Math.max(-max, Math.min(max, angle(h.yaw, yaw))); h.turn.t = 1; };
@@ -35,16 +36,29 @@ function advance(w: World, h: Hero, dt: number) {
 }
 
 function attack(w: World, h: Hero, move: Attack, target: Hero | undefined) {
-  if (target) face(h, bearing(h.pos, target.pos), .65);
+  const s = h.fight, path = s.kind === 1 && cutOf(move);
+  if (target) face(h, bearing(h.pos, target.pos), path ? .16 : .65);
   h.turn.t = 1;
-  begin(h.fight, move);
-  if (h.fight.kind === 2) cue(w.fight, "warn", h.pos);
+  begin(s, move);
+  if (path) {
+    s.lunge.target = target ? w.guards.indexOf(target) : -1;
+    s.lunge.left = path.drive;
+    s.lunge.vx = h.vel.x; s.lunge.vz = h.vel.z;
+  }
+  if (s.kind === 2) cue(w.fight, "warn", h.pos);
 }
 
 function action(w: World, h: Hero, press: Press) {
   const f = w.fight, s = h.fight, a = attackOf(s.move);
   const ready = s.move === "idle" || s.move === "guard";
-  if (press === "dodge" && (ready || a && phase(a, s.time) === "recovery")) {
+  const path = s.kind === 1 && cutOf(s.move);
+  const intoCut = path && a && cutFlows(a, s.time, "cut");
+  const rising = s.kind === 1 && s.move === "dodge" && s.time >= .27;
+  if (press === "jump") {
+    if (s.kind !== 1 || !(ready || path && a && cutFlows(a, s.time, "travel"))) return false;
+    begin(s, "idle"); s.link = 0; h.intent.jump = true; return true;
+  }
+  if (press === "dodge" && (ready || a && (path ? cutFlows(a, s.time, "dodge") : phase(a, s.time) === "recovery"))) {
     const length = Math.hypot(h.intent.x, h.intent.z);
     const forward = Math.sin(h.yaw) * h.intent.x + Math.cos(h.yaw) * h.intent.z;
     const across = Math.cos(h.yaw) * h.intent.x - Math.sin(h.yaw) * h.intent.z;
@@ -53,33 +67,57 @@ function action(w: World, h: Hero, press: Press) {
     s.dz = length > .01 ? h.intent.z / length : -Math.cos(h.yaw);
     begin(s, "dodge"); s.chain = 0; s.link = 0; cue(f, "dodge", h.pos); return true;
   }
-  if (!ready) return false;
+  if (!ready && !((intoCut || rising) && (press === "light" || press === "heavy"))) return false;
   if (press === "draw" && s.kind === 1) { begin(s, "draw"); cue(f, "draw", h.pos); return true; }
   if (f.mode !== "active") return true;
-  const target = living(w, f.lock) ? w.guards[f.lock] : undefined;
-  if (press === "takedown" && s.kind === 1 && s.drawn && f.turn < 0 && target?.fight.move === "broken" && distance(h.pos, target.pos) < 1.7 && visible(w, h, target)) {
-    f.finisher = f.lock; begin(s, "takedown"); face(h, bearing(h.pos, target.pos), Math.PI);
-    face(target, bearing(target.pos, h.pos), Math.PI);
+  const locked = living(w, f.lock) ? w.guards[f.lock] : undefined;
+  if (press === "takedown" && s.kind === 1 && s.drawn && f.turn < 0 && locked?.fight.move === "broken" && distance(h.pos, locked.pos) < 1.7 && visible(w, h, locked)) {
+    f.finisher = f.lock; begin(s, "takedown"); face(h, bearing(h.pos, locked.pos), Math.PI);
+    face(locked, bearing(locked.pos, h.pos), Math.PI);
     const yaw = h.yaw;
-    set(s.contact, target.pos.x - Math.sin(yaw) * .18, target.pos.y + 1.04, target.pos.z - Math.cos(yaw) * .18);
+    set(s.contact, locked.pos.x - Math.sin(yaw) * .18, locked.pos.y + 1.04, locked.pos.z - Math.cos(yaw) * .18);
     return true;
   }
   if (press === "takedown") return crabFinish(w, h);
   // A click with the sword still in its scabbard means "fight": draw it instead of explaining the key.
   if (s.kind === 1 && !s.drawn) { begin(s, "draw"); cue(f, "draw", h.pos); return true; }
+  const target = s.kind === 1 ? cutTarget(w, h, locked) : locked;
   if (press === "heavy" && s.kind === 1) {
     if (s.charge < 1) { say(w, "Land four light hits or dodge at the last moment to charge"); return true; }
-    s.charge--; s.chain = 0; attack(w, h, "heavy", target); return true;
+    s.charge--; s.chain = -1; attack(w, h, "heavy", target); return true;
   }
   if (press !== "light" && !(press === "heavy" && s.kind === 0)) return true;
-  s.chain = s.link > 0 ? (s.chain + 1) % LIGHTS.length : 0;
-  attack(w, h, s.kind === 0 ? "tool" : LIGHTS[s.chain], target);
+  if (s.kind === 0) { attack(w, h, "tool", target); return true; }
+  if (rising) { s.chain = -1; attack(w, h, "rising", target); return true; }
+  if (intoCut || s.link > 0) s.chain = (s.chain + 1) % LIGHTS.length;
+  else {
+    const forward = h.intent.x * Math.sin(h.yaw) + h.intent.z * Math.cos(h.yaw);
+    if (forward > .55) {
+      s.chain = -1;
+      attack(w, h, h.intent.run ? "running" : "thrust", target);
+      return true;
+    }
+    s.chain = 0;
+  }
+  attack(w, h, LIGHTS[s.chain], target);
   return true;
 }
 
 function visible(w: World, a: Hero, b: Hero) {
   const x = b.pos.x - a.pos.x, y = b.pos.y - a.pos.y, z = b.pos.z - a.pos.z, n = Math.hypot(x, y, z);
   return n < .01 || w.physics.ray(a.pos.x, a.pos.y + 1.1, a.pos.z, x / n, y / n, z / n, n) >= n - .03;
+}
+
+function cutTarget(w: World, h: Hero, lock: Hero | undefined) {
+  if (lock) return distance(h.pos, lock.pos) <= 2.7 && visible(w, h, lock) ? lock : undefined;
+  let nearest = 2.7, picked: Hero | undefined;
+  for (let i = 0; i < w.fight.round; i++) {
+    const g = w.guards[i], gap = distance(h.pos, g.pos);
+    if (living(w, i) && gap < nearest && Math.abs(angle(h.yaw, bearing(h.pos, g.pos))) < .72 && visible(w, h, g)) {
+      nearest = gap; picked = g;
+    }
+  }
+  return picked;
 }
 
 function approach(h: Hero, x: number, z: number, walking = true) {
@@ -140,7 +178,8 @@ export function fightDecide(w: World) {
   if (!wet && c.use) { ringCrab(w); startRound(w); }
   if (w.area.name !== "terrace") return;
   s.buffered -= STEP;
-  const press = c.dodge || (f.mode === "active" && c.jump) ? "dodge" :
+  const leap = s.kind === 1 && c.jump && c.run && f.mode === "active";
+  const press = leap ? "jump" : c.dodge || (f.mode === "active" && c.jump) ? "dodge" :
     c.draw ? "draw" : c.takedown && (!c.heavy || crabOn(w.crab) || w.guards[f.lock]?.fight.move === "broken") ? "takedown" :
     c.heavy ? "heavy" : c.light ? "light" : null;
   if (!wet && press) { s.buffer = press; s.buffered = cfg.buffer; }
@@ -163,13 +202,47 @@ export function fightDecide(w: World) {
     }
     if (f.round) guards(w, h);
   }
+  if (f.mode === "active") h.intent.jump = false;
   if (!wet && h.grounded && !h.move.kind && f.switchSafe <= 0) {
     if (s.buffer && action(w, h, s.buffer)) s.buffer = null;
-    if (s.kind === 1 && s.drawn && c.guard && !s.guardHeld && s.move === "idle") begin(s, "guard");
+    const a = attackOf(s.move), path = s.kind === 1 && cutOf(s.move);
+    const intoGuard = s.move === "idle" || a && path && cutFlows(a, s.time, "guard");
+    if (s.kind === 1 && s.drawn && c.guard && !s.guardHeld && intoGuard) begin(s, "guard");
     if (!c.guard && s.move === "guard") begin(s, "idle");
+    if (a && path && cutFlows(a, s.time, "travel") && h.intent.run && Math.hypot(h.intent.x, h.intent.z) > .3) {
+      s.link = .20; begin(s, "idle");
+    }
+    // A guard pressed during a cut is held until the guard window opens.
+    s.guardHeld = c.guard && (!path || !!intoGuard);
+  } else s.guardHeld = c.guard;
+  if (f.mode === "active" && c.guard && s.kind === 1) h.intent.walk = true;
+}
+
+function cutStep(w: World, h: Hero, a: NonNullable<ReturnType<typeof attackOf>>) {
+  const s = h.fight, lunge = s.lunge;
+  const gap = lunge.left;
+  if (s.time < a.startup - .06 && living(w, lunge.target)) {
+    const g = w.guards[lunge.target];
+    if (visible(w, h, g) && Math.abs(h.pos.y - g.pos.y) < .42) {
+      face(h, bearing(h.pos, g.pos), .10);
+      lunge.left = Math.max(0, Math.min(1.6, distance(h.pos, g.pos) - 1.10));
+    } else lunge.left = Math.min(gap, .14);
   }
-  s.guardHeld = c.guard;
-  if (f.mode === "active") { h.intent.jump = false; if (c.guard && s.kind === 1) h.intent.walk = true; }
+  const seconds = Math.max(STEP, a.startup + a.active * .42 - s.time);
+  const desired = Math.min(lunge.left / STEP, lunge.left / seconds, 7.5, 1.35 + 33 * s.time);
+  const dx = Math.sin(h.yaw), dz = Math.cos(h.yaw);
+  const x = h.pos.x + dx * (desired * STEP + h.radius * .52);
+  const z = h.pos.z + dz * (desired * STEP + h.radius * .52);
+  if (!h.grounded || desired <= 0 || w.physics.ray(x, h.pos.y + .38, z, 0, -1, 0, .64) >= .64) {
+    lunge.vx = lunge.vz = 0; return;
+  }
+  const vx = dx * desired, vz = dz * desired;
+  const change = Math.hypot(vx - lunge.vx, vz - lunge.vz), blend = change > 0 ? Math.min(1, 46 * STEP / change) : 1;
+  lunge.vx += (vx - lunge.vx) * blend; lunge.vz += (vz - lunge.vz) * blend;
+  const step = Math.hypot(lunge.vx, lunge.vz) * STEP;
+  const use = step > 0 ? Math.min(1, lunge.left / step) : 0;
+  h.vel.x = lunge.vx * use; h.vel.z = lunge.vz * use;
+  lunge.left = Math.max(0, lunge.left - step * use);
 }
 
 export function combatMotion(w: World, h: Hero) {
@@ -179,7 +252,9 @@ export function combatMotion(w: World, h: Hero) {
     if (h.move.kind) return false;
     h.vel.x = h.vel.z = 0;
     if (f.freeze > 0) { h.vel.y = 0; return true; }
-    if (a && !s.stopped && s.time >= a.startup * .62 && s.time < a.startup + a.active) {
+    if (a && s.kind === 1 && cutOf(s.move)) {
+      if (!s.stopped && s.time < a.startup + a.active * .50) cutStep(w, h, a);
+    } else if (a && !s.stopped && s.time >= a.startup * .62 && s.time < a.startup + a.active) {
       const speed = a.step / (a.active + a.startup * .38) * (f.slow > 0 && s.kind === 2 ? .48 : 1);
       h.vel.x = Math.sin(h.yaw) * speed; h.vel.z = Math.cos(h.yaw) * speed;
     }
@@ -197,9 +272,7 @@ export function combatMotion(w: World, h: Hero) {
     }
     return true;
   }
-  if (f.mode === "active" && h === active(w) && living(w, f.lock)) {
-    h.intent.walk = true; h.intent.run = false;
-  }
+  if (f.mode === "active" && h === active(w) && living(w, f.lock) && !h.intent.run) h.intent.walk = true;
   return false;
 }
 

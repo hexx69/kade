@@ -126,9 +126,11 @@ export async function createFigures(world, files, ktx) {
       root, mounted,
       /** After one or more steps of the game: stand where the body is, between the last two steps. */
       update(k, dt, look: any = null) {
+        // Hit stop presents the completed sweep as soon as the guard reacts.
+        if (hero.fight.kind === 1 && hero.fight.struck && world.fight.freeze > 0) k = 1;
         const x = hero.prev.x + (hero.pos.x - hero.prev.x) * k, y = hero.prev.y + (hero.pos.y - hero.prev.y) * k, z = hero.prev.z + (hero.pos.z - hero.prev.z) * k;
         const travel = Math.hypot(x - at.x, z - at.z), rise = Math.abs(y - at.y);
-        if (Math.hypot(travel, rise) > 1.5) { poser.reset(); cloak?.reset(); fluid.reset(); }
+        if (Math.hypot(travel, rise) > 1.5) { poser.reset(); cloak?.reset(); fluid.reset(); combat.resetSword(); }
         at.x = x; at.y = y; at.z = z;
         at.yaw = hero.prevYaw + Math.atan2(Math.sin(hero.yaw - hero.prevYaw), Math.cos(hero.yaw - hero.prevYaw)) * k;
         const grip = ledgeOf(hero, ledge);
@@ -143,10 +145,16 @@ export async function createFigures(world, files, ktx) {
         for (const mesh of shields) mesh.visible = !drawn;
         mounted.visible = root.visible;
         arm.visible = drawn || warm;
+        if (hero.fight.kind === 1) {
+          if (drawn) combat.driveSword(k, dt);
+          else combat.resetSword();
+        }
         if (arm.visible) {
-          const hand = combat.blade(weaponPoint, k);
-          aim.set(weaponPoint.tip.x - hand.x, weaponPoint.tip.y - hand.y, weaponPoint.tip.z - hand.z).normalize();
-          arm.quaternion.setFromUnitVectors(src ? SWORD_AXIS : TOOL_AXIS, aim);
+          const hand = hero.fight.kind === 1 ? combat.mountSword(weaponPoint, arm.quaternion) : combat.blade(weaponPoint, k);
+          if (hero.fight.kind !== 1) {
+            aim.set(weaponPoint.tip.x - hand.x, weaponPoint.tip.y - hand.y, weaponPoint.tip.z - hand.z).normalize();
+            arm.quaternion.setFromUnitVectors(src ? SWORD_AXIS : TOOL_AXIS, aim);
+          }
           arm.position.copy(hand);
           if (src) arm.position.sub(weaponOffset.copy(SWORD_GRIP).multiplyScalar(scale).applyQuaternion(arm.quaternion));
         }

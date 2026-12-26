@@ -10,7 +10,8 @@ const rows = CONTROLS.flatMap((group) => group.rows);
 // What each line of the controls page must do when its key or button is pressed.
 const does = {
   "Move": "move", "Run": "run", "Walk or jog": "jog", "Jump, vault, climb": "jump", "Dive": "dive", "Swim up": "ascend", "Climb out": "ascend",
-  "Draw or sheathe": "draw", "Light cut": "light", "Heavy cut": "heavy", "Guard and parry": "guard", "Dodge": "dodge", "Lock on": "target", "Finish": "takedown",
+  "Draw or sheathe": "draw", "Light cut": "light", "Heavy cut": "heavy", "Thrust or running cut": "light", "Rising cut": "light", "Guard and parry": "guard", "Dodge": "dodge",
+  "Jump in a fight": "jump", "Lock on": "target", "Finish": "takedown",
   "Look around": "look", "Cinematic camera": "cinema", "Switch hero": "switch", "Switch in a fight": "switch", "Talk, take, or use": "use", "Open or close Kade’s notebook": "notebook",
   "Pause": "pause", "Frame numbers": "stats", "Record frames": "record",
 };
@@ -51,7 +52,7 @@ test("every key on the controls page exists in the input and does what the line 
 
 test("every controller button on the page does what the line says", async () => {
   for (const row of rows) {
-    const name = does[row.label], kind = row.label === "Switch in a fight" ? "fight" : mode(name);
+    const name = does[row.label], kind = row.label === "Switch in a fight" || row.label === "Jump in a fight" ? "fight" : mode(name);
     // Pause, and the frame keys, have no button of their own to check here.
     for (const list of row.chord ? [row.pad] : row.pad.map((i) => [i])) {
       const told = await press(kind, () => { held = list; });
@@ -59,6 +60,18 @@ test("every controller button on the page does what the line says", async () => 
       else assert.ok(told(name), `${row.label}: button ${list}`);
     }
   }
+});
+
+test("Shift and Space jump during a fight while Space alone dodges", async () => {
+  const jump = await press("fight", () => {
+    send(page, "keydown", { code: "ShiftLeft" });
+    send(page, "keydown", { code: "Space" });
+  });
+  assert.ok(jump("jump"));
+  assert.equal(jump("dodge"), false);
+  const dodge = await press("fight", () => send(page, "keydown", { code: "Space" }));
+  assert.ok(dodge("dodge"));
+  assert.equal(dodge("jump"), false);
 });
 
 test("the mouse lines are true", async () => {

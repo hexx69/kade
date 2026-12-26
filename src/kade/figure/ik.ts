@@ -1,5 +1,5 @@
 // Two-bone reach for a leg or an arm, in world space. The bend keeps the plane the clip gave it.
-import { Object3D, Quaternion, Vector3 } from "three";
+import { Matrix4, Object3D, Quaternion, Vector3 } from "three";
 
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), u = new Vector3(), w = new Vector3(), axis = new Vector3();
 const turn = new Quaternion(), world = new Quaternion(), parent = new Quaternion();
@@ -52,4 +52,40 @@ export function reachLeg(upper: Object3D, lower: Object3D, end: Object3D, target
   b.setFromMatrixPosition(lower.matrixWorld);
   c.setFromMatrixPosition(end.matrixWorld);
   twist(lower, turn.setFromUnitVectors(u.subVectors(c, b).normalize(), w.subVectors(ankle, b).normalize()));
+}
+
+
+/** Halvar's right arm has a fixed hinge plane. Build both joint frames from that plane
+ * so the elbow keeps its side of the sword when the wrist crosses the chest. */
+export function createSwordArm(upper: Object3D, lower: Object3D, hand: Object3D) {
+  // Plane bases measured in shield idle on the baked Bip01 rig.
+  const upperBasis = new Quaternion(-.752429075, 0, 0, .658673264).invert();
+  const lowerBasis = new Quaternion(.719092029, 0, 0, -.694914853).invert();
+  const upperReach = lower.position.length(), lowerReach = hand.position.length();
+  const basis = new Matrix4(), normal = new Vector3(), from = new Vector3(), aim = new Vector3();
+  const bend = new Vector3(), joint = new Vector3(), first = new Vector3(), second = new Vector3();
+  const up = new Vector3(0, 1, 0), tail = new Vector3(), pose = new Quaternion();
+  return (target: Vector3, yaw: number, grip: Quaternion, weight: number) => {
+    if (weight <= 0) return;
+    from.setFromMatrixPosition(upper.matrixWorld);
+    aim.subVectors(target, from);
+    const scale = upper.getWorldScale(tail).x, a = upperReach * scale, b = lowerReach * scale;
+    const far = Math.min(Math.max(aim.length(), Math.abs(a - b) + .012), (a + b) * .997);
+    aim.normalize();
+    // An outside, low elbow keeps the hinge on the same side as the wrist crosses the chest.
+    bend.set(-.48, -.80, -.31).applyAxisAngle(up, yaw).projectOnPlane(aim).normalize();
+    normal.crossVectors(bend, aim).normalize();
+    const along = (a * a - b * b + far * far) / (2 * far);
+    joint.copy(aim).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, a * a - along * along)));
+    first.copy(joint).normalize();
+    second.copy(aim).multiplyScalar(far).sub(joint).normalize();
+    pose.setFromRotationMatrix(basis.makeBasis(first, normal, tail.crossVectors(first, normal))).multiply(upperBasis);
+    if (weight < 1) pose.copy(upper.getWorldQuaternion(world).slerp(pose, weight));
+    face(upper, pose);
+    pose.setFromRotationMatrix(basis.makeBasis(second, normal, tail.crossVectors(second, normal))).multiply(lowerBasis);
+    if (weight < 1) pose.copy(lower.getWorldQuaternion(world).slerp(pose, weight));
+    face(lower, pose);
+    pose.copy(hand.getWorldQuaternion(world)).slerp(grip, weight);
+    face(hand, pose);
+  };
 }
