@@ -92,13 +92,16 @@ export function createSea(world: World) {
   const broken = noise(q.mul(2.3).add(vec2(time.mul(.22), time.mul(-.13))));
   const teeth = noise(q.mul(7.9).add(vec2(time.mul(.26), time.mul(-.33))));
   const alongside = hullEdge.add(broken.mul(.11)).add(teeth.mul(.042).mul(smoothstep(42, 9, far)));
-  const hullFoam = smoothstep(-.14, -.027, alongside).mul(smoothstep(.22, .075, alongside))
-    .mul(smoothstep(-.34, .19, broken.add(teeth.mul(.26))));
+  const hullFoam = smoothstep(-.085, -.015, alongside).mul(smoothstep(.135, .052, alongside))
+    .mul(smoothstep(-.27, .22, broken.add(teeth.mul(.33))));
   const coastFoam = smoothstep(.32, .16, fixedEdge.add(broken.mul(.22))).mul(smoothstep(-.40, .016, teeth));
   const contact = max(hullFoam, coastFoam);
-  const ring = smoothstep(.13, .07, abs(edge.sub(float(.95).add(lap)))).mul(smoothstep(-.05, .1, broken));
-  const outer = smoothstep(.09, .04, abs(edge.sub(float(2.0).sub(lap)))).mul(smoothstep(.15, .3, broken));
-  c = mix(c, color(0xe9f0ee), max(max(contact, ring), outer.mul(.7)));
+  const trace = edge.add(teeth.mul(.085)).add(broken.mul(.13));
+  const ring = smoothstep(.066, .022, abs(trace.sub(float(.95).add(lap))))
+    .mul(smoothstep(-.12, .17, broken.add(teeth.mul(.32))));
+  const outer = smoothstep(.048, .018, abs(trace.sub(float(2.0).sub(lap))))
+    .mul(smoothstep(.06, .35, broken.add(teeth.mul(.37))));
+  c = mix(c, color(0xe9f0ee), max(contact, max(ring.mul(.72), outer.mul(.5))));
   const eyeY = cameraPosition.y.sub(swellAt(cameraPosition.xz));
   c = mix(c, mix(color(0x173c3b), color(0x8ab59b), s.y.mul(.65).add(shoal.mul(.2))), smoothstep(SEA + .1, SEA - .2, eyeY));
   const murk = smoothstep(20, 53, far).mul(smoothstep(SEA, SEA - .12, eyeY));
