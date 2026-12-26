@@ -173,7 +173,6 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
       effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
       crab.update(k, simulationTime, camera, w.heroes[w.active].pos, compiling, capture && this.frame?.crabSilhouette);
       life.update(simulationTime, k, camera.position, compiling, camera, detail);
-      terrace.userData.detail(camera, detail, compiling);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z) / Math.sqrt(detail));
       renderer.info.reset();
       // Sharp where the player looks: on his hero, or on whatever a fixed picture is aimed at.

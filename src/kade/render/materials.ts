@@ -86,10 +86,12 @@ export function town(tones, { kind = "solid", atlas = null, sheets = null, cliff
   if (cliff) {
     const marks = texture(cliff, attribute("uv", "vec2")).r;
     const paper = carved ? marks : mix(.54, .86, smoothstep(.35, .53, marks)).add(smoothstep(.57, .85, marks).mul(.14));
-    const cut = smoothstep(.035, carved ? .17 : .29, marks);
     const distance = length(P.sub(cameraPosition));
+    // The cliff's recesses carry the same drawing into the distance, with reflected light between the cuts.
+    const afar = carved ? float(0) : smoothstep(85, 245, distance);
+    const cut = mix(smoothstep(.035, carved ? .17 : .29, marks), smoothstep(.02, .55, marks), afar);
     const haze = smoothstep(100, 450, distance).mul(.11);
-    base = mix(base, vec3(.62, .74, .88), haze).mul(mix(.025, 1, cut));
+    base = mix(base, vec3(.62, .74, .88), haze).mul(mix(mix(.025, .36, afar), 1, cut));
     const bed = P.y.add(P.x.mul(.09)).add(stain.mul(.95)).div(5.3).fract();
     const seam = smoothstep(.93, .99, bed).mul(smoothstep(-.22, .24, patch)).mul(.23);
     const facing = normalWorld.dot(vec3(...SUN).normalize());
@@ -97,7 +99,7 @@ export function town(tones, { kind = "solid", atlas = null, sheets = null, cliff
     const facet = smoothstep(.03, .24, facing);
     const grain = P.x.add(P.z.mul(.61)).add(P.y.mul(.22)).add(stain.mul(1.55)).div(1.16).fract();
     const toolMarks = smoothstep(.78, .97, grain).mul(smoothstep(.07, .35, patch)).mul(.27);
-    base = base.mul(mix(.065, mix(.57, 1, facet), undercut));
+    base = base.mul(mix(mix(.065, .31, afar), mix(.57, 1, facet), undercut));
     tone = carved ? paper : paper.mul(max(seam, toolMarks).oneMinus());
   }
   if (atlas) {

@@ -103,7 +103,7 @@ export async function createDogModel(world, buffer, ktx) {
     /** `far` metres from the eye. Close enough to see inside it, it steps out of the picture. */
     seen(far) {
       root.visible = far > .75;
-      detail(far < 2.5 ? 0 : far < 10 ? 1 : 2);
+      detail(far < (level === 0 ? 4.4 : 4) ? 0 : far < (level === 2 ? 11.5 : 13) ? 1 : 2);
     },
     warm(on) { if (on) lods.forEach((g) => { g.visible = true; }); else { level = -1; detail(1); } },
   };

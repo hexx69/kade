@@ -159,12 +159,12 @@ export async function createFigures(world, files, ktx) {
       },
       /** All detail levels at once, only while materials are being built. */
       warm(on: boolean) { warm = on; if (on) { for (const group of lods.values()) group.visible = true; } else { level = ""; detail(guard ? "far" : "middle"); } },
-      /** The play camera stands 3.2 m behind the hero, and the simpler mesh loses his curls there. Hysteresis holds the level as the camera bobs. */
+      /** Keep curls and cloth seams through conversations. Hysteresis holds the level as the camera bobs. */
       seen(distance, fov) {
         if (guard || warm) return;
         const apparent = distance * Math.tan(fov * Math.PI / 360) / Math.tan(55 * Math.PI / 360);
-        detail(apparent < (level === "near" ? 4.4 : 4.1) ? "near"
-          : apparent < (level === "far" ? 8.4 : 9.4) ? "middle" : "far");
+        detail(apparent < (level === "near" ? 5.8 : 5.3) ? "near"
+          : apparent < (level === "far" ? 11.2 : 12.5) ? "middle" : "far");
       },
     };
   });

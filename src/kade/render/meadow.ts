@@ -335,7 +335,7 @@ export async function createMeadow(world: World, wheat: ArrayBuffer, stubble: Ar
       const distance = mesh.geometry.boundingBox!.distanceToPoint(camera.position);
       showDetail(mesh, detailCoverage(distance, 35 * range), true, compiling);
     }
-    field.update(camera, compiling, range, simulationTime);
+    field.update(simulationTime);
     insects.update(camera,compiling);
   } };
 }
