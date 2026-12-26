@@ -55,7 +55,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
 
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1600, 32, 16), skyInk());
   const submergedSky = new THREE.Mesh(sky.geometry, unlit(belowSky(), { side: THREE.BackSide, depthWrite: false }));
-  submergedSky.scale.setScalar(.02);
+  submergedSky.scale.setScalar(.043);
   scene.add(submergedSky);
   const sea = createSea(world), waterEffects = createWaterEffects(world);
   scene.add(sea.mesh, waterEffects.root, createDrift(), sky);
@@ -154,7 +154,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
         }
       }
       const underwater = from.y < SEA;
-      const far = underwater ? 35 : cameraData.far;
+      const far = underwater ? 70 : cameraData.far;
       if (camera.fov !== fov || camera.far !== far) { camera.fov = fov; camera.far = far; camera.updateProjectionMatrix(); }
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
       sky.visible = !underwater;

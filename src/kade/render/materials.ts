@@ -23,10 +23,10 @@ export const hatch = Fn(([q, dist]) => {
   const gap = (size) => smoothstep(-.25, .30, noise(vec2(q.x.sub(q.y).mul(1.3).div(size).mul(.05), q.x.add(q.y).div(size).mul(.45))));
   return line.mul(mix(gap(s), gap(s.mul(2)), f));
 });
-export function ink(base, tone = float(1)) {
+export function ink(base, tone = float(1), murk = float(0)) {
   const m = new THREE.MeshLambertNodeMaterial();
   m.colorNode = vec3(1);
-  m.mrtNode = mrt({ albedo: vec4(base, tone), shape: vec4(normalView.mul(.5).add(.5), hatch(flat(positionWorld, normalWorld), length(positionWorld.sub(cameraPosition)))) });
+  m.mrtNode = mrt({ albedo: vec4(base, tone), shape: vec4(normalView.mul(.5).add(.5), hatch(flat(positionWorld, normalWorld), length(positionWorld.sub(cameraPosition)))).mul(murk.oneMinus()) });
   return m;
 }
 /** For figures that move and bend: the hatching is pinned to the body as modelled, so it does not swim. */

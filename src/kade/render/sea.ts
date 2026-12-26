@@ -5,6 +5,7 @@ import * as THREE from "three/webgpu";
 import { abs, attribute, cameraPosition, color, cos, float, fract, length, max, min, mix, positionLocal, positionWorld, sin, smoothstep, uniform, vec2, vec3 } from "three/tsl";
 import { time, unlit } from "./materials.ts";
 import { wash } from "./swash.ts";
+import { belowSky } from "./below.ts";
 import { noise } from "./noise.ts";
 import decor from "../data/town.json" with { type: "json" };
 import { shoreRocks } from "../town/coast.ts";
@@ -87,7 +88,8 @@ export function createSea(world: World) {
   const outer = smoothstep(.09, .04, abs(edge.sub(float(2.0).sub(lap)))).mul(smoothstep(.15, .3, broken));
   c = mix(c, color(0xe9f0ee), max(max(contact, ring), outer.mul(.7)));
   c = mix(c, mix(color(0x173c3b), color(0x8ab59b), s.y.mul(.65).add(shoal.mul(.2))), smoothstep(SEA + .1, SEA - .2, cameraPosition.y));
-  const material = unlit(c, { side: THREE.DoubleSide });
+  const murk = smoothstep(20, 53, far).mul(smoothstep(SEA, SEA - .12, cameraPosition.y));
+  const material = unlit(mix(c, belowSky(), murk), { side: THREE.DoubleSide });
   const swell = sin(q.x.mul(.21).add(time.mul(.9))).mul(sin(q.y.mul(.33).add(time.mul(1.2)))).mul(.11).add(sin(q.x.add(q.y).mul(.71).add(time.mul(1.7))).mul(.04));
   material.positionNode = positionLocal.add(vec3(0, swell.mul(smoothstep(120, 40, far)), 0));
   const mesh = new THREE.Mesh(geometry, material);

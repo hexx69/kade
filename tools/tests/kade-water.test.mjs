@@ -161,3 +161,19 @@ test("sprint swims down and up along the camera aim, with Space taking precedenc
   pose(eye, aim, w.camera);
   assert.ok(eye.y > SEA && aim.y > eye.y, JSON.stringify({ eye, aim }));
 });
+
+test("the beach shelf connects to the bed and old dive saves clear the new slope", async () => {
+  const w = await createWorld(area);
+  const ground = (x, z) => SEA - w.physics.ray(x, SEA, z, 0, -1, 0, 8);
+  const near = ground(3.3, -37), across = ground(3.5, -37);
+  assert.ok(Math.abs(near - across) < .12, JSON.stringify({ near, across }));
+  assert.ok(ground(-1, -37) < near - 1 && Math.abs(ground(-10, -37) + 8.2) < .02);
+  assert.ok(Math.abs(ground(18, -49.9) - ground(18, -50.1)) < .12);
+  put(w, 3.3, -7.5, -37, Math.PI);
+  const old = snapshot(w);
+  old.heroes.kade.breath = 23;
+  assert.ok(restore(w, old));
+  assert.ok(Math.abs(active(w).pos.y - near - .05) < .02);
+  assert.equal(active(w).water.mode, "swim");
+  assert.equal(active(w).water.breath, 23);
+});

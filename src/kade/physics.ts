@@ -93,18 +93,36 @@ export function beachHeight(left: number, right: number, foot: number, top: numb
   return Math.max(low, height - ends * smooth((top - z) / 2.3) * 1.39);
 }
 
-/** Same indexed triangles for the sand people see and for the sand they stand on. */
+export const SEABED = -8.2;
+const shelf = [.35, .7, 1, 2, 3.2, 4.6, 6.3, 8.2, 10.5, 13.5, 17.5, 24, 34, 52, 85, 145];
+function across(start: number, end: number, segments: number) {
+  return [...shelf.map(n => start - n).reverse(),
+    ...Array.from({ length: segments + 1 }, (_, i) => start + (end - start) * i / segments),
+    ...shelf.map(n => end + n)];
+}
+
+/** Extend the beach into the shelf with the same indexed triangles in the camera and in the physics world. */
 export function beachSurface(x: number, y: number, z: number, w: number, h: number, d: number) {
-  const columns = 42, rows = 26;
-  const vertices = new Float32Array((columns + 1) * (rows + 1) * 3);
-  const indices = new Uint32Array(columns * rows * 6);
-  const left = x - w / 2, right = x + w / 2;
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= columns; i++) {
-    const a = j * (columns + 1) + i, px = left + i * w / columns, pz = z + j * d / rows;
-    vertices.set([px, beachHeight(left, right, z, z + d, y, y + h, px, pz), pz], a * 3);
-    if (i === columns || j === rows) continue;
-    const b = a + columns + 1;
-    indices.set([a, b, a + 1, a + 1, b, b + 1], (j * columns + i) * 6);
+  const left = x - w / 2, right = x + w / 2, top = z + d;
+  const xs = across(left, right, 42), zs = across(z, top, 26);
+  const columns = xs.length, rows = zs.length;
+  const vertices = new Float32Array(columns * rows * 3);
+  const indices = new Uint32Array((columns - 1) * (rows - 1) * 6);
+  let k = 0;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+    const a = j * columns + i, px = xs[i], pz = zs[j];
+    const bx = Math.max(left, Math.min(right, px)), bz = Math.max(z, Math.min(top, pz));
+    const beach = beachHeight(left, right, z, top, y, y + h, bx, bz);
+    const away = Math.hypot(px - bx, pz - bz);
+    const seaward = Math.max(0, z - pz) / Math.max(.001, away);
+    const margin = 10 - 6.8 * seaward + Math.sin(px * .39 + pz * .26) * 1.1;
+    const blend = smooth(away / margin);
+    // Low ripples on the transitional shelf; the landing lies on an even stone bed.
+    const relief = .19 * Math.sin(px * .91 + pz * .47) * Math.cos(pz * .73) * blend * (1 - blend) * 4;
+    vertices.set([px, beach + (SEABED - beach) * blend + relief, pz], a * 3);
+    if (i === columns - 1 || j === rows - 1) continue;
+    const b = a + columns;
+    indices.set([a, b, a + 1, b, b + 1, a + 1], k); k += 6;
   }
   return { vertices, indices };
 }

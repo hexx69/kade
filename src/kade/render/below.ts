@@ -2,8 +2,9 @@
 import * as THREE from "three/webgpu";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { abs, attribute, cameraPosition, color, fract, length, mix, positionLocal, positionWorld, sin, smoothstep, texture, vec2, vec3 } from "three/tsl";
+import { abs, attribute, cameraPosition, color, fract, length, mix, positionLocal, positionWorld, sin, smoothstep, vec2, vec3 } from "three/tsl";
 import { SEA } from "../swim.ts";
+import { SEABED as bed } from "../physics.ts";
 import type { World } from "../world.ts";
 import { column } from "../town/masonry.ts";
 import { one, random, rgb, Shape, type P } from "../town/shape.ts";
@@ -11,7 +12,6 @@ import { ink, time, unlit } from "./materials.ts";
 import { noise } from "./noise.ts";
 import { shapeGeometry } from "./beach.ts";
 
-const bed = -8.2;
 const tau = Math.PI * 2;
 const paint = (hex: string) => ({ colour: rgb(hex) });
 const stone = ["#abb19b", "#8e9985", "#b5b69d", "#93977d"].map(paint);
@@ -34,16 +34,16 @@ function shaftLight(p: typeof positionWorld) {
   return smoothstep(.17,.037,abs(fract(lane).sub(.5))).mul(smoothstep(-.12,.24,noise(entry.mul(.18))));
 }
 
-export function belowSky() {
+export function belowSky(p = positionWorld) {
   // Sample slanting patches of sunlight at increasing distances through the water.
-  const ray = positionWorld.sub(cameraPosition).normalize();
+  const ray = p.sub(cameraPosition).normalize();
   const shaft = [2,5,9,14].map(d => shaftLight(cameraPosition.add(ray.mul(d))));
   const light = shaft[0].mul(.37).add(shaft[1].mul(.30)).add(shaft[2].mul(.21)).add(shaft[3].mul(.12));
   const shallows = smoothstep(-7.9,SEA,cameraPosition.y).mul(ray.y.mul(.48).add(.53));
   return mix(mix(color("#142d2c"),color("#28514b"),shallows),color("#678b77"),light.mul(shallows).mul(.41));
 }
 
-function engravedWater(base: typeof positionWorld) {
+export function engravedWater(base: typeof positionWorld) {
   const q = positionWorld.xz, p = positionWorld;
   const wave = noise(q.mul(.84).add(vec2(time.mul(.18), time.mul(-.11))));
   const a = abs(fract(q.x.mul(1.72).add(q.y.mul(.93)).add(wave.mul(.44)).add(time.mul(.21))).sub(.5));
@@ -220,7 +220,7 @@ async function scannedRocks(bytes: ArrayBuffer, material: THREE.Material) {
   return rocks;
 }
 
-export async function createBelow(world: World, sand: THREE.Texture, rockBytes: ArrayBuffer) {
+export async function createBelow(world: World, rockBytes: ArrayBuffer) {
   const root = new THREE.Group();
   const p = positionWorld, q = p.xz;
   const stoneMaterial = ink(engravedWater(attribute("color","vec3")));
@@ -232,11 +232,6 @@ export async function createBelow(world: World, sand: THREE.Texture, rockBytes: 
   const ruins = new THREE.Mesh(shapeGeometry(landing()),carved);
   const rocks = await scannedRocks(rockBytes,stoneMaterial);
   for (const mesh of [ruins,rocks]) { mesh.castShadow = mesh.receiveShadow = true; root.add(mesh); }
-  const floorMaterial = ink(engravedWater(mix(color("#879383"),color("#a0a997"),noise(q.mul(.31)).mul(.5).add(.5))),
-    textureSand(sand) as Parameters<typeof ink>[1]);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(130,140),floorMaterial);
-  floor.rotation.x = -Math.PI/2; floor.position.set(10,bed-.02,-49); floor.receiveShadow = true;
-
   const weed = unlit(waterColour(attribute("color","vec3")),{side:THREE.DoubleSide});
   const strength = attribute("sway","float");
   weed.positionNode = positionLocal.add(vec3(sin(time.mul(1.38).add(positionLocal.z.mul(.72))).mul(strength),0,sin(time.add(positionLocal.x.mul(.38))).mul(strength).mul(.55)));
@@ -266,8 +261,7 @@ export async function createBelow(world: World, sand: THREE.Texture, rockBytes: 
   const r = random(541);
   const drifting = Array.from({length:dust.count},()=>[8+r()*17,-7.9+r()*6,-65+r()*15,.007+r()*.022,r()*tau]);
   dust.frustumCulled = false; root.add(dust);
-  return { root, floor, update(now: number, submerged: boolean, eye: THREE.Vector3, compiling: boolean) {
-    floor.visible = compiling || submerged;
+  return { root, update(now: number, submerged: boolean, eye: THREE.Vector3, compiling: boolean) {
     root.visible = compiling || (submerged && eye.distanceToSquared(centerOfSite) < 36**2);
     if (!root.visible) return;
     const hero = world.heroes[world.active].pos;
@@ -308,6 +302,3 @@ export async function createBelow(world: World, sand: THREE.Texture, rockBytes: 
 }
 
 const centerOfSite = new THREE.Vector3(16,-5,-58);
-function textureSand(sand: THREE.Texture) {
-  return texture(sand,positionWorld.xz.mul(vec2(.8,.95))).r.mul(.36).add(.64);
-}
