@@ -11,6 +11,20 @@ One orchestrator (GPT-6.2 Sol, high) keeps this list moving. The lead (Claude) p
 5. After a stop, anybody can go on: read this table and `git log --grep "^Now "`.
 6. Owner's fixed wishes: keep the look of the water (add life, do not repaint it); keep the boats and people as they are; free assets only; everything should be satisfying to do and to watch; settings belong on the Settings page.
 
+## Without the lead
+
+The owner wants the work to go on without Claude Opus, whose credits run low (26 December). The orchestrator is then **acting lead**: it goes on from batch to batch by itself and may publish. It publishes (`git push origin <branch>:after-kade <branch>:main`, only as a fast-forward, never with force) when all of this is true, and writes it into the commit "Now batch X live":
+
+1. Type check, all tests and the build pass on the exact commit; no script over 1 MB.
+2. The mission was played to the end card on the server on that commit, with an old save loaded once.
+3. A model that did not build it has looked at film from the player's camera and accepts it.
+4. Triangles and draw calls in the terrace view and the three-guard fight are at most 10 % above the last live version. The Mac cannot be measured without the lead, so this stands in for it.
+5. After the push: wait for `version.json` to show the commit, then load `/`, `/kade.html` and `/?city=1` from the live site and start the game there once. If anything is broken: `git revert` the batch, push that, then repair.
+
+It never spends money, opens accounts, changes the server's services, deletes what it did not make, or publishes personal details. Those and matters of taste go to "Waiting for the owner" below, and it works on something else meanwhile. After each live batch it updates `board/board.json` with pictures and runs `node board/build.mjs`, so the owner's page stays true.
+
+**Order of all open work:** F1 leftovers, F2, F3, F4, F5 (COMBAT-PLAN.md), V1 to V4 (VERSUS.md), C1 to C4, then F6 to F8, V5 to V8, then the board from the top.
+
 ## Batch A: faults seen by the lead on the live site, 26 December (33563d4)
 
 | Id | Fault | Proof | Done when | State |
@@ -51,6 +65,16 @@ On the Mac, start with W, hold Shift through the run, release it, and let the la
 
 Rows F1 to F8 stand in [COMBAT-PLAN.md](COMBAT-PLAN.md) with what counts as done. F1, F2 and F3 make one batch: "one great fight". F1 has a playable handoff in the combat plan with films and measurements. The lead plays F1 before F2 starts. Then F4 and F5, then C, with F6 to F8 in between as they fit the story.
 
+### F1, played by the lead on 26 December: live, with leftovers
+
+Accepted: hand and sword as one, eight cuts, reach, flow. Changed by the lead: the wind-ups had been doubled (light 150 to 300 ms) and a click took .45 s to land, which felt like mud. They are back near the book (light 190 to 205 ms, lands in about .3 s) and a test keeps it; the sword arm may turn up to .62 rad per 60th for that. Answering at once is worth more than a slower, prettier arm.
+
+Leftovers, first thing to do:
+- **The sword is two bars with a gap** through which one sees the background, from close by (Halvar and guards). Give the blade a closed body with a fuller, edge and point (`tools/assets/halvar/kit.py`).
+- With his back to the stairs, the camera ends up behind a guard whose body fills the picture. Fade or cut away whoever stands between camera and hero, or lift the camera.
+- The shield hides the first cut at .8 m, and the thrust cannot be read from behind: move the shield aside in the wind-up, let the thrust come over the shoulder line.
+- After a missed first cut the chain sometimes drops to idle for a moment. A click up to .25 s early should count.
+
 ## Batch C: the first ten minutes (STORY.md)
 
 | Id | What | Done when | State |
@@ -61,6 +85,10 @@ Rows F1 to F8 stand in [COMBAT-PLAN.md](COMBAT-PLAN.md) with what counts as done
 | C4 | Switching between the two as a moment of its own, and the other one fighting along | film, board items `switch`, `companion` | todo |
 
 Later: boat, Harbour Master, map, desert. Not before C is live. For the land round the harbour, try real height data of a rocky Mediterranean coast (Copernicus DEM GLO-30, check its terms, credit it) as the large shape under our own rocks and buildings. No Google Maps or Google 3D Tiles: their terms do not let us take shapes out or keep them.
+
+## Batch V: styles, 1 v 1, 1 v 2, 2 v 2
+
+Rows V1 to V8 stand in [VERSUS.md](VERSUS.md).
 
 ## Waiting for the owner
 

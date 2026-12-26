@@ -259,7 +259,7 @@ for (const [name, path] of Object.entries(CUTS)) test(`Halvar's ${name} lands fr
       joints.forEach((joint, n) => {
         const angle = joint.quaternion.angleTo(previous[n]);
         const weaponArm = /_R_(UpperArm|Forearm|Hand)$/.test(joint.name);
-        assert.ok(angle <= (weaponArm ? .48 : .30), `${name} at ${gap} m, ${joint.name} turned ${angle.toFixed(3)} rad in one step`);
+        assert.ok(angle <= (weaponArm ? .62 : .30), `${name} at ${gap} m, ${joint.name} turned ${angle.toFixed(3)} rad in one step`);
         swing = Math.max(swing, angle);
         previous[n].copy(joint.quaternion);
       });
@@ -307,4 +307,15 @@ test("a cut stops correcting its heading in the last 60 ms and leaves room for a
   assert.equal(h.yaw, yaw);
   assert.equal(g.fight.hp, 50);
   w.physics.world.free();
+});
+
+test("a light click reaches the enemy in under .3 s", async () => {
+  const { CUTS } = await import("../../src/kade/fight/cuts.ts");
+  const { attacks } = JSON.parse(readFileSync(new URL("../../src/kade/data/fight.json", import.meta.url)));
+  for (const name of ["light1", "light2", "light3", "thrust", "running", "rising"]) {
+    assert.ok(CUTS[name]);
+    // The blade crosses the body in front of him near the middle of its path.
+    const lands = attacks[name].startup + attacks[name].active * .5;
+    assert.ok(lands <= .29, `${name} lands after ${lands.toFixed(3)} s`);
+  }
 });

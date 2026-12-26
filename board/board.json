@@ -484,7 +484,7 @@
    "stage": 2,
    "group": "Fight",
    "name": "Sword and shield",
-   "now": 6,
+   "now": 7,
    "status": "doing",
    "who": "Sol",
    "needs": [
@@ -496,7 +496,7 @@
    "picture": "now-f1",
    "files": "",
    "done": "Chain, heavy, guard, parry, dodge with the times in FIGHT.md; three forms; weapon path a clean arc",
-   "note": "F1 brings eight blade paths, timed approaches and recovery windows into the guard fight. Independent and Mac review pending.",
+   "note": "Eight cuts that follow a real path, reach the enemy and flow into each other. A click lands in .3 s. Open: the blade looks like two bars from close up, the aura is not there yet.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1375,7 +1375,7 @@
    "picture": "",
    "files": "",
    "done": "One is Kade, one is Halvar; one browser hosts",
-   "note": ""
+   "note": "Plan written: 1 against 1, 1 against 2, 2 against 2. First on one computer, then over the internet."
   },
   {
    "id": "wide",
@@ -1415,9 +1415,14 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 4 % of the weekly limit used at the last reading on 26 December.",
+ "limit": "Codex (GPT models): 9 % of the weekly limit used or a little more on 26 December.",
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
+  {
+   "picture": "now-f1",
+   "time": "26 Dec, 20:00",
+   "text": "New sword cuts: they reach, flow and land quickly"
+  },
   {
    "picture": "now-b4",
    "time": "26 Dec, 19:15",
