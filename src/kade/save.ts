@@ -57,7 +57,7 @@ export function restore(w: World, s: Save) {
   for (const h of w.heroes) {
     // The shelf now slopes off the beach. Lift an old dive save that would start beneath that sand.
     if (w.area.name === "terrace" && h.pos.y < SEA - .055) {
-      const depth = w.physics.ray(h.pos.x, SEA, h.pos.z, 0, -1, 0, 8);
+      const depth = w.physics.seabed(h.pos.x, SEA, h.pos.z, 8);
       const floor = SEA - depth;
       if (depth > .055 && depth < 8 && h.pos.y < floor - .02) place(h, h.pos.x, floor + .05, h.pos.z);
     }

@@ -3,9 +3,9 @@ import RAPIER from "@dimforge/rapier3d-compat";
 import movement from "./data/movement.json" with { type: "json" };
 import { wedge, type Solid } from "./area.ts";
 import town from "./data/town.json" with { type: "json" };
-import { hullVolume } from "./town/hull.ts";
+import { hullSection, hullVolume } from "./town/hull.ts";
 import type { P } from "./town/shape.ts";
-import { SEA, floatClearance } from "./swell.ts";
+import { SEA, floatClearance, floatOn } from "./swell.ts";
 import { STEP } from "./loop.ts";
 export { RAPIER };
 export type Collider = RAPIER.Collider;
@@ -37,6 +37,7 @@ export async function makePhysics(list: Solid[], harbour = false) {
     const collider = world.createCollider(desc.setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.turn / 2), z: 0, w: Math.cos(s.turn / 2) }), fixed);
     material.set(collider.handle, s.material);
   }
+  const decks: { at: number[]; body: RAPIER.RigidBody }[] = [], deckHandles = new Set<number>();
   if (harbour) {
     for (const boat of town.boats) {
       // An open gunwale must block the lens even when a swimmer passes inside the boat's outline.
@@ -44,6 +45,16 @@ export async function makePhysics(list: Solid[], harbour = false) {
       const clearance = boat.at[1] <= SEA + .3 ? floatClearance(boat.length) : 0;
       const hull = RAPIER.ColliderDesc.convexHull(hullVolume({ ...boat, at: boat.at as P }, clearance));
       if (hull) world.createCollider(hull.setSensor(true), fixed);
+      if (boat.deck) {
+        const deck = hullSection(0, boat.length, .5), halfYaw = boat.yaw / 2;
+        const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+        const boards = world.createCollider(RAPIER.ColliderDesc.cuboid(deck.wide * .78, .065, boat.length * .29)
+          .setTranslation(0, deck.up - .065, 0)
+          .setRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) }), body);
+        material.set(boards.handle, "wood");
+        deckHandles.add(boards.handle);
+        decks.push({ at: boat.at, body });
+      }
     }
     for (const { from, to } of town.breakwater) {
       const dx = to[0] - from[0], dz = to[2] - from[2], halfYaw = Math.atan2(dx, dz) / 2;
@@ -54,8 +65,22 @@ export async function makePhysics(list: Solid[], harbour = false) {
   }
   const ray = new RAPIER.Ray(v(), v()), still = { x: 0, y: 0, z: 0, w: 1 };
   let ball: RAPIER.Ball | undefined;
+  const floatAt = v(), rotation = { x: 0, y: 0, z: 0, w: 1 };
+  const tide = (seconds: number) => {
+    for (const { at, body } of decks) {
+      floatOn(floatAt, rotation, at[0], at[1], at[2], seconds);
+      body.setTranslation(floatAt, false); body.setRotation(rotation, false);
+    }
+  };
+  const sandOnly = (collider: RAPIER.Collider) => material.get(collider.handle) === "beach";
+  const waterbed = (collider: RAPIER.Collider) => !deckHandles.has(collider.handle);
+  tide(0);
   return {
-    world,
+    world, tide,
+    seabed(x: number, y: number, z: number, far: number) {
+      set(ray.origin as V, x, y, z); set(ray.dir as V, 0, -1, 0);
+      return world.castRay(ray, far, true, LEVEL, undefined, undefined, undefined, sandOnly)?.timeOfImpact ?? far;
+    },
     /** A kinematic capsule and the controller that walks it over steps and slopes. */
     walker(height: number, radius: number, at: V) {
       const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(at.x, at.y + height / 2, at.z));
@@ -72,6 +97,10 @@ export async function makePhysics(list: Solid[], harbour = false) {
       set(ray.origin as V, x, y, z); set(ray.dir as V, dx, dy, dz);
       const hit = world.castRay(ray, far, true, LEVEL);
       return hit ? hit.timeOfImpact : far;
+    },
+    waterDepth(x: number, y: number, z: number, far: number) {
+      set(ray.origin as V, x, y, z); set(ray.dir as V, 0, -1, 0);
+      return world.castRay(ray, far, true, LEVEL, undefined, undefined, undefined, waterbed)?.timeOfImpact ?? far;
     },
     groundMaterial(x: number, y: number, z: number) {
       set(ray.origin as V, x, y + .35, z); set(ray.dir as V, 0, -1, 0);

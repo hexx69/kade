@@ -182,7 +182,7 @@
   ],
   "boats": [
     {"at": [7.5, -0.42, -33.1], "yaw": 1.38, "length": 4.3},
-    {"at": [11, -1.2, -53], "yaw": 1.25, "length": 9.5, "sail": true},
+    {"at": [11, -1.2, -53], "yaw": 1.25, "length": 9.5, "sail": true, "deck": true},
     {"at": [-30, -1.2, -82], "yaw": 2.2, "length": 9, "sail": true},
     {"at": [-33, -1.2, -147], "yaw": 1.05, "length": 12, "sail": true},
     {"at": [34, -1.2, -174], "yaw": 2.20, "length": 10, "sail": true}

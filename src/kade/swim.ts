@@ -14,10 +14,12 @@ export const swimming = (h: Hero) => h.water.mode === "swim";
 
 export function senseWater(w: World, h: Hero) {
   const s = h.water;
-  const wet = w.area.name === "terrace" && !h.move.kind && h.pos.y < SEA - .055;
-  s.depth = wet ? w.physics.ray(h.pos.x, SEA, h.pos.z, 0, -1, 0, cfg.floorDepth + 1) : 0;
+  const surface = SEA + waveHeight(h.pos.x, h.pos.z, w.steps * STEP);
+  const wet = w.area.name === "terrace" && !h.move.kind && h.pos.y < surface - .055;
+  const depth = wet ? w.physics.waterDepth(h.pos.x, surface, h.pos.z, cfg.floorDepth + 1) : 0;
+  s.depth = wet ? depth + SEA - surface : 0;
   const old = s.mode;
-  s.mode = !wet ? "" : s.depth > (old === "swim" ? .72 : .93) ? "swim" : "wade";
+  s.mode = !wet ? "" : depth > (old === "swim" ? .72 : .93) ? "swim" : "wade";
   if (old !== s.mode) {
     if (s.mode) h.turn.t = 1;
     if (s.mode === "swim") s.target = surfaceFeet(h);
@@ -25,7 +27,7 @@ export function senseWater(w: World, h: Hero) {
   }
   if (s.mode) s.wet = cfg.wetSeconds;
   else s.wet = Math.max(0, s.wet - STEP);
-  const submerged = s.mode === "swim" && h.pos.y + h.height < SEA - .09;
+  const submerged = s.mode === "swim" && h.pos.y + h.height < surface - .09;
   if (!submerged && s.breath >= cfg.breath) s.spent = false;
   s.breath = submerged ? Math.max(0, s.breath - STEP) : Math.min(cfg.breath, s.breath + STEP * 16);
 }
@@ -49,7 +51,8 @@ export function swim(w: World, h: Hero, amount: number) {
   const up = i.jump || (mine && w.commands.ascend);
   const dx = amount > .1 ? i.x / amount : Math.sin(h.yaw);
   const dz = amount > .1 ? i.z / amount : Math.cos(h.yaw);
-  if (i.jump && h.pos.y >= surface - .3 && traverse(w, h, dx, dz, SEA - .02)) {
+  const waterline = SEA + waveHeight(h.pos.x, h.pos.z, w.steps * STEP);
+  if (up && h.pos.y >= surface + waterline - SEA - .3 && traverse(w, h, dx, dz, waterline - .08)) {
     s.mode = "";
     return;
   }

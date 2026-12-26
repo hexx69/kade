@@ -198,8 +198,9 @@ test("the camera sweeps the boat hull and the segments between swimming frames",
     c.lookX = -Math.max(-.062, Math.min(.062, Math.atan2(Math.sin(delta), Math.cos(delta))));
     const direction = bearing - (w.camera.yaw - c.lookX);
     c.moveX = -Math.sin(direction); c.moveY = Math.cos(direction);
-    c.dive = i % 900 >= 500 && i % 900 < 610;
-    c.ascend = i % 900 >= 665 && i % 900 < 780;
+    const byBoat = Math.hypot(h.pos.x - 11, h.pos.z + 53) < 5.2;
+    c.dive = byBoat ? h.pos.y > -4.15 : i % 900 >= 500 && i % 900 < 610;
+    c.ascend = !byBoat && i % 900 >= 665 && i % 900 < 780;
     step(w, c);
     consume(c);
     if (!w.camera.swimView.on) continue;
@@ -234,4 +235,21 @@ test("boats and a resting swimmer follow the same travelling surface", async () 
     assert.ok(Math.abs(Math.hypot(rotation.x, rotation.y, rotation.z, rotation.w) - 1) < 1e-8);
   });
   assert.ok(highest - lowest > .2, JSON.stringify({highest,lowest}));
+});
+
+test("the controller's held ascent can board the rocking boat or pull up at the quay", async () => {
+  const w = await createWorld(area), h = active(w);
+  put(w, 11.7, -4, -55.1, -.32);
+  let boarded = false;
+  const boat = run(w, 4, c => {
+    boarded ||= h.grounded && w.physics.groundMaterial(h.pos.x, h.pos.y, h.pos.z) === "wood";
+    c.moveY = boarded ? 0 : .6; c.ascend = !boarded;
+  });
+  assert.ok(boat.has("swim") && boarded && h.grounded, JSON.stringify(h.pos));
+  assert.equal(w.physics.groundMaterial(h.pos.x, h.pos.y, h.pos.z), "wood");
+  run(w, 2.8, c => { c.moveY = 1; w.camera.yaw = 2.82; });
+  assert.equal(h.water.mode, "swim", JSON.stringify(h.pos));
+  put(w, -1.8, -4, -34.4, 0);
+  const quay = run(w, 6, c => { c.moveY = 1; c.ascend = true; });
+  assert.ok(quay.has("swim") && quay.has("") && h.pos.y > -.1, JSON.stringify(h.pos));
 });
