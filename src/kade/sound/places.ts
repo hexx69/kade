@@ -31,9 +31,9 @@ export function levelsAt(x: number, y: number, z: number, submerged: boolean) {
   return {
     sea: .39 * seaAir,
     wave: .43 * falloff(beachDistance, 16),
-    wind: (.78 + .24 * clamp(y / 6)) * (1 - .12 * seaAir),
-    wheat: .36 * falloff(Math.hypot(x + 32, y - 5, z + 4), 23),
-    market: .17 * falloff(Math.hypot(x - market[0], (y - .5) * 2, z - market[2]), 14),
+    wind: (.80 + .22 * clamp(y / 6)) * (1 - .10 * seaAir),
+    wheat: .30 * falloff(Math.hypot(x + 32, y - 5, z + 4), 23),
+    market: .105 * falloff(Math.hypot(x - market[0], (y - .5) * 2, z - market[2]), 14),
     boat: .43 * falloff(boatDistance, 10),
     underwater: submerged ? .43 : 0,
     cutoff: submerged ? 380 : 22_000,
