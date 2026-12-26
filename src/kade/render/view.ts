@@ -2,7 +2,7 @@ import { createStoryProps } from "./story.ts";
 // The one door to drawing. The game hands over a world and a blend between two steps; nothing here changes the world.
 import * as THREE from "three/webgpu";
 import { belowSky } from "./below.ts";
-import { SEA } from "../swim.ts";
+import { SEA, waveHeight } from "../swell.ts";
 import cameraData from "../data/camera.json" with { type: "json" };
 import cinemaData from "../data/cinema.json" with { type: "json" };
 import quality from "../data/quality.json" with { type: "json" };
@@ -71,7 +71,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
   scene.add(story.root);
   scene.add(life.root, terrace, hound.root, effects.root, crab.root);
   for (const f of figures) scene.add(f.root, f.mounted);
-  let compiling = false, detail = DETAIL[LOOK.distance].range;
+  let compiling = false, underwater = false, detail = DETAIL[LOOK.distance].range;
 
   const pipe = composite(renderer, scene, camera, quality.samples);
   const attend = createAttention(), glass = createLens(), chest = v();
@@ -100,7 +100,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
     frame: null as null | (Framing & { crabSilhouette?: boolean }),
     /** The player's picture settings. */
     look(settings: Look) { pipe.look(settings); detail = DETAIL[settings.distance].range; },
-    get underwater() { return camera.position.y < SEA; },
+    get underwater() { return underwater; },
     /** What the lens is doing, for tests and pictures. */
     get lens() { return { ...glass.lens, kind: seen.kind }; },
     shadows(size: number) { if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); sun.shadow.needsUpdate = true; } },
@@ -114,7 +114,8 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
       pose3d(k, dt);
       const simulationTime = (w.steps + k) * STEP;
       // Menu time belongs to wind, water and light. Footprints, actors, and effects use simulation time.
-      time.value = simulationTime + (presentation?.atmosphere ?? 0);
+      time.value = Math.max(0, simulationTime - STEP) + (presentation?.atmosphere ?? 0);
+      terrace.userData.swell(time.value);
       sun.shadow.needsUpdate = refreshShadow(simulationTime, compiling || capture);
       const c = w.camera, p = c.prev;
       shot.pivot.x = lerp(p.pivot.x, c.pivot.x, k); shot.pivot.y = lerp(p.pivot.y, c.pivot.y, k); shot.pivot.z = lerp(p.pivot.z, c.pivot.z, k);
@@ -154,13 +155,13 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
           from.x += slide; from.z -= slide * .85;
         }
       }
-      const underwater = from.y < SEA;
+      underwater = from.y < SEA + waveHeight(from.x, from.z, time.value);
       const far = underwater ? 70 : cameraData.far;
       if (camera.fov !== fov || camera.far !== far) { camera.fov = fov; camera.far = far; camera.updateProjectionMatrix(); }
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
       sky.visible = !underwater;
       submergedSky.visible = !sky.visible || compiling; submergedSky.position.copy(camera.position);
-      sea.update(); waterEffects.update(camera, simulationTime);
+      sea.update(); waterEffects.update(camera, time.value);
       beach.update(camera, simulationTime, compiling, detail);
       meadow.update(camera, compiling, detail, simulationTime);
       for (let i = 0; i < w.heroes.length; i++) {

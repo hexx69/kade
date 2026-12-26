@@ -5,6 +5,7 @@ import { wedge, type Solid } from "./area.ts";
 import town from "./data/town.json" with { type: "json" };
 import { hullVolume } from "./town/hull.ts";
 import type { P } from "./town/shape.ts";
+import { SEA, floatClearance } from "./swell.ts";
 import { STEP } from "./loop.ts";
 export { RAPIER };
 export type Collider = RAPIER.Collider;
@@ -39,7 +40,9 @@ export async function makePhysics(list: Solid[], harbour = false) {
   if (harbour) {
     for (const boat of town.boats) {
       // An open gunwale must block the lens even when a swimmer passes inside the boat's outline.
-      const hull = RAPIER.ColliderDesc.convexHull(hullVolume({ ...boat, at: boat.at as P }));
+      // A stationary envelope protects the segment between two eye positions while the hull rocks.
+      const clearance = boat.at[1] <= SEA + .3 ? floatClearance(boat.length) : 0;
+      const hull = RAPIER.ColliderDesc.convexHull(hullVolume({ ...boat, at: boat.at as P }, clearance));
       if (hull) world.createCollider(hull.setSensor(true), fixed);
     }
     for (const { from, to } of town.breakwater) {

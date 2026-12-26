@@ -16,13 +16,20 @@ export function hullPoint(boat: Boat, along: number, side: number, up: number): 
 }
 
 /** A closed camera volume up to the gunwales, sampled from the same sections that draw the boat. */
-export function hullVolume(boat: Boat) {
+export function hullVolume(boat: Boat, clearance = 0) {
   const points: number[] = [];
   for (let i = 0; i <= HULL_ROWS; i++) {
     const t = i / HULL_ROWS * 2 - 1, along = t * boat.length / 2;
     for (const h of [0, .5, 1]) {
       const { wide, up } = hullSection(t, boat.length, h);
-      for (const side of [-1, 1]) points.push(...hullPoint(boat, along, side * (wide + .06), up + (h === 1 ? .09 : -.04)));
+      for (const side of [-1, 1]) {
+        const edge = side * (wide + .06 + Math.min(.09, clearance));
+        if (h === 0) points.push(...hullPoint(boat, along, edge, up - .04 - clearance));
+        else {
+          points.push(...hullPoint(boat, along, edge, up + (h === 1 ? .09 + clearance : 0)));
+          if (clearance > 0) points.push(...hullPoint(boat, along, edge, up - clearance));
+        }
+      }
     }
   }
   return new Float32Array(points);

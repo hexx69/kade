@@ -11,7 +11,7 @@ import decor from "../data/town.json" with { type: "json" };
 import { shoreRocks } from "../town/coast.ts";
 
 import type { World } from "../world.ts";
-import { SEA } from "../swim.ts";
+import { SEA, SWELL, waveHeight } from "../swell.ts";
 export { SEA };
 /** Rectangles of stone that stand in the water: centre x, z, half width, half depth. */
 const LAND = [[0, 4.6, 20.5, 34.7], [43, -43.5, .85, 14.5], [37.5, -60.5, 5.6, 1.1]];
@@ -19,7 +19,7 @@ const LAND = [[0, 4.6, 20.5, 34.7], [43, -43.5, .85, 14.5], [37.5, -60.5, 5.6, 1
 export function createSea(world: World) {
   // Rings that widen with distance: fine near the quay, where the swell shows.
   const radii = [0];
-  for (let r = 6; r < 1600; r *= 1.22) radii.push(r);
+  for (let r = 2.4; r < 1600; r = Math.min(r * 1.22, r + 2.5 + Math.max(0, r - 60) * .22)) radii.push(r);
   const around = 64, positions = [], index = [];
   for (const r of radii) for (let i = 0; i < around; i++) { const a = i / around * Math.PI * 2; positions.push(Math.cos(a) * r, 0, Math.sin(a) * r - 20); }
   for (let ring = 0; ring + 1 < radii.length; ring++) for (let i = 0; i < around; i++) {
@@ -57,7 +57,10 @@ export function createSea(world: World) {
   // Waves: lines that run across the view, broken into strokes and bent by the noise.
   const wobble = noise(q.mul(.13).add(vec2(time.mul(.03), 0))).mul(2.6).add(noise(q.mul(.47)).mul(.7));
   const wind = q.y.mul(.985).add(q.x.mul(.17));
-  const lines = (spacing) => fract(wind.add(wobble.mul(1.4)).add(time.mul(.58)).div(spacing));
+  const phase = (p, w) => p.x.mul(w.x).add(p.y.mul(w.z)).sub(time.mul(w.speed));
+  const swellAt = (p) => SWELL.reduce((height, w) => height.add(sin(phase(p, w)).mul(w.lift)), float(0));
+  const longCrest = sin(phase(q, SWELL[0])).mul(.54);
+  const lines = (spacing) => fract(wind.add(wobble.mul(1.4)).add(time.mul(.58)).add(longCrest).div(spacing));
   const stroke = (spacing) => {
     const band = lines(spacing), gaps = noise(vec2(q.x.mul(.9 / spacing).add(time.mul(.05)), wind.mul(2.2 / spacing)));
     const dark = smoothstep(.108, .078, band).mul(smoothstep(-.12, .02, gaps));
@@ -87,11 +90,11 @@ export function createSea(world: World) {
   const ring = smoothstep(.13, .07, abs(edge.sub(float(.95).add(lap)))).mul(smoothstep(-.05, .1, broken));
   const outer = smoothstep(.09, .04, abs(edge.sub(float(2.0).sub(lap)))).mul(smoothstep(.15, .3, broken));
   c = mix(c, color(0xe9f0ee), max(max(contact, ring), outer.mul(.7)));
-  c = mix(c, mix(color(0x173c3b), color(0x8ab59b), s.y.mul(.65).add(shoal.mul(.2))), smoothstep(SEA + .1, SEA - .2, cameraPosition.y));
-  const murk = smoothstep(20, 53, far).mul(smoothstep(SEA, SEA - .12, cameraPosition.y));
+  const eyeY = cameraPosition.y.sub(swellAt(cameraPosition.xz));
+  c = mix(c, mix(color(0x173c3b), color(0x8ab59b), s.y.mul(.65).add(shoal.mul(.2))), smoothstep(SEA + .1, SEA - .2, eyeY));
+  const murk = smoothstep(20, 53, far).mul(smoothstep(SEA, SEA - .12, eyeY));
   const material = unlit(mix(c, belowSky(), murk), { side: THREE.DoubleSide });
-  const swell = sin(q.x.mul(.21).add(time.mul(.9))).mul(sin(q.y.mul(.33).add(time.mul(1.2)))).mul(.11).add(sin(q.x.add(q.y).mul(.71).add(time.mul(1.7))).mul(.04));
-  material.positionNode = positionLocal.add(vec3(0, swell.mul(smoothstep(120, 40, far)), 0));
+  material.positionNode = positionLocal.add(vec3(0, swellAt(positionLocal.xz), 0));
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.y = SEA;
   return { mesh, update() {
@@ -159,7 +162,7 @@ export function createWaterEffects(world: World) {
   }
   return { root, update(camera: THREE.PerspectiveCamera, now: number) {
     let s = 0, b = 0;
-    const underwater = camera.position.y < SEA - .07;
+    const underwater = camera.position.y < SEA + waveHeight(camera.position.x, camera.position.z, now) - .07;
     for (let n = 0; n < last.length; n++) {
       const h = world.heroes[n], p = h.pos, event = last[n];
       const wet = !!h.water.mode, wading = h.water.mode === "wade";
@@ -173,7 +176,7 @@ export function createWaterEffects(world: World) {
       const t = now - event.since;
       if (!underwater && t < .44 && t >= 0) for (let i = 0; i < 12; i++) {
         const a = i * 2.4 + event.since, speed = .55 + (i % 5) * .35;
-        matrix.position.set(event.x + Math.cos(a) * speed * t, SEA + .04 + t * (2.1 + (i % 5) * .31 - t * 6), event.z + Math.sin(a) * speed * t);
+        matrix.position.set(event.x + Math.cos(a) * speed * t, SEA + waveHeight(event.x, event.z, now) + .04 + t * (2.1 + (i % 5) * .31 - t * 6), event.z + Math.sin(a) * speed * t);
         matrix.quaternion.identity();
         matrix.scale.set(.025, .06, .026).multiplyScalar(1 - t / .48);
         matrix.updateMatrix(); spray.setMatrixAt(s++, matrix.matrix);

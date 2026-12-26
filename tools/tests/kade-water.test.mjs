@@ -4,7 +4,8 @@ import area from "../../src/kade/data/terrace.json" with { type: "json" };
 import { pose, swimPose } from "../../src/kade/camera.ts";
 import { commands, consume } from "../../src/kade/commands.ts";
 import { snapshot, restore } from "../../src/kade/save.ts";
-import { SEA } from "../../src/kade/swim.ts";
+import { SEA, surfaceFeet } from "../../src/kade/swim.ts";
+import { floatOn, waveHeight } from "../../src/kade/swell.ts";
 import { step } from "../../src/kade/systems.ts";
 import { createWorld, active, place } from "../../src/kade/world.ts";
 
@@ -214,4 +215,23 @@ test("the camera sweeps the boat hull and the segments between swimming frames",
   }
   assert.ok(steps > 10400 && leg > 16 && nearest < 1.2, JSON.stringify({ steps, leg, nearest }));
   assert.ok(maximum < .11, `Camera moved ${maximum} m in half a step`);
+});
+
+test("boats and a resting swimmer follow the same travelling surface", async () => {
+  const position = {}, rotation = {};
+  const w = await createWorld(area), h = active(w);
+  put(w, 0, surfaceFeet(h), -54, Math.PI);
+  let highest = -Infinity, lowest = Infinity;
+  run(w, 12, (c, t) => {
+    if (t < 120) return;
+    const offset = h.pos.y - surfaceFeet(h);
+    const water = waveHeight(h.pos.x, h.pos.z, w.steps / 60);
+    highest = Math.max(highest, offset); lowest = Math.min(lowest, offset);
+    assert.ok(Math.abs(offset - water) < .09, JSON.stringify({ offset, water }));
+    if (t % 60) return;
+    floatOn(position, rotation, 11, SEA, -53, w.steps / 60);
+    assert.ok(Math.abs(position.y - SEA - waveHeight(11, -53, w.steps / 60)) < 1e-8);
+    assert.ok(Math.abs(Math.hypot(rotation.x, rotation.y, rotation.z, rotation.w) - 1) < 1e-8);
+  });
+  assert.ok(highest - lowest > .2, JSON.stringify({highest,lowest}));
 });

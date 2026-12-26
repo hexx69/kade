@@ -11,7 +11,7 @@ import { cliffs, headland, makerSlab, scrub, shoreRocks, talus, temple } from ".
 import { ridge, slope } from "../town/masonry.ts";
 import { random, rgb, Shape } from "../town/shape.ts";
 import { gulls, quarry } from "./cliff-works.ts";
-import { SEA } from "./sea.ts";
+import { SEA, floatOn } from "../swell.ts";
 import { attribute, positionLocal, positionWorld, sin, vec3 } from "three/tsl";
 import { time, town as townInk, unlit } from "./materials.ts";
 
@@ -222,6 +222,20 @@ export async function createTown(world, files) {
     g.computeBoundingSphere();
     add(new THREE.Mesh(g, materials[kind]), cast);
   }
+  const boats = built.floating.map(({ at, solid, sail }) => {
+    const hull = new THREE.Mesh(plain(fromShape(solid), [1, 1, 1, 1]), materials.solid);
+    const cloth = new THREE.Mesh(plain(fromShape(sail, "cloth"), [1, 1, 1, 1]), materials.cloth);
+    const rig = new THREE.Group();
+    hull.castShadow = hull.receiveShadow = cloth.castShadow = cloth.receiveShadow = true;
+    rig.add(hull, cloth); group.add(rig);
+    return { at, rig };
+  });
+  group.userData.swell = (seconds) => {
+    for (const { at, rig } of boats) {
+      floatOn(rig.position, rig.quaternion, at[0], at[1], at[2], seconds);
+      rig.updateMatrix();
+    }
+  };
   await createCoast(group, tones, materials.solid, files);
   group.traverse((o) => { o.matrixAutoUpdate = false; });
   return group;

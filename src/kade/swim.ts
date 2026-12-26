@@ -4,7 +4,8 @@ import { STEP } from "./loop.ts";
 import { traverse } from "./traverse.ts";
 import type { Hero, World } from "./world.ts";
 
-export const SEA = -1.2;
+import { SEA, waveHeight } from "./swell.ts";
+export { SEA };
 const cfg = data.water;
 export type WaterMode = "" | "wade" | "swim";
 export const waterState = () => ({ mode: "" as WaterMode, depth: 0, breath: cfg.breath, target: 0, wet: 0, spent: false });
@@ -73,7 +74,9 @@ export function swim(w: World, h: Hero, amount: number) {
   const drag = Math.min(1, STEP * 5);
   h.vel.x += (x * speed - h.pos.x * current - h.vel.x) * drag;
   h.vel.z += (z * speed - oz * current - h.vel.z) * drag;
-  const bob = Math.sin(w.steps * STEP * 2.4) * .045;
+  const afloat = Math.max(0, 1 - (surface - s.target) / .8);
+  const seconds = (w.steps + 1) * STEP;
+  const bob = (waveHeight(h.pos.x, h.pos.z, seconds) + Math.sin(seconds * 2.4) * .024) * afloat;
   const ahead = amount > .1 && s.target >= surface - .15
     ? SEA - w.physics.ray(h.pos.x + dx * .65, SEA, h.pos.z + dz * .65, 0, -1, 0, cfg.floorDepth + 1)
     : -Infinity;
