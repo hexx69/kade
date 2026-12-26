@@ -26,8 +26,8 @@ import { createBeach } from "./beach.ts";
 import { createDrift, createSea, createWaterEffects } from "./sea.ts";
 
 export type View = Awaited<ReturnType<typeof createView>>;
-export type Presentation = { title: boolean; atmosphere: number };
-const titleFrame = { eye: [-1.35, 5.85, 7.7], at: [.9, 4.7, -14], fov: 51 };
+export type Framing = { eye: number[]; at: number[]; fov: number };
+export type Presentation = { framing: Framing | null; atmosphere: number };
 
 export async function createView(worldReady: Promise<World>, capture: boolean, loading: Loading) {
   const init = async () => {
@@ -97,7 +97,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
   return {
     figures, moves, pose: pose3d, harbourLife: capture ? life : null,
     /** For pictures: a fixed eye instead of the game's camera. */
-    frame: null as null | { eye: number[]; at: number[]; fov: number; crabSilhouette?: boolean },
+    frame: null as null | (Framing & { crabSilhouette?: boolean }),
     /** The player's picture settings. */
     look(settings: Look) { pipe.look(settings); detail = DETAIL[settings.distance].range; },
     get underwater() { return camera.position.y < SEA; },
@@ -143,7 +143,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
         const offset = .02 * Math.min(1, w.fight.shake / .15) * Math.cos(w.steps * 1.63);
         from.y += offset; at.y += offset * .25;
       }
-      const framing = this.frame ?? (presentation?.title ? titleFrame : null);
+      const framing = this.frame ?? presentation?.framing;
       if (framing) {
         set(from, framing.eye[0], framing.eye[1], framing.eye[2]);
         set(at, framing.at[0], framing.at[1], framing.at[2]);
