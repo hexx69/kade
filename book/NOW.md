@@ -21,7 +21,7 @@ The owner wants the work to go on without Claude Opus, whose credits run low (26
 4. Triangles and draw calls in the terrace view and the three-guard fight are at most 10 % above the last live version. The Mac cannot be measured without the lead, so this stands in for it.
 5. After the push: wait for `version.json` to show the commit, then load `/`, `/kade.html` and `/?city=1` from the live site and start the game there once. If anything is broken: `git revert` the batch, push that, then repair.
 
-It never spends money, opens accounts, changes the server's services, deletes what it did not make, or publishes personal details. Those and matters of taste go to "Waiting for the owner" below, and it works on something else meanwhile. After each live batch it updates `board/board.json` with pictures and runs `node board/build.mjs`, so the owner's page stays true.
+It never spends money, opens accounts, changes the server's services, deletes what it did not make, or publishes personal details. Those and matters of taste go to "Waiting for the owner" below, and it works on something else meanwhile. After each live batch it updates `board/board.json` with pictures and runs `node board/build.mjs`, so the owner's page stays true. The page is a list of steps, not a picture gallery (owner, 26 December: "keep it clean"): move the step in `road`, put what only the owner can do into `ask`, one short line in `news`.
 
 **Order of all open work:** F1 leftovers, F2, F3, F4, F5 (COMBAT-PLAN.md), V1 to V4 (VERSUS.md), C1 to C4, then F6 to F8, V5 to V8, then the board from the top.
 
@@ -92,6 +92,7 @@ Rows V1 to V8 stand in [VERSUS.md](VERSUS.md).
 
 ## Waiting for the owner
 
+- Said on 26 December: the owner did not know the game is a web page and never felt asked. The lead explains it; until the owner says otherwise the browser stays, as in the owner's first message of 21 December ("run it directly on browser").
 - Listen to `tools/assets/sound/listen.html` and choose the shore water and music.
 
 ## Reviewed by the lead, 26 December

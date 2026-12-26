@@ -1414,7 +1414,6 @@
    "note": ""
   }
  ],
- "lead": "Claude Opus 5.6, low",
  "limit": "Codex (GPT models): 9 % of the weekly limit used or a little more on 26 December.",
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
@@ -1493,5 +1492,75 @@
    "time": "25 Dec, 22:59",
    "text": "The beach, before the new foam"
   }
+ ],
+ "road": [
+  {
+   "name": "Harbour, beach, sea and wheat field",
+   "state": "done",
+   "note": "You can walk and swim everywhere"
+  },
+  {
+   "name": "First mission, The Regulator",
+   "state": "done",
+   "note": "Playable from start to end card"
+  },
+  {
+   "name": "Faults: menu, water, far view, quiet sound",
+   "state": "done",
+   "note": "Live since 26 December"
+  },
+  {
+   "name": "Walking, running, stopping",
+   "state": "done",
+   "note": "Feet still slip a little uphill"
+  },
+  {
+   "name": "New sword cuts",
+   "state": "done",
+   "note": "Eight cuts, a click hits in about 0.3 s"
+  },
+  {
+   "name": "Sword aura",
+   "state": "now",
+   "note": "Ink stroke in the air behind every cut"
+  },
+  {
+   "name": "Deaths: enemies and your own",
+   "state": "next",
+   "note": "Every fall is different; yours runs backwards"
+  },
+  {
+   "name": "Smarter guards and a better crab",
+   "state": "next",
+   "note": "Five attacks each, they surround you and get scared"
+  },
+  {
+   "name": "Fighting styles",
+   "state": "next",
+   "note": "High, low, throws, long combos, seen from behind your fighter"
+  },
+  {
+   "name": "1 v 1, 1 v 2 and 2 v 2",
+   "state": "next",
+   "note": "On one computer first, over the internet later"
+  },
+  {
+   "name": "Story opening",
+   "state": "next",
+   "note": "Workshop, time machine, meeting Halvar"
+  },
+  {
+   "name": "New monsters, boat, first big boss",
+   "state": "later",
+   "note": ""
+  },
+  {
+   "name": "Desert, monastery, mountain, sunken town",
+   "state": "later",
+   "note": ""
+  }
+ ],
+ "ask": [
+  "Listen to the sounds and choose the music: tools/assets/sound/listen.html"
  ]
 }

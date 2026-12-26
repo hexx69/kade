@@ -1,31 +1,58 @@
-// node board/build.mjs   Turns board.json and the pictures in board/img into one self-contained page: PLAN.html
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// node board/build.mjs   Turns board.json into one clean page the owner can read in ten seconds: PLAN.html
+// The page answers, in this order: what works, what is being built, what comes next, what the owner has to do.
+// Pictures appear only inside an opened line, small, one each. Never add a picture gallery.
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 const here = new URL("./", import.meta.url), B = JSON.parse(readFileSync(new URL("board.json", here)));
 const esc = (s = "") => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const file = (n) => new URL(`img/${n}.jpg`, here), used = new Set(), img = (n, alt) => { used.add(n); return `<img data-p="${n}" alt="${esc(alt)}">`; };
-const STATE = { todo: "Open", doing: "In work", paused: "Paused", look: "Waiting for you", done: "Done" };
-for (const i of B.items) { if (!STATE[i.status]) throw Error(`${i.id}: unknown status ${i.status}`); if (i.now < 0 || i.now > 10) throw Error(`${i.id}: score ${i.now}`); if (i.picture && !existsSync(file(i.picture))) throw Error(`${i.id}: no picture ${i.picture}`); if (["look", "done"].includes(i.status) && !i.picture) throw Error(`${i.id}: ${i.status} without a picture`); }
-const avg = (l) => l.reduce((a, i) => a + i.now, 0) / l.length, done = B.items.filter((i) => i.status === "done").length, open = B.stages.find((s) => B.items.some((i) => i.stage === s.n && i.status !== "done"))?.n;
-const bar = (v) => `<span class="bar" role="img" aria-label="${v} of 10"><i style="width:${v * 10}%"></i></span>`;
-const row = (i) => `<details class="row" data-s="${i.status}"><summary><span class="name">${esc(i.name)}</span><span class="state ${i.status}">${STATE[i.status]}${i.by ? " · " + esc(i.by) : ""}</span>${bar(i.now)}<b>${i.now}</b></summary><div class="more">${i.note ? `<p>${esc(i.note)}</p>` : ""}<p><em>Finished when</em> ${esc(i.done)}.</p><p class="small">Worker: ${esc(i.by || i.who)}${i.needs.length ? ` · After: ${i.needs.map((n) => esc(B.items.find((q) => q.id === n).name)).join(", ")}` : ""}</p>${i.picture || i.goal ? `<div class="pair">${i.picture ? `<figure>${img(i.picture, i.name + " now")}<figcaption>In the browser now</figcaption></figure>` : ""}${i.goal ? `<figure>${img(i.goal, i.name + " goal")}<figcaption>Drawn goal</figcaption></figure>` : ""}</div>` : ""}</div></details>`;
-const stage = (s) => { const l = B.items.filter((i) => i.stage === s.n), g = [...new Set(l.map((i) => i.group))]; return `<details class="stage" ${s.n === open ? "open" : ""}><summary><span class="n">${s.n}</span><span class="t"><strong>${esc(s.name)}</strong><small>${esc(s.gate)}</small></span><span class="sum">${l.filter((i) => i.status === "done").length} of ${l.length} done<br>${avg(l).toFixed(1)} / 10</span></summary>${g.map((k) => `<h3>${esc(k)}</h3>${l.filter((i) => i.group === k).map(row).join("")}`).join("")}</details>`; };
-const working = B.items.filter((i) => i.status === "doing"), now = `<section class="now"><h2>Being built now</h2><ul>${working.map((i) => `<li><b>${esc(i.by)}</b><span>${esc(i.name)}</span></li>`).join("") || "<li>Nothing</li>"}${B.lead ? `<li><b>${esc(B.lead)}</b><span>Leads and checks the pictures</span></li>` : ""}</ul>${B.limit ? `<p class="small">${esc(B.limit)}</p>` : ""}</section>`;
-const news = B.news ?? [], latest = news.length ? `<section class="now"><h2>What changed last</h2>${B.play ? `<p><a href="${esc(B.play)}">Play it live on the site</a></p>` : ""}<div class="duo">${news.map((n) => `<figure>${img(n.picture, n.text)}<figcaption><b>${esc(n.time)}</b> ${esc(n.text)}</figcaption></figure>`).join("")}</div></section>` : "";
-const body = `<header><h1>${esc(B.title)}</h1><p>${done} of ${B.items.length} pieces done. Average rating ${avg(B.items).toFixed(1)} of 10. Updated ${esc(B.updated)}, ${new Date().toTimeString().slice(0, 5)}.</p></header>
-${now}${latest}<section class="duo"><figure>${img("now-quay", "Coast test in the browser")}<figcaption><b>Now.</b> Quick test, running live in the browser</figcaption></figure><figure>${img("goal-quay", "Drawn goal for the coast")}<figcaption><b>Goal.</b> A drawing, not the game</figcaption></figure></section>
-<p class="key">Open a line to see what is missing. A piece counts as done only when you say so. Every rating needs a picture from the game.</p>
-<main>${B.stages.map(stage).join("")}</main>`;
-const pics = Object.fromEntries([...used].map((n) => [n, "data:image/jpeg;base64," + readFileSync(file(n)).toString("base64")]));
-const css = `:root{color-scheme:light dark;--fg:var(--foreground,light-dark(#17181c,#ececf0));--dim:var(--muted-foreground,light-dark(#5e626d,#a2a6b3));--line:var(--border,light-dark(#d9dbe2,#33363f));--fill:var(--muted,light-dark(#eceef3,#23262e));--red:light-dark(#b3261e,#ff7a6b);--ok:light-dark(#1f7a4d,#5fcf97);--wait:light-dark(#8a5a00,#f0b95a)}
+const file = (n) => new URL(`img/${n}.jpg`, here), used = new Set();
+const STATE = { todo: "Open", doing: "In work", paused: "Paused", look: "Playable", done: "Done" }, ROAD = { done: "Live", now: "Being built", next: "Next", later: "Later" };
+for (const i of B.items) {
+  if (!STATE[i.status]) throw Error(`${i.id}: unknown status ${i.status}`);
+  if (i.now < 0 || i.now > 10) throw Error(`${i.id}: score ${i.now}`);
+  if (i.picture && !existsSync(file(i.picture))) throw Error(`${i.id}: no picture ${i.picture}`);
+  if (["look", "done"].includes(i.status) && !i.picture) throw Error(`${i.id}: ${i.status} without a picture`);
+}
+for (const r of B.road) if (!ROAD[r.state]) throw Error(`road: unknown state ${r.state}`);
+
+const small = (n) => {
+  const cache = new URL("../.cache/board/", here), out = new URL(`${n}.jpg`, cache);
+  mkdirSync(cache, { recursive: true });
+  if (!existsSync(out) || statSync(out).mtimeMs < statSync(file(n)).mtimeMs) {
+    try { execFileSync("sips", ["-Z", "560", "-s", "formatOptions", "60", fileURLToPath(file(n)), "--out", fileURLToPath(out)], { stdio: "ignore" }); } catch { return file(n); }
+  }
+  return out;
+};
+const groups = [["Good", (n) => n >= 7], ["Works, still rough", (n) => n >= 4 && n < 7], ["Started", (n) => n > 0 && n < 4], ["Not started", (n) => n === 0]]
+  .map(([name, fits], k) => ({ name, k, count: B.items.filter((i) => fits(i.now)).length }));
+const live = B.road.filter((r) => r.state === "done").length;
+
+const road = B.road.map((r) => `<li class="${r.state}"><span class="dot" aria-hidden="true"></span><span><b>${esc(r.name)}</b>${r.note ? `<small>${esc(r.note)}</small>` : ""}</span><em>${ROAD[r.state]}</em></li>`).join("");
+const row = (i) => { if (i.picture) used.add(i.picture); return `<details class="row"><summary><span>${esc(i.name)}</span><span class="score"><i style="width:${i.now * 10}%"></i></span><b>${i.now}</b></summary><div>${i.note ? `<p>${esc(i.note)}</p>` : ""}<p class="dim">Finished when: ${esc(i.done)}.</p>${i.picture ? `<img data-p="${i.picture}" alt="${esc(i.name)}">` : ""}</div></details>`; };
+const parts = B.stages.map((s) => { const l = B.items.filter((i) => i.stage === s.n).sort((a, b) => b.now - a.now); return `<details class="stage"><summary><b>${s.n}. ${esc(s.name)}</b><span class="dim">${l.filter((i) => i.now >= 4).length} of ${l.length} work</span></summary>${l.map(row).join("")}</details>`; }).join("");
+const news = (B.news ?? []).slice(0, 6).map((n) => `<li><time>${esc(n.time)}</time>${esc(n.text)}</li>`).join("");
+
+const body = `<header><h1>${esc(B.title)}</h1>${B.play ? `<a class="play" href="${esc(B.play)}">Play the live game</a>` : ""}</header>
+<p class="lead"><b>${live} of ${B.road.length} steps are live.</b> Updated ${esc(B.updated)}, ${new Date().toTimeString().slice(0, 5)}.</p>
+${B.ask?.length ? `<section class="ask"><h2>You are needed</h2><ul>${B.ask.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></section>` : ""}
+<section><h2>Steps</h2><ol class="road">${road}</ol></section>
+<section><h2>All ${B.items.length} parts of the game</h2><div class="mix" role="img" aria-label="${groups.map((g) => `${g.name}: ${g.count}`).join(", ")}">${groups.map((g) => `<i class="k${g.k}" style="flex:${g.count}"></i>`).join("")}</div>
+<ul class="legend">${groups.map((g) => `<li><i class="k${g.k}"></i>${g.name} <b>${g.count}</b></li>`).join("")}</ul>${parts}</section>
+<section><h2>Last changes</h2><ul class="news">${news}</ul></section>
+${B.limit ? `<p class="dim">${esc(B.limit)}</p>` : ""}`;
+const pics = Object.fromEntries([...used].map((n) => [n, "data:image/jpeg;base64," + readFileSync(small(n)).toString("base64")]));
+const css = `:root{color-scheme:light dark;--fg:var(--foreground,light-dark(#17181c,#ececf0));--dim:var(--muted-foreground,light-dark(#5e626d,#a2a6b3));--line:var(--border,light-dark(#d9dbe2,#33363f));--fill:var(--muted,light-dark(#eceef3,#23262e));--ok:light-dark(#1f7a4d,#5fcf97);--wait:light-dark(#a86400,#f0b95a);--bad:light-dark(#b9bcc6,#4a4e5a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box}body{margin:0;color:var(--fg);font:15px/1.5 var(--font-sans,ui-sans-serif,system-ui,sans-serif)}#plan{max-width:1040px;margin:auto;padding:16px max(0px,min(16px,calc((100vw - 740px)*9))) 40px}
-h1{font-size:28px;line-height:1.15;margin:0 0 4px;letter-spacing:-.01em}header p,.key,small,figcaption,.small{color:var(--dim)}header p,.key{margin:0 0 14px}small,figcaption,.small{font-size:13px}
-.duo,.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:0 0 14px}.now{margin:0 0 18px}.now h2{font-size:16px;margin:0 0 4px}.now ul{list-style:none;margin:0;padding:0}.now li{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr);gap:12px;border-top:1px solid var(--line);padding:6px 0}.now p{margin:4px 0 0}figure{margin:0}img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--fill)}figcaption{margin-top:5px}figcaption b{color:var(--fg)}
-summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary:focus-visible{outline:2px solid var(--red);outline-offset:2px;border-radius:4px}
-.stage{border-top:1px solid var(--line);padding:14px 0}.stage>summary{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:start}.n{font-size:20px;font-weight:650;color:var(--red);line-height:1.2}.t strong{display:block;font-size:18px;line-height:1.25}.sum{text-align:right;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
-h3{font-size:13px;font-weight:600;color:var(--dim);margin:18px 0 2px 38px}.row{margin-left:38px;border-top:1px solid var(--line)}.row>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 84px 20px;gap:12px;align-items:center;padding:8px 0}.row>summary:hover .name{text-decoration:underline;text-underline-offset:3px}.row b{text-align:right;font-variant-numeric:tabular-nums}
-.state{font-size:12px;color:var(--dim)}.state.done{color:var(--ok)}.state.look{color:var(--wait);font-weight:600}.state.doing{color:var(--fg);font-weight:600}.bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.bar i{display:block;height:100%;background:var(--red)}
-.more{padding:0 0 12px;max-width:760px}.more p{margin:0 0 6px}.more em{font-style:normal;font-weight:600}
-@media(max-width:560px){h3,.row{margin-left:0}.row>summary{grid-template-columns:minmax(0,1fr) auto 20px}.row .bar{display:none}.stage>summary{grid-template-columns:22px minmax(0,1fr)}.sum{grid-column:2;text-align:left}.sum br{display:none}}`;
-writeFileSync(new URL("../PLAN.html", here), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(B.title)}</title><style>${css}</style><body><div id="plan">${body}</div><script>const P=${JSON.stringify(pics)};for(const i of document.querySelectorAll("img[data-p]"))i.src=P[i.dataset.p]</script></body></html>`);
-console.log(`PLAN.html: ${B.items.length} pieces, ${done} done, average ${avg(B.items).toFixed(1)}`);
+*{box-sizing:border-box}body{margin:0;color:var(--fg);font:15px/1.5 var(--font-sans,ui-sans-serif,system-ui,sans-serif)}#plan{max-width:680px;margin:auto;padding:24px 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}h1{font-size:28px;line-height:1.15;margin:0}h2{font-size:17px;margin:32px 0 8px}p{margin:0 0 8px}.lead{margin-top:8px}.dim,small,time{color:var(--dim)}ul,ol{list-style:none;margin:0;padding:0}
+a{color:inherit}.play{border:1px solid var(--fg);border-radius:8px;padding:8px 14px;text-decoration:none;font-weight:600}.play:hover{background:var(--fill)}
+.ask{border:1px solid var(--wait);border-radius:8px;padding:12px 16px;margin-top:20px}.ask h2{margin:0 0 4px;color:var(--wait)}
+.road li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.road small{display:block;font-size:13px}.road em{font-style:normal;font-size:13px;color:var(--dim)}.dot{width:12px;height:12px;border-radius:50%;margin-top:5px;border:2px solid var(--bad)}
+.road .done .dot{background:var(--ok);border-color:var(--ok)}.road .done em{color:var(--ok)}.road .now .dot{background:var(--wait);border-color:var(--wait)}.road .now em{color:var(--wait);font-weight:600}.road .later b{font-weight:400;color:var(--dim)}
+.mix{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden}.k0{background:var(--ok)}.k1{background:var(--wait)}.k2{background:var(--dim)}.k3{background:var(--fill)}.legend{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 16px;font-size:13px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary:focus-visible,a:focus-visible{outline:2px solid var(--wait);outline-offset:2px;border-radius:4px}.stage{border-top:1px solid var(--line)}.stage>summary{display:flex;justify-content:space-between;gap:12px;padding:10px 0}
+.row{margin-left:16px;border-top:1px solid var(--line)}.row>summary{display:grid;grid-template-columns:minmax(0,1fr) 72px 20px;gap:12px;align-items:center;padding:7px 0}.row>summary b{text-align:right;font-variant-numeric:tabular-nums}.score{height:6px;border-radius:3px;background:var(--fill);overflow:hidden}.score i{display:block;height:100%;background:var(--ok)}.row>div{padding:0 0 12px}.row img{display:block;width:min(100%,360px);border-radius:6px}
+.news li{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--line)}`;
+writeFileSync(new URL("../PLAN.html", here), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(B.title)}</title><style>${css}</style><body><div id="plan">${body}</div><script>const P=${JSON.stringify(pics)};for(const d of document.querySelectorAll(".row"))d.addEventListener("toggle",()=>{const i=d.querySelector("img[data-p]");if(i&&!i.src)i.src=P[i.dataset.p]})</script></body></html>`);
+console.log(`PLAN.html: ${live} of ${B.road.length} steps live, ${B.items.length} parts, ${(statSync(new URL("../PLAN.html", here)).size / 1e6).toFixed(1)} MB`);
