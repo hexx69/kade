@@ -38,7 +38,8 @@ export async function makePhysics(list: Solid[], harbour = false) {
     material.set(collider.handle, s.material);
   }
   const decks: {
-    at: number[]; body: RAPIER.RigidBody; width: number; length: number; sine: number; cosine: number; rim: number;
+    at: number[]; body: RAPIER.RigidBody; width: number; length: number; sine: number; cosine: number;
+    rim: number; hullWidth: number; hullLength: number;
   }[] = [];
   const deckHandles = new Set<number>();
   if (harbour) {
@@ -58,7 +59,11 @@ export async function makePhysics(list: Solid[], harbour = false) {
         material.set(boards.handle, "wood");
         deckHandles.add(boards.handle);
         const rim = boat.at[1] + hullSection(1, boat.length, 1).up + .09 + clearance;
-        decks.push({ at: boat.at, body, width, length, sine: Math.sin(boat.yaw), cosine: Math.cos(boat.yaw), rim });
+        const hullWidth = hullSection(0, boat.length, 1).wide + .06 + Math.min(.09, clearance);
+        decks.push({
+          at: boat.at, body, width, length, sine: Math.sin(boat.yaw), cosine: Math.cos(boat.yaw),
+          rim, hullWidth, hullLength: boat.length / 2,
+        });
       }
     }
     for (const { from, to } of town.breakwater) {
@@ -140,6 +145,26 @@ export async function makePhysics(list: Solid[], harbour = false) {
         if (Math.abs(side) <= deck.width + .3 && Math.abs(along) <= deck.length + .3) return deck.rim;
       }
       return -Infinity;
+    },
+    /** At the eye's current height, find the nearest open side of the hull's footprint. */
+    skirtDeck(out: V, at: V, radius: number) {
+      for (const deck of decks) {
+        if (Math.abs(at.y - deck.at[1]) > 2) continue;
+        const dx = at.x - deck.at[0], dz = at.z - deck.at[2];
+        const side = dx * deck.cosine - dz * deck.sine, along = dx * deck.sine + dz * deck.cosine;
+        const sideRoom = deck.hullWidth + radius + .08 - Math.abs(side);
+        const endRoom = deck.hullLength + radius + .08 - Math.abs(along);
+        if (sideRoom <= 0 || endRoom <= 0) continue;
+        if (sideRoom < endRoom) {
+          const move = sideRoom * (side >= 0 ? 1 : -1);
+          set(out, at.x + move * deck.cosine, at.y, at.z - move * deck.sine);
+        } else {
+          const move = endRoom * (along >= 0 ? 1 : -1);
+          set(out, at.x + move * deck.sine, at.y, at.z + move * deck.cosine);
+        }
+        return true;
+      }
+      return false;
     },
     /** How far a ball gets before touching the level. */
     sweep(from: V, dir: V, far: number, ball: InstanceType<typeof RAPIER.Ball>) {

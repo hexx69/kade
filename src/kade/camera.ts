@@ -198,7 +198,12 @@ function settleSwimView(w: World, wet: boolean) {
     // During the climb, rise alongside the hull before trying to cross its rim.
     if (!wet && best < limit * .45 && desiredEye.y > view.from.y) {
       set(escape, view.from.x, desiredEye.y, view.from.z);
-      if (moveEye(w, view.from, escape, limit, proposed) > best + .01) copy(view.at, proposed);
+      const climb = moveEye(w, view.from, escape, limit, proposed);
+      if (climb > best + .01) { best = climb; copy(view.at, proposed); }
+    }
+    if (best < limit * .45 && Math.abs(desiredEye.y - view.from.y) > .55
+      && w.physics.skirtDeck(escape, view.from, data.radius)) {
+      if (moveEye(w, view.from, escape, limit, proposed) > best + .005) copy(view.at, proposed);
     }
   }
   if (!wet && Math.hypot(desiredEye.x - view.at.x, desiredEye.y - view.at.y, desiredEye.z - view.at.z) < .001) view.on = false;

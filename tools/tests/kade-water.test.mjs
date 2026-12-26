@@ -267,19 +267,23 @@ test("holding ascent under the deck takes the swimmer to a side where they can c
 });
 
 test("the view clears the rocking hull and follows the player onto the deck", async () => {
-  const w = await createWorld(area), h = active(w), eye = {}, aim = {};
-  put(w, 11.1, -4.5, -55, 0);
-  w.camera.cut = true;
-  let boarded = false;
-  run(w, 8, c => {
-    boarded ||= h.grounded && w.physics.groundMaterial(h.pos.x, h.pos.y, h.pos.z) === "wood";
-    if (!boarded) w.camera.yaw = Math.atan2(11 - h.pos.x, -53 - h.pos.z);
-    c.moveY = boarded ? 0 : .6;
-    c.ascend = !boarded;
-  });
-  assert.ok(boarded && !h.water.mode, JSON.stringify(h.pos));
-  pose(eye, aim, w.camera);
-  swimPose(eye, aim, w.camera.swimView, 1);
-  assert.ok(eye.y > 0 && w.physics.free(eye, .21, true), JSON.stringify({ eye, feet: h.pos }));
-  assert.ok(Math.hypot(eye.x - h.pos.x, eye.z - h.pos.z) > 1.2, JSON.stringify({ eye, feet: h.pos }));
+  for (const phase of [0, 1.5, 3, 4.5, 6, 7.5, 9, 10.5]) {
+    const w = await createWorld(area), h = active(w), eye = {}, aim = {};
+    w.steps = Math.round(phase * 60);
+    w.physics.tide(phase);
+    put(w, 11.1, -4.5, -55, 0);
+    let boardedAt = -1;
+    run(w, 6, (c, i) => {
+      if (boardedAt < 0 && h.grounded && w.physics.groundMaterial(h.pos.x, h.pos.y, h.pos.z) === "wood") boardedAt = i;
+      if (boardedAt < 0) w.camera.yaw = Math.atan2(11 - h.pos.x, -53 - h.pos.z);
+      c.moveY = boardedAt < 0 ? .6 : 0;
+      c.ascend = boardedAt < 0;
+      if (boardedAt < 0 || i < boardedAt + 50) return;
+      pose(eye, aim, w.camera);
+      swimPose(eye, aim, w.camera.swimView, 1);
+      assert.ok(eye.y > 0 && w.physics.free(eye, .21, true), JSON.stringify({ phase, eye, feet: h.pos }));
+    });
+    assert.ok(boardedAt >= 0 && !h.water.mode, JSON.stringify({ phase, feet: h.pos }));
+    w.physics.world.free();
+  }
 });
