@@ -12,6 +12,7 @@ This book lets one worker, with no lead, pick up the next piece and finish it pr
 | [FIGHT.md](FIGHT.md) | Fighting, enemies, bosses, dying |
 | [SYSTEMS.md](SYSTEMS.md) | Growth, making things, boats, water, dragons, cutscenes, animals, saves, screens, sound |
 | [SOUND.md](SOUND.md) | The six steps for sound, how to go on after a stop, allowed sources |
+| [NOW.md](NOW.md) | The running work list: what comes next, who accepts it, how to go on after a stop |
 | [ASSETS.md](ASSETS.md) | How models, faces, animals, movement and textures are made and accepted |
 | `../board/board.json` | The checklist. The only place that says what is done |
 

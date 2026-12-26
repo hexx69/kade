@@ -1,6 +1,6 @@
 {
  "title": "After Kade",
- "updated": "25 December 2026",
+ "updated": "26 December 2026",
  "stages": [
   {
    "n": 1,
@@ -185,7 +185,7 @@
    "picture": "sea-detail",
    "files": "",
    "done": "Swell, short strokes, foam lines around every rock and hull, shallow green near the quay; calm at distance; no repeating",
-   "note": "Directional ripples and sparse pale crests move through the same blue sea, with shoreline foam and the existing boats.",
+   "note": "The colour is right. Next: swell and crests, and a sea bed without a cut edge near the quay.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -394,7 +394,7 @@
    "picture": "sea-detail",
    "files": "",
    "done": "Recorded, change with place and hour, no audible loop in 5 minutes",
-   "note": "Server Chrome played wind and the underwater bed and moved the filter from 22 kHz to 380 Hz and back with the player camera, with owner listening pending.",
+   "note": "Real recordings are in, but the land is far too quiet. Being fixed.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1063,7 +1063,7 @@
    "picture": "title-harbour",
    "files": "",
    "done": "Terrace live behind the title; map is the drawn notebook; keys and pad",
-   "note": "A harbour shot opens the title and pause keeps the current view while wind and water move. The map is still open.",
+   "note": "A live harbour behind the menu. Fault: with a saved game the picture can sit inside a shutter.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1415,7 +1415,7 @@
   }
  ],
  "lead": "Claude Opus 5.6, low",
- "limit": "Codex (GPT models): 92 % of the weekly limit used at the last reading on 25 December. Resets Sunday 27 December, 16:56.",
+ "limit": "Codex (GPT models): 4 % of the weekly limit used at the last reading on 26 December.",
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
   {

@@ -1,0 +1,49 @@
+# Now: the running work list
+
+One orchestrator (GPT-6.2 Sol, high) keeps this list moving. The lead (Claude) plays the result on the MacBook and publishes. The owner is asked only what nobody else can decide.
+
+## Rules of the run
+
+1. Work from the top. One row = one worker = one commit or more on the orchestrator's branch, subject `Now A1: ...`. Update the row in the same commit.
+2. States: `todo`, `doing`, `ready` (orchestrator has looked at pictures or film from the player's camera and accepts it), `live` (lead has played and published it), `back` (lead or owner rejected it, reason in the row).
+3. The maker never accepts its own work. A test that passes is not proof that something looks, sounds or feels right.
+4. After each batch the branch must build, pass the type check and all tests, and be playable. Then commit `Now batch X ready` with a list of what to look at.
+5. After a stop, anybody can go on: read this table and `git log --grep "^Now "`.
+6. Owner's fixed wishes: keep the look of the water (add life, do not repaint it); keep the boats and people as they are; free assets only; everything should be satisfying to do and to watch; settings belong on the Settings page.
+
+## Batch A: faults seen by the lead on the live site, 26 December (33563d4)
+
+| Id | Fault | Proof | Done when | State |
+|---|---|---|---|---|
+| A1 | With a saved game the title shows the inside of a shutter: the saved spot has a wall behind it, and the title uses the player's camera | `board/img/fault-title.jpg` | Title and pause always show a composed, slowly moving view of the real world near where the player stopped. No wall fills the picture from any of 20 saved spots, among them the bench at 8.44, 4.02, 3.4 | todo |
+| A2 | Leaving the quay at x 3, z -30 to -40, the sea bed is a bare slab with a straight cut edge, and a hard line crosses the water | `board/img/fault-water.jpg`, top left | From every place one can swim to, the bed runs on into the dark without an edge or a line | todo |
+| A3 | Swimming slowly off the quay puts the camera into the moored boat (arm 1.06 m) | same picture, top right | Camera never enters a hull, wall or the quay in a 3 minute swim round the harbour, and does not jump | todo |
+| A4 | Land is almost silent. Standing still, two seconds each: terrace -39 dB, quay -45, beach -33, under water -41 (RMS at the output, volume .65). The owner heard "no audio in the mainland" and called the water sound bad | measured in Chrome on the Mac | Places on land clearly audible at the default volume and level with each other within 6 dB, steps and voices above them, no clipping. Water sound chosen anew, with two other candidates on the listening page | todo |
+| A5 | Quality visibly rises as one gets near. Detail distance exists now, but the far cliff is still flat black and white patches, and heroes, dog, wheat and town still change in view | walk from terrace to quay to beach | A 60 s walk filmed at the default setting with no change of detail that an uninformed viewer can point at. Far cliff has the middle tones the near stone has. 60 frames kept | todo |
+| A6 | Depth of field: the owner wants it adaptive (tension, attention) but called the last version bad. It is now off by default | `src/kade/attention.ts`, `composite.ts` | Clean blur without halos round heads, hair and leaves; sharp world while walking; focus moves to speaker, attacker, crab. Film of a talk and a fight. Only then on by default, at a low strength | todo |
+| A7 | Water still a bit static | owner | Slow swell and travelling crests that move boats and swimmers with them, same colours as today | todo |
+| A8 | Getting in and out of the water: Space up, Shift and W along the view, C down. Works in short tests, the owner had failed | owner | Quay edge, beach and boat side: in, down to the ring, up and out again with keyboard and controller, first try, by someone who only read the Controls page | todo |
+
+## Batch B: movement that is satisfying
+
+| Id | What | Done when | State |
+|---|---|---|---|
+| B1 | Joints. `figure/fluid.ts` adds follow-through, but was only judged in still pictures | Films at full speed and at a quarter: start, stop, turn about, run, jump, land, vault, climb, draw, four cuts, parry, being hit, both heroes. No pops, no stretched skin, no sliding feet. Board item `walk` at 6 or more | todo |
+| B2 | Turning too fast, floating vault, bent running pose | as above | todo |
+| B3 | Hits: hair and beard move, the other hero reacts, small claw easier to read | film of guard and crab fight | todo |
+| B4 | Birds, cat and hens move and look less simple | film at 3 m | todo |
+
+## Batch C: the first ten minutes (STORY.md)
+
+| Id | What | Done when | State |
+|---|---|---|---|
+| C1 | Scene player: cameras, actors, lines, skippable, same state after skipping | test plus a film | todo |
+| C2 | The workshop today, in the rain, and the time machine with its six pieces | playable room, pictures next to the drawings | todo |
+| C3 | The accident, the fall onto the terrace, meeting Halvar; joins the mission that exists | new game to end card without a break | todo |
+| C4 | Switching between the two as a moment of its own, and the other one fighting along | film, board items `switch`, `companion` | todo |
+
+Later: boat, Harbour Master, map, desert. Not before C is live.
+
+## Waiting for the owner
+
+- Listen to `tools/assets/sound/listen.html` and choose the music.
