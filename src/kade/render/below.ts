@@ -43,14 +43,15 @@ export function belowSky(p = positionWorld) {
   return mix(mix(color("#142d2c"),color("#28514b"),shallows),color("#678b77"),light.mul(shallows).mul(.41));
 }
 
-export function engravedWater(base: typeof positionWorld) {
+export function engravedWater(base: typeof positionWorld, floor = false) {
   const q = positionWorld.xz, p = positionWorld;
   const wave = noise(q.mul(.84).add(vec2(time.mul(.18), time.mul(-.11))));
   const a = abs(fract(q.x.mul(1.72).add(q.y.mul(.93)).add(wave.mul(.44)).add(time.mul(.21))).sub(.5));
   const b = abs(fract(q.y.mul(1.88).sub(q.x.mul(.81)).sub(wave.mul(.37)).sub(time.mul(.18))).sub(.5));
   const distance = length(p.sub(cameraPosition));
   const shafts = shaftLight(p).mul(.27);
-  const light = smoothstep(.061, .02, a.min(b)).mul(smoothstep(22, 8, distance)).add(shafts);
+  const lace = smoothstep(.061, .02, a.min(b)).mul(smoothstep(22, 8, distance));
+  const light = (floor ? lace.mul(smoothstep(-.36, .21, wave)).mul(.5) : lace).add(shafts);
   return waterColour(base.mul(light.mul(.72).add(1)));
 }
 
