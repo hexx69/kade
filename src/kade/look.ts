@@ -1,5 +1,5 @@
 // The player's picture settings: quality, contrast, saturation and depth of field, kept in this browser.
-export const LOOK = { quality: 0, contrast: 1, saturation: 1, depth: 0, distance: 2 };
+export const LOOK = { quality: 0, contrast: 1, saturation: 1, depth: .3, distance: 2 };
 /** Quality 0 finds the sharpest picture that stays smooth; the others hold what was asked for. */
 export const QUALITY = [
   { name: "Automatic", ratio: 0, shadow: 2048 }, { name: "Low", ratio: 1, shadow: 1024 }, { name: "Medium", ratio: 1.3, shadow: 2048 },

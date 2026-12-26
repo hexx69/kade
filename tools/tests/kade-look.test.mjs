@@ -9,7 +9,7 @@ test("picture settings survive damaged storage and stay in range", () => {
 });
 
 test("detail distance is independent of quality and migrates the previous default blur", () => {
-  assert.equal(readLook('{"quality":4,"depth":0.6}').depth, 0);
+  assert.equal(readLook('{"quality":4,"depth":0.6}').depth, LOOK.depth);
   assert.equal(readLook('{"distance":2,"depth":0.6}').depth, .6);
   assert.deepEqual(readLook('{"distance":99,"quality":1}'), { ...LOOK, distance: 3, quality: 1 });
 });

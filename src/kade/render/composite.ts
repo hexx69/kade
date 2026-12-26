@@ -66,10 +66,14 @@ export function composite(renderer, scene, camera, samples) {
   };
   return {
     look(l) { contrast.value = l.contrast; saturation.value = l.saturation; depthSetting = l.depth; },
-    render(lens) {
+    render(lens, warm = false) {
       near.value = camera.near; end.value = camera.far;
       sharpFrom.value = lens.near; sharpTo.value = lens.far; blur.value = lens.blur * depthSetting; tension.value = lens.tension * depthSetting;
-      (depthSetting > 0 ? soft ??= makeSoft() : sharp).render();
+      // During an ordinary walk the blur is subpixel. Warm both passes on the loading frame.
+      if (depthSetting > 0 && (warm || blur.value > .055 || tension.value > .06)) {
+        if (warm) sharp.render();
+        (soft ??= makeSoft()).render();
+      } else sharp.render();
     },
   };
 }

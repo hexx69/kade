@@ -185,8 +185,8 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
       glass.update(from, chest, seen, dt, at);
       let lens = glass.lens;
       if (framing) { const d = Math.max(.8, Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z)); lens = { near: d * .9, far: d * 1.3, blur: 1, tension: 0 }; }
-      if (photo) return photo.render({ render: () => pipe.render(lens) });
-      pipe.render(lens);
+      if (photo) return photo.render({ render: () => pipe.render(lens, compiling) });
+      pipe.render(lens, compiling);
     },
     /** Warm the actual print and shadow passes so the first step does not have to build them. */
     async compile(w: World) {
