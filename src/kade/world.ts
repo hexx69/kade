@@ -28,7 +28,7 @@ function hero(name: Name, physics: Physics, area: Area, guard?: number) {
   const size = movement.heroes[name], spawn = guard === undefined ? area.spawns[name] : { at: fightData.guards[guard], yaw: 0 }, at = v(spawn.at[0], spawn.at[1], spawn.at[2]);
   return {
     name, fight: fighter(guard !== undefined ? 2 : name === "kade" ? 0 : 1), height: size.height, radius: size.radius, walker: physics.walker(size.height, size.radius, at),
-    pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
+    pos: at, prev: v(at.x, at.y, at.z), safe: v(at.x, at.y, at.z), vel: v(), pace: 0, yaw: spawn.yaw, prevYaw: spawn.yaw, grounded: true,
     water: waterState(),
     action: "idle" as Action, intent: { x: 0, z: 0, run: false, walk: false, jump: false } as Intent,
     turn: { t: 1, seconds: 0, from: 0, by: 0 } as Turn, anim: createGait(size.height / movement.heroes.kade.height),

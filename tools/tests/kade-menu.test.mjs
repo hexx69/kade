@@ -9,7 +9,7 @@ import { CONTROLS, createHints, keyText, padText } from "../../src/kade/menu.ts"
 const rows = CONTROLS.flatMap((group) => group.rows);
 // What each line of the controls page must do when its key or button is pressed.
 const does = {
-  "Move": "move", "Run": "run", "Walk": "walk", "Jump, vault, climb": "jump", "Dive": "dive", "Swim up": "ascend",
+  "Move": "move", "Run": "run", "Walk or jog": "jog", "Jump, vault, climb": "jump", "Dive": "dive", "Swim up": "ascend",
   "Draw or sheathe": "draw", "Light cut": "light", "Heavy cut": "heavy", "Guard and parry": "guard", "Dodge": "dodge", "Lock on": "target", "Finish": "takedown",
   "Look around": "look", "Cinematic camera": "cinema", "Switch hero": "switch", "Switch in a fight": "switch", "Talk, take, or use": "use", "Open or close Kade’s notebook": "notebook",
   "Pause": "pause", "Frame numbers": "stats", "Record frames": "record",
@@ -33,7 +33,7 @@ async function press(action, act) {
   const input = createInput(canvas, { playing: () => true, fighting: () => action === "fight", pause: () => called.add("pause"), resume() {}, stats: () => called.add("stats"), record: () => called.add("record"), notebook: () => { called.add("notebook"); return true; } });
   await act(canvas);
   input.read(c, .016);
-  return (name) => name === "move" ? !!(c.moveX || c.moveY) : called.has(name) || !!c[name];
+  return (name) => name === "move" ? !!(c.moveX || c.moveY) : name === "jog" ? !c.walk : called.has(name) || !!c[name];
 }
 const mode = (name) => fights.has(name) ? "fight" : "walk";
 
@@ -101,4 +101,9 @@ test("refused storage does not stop the help", () => {
   assert.ok(hints.update(world(), .1));
   hints.toggle();
   assert.equal(hints.on, false);
+});
+
+test("the keys walk until C or Shift says otherwise, and never slow a fight", async () => {
+  assert.ok((await press("walk", () => send(page, "keydown", { code: "KeyW" })))("walk"));
+  assert.ok(!(await press("fight", () => send(page, "keydown", { code: "KeyW" })))("walk"));
 });

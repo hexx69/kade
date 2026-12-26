@@ -29,9 +29,13 @@ One orchestrator (GPT-6.2 Sol, high) keeps this list moving. The lead (Claude) p
 | Id | What | Done when | State |
 |---|---|---|---|
 | B1 | Joints. Measured on the live site, largest turn of a joint in one 60th of a second: arms, chest and head stay under .25 rad, so `figure/fluid.ts` is smooth. The legs snap: knee .84 rad when turning about, .64 when setting off or stopping, .41 in a jump; thigh up to .54. Look at how `figure/pose.ts` lets go of and re-plants a foot. Sword cuts are not measured yet | Films at full speed and at a quarter: start, stop, turn about, run, jump, land, vault, climb, draw, four cuts, parry, being hit, both heroes. No joint over .3 rad per 60th outside a hit, kept by a test; no stretched skin, no sliding feet. Board item `walk` at 6 or more | todo |
-| B2 | Turning too fast, floating vault, bent running pose | as above | todo |
+| B2 | Turning too fast, floating vault, bent running pose. Done by the lead: on keys W walks (1.45 m/s), Shift gathers speed to a run in .9 s and eases out of it, C switches to jog. Still open: a walk with weight and character (hips, shoulders, heel, a look around), stopping with a last step instead of at once, starts and turns that begin with the right foot | The walk next to a film of a real person walking; leg numbers of B1 | todo, speed half live |
 | B3 | Hits: hair and beard move, the other hero reacts, small claw easier to read | film of guard and crab fight | todo |
 | B4 | Birds, cat and hens move and look less simple | film at 3 m | todo |
+
+## Batch F: the fight (COMBAT-PLAN.md), after B and before C
+
+Rows F1 to F8 stand in [COMBAT-PLAN.md](COMBAT-PLAN.md) with what counts as done. F1, F2 and F3 make one batch: "one great fight". Then F4 and F5, then C, with F6 to F8 in between as they fit the story.
 
 ## Batch C: the first ten minutes (STORY.md)
 

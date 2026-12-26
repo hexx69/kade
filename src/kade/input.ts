@@ -7,7 +7,7 @@ import { createPad } from "./pad.ts";
 export type Hooks = { playing(): boolean; pause(): void; resume(): void; stats(): void; record(): void; notebook?(): boolean; bookOpen?(): boolean; fighting?(): boolean; inWater?(): boolean };
 export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
   const down = new Set<string>(), pad = createPad(), keys = data.keys;
-  let jump = false, swap = false, film = false, slow = false, dx = 0, dy = 0, locked = false, dragging = false;
+  let jump = false, swap = false, film = false, hurry = false, dx = 0, dy = 0, locked = false, dragging = false;
   let light = false, heavy = false, guard = false, draw = false, target = false, takedown = false, use = false, leftAt = -1;
   let bookChord = false;
   const held = (list: string[]) => { for (let i = 0; i < list.length; i++) if (down.has(list[i])) return true; return false; };
@@ -31,7 +31,7 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
     if (keys.jump.includes(e.code)) jump = true;
     if (keys.switch.includes(e.code)) swap = true;
     if (keys.cinema.includes(e.code)) film = true;
-    if (keys.walk.includes(e.code) && !hooks.inWater?.()) slow = !slow;
+    if (keys.walk.includes(e.code) && !hooks.inWater?.()) hurry = !hurry;
   });
   window.addEventListener("keyup", (e) => down.delete(e.code));
   window.addEventListener("blur", release);
@@ -90,7 +90,8 @@ export function createInput(canvas: HTMLCanvasElement, hooks: Hooks) {
       const fighting = hooks.fighting?.() ?? false;
       if (leftAt >= 0 && performance.now() - leftAt >= fightData.hold * 1000) { heavy = true; leftAt = -1; }
       c.run = held(keys.run) || (fighting ? !!device?.buttons[5]?.pressed : stick.run);
-      c.walk = slow;
+      // On keys he walks, as people do; Shift runs and the switch keeps him jogging. A stick says it by how far it is pushed.
+      c.walk = !hurry && !fighting && !stick.moveX && !stick.moveY;
       c.dive = held(keys.dive) || !!device?.buttons[data.pad.dive[0]]?.pressed;
       c.ascend = held(keys.ascend) || !!device?.buttons[data.pad.ascend[0]]?.pressed;
       // Added, not set: a fast screen may read input several times between two steps.

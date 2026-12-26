@@ -39,7 +39,12 @@ export function walk(w: World, h: Hero) {
     if (traverse(w, h, dx, dz)) return;
     h.vel.y = movement.jumpSpeed; h.grounded = false;
   }
-  const speed = i.run ? movement.sprint : i.walk ? movement.walk : movement.jog, way = amount > .01 ? speed * (h.water.mode === "wade" ? movement.water.wade : 1) / amount : 0;
+  const want = i.run ? movement.sprint : i.walk ? movement.walk : movement.jog;
+  // The first step is at a walk. From there he gathers speed and eases out of it, so one gait grows into the next.
+  const now = amount > .1 ? Math.max(h.pace, Math.min(want, movement.walk)) : Math.min(want, Math.hypot(h.vel.x, h.vel.z));
+  h.pace = now < want ? Math.min(want, now + movement.gather * STEP) : Math.max(want, now - movement.ease * STEP);
+  if (amount <= .1) h.pace = now;
+  const speed = h.pace, way = amount > .01 ? speed * (h.water.mode === "wade" ? movement.water.wade : 1) / amount : 0;
   const wantX = i.x * way, wantZ = i.z * way;
   const gap = Math.hypot(wantX - h.vel.x, wantZ - h.vel.z), step = (h.grounded ? movement.accel : movement.airAccel) * STEP;
   // In the air, letting go keeps the momentum.
