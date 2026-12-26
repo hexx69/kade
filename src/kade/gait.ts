@@ -53,13 +53,15 @@ function choose(g: Gait, h: Mover): State {
 }
 
 /** One simulation step. */
-export function animate(g: Gait, h: Mover) {
+export function animate(g: Gait, h: Mover, firstStep = .085) {
   g.wasWeight.set(g.weight); g.wasTime.set(g.time); g.wasLean = g.lean;
   g.speed = Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) / STEP;
   const state = choose(g, h);
   if (state !== g.state) {
     // Pass the double-support pose before the first step, leaving the outside foot free after a turn.
-    if (state === "gait" && (g.state === "idle" || g.state.startsWith("turn"))) g.phase = g.state === "turnRight" ? .585 : .085;
+    if (state === "gait" && (g.state === "idle" || g.state.startsWith("turn"))) {
+      g.phase = firstStep + (g.state === "turnRight" ? .5 : 0);
+    }
     g.state = state; g.since = 0;
   } else g.since += STEP;
   g.clock += STEP;

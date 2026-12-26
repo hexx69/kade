@@ -167,7 +167,13 @@ for (const hero of [0, 1]) test(`hero ${hero + 1} keeps each displayed joint bel
   const figure = await stand(-17, 4, 24, Math.PI / 2, hero, true);
   const { w, h, run, pose } = figure, measured = jointMeter(figure);
   const walk = c => { c.moveY = 1; c.walk = true; };
-  run(1.2, walk, measured);
+  const hips = figure.root.getObjectByName("Bip01"), point = new Vector3();
+  const hipHeight = () => hips.getWorldPosition(point).y - h.pos.y;
+  const standingHeight = hipHeight();
+  run(1.2, walk, () => {
+    measured();
+    assert.ok(hipHeight() >= standingHeight - .14, `${h.name} drops into a crouch starting a level walk`);
+  });
   run(1.15, c => { c.moveY = 1; c.run = true; }, measured);
   run(1.1, walk, measured);
   run(.6, undefined, measured);
