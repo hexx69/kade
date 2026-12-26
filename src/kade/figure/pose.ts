@@ -47,12 +47,12 @@ export function createPoser(root: Object3D, moves: Moves) {
     action.play(); action.weight = 0;
     return action;
   });
-  const hips = bone("Bip01"), spine = bone("Bip01_Spine");
+  const hips = bone("Bip01"), spine = bone("Bip01_Spine"), chest = bone("Bip01_Spine1");
   const limb = (names: string[]) => names.map(bone) as [Object3D, Object3D, Object3D];
   const legs = ["L", "R"].map((s) => limb([`Bip01_${s}_Thigh`, `Bip01_${s}_Calf`, `Bip01_${s}_Foot`]));
   const arms = ["L", "R"].map((s) => limb([`Bip01_${s}_UpperArm`, `Bip01_${s}_Forearm`, `Bip01_${s}_Hand`]));
   // The mixer writes a bone only when the clip's value changes, so what was bent afterwards is put back first.
-  const bent = [...legs.flat(), ...arms.flat(), spine], clean = bent.map((o) => o.quaternion.clone()), cleanHips = hips.position.clone();
+  const bent = [...legs.flat(), ...arms.flat(), spine, chest], clean = bent.map((o) => o.quaternion.clone()), cleanHips = hips.position.clone();
   let posed = false;
 
   const feet = moves.sole.map((sole) => ({
@@ -102,7 +102,7 @@ export function createPoser(root: Object3D, moves: Moves) {
       // The physics carries the body a hand's width above the top it crosses; draw him down onto it.
       root.position.set(at.x, height - (ledge ? (ledge.climb ? .09 : .19) * smooth(.24, .52, ledge.t) * (1 - smooth(.68, .97, ledge.t)) : 0), at.z);
       root.quaternion.setFromAxisAngle(UP, at.yaw).multiply(tilt.setFromAxisAngle(FORWARD, -lean));
-      let contact0 = 0, contact1 = 0;
+      let contact0 = 0, contact1 = 0, walkPhase = 0;
       for (let i = 0; i < CLIPS.length; i++) {
         const move = moves.clips[CLIPS[i]], w = gait.wasWeight[i] + (gait.weight[i] - gait.wasWeight[i]) * k;
         let step = gait.time[i] - gait.wasTime[i];
@@ -111,17 +111,19 @@ export function createPoser(root: Object3D, moves: Moves) {
         let time = gait.wasTime[i] + step * k;
         if (move.loop) time %= data.clips[CLIPS[i]].seconds;
         actions[i].weight = w; actions[i].time = time;
+        if (i === WALK) walkPhase = time / move.seconds;
         const bits = move.contact[Math.round(time / move.seconds * (move.frames - 1))] ?? 0;
         contact0 += w * (bits & 1); contact1 += w * (bits >> 1 & 1);
       }
       mixer.update(0);
       bent.forEach((o, i) => clean[i].copy(o.quaternion)); cleanHips.copy(hips.position); posed = true;
       const walk = gait.wasWeight[WALK] + (gait.weight[WALK] - gait.wasWeight[WALK]) * k;
-      const cycle = gait.time[WALK] / data.clips.walk.seconds;
-      hips.position.x += Math.cos(cycle * 2 * Math.PI) * .025 * walk;
+      hips.position.x += Math.cos(walkPhase * 2 * Math.PI) * .025 * walk;
       root.updateMatrixWorld(true);
       const sprint = gait.wasWeight[SPRINT] + (gait.weight[SPRINT] - gait.wasWeight[SPRINT]) * k;
-      if (sprint + walk > 0) twist(spine, tilt.setFromAxisAngle(a.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw)), -Math.PI / 18 * sprint - .055 * walk));
+      a.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw));
+      if (sprint > 0) twist(spine, tilt.setFromAxisAngle(a, -Math.PI / 18 * sprint));
+      if (walk > 0) twist(chest, tilt.setFromAxisAngle(a, .025 * walk));
 
       // Climbing: the body is drawn where its hands meet the ledge, then comes home as the move ends.
       weight = !ledge ? 0 : ledge.climb ? smooth(0, .14, ledge.t) * (1 - smooth(.42, .7, ledge.t)) : smooth(.08, .3, ledge.t) * (1 - smooth(.49, .65, ledge.t));

@@ -288,7 +288,7 @@ for (const item of list) {
       const from = neutral.poses[Math.floor(time)].q, to = neutral.poses[Math.ceil(time)].q;
       const original = p.q.map(q => q.clone()), amount = time % 1;
       for (const [i, b] of skeleton.entries()) {
-        if (!/Spine|Neck|Head|Clavicle|Arm|Forearm|Hand|Finger/.test(b.name)) continue;
+        if (!/Spine[12]|Neck|Head|Clavicle|Arm|Forearm|Hand|Finger/.test(b.name)) continue;
         const parent = b.parent;
         const neutralParent = from[parent].clone().slerp(to[parent], amount);
         const neutralLocal = neutralParent.invert().multiply(from[i].clone().slerp(to[i], amount));
