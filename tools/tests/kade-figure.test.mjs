@@ -86,7 +86,7 @@ test("the clip file holds what the gait expects, under 3 MB", () => {
 for (const [name, hands, seconds] of [
   ["walking", (c) => { c.moveY = 1; c.walk = true; }, 10], ["jogging", (c) => { c.moveY = 1; }, 5], ["sprinting", (c) => { c.moveY = 1; c.run = true; }, 3.5],
 ]) test(`planted feet slip under 1 cm when ${name} on flat ground`, async (t) => {
-  const figure = await stand(-17, 4, 24, Math.PI / 2);
+  const figure = await stand(-17, 4, 24, Math.PI / 2, 0, true);
   figure.run(1, hands);
   const slip = slipMeter(figure);
   figure.run(seconds, hands, slip.step);
@@ -96,7 +96,7 @@ for (const [name, hands, seconds] of [
 });
 
 for (const [name, z, yaw] of [["down", 2, Math.PI], ["up", -10, 0]]) test(`planted feet slip under 1 cm on the stairs, going ${name}`, async (t) => {
-  const figure = await stand(0, name === "down" ? 4 : 0, z, yaw);
+  const figure = await stand(0, name === "down" ? 4 : 0, z, yaw, 0, name === "down");
   const slip = slipMeter(figure);
   figure.run(9.5, (c) => { c.moveY = 1; c.walk = true; }, slip.step);
   t.diagnostic(`stairs ${name}: worst slip ${(slip.worst * 100).toFixed(2)} cm over ${slip.touches} touches, deepest ${(slip.sink * 100).toFixed(1)} cm ${slip.at}`);

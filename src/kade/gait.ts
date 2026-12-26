@@ -58,9 +58,8 @@ export function animate(g: Gait, h: Mover) {
   g.speed = Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) / STEP;
   const state = choose(g, h);
   if (state !== g.state) {
-    // Setting off starts just after the left heel is down, with the right foot already leaving: from a
-    // standing pose any earlier point drags the back foot along the floor.
-    if (state === "gait" && (g.state === "idle" || g.state.startsWith("turn"))) g.phase = .075;
+    // Pass the double-support pose before the first step, leaving the outside foot free after a turn.
+    if (state === "gait" && (g.state === "idle" || g.state.startsWith("turn"))) g.phase = g.state === "turnRight" ? .59 : .09;
     g.state = state; g.since = 0;
   } else g.since += STEP;
   g.clock += STEP;

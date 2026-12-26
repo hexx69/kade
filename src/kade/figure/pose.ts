@@ -60,10 +60,11 @@ export function createPoser(root: Object3D, moves: Moves) {
     /** Set while the clip has this foot on the ground. */
     planted: false, pivot: 0 as 0 | 1, lock: new Vector3(), heading: 0,
     /** A small step back under the body after a stop: how far through it, 1 when not stepping. */
-    step: 1, from: new Vector3(),
+    step: 1, from: new Vector3(), plantedFor: 0,
     /** What planting and the terrain add to the clip's ankle, and the foot's final rotation. */
     offset: new Vector3(), target: new Vector3(), turn: new Quaternion(), ankle: new Vector3(),
-    lastTurn: new Quaternion(), lastTarget: new Vector3(), carried: false,
+    lastTurn: new Quaternion(), lastTarget: new Vector3(), carried: false, lastBend: NaN,
+    takeoff: new Vector3(), release: 0,
   }));
   let drop = 0, weight = 0, height = NaN;
 
@@ -92,7 +93,7 @@ export function createPoser(root: Object3D, moves: Moves) {
   return {
     feet,
     /** Forget where the feet were: after a teleport or a switch. */
-    reset() { for (const f of feet) { f.planted = false; f.offset.set(0, 0, 0); f.step = 1; f.carried = false; } drop = 0; height = NaN; },
+    reset() { for (const f of feet) { f.planted = false; f.offset.set(0, 0, 0); f.step = 1; f.carried = false; f.lastBend = NaN; f.release = 0; } drop = 0; height = NaN; },
     update(at: Stance, gait: Gait, k: number, dt: number, ground: Ground, ledge: Ledge | null, dip = 0) {
       if (posed) { bent.forEach((o, i) => o.quaternion.copy(clean[i])); hips.position.copy(cleanHips); }
       const lean = gait.wasLean + (gait.lean - gait.wasLean) * k, scale = root.scale.y;
@@ -147,25 +148,36 @@ export function createPoser(root: Object3D, moves: Moves) {
         const contact = side ? contact1 : contact0;
         // Standing with a foot left far from where it belongs: pick it up and put it back, one at a time.
         if (!walking) f.step = 1;
-        else if (f.step >= 1 && f.planted && feet[1 - side].step >= 1 && Math.hypot(f.offset.x, f.offset.z) > .09) { f.step = 0; f.from.copy(f.offset); }
+        else if (gait.state === "idle" && f.step >= 1 && f.planted && feet[1 - side].step >= 1
+          && Math.hypot(f.offset.x, f.offset.z) > .09) {
+          f.step = 0; f.from.copy(f.lastTarget);
+        }
         const stepping = f.step < 1;
         const on = walking && contact > .5 && !stepping;
+        if (walking && !on && f.planted && f.carried && gait.speed < 2.3) {
+          f.takeoff.copy(f.lastTarget); f.release = .085;
+        } else if (!walking || on) f.release = 0;
         // Heel first, then the ball as the heel lifts; never back again within one step.
         const heelY = sole(a, f, 0, f.ankle, f.turn, scale).y, ballY = sole(b, f, 1, f.ankle, f.turn, scale).y;
         const pivot = heelY < ballY - .004 && (!f.planted || f.pivot === 0) ? 0 : 1;
         if (stepping) {
           f.step = Math.min(1, f.step + dt / .28);
-          const back = 1 - smooth(0, 1, f.step);
           f.planted = false;
-          f.offset.set(f.from.x * back, ground(f.ankle.x + f.from.x * back, height, f.ankle.z + f.from.z * back) - height + Math.sin(Math.PI * f.step) * .07, f.from.z * back);
-          f.target.copy(f.ankle).add(f.offset);
+          const land = f.ankle.y + ground(f.ankle.x, height, f.ankle.z) - height;
+          const progress = smooth(.20, 1, f.step);
+          f.target.lerpVectors(f.from, f.ankle, progress);
+          const level = land > f.from.y ? smooth(0, .60, f.step) : progress;
+          f.target.y = f.from.y + (land - f.from.y) * level + Math.sin(Math.PI * f.step) * .085;
+          if (f.step < .20) f.turn.copy(f.lastTurn);
+          f.offset.copy(f.target).sub(f.ankle);
         } else if (on) {
           const now = headingOf(f, f.turn);
           if (!f.planted) {
-            f.heading = now; f.pivot = pivot; f.planted = true;
+            f.heading = now; f.pivot = pivot; f.planted = true; f.plantedFor = 0;
             sum.copy(f.ankle).add(f.offset);
             sum.add(tread(f, sum, f.turn, height, scale, ground));
             sole(f.lock, f, pivot, sum, f.turn, scale);
+            f.lock.y = ground(f.lock.x, height, f.lock.z);
           }
           // Keep the foot pointing where it was put down, whatever the body and the ankle do.
           f.turn.premultiply(q.setFromAxisAngle(UP, f.heading - now));
@@ -174,14 +186,19 @@ export function createPoser(root: Object3D, moves: Moves) {
             // Hand over to the other end of the sole where the foot now is, so nothing jumps.
             sole(a, f, f.pivot, b.set(0, 0, 0), f.turn, scale);
             b.copy(f.lock).sub(a);
-            sole(f.lock, f, pivot, b, f.turn, scale);
-            f.pivot = pivot;
+            sole(a, f, pivot, b, f.turn, scale);
+            const floor = ground(a.x, f.lock.y, a.z);
+            if (Math.abs(floor - f.lock.y) < .045) {
+              f.lock.copy(a); f.lock.y = floor; f.pivot = pivot;
+            }
           }
-          f.lock.y = ground(f.lock.x, height, f.lock.z);
+          f.lock.y = ground(f.lock.x, f.lock.y, f.lock.z);
           f.target.copy(f.lock).sub(sole(a, f, f.pivot, b.set(0, 0, 0), f.turn, scale));
           f.offset.copy(f.target).sub(f.ankle);
           // Too far from where the clip has it: a stop or a jolt. Put it down again.
-          if (Math.hypot(f.offset.x, f.offset.z) > .4) { f.planted = false; f.step = 0; f.from.copy(f.offset); }
+          if (Math.hypot(f.offset.x, f.offset.z) > .4) {
+            f.planted = false; f.step = 0; f.from.copy(f.target);
+          }
           else low = Math.min(low, f.lock.y - height);
         } else {
           f.planted = false;
@@ -206,6 +223,14 @@ export function createPoser(root: Object3D, moves: Moves) {
           }
         }
         if (walking && !f.planted && f.carried && dt > 0) {
+          if (f.release > 0) {
+            f.release = Math.max(0, f.release - dt);
+            const progress = 1 - f.release / .085;
+            f.target.x = f.takeoff.x + (f.target.x - f.takeoff.x) * smooth(.27, 1, progress);
+            f.target.z = f.takeoff.z + (f.target.z - f.takeoff.z) * smooth(.27, 1, progress);
+            f.target.y = Math.min(f.target.y, f.takeoff.y + .14 * progress);
+            if (progress < .4) f.turn.copy(f.lastTurn);
+          }
           a.subVectors(f.target, f.lastTarget);
           const limit = (3.6 + 1.4 * gait.speed) * dt;
           if (Math.abs(a.y) < .11) f.target.copy(f.lastTarget).add(a.clampLength(0, limit));
@@ -214,26 +239,45 @@ export function createPoser(root: Object3D, moves: Moves) {
           const clear = Math.min(a.y - ground(a.x, height, a.z), b.y - ground(b.x, height, b.z));
           if (clear < .019) f.target.y += Math.min(.2, .019 - clear);
         }
+        if (f.planted) f.plantedFor += dt;
       }
 
       // Lower the hips until every planted foot can be reached, and over a lower step.
+      let minSink = -.12, maxSink = .44;
+      const first = feet[1].plantedFor > feet[0].plantedFor ? 1 : 0;
       for (let side = 0; side < 2; side++) {
-        const f = feet[side], [thigh, calf, foot] = legs[side];
-        if (!f.planted) continue;
+        const index = (first + side) % 2;
+        const f = feet[index], [thigh, calf, foot] = legs[index];
+        if (!f.planted && f.release <= 0) continue;
         a.setFromMatrixPosition(thigh.matrixWorld); b.setFromMatrixPosition(calf.matrixWorld);
-        const length = a.distanceTo(b) + b.distanceTo(sum.setFromMatrixPosition(foot.matrixWorld));
+        const upper = a.distanceTo(b), lower = b.distanceTo(sum.setFromMatrixPosition(foot.matrixWorld));
+        const length = upper + lower;
         const far = length * .995, flat = Math.hypot(f.target.x - a.x, f.target.z - a.z);
         if (flat < far) need = Math.max(need, a.y - f.target.y - Math.sqrt(far * far - flat * flat));
+        if (dt > 0 && Number.isFinite(f.lastBend)) {
+          const reachY = (bend: number) => Math.sqrt(Math.max(0, upper * upper + lower * lower
+            + 2 * upper * lower * Math.cos(bend) - flat * flat));
+          // Raise or lower the hips while a supporting ankle stays fixed. This keeps the knee's
+          // available range even as the body goes over a riser or the support transfers.
+          const rate = Math.min(.6, 12 * dt), gap = a.y - f.target.y;
+          const low = Math.max(minSink, gap - reachY(Math.max(.19, f.lastBend - rate)));
+          const high = Math.min(maxSink, gap - reachY(Math.min(2.6, f.lastBend + rate)));
+          if (low <= high) { minSink = low; maxSink = high; }
+        }
       }
       // Down at once when a leg needs it, back up gently.
       drop = Math.max(Math.min(need, .4), drop + Math.max(-.6 * dt, Math.min(1.2 * dt, -low * .5 - drop)));
-      const sink = drop + (ledge || !walking ? 0 : dip + walk * .023);
-      if (sink > 0) { hips.position.y -= sink / scale; root.updateMatrixWorld(true); }
+      const wantSink = drop + (ledge || !walking ? 0 : dip + walk * .023);
+      const sink = minSink <= maxSink ? Math.max(minSink, Math.min(maxSink, wantSink)) : wantSink;
+      if (sink) { hips.position.y -= sink / scale; root.updateMatrixWorld(true); }
       for (let side = 0; side < 2; side++) {
         const f = feet[side], [thigh, calf, foot] = legs[side];
         if (walking) reachLeg(thigh, calf, foot, f.target, a.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw)));
         else if (f.offset.lengthSq() > 1e-6) reach(thigh, calf, foot, f.target, a.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw)));
         face(foot, f.turn);
+        a.setFromMatrixPosition(thigh.matrixWorld); b.setFromMatrixPosition(calf.matrixWorld);
+        sum.setFromMatrixPosition(foot.matrixWorld);
+        f.lastBend = Math.PI - a.sub(b).angleTo(sum.sub(b));
         f.lastTarget.copy(f.target); f.lastTurn.copy(f.turn); f.carried = true;
       }
 
