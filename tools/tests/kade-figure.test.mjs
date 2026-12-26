@@ -8,6 +8,9 @@ import { commands } from "../../src/kade/commands.ts";
 import { STEP } from "../../src/kade/loop.ts";
 import { readMoves, skeleton } from "../../src/kade/figure/moves.ts";
 import { createPoser, groundRay, ledgeOf } from "../../src/kade/figure/pose.ts";
+import { createFluid } from "../../src/kade/figure/fluid.ts";
+import { createCombatPose } from "../../src/kade/figure/combat.ts";
+import { begin } from "../../src/kade/fight/state.ts";
 
 const read = (path) => readFileSync(new URL("../../src/kade/" + path, import.meta.url));
 const area = JSON.parse(read("data/terrace.json")), anim = JSON.parse(read("data/anim.json"));
@@ -15,19 +18,31 @@ const file = read("assets/moves.bin");
 const moves = readMoves(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
 
 /** A hero with a bare figure that is posed after every step, as the drawing does after every frame. */
-async function stand(x, y, z, yaw) {
-  const w = await createWorld(area), h = active(w), root = skeleton(moves), poser = createPoser(root, moves);
+async function stand(x, y, z, yaw, hero = 0, fullPose = false) {
+  const w = await createWorld(area);
+  w.active = hero;
+  const h = active(w), root = skeleton(moves), poser = createPoser(root, moves);
+  if (hero === 1) root.scale.setScalar(1.86 / 1.75);
+  const fluid = fullPose ? createFluid(root, h, hero) : null, combat = fullPose ? createCombatPose(root, moves, h) : null;
   const ground = groundRay(w.physics), ledge = { x: 0, y: 0, z: 0, dx: 0, dz: 0, t: 0, climb: false }, c = commands();
   place(h, x, y, z, yaw); w.camera.yaw = yaw; w.camera.cut = true; w.physics.world.step();
+  const pose = () => {
+    const at = { x: h.pos.x, y: h.pos.y, z: h.pos.z, yaw: h.yaw };
+    fluid?.before();
+    fluid?.step(at, STEP, false);
+    poser.update(at, h.anim, 1, STEP, ground, ledgeOf(h, ledge), fluid?.dip);
+    combat?.update(1, ground, STEP);
+    fluid?.apply(at, STEP, null);
+  };
   const run = (seconds, hands = () => {}, after = () => {}) => {
     for (let n = 0; n < Math.round(seconds / STEP); n++) {
       c.moveX = c.moveY = 0; c.run = c.walk = false; hands(c, n); step(w, c); c.jump = false;
-      poser.update({ x: h.pos.x, y: h.pos.y, z: h.pos.z, yaw: h.yaw }, h.anim, 1, STEP, ground, ledgeOf(h, ledge));
+      pose();
       after(n);
     }
   };
   run(.6);
-  return { w, h, root, poser, ground, run };
+  return { w, h, root, poser, ground, run, pose };
 }
 /**
  * How far the soles move while they touch the ground, measured on the bones and not on what the poser believes:
@@ -134,4 +149,47 @@ test("the figure never moves the body", async () => {
   for (let n = 0; n < 200; n++) step(bare, c);
   posed.run(200 * STEP, (k) => { k.moveY = 1; });
   assert.deepEqual(posed.h.pos, h.pos);
+});
+
+function jointMeter({ root, h }) {
+  const joints = moves.skeleton.map(({ name }) => root.getObjectByName(name));
+  const last = joints.map(joint => joint.quaternion.clone());
+  return () => {
+    for (const [i, joint] of joints.entries()) {
+      const angle = last[i].angleTo(joint.quaternion);
+      assert.ok(angle <= .3, `${h.name} ${joint.name}: ${angle.toFixed(3)} rad in ${h.anim.state}/${h.fight.move}`);
+      last[i].copy(joint.quaternion);
+    }
+  };
+}
+
+for (const hero of [0, 1]) test(`hero ${hero + 1} keeps each displayed joint below .3 radians per step`, async () => {
+  const figure = await stand(-17, 4, 24, Math.PI / 2, hero, true);
+  const { w, h, run, pose } = figure, measured = jointMeter(figure);
+  const walk = c => { c.moveY = 1; c.walk = true; };
+  run(1.2, walk, measured);
+  run(1.15, c => { c.moveY = 1; c.run = true; }, measured);
+  run(1.1, walk, measured);
+  run(.6, undefined, measured);
+  w.camera.yaw = -Math.PI / 2;
+  run(1.1, walk, measured);
+  run(1.5, (c, i) => { c.jump = i === 0; }, measured);
+  for (const move of ["draw", ...(hero ? ["light1", "light2", "light3", "light4"] : ["tool"]), "guard", "stagger", "idle"]) {
+    begin(h.fight, move);
+    h.fight.drawn = move !== "idle";
+    for (let i = 0; i < 65; i++) {
+      h.fight.previous = h.fight.time;
+      h.fight.time += STEP;
+      pose();
+      measured();
+    }
+  }
+  w.physics.world.free();
+
+  for (const [x, z] of [[-6, 8.2], [5, 7]]) {
+    const figure = await stand(x, 4, z, 0, hero, true);
+    const measured = jointMeter(figure);
+    figure.run(1.8, (c, i) => { c.jump = i === 0; }, measured);
+    figure.w.physics.world.free();
+  }
 });

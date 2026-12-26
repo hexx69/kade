@@ -1,5 +1,5 @@
 {
-  "walk": 1.45, "jog": 3.05, "sprint": 5.1, "accel": 12, "gather": 4.2, "ease": 6.5, "airAccel": 3, "turn": 10, "walkTilt": 0.65, "turnFrom": 1.75, "turnSeconds": 0.2, "turnAboutSeconds": 0.36,
+  "walk": 1.45, "jog": 3.05, "sprint": 5.1, "accel": 12, "firstStepAccel": 7.5, "lastStepBrake": 7.2, "gather": 4.2, "ease": 6.5, "airAccel": 3, "turn": 8, "walkTilt": 0.65, "turnFrom": 1.75, "turnSeconds": 0.29, "turnAboutSeconds": 0.48,
   "jumpSpeed": 5.65, "gravity": 14.7, "maxFall": 30,
   "autostep": 0.32, "snap": 0.3, "slope": 0.87,
   "vaultMin": 0.45, "vaultMax": 1.3, "climbMax": 3.2, "reach": 0.55,

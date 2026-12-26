@@ -3,6 +3,7 @@ import { Object3D, Quaternion, Vector3 } from "three";
 
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), u = new Vector3(), w = new Vector3(), axis = new Vector3();
 const turn = new Quaternion(), world = new Quaternion(), parent = new Quaternion();
+const line = new Vector3(), knee = new Vector3(), ankle = new Vector3();
 
 /** Turns a bone by a rotation given in world space. */
 export function twist(bone: Object3D, by: Quaternion) {
@@ -31,4 +32,24 @@ export function reach(upper: Object3D, lower: Object3D, end: Object3D, target: V
   twist(lower, turn.setFromAxisAngle(axis, want - now));
   c.setFromMatrixPosition(end.matrixWorld);
   twist(upper, turn.setFromUnitVectors(u.subVectors(c, a).normalize(), w.subVectors(target, a).normalize()));
+}
+
+/** A grounded leg always has a forward knee, even as the clip passes through extension. */
+export function reachLeg(upper: Object3D, lower: Object3D, end: Object3D, target: Vector3, across: Vector3) {
+  a.setFromMatrixPosition(upper.matrixWorld);
+  b.setFromMatrixPosition(lower.matrixWorld);
+  c.setFromMatrixPosition(end.matrixWorld);
+  u.subVectors(b, a);
+  const thigh = u.length(), calf = b.distanceTo(c);
+  line.subVectors(target, a);
+  const far = Math.min(Math.max(line.length(), Math.abs(thigh - calf) + .01), (thigh + calf) * .995);
+  line.normalize();
+  const along = (thigh * thigh - calf * calf + far * far) / (2 * far);
+  axis.crossVectors(line, across).normalize();
+  knee.copy(line).multiplyScalar(along).addScaledVector(axis, Math.sqrt(Math.max(0, thigh * thigh - along * along)));
+  ankle.copy(a).addScaledVector(line, far);
+  twist(upper, turn.setFromUnitVectors(u.normalize(), knee.normalize()));
+  b.setFromMatrixPosition(lower.matrixWorld);
+  c.setFromMatrixPosition(end.matrixWorld);
+  twist(lower, turn.setFromUnitVectors(u.subVectors(c, b).normalize(), w.subVectors(ankle, b).normalize()));
 }

@@ -17,26 +17,38 @@ function pull(s: Spring, to: number, dt: number) {
 }
 const clamp = (x: number, by: number) => Math.max(-by, Math.min(by, x));
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+// A raw pose or a new contact may move in one sample. The displayed joints need time to get there.
+const JOINT_SPEED = 17.4;
 
 export function createFluid(root: Object3D, hero: Hero, seed = 0) {
   const get = (name: string) => root.getObjectByName("Bip01_" + name)!;
   const waist = get("Spine1"), chest = get("Spine2"), head = get("Head");
   const arms = ["L", "R"].map((s) => ({ upper: get(s + "_UpperArm"), lower: get(s + "_Forearm"), hand: get(s + "_Hand") }));
   const touched = [waist, chest, head, ...arms.flatMap((a) => [a.upper, a.lower, a.hand])], clean = touched.map((b) => b.quaternion.clone());
+  const joints: { bone: Object3D; shown: Quaternion; sampled: Quaternion }[] = [];
+  root.traverse(bone => {
+    if (bone.name === "Bip01" || bone.name.startsWith("Bip01_")) joints.push({ bone, shown: bone.quaternion.clone(), sampled: bone.quaternion.clone() });
+  });
   // Pitch, roll and yaw of each group.
   const trunk = [spring(2.7, .62), spring(2.4, .62), spring(2.6, .7)], limb = [spring(1.9, .42), spring(1.7, .42)], fore = spring(1.6, .38);
   const skull = [spring(3.2, .85), spring(3.2, .85)], open = spring(1.8, .5), knees = spring(2.5, .55);
   const all = [...trunk, ...limb, fore, ...skull, open, knees];
   const right = new Vector3(), ahead = new Vector3(), up = new Vector3(0, 1, 0), q = new Quaternion();
   const last = { x: 0, y: 0, z: 0, yaw: 0, hp: hero.fight.hp, balance: hero.fight.balance, struck: 0 };
-  let seen = false, applied = false, vx = 0, vz = 0, ax = 0, az = 0, rate = 0, fall = 0, air = false, breath = seed * 2, effort = 0, share = 1;
+  let seen = false, applied = false, following = false, vx = 0, vz = 0, ax = 0, az = 0, rate = 0, fall = 0, air = false, breath = seed * 2, effort = 0, share = 1;
   const turn = (bone: Object3D, axis: Vector3, angle: number) => { if (Math.abs(angle) > 1e-4) twist(bone, q.setFromAxisAngle(axis, angle)); };
   return {
     /** How far the knees give, in metres. The feet are placed after it. */
     get dip() { return Math.max(0, Math.min(.2, knees.x)) * share; },
-    reset() { seen = false; for (const s of all) s.x = s.v = 0; vx = vz = ax = az = rate = fall = 0; },
+    reset() { seen = following = false; for (const s of all) s.x = s.v = 0; vx = vz = ax = az = rate = fall = 0; },
     /** The mixer rewrites only what its clip changed, so the last frame's bend is taken out first. */
-    before() { if (applied) touched.forEach((b, i) => b.quaternion.copy(clean[i])); applied = false; },
+    before() {
+      if (applied) {
+        for (const { bone, sampled } of joints) bone.quaternion.copy(sampled);
+        touched.forEach((b, i) => b.quaternion.copy(clean[i]));
+      }
+      applied = false;
+    },
     /** `frozen` is the held moment of a hit: everything holds with it. */
     step(at: V & { yaw: number }, dt: number, frozen: boolean) {
       const f = hero.fight, state = hero.anim.state;
@@ -100,6 +112,13 @@ export function createFluid(root: Object3D, hero: Hero, seed = 0) {
         turn(a.upper, right, -limb[0].x * free); turn(a.upper, up, limb[1].x * free); turn(a.upper, ahead, (open.x + air * .5) * out * free);
         turn(a.lower, right, -(fore.x + limb[0].x * .35) * free); turn(a.hand, right, -fore.x * .6 * free);
       });
+      for (const { bone, shown, sampled } of joints) {
+        sampled.copy(bone.quaternion).normalize();
+        if (!following || dt <= 0) shown.copy(sampled);
+        else shown.rotateTowards(sampled, JOINT_SPEED * dt);
+        bone.quaternion.copy(shown);
+      }
+      following = true;
       root.updateMatrixWorld(true);
     },
   };

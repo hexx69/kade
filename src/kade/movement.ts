@@ -46,7 +46,12 @@ export function walk(w: World, h: Hero) {
   if (amount <= .1) h.pace = now;
   const speed = h.pace, way = amount > .01 ? speed * (h.water.mode === "wade" ? movement.water.wade : 1) / amount : 0;
   const wantX = i.x * way, wantZ = i.z * way;
-  const gap = Math.hypot(wantX - h.vel.x, wantZ - h.vel.z), step = (h.grounded ? movement.accel : movement.airAccel) * STEP;
+  const gap = Math.hypot(wantX - h.vel.x, wantZ - h.vel.z);
+  const current = Math.hypot(h.vel.x, h.vel.z);
+  // Take the body's weight onto the first foot, and leave just enough travel for the last one.
+  const brake = Math.max(movement.lastStepBrake, current * 3.6);
+  const accel = amount <= .1 ? brake : current < movement.walk ? movement.firstStepAccel : movement.accel;
+  const step = (h.grounded ? accel : movement.airAccel) * STEP;
   // In the air, letting go keeps the momentum.
   if (h.grounded || amount > .1) {
     const k = gap > step ? step / gap : 1;

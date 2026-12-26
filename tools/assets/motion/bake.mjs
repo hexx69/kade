@@ -1,5 +1,5 @@
 // Retargets the movements to Kade's Bip01 skeleton and packs them into one file for the game.
-//   node tools/assets/motion/bake.mjs <downloads> [--out file] [--compare] [--swim-only --append-to file]
+//   node tools/assets/motion/bake.mjs <downloads> [--out file] [--compare] [--swim-only|--walk-only --append-to file]
 // <downloads> holds kade-build/after-kade/free/universal-animation-library[-2] and m2m/*.glb (see README.md).
 import { readFileSync, writeFileSync } from "node:fs";
 import { NodeIO } from "@gltf-transform/core";
@@ -234,10 +234,11 @@ const swims = [
   ["swimIdle", UAL1, "Swim_Idle_Loop", { loop: true, air: true, swimLift: 1.47 }],
   ["swimForward", UAL1, "Swim_Fwd_Loop", { loop: true, air: true, swimLift: 1.49, swimPitch: -.22 }],
 ];
-const list = rest.includes("--swim-only") ? swims : [
+const walking = ["walk", PEOPLE, "walk_hurried_m", gait(1.486)];
+const list = rest.includes("--swim-only") ? swims : rest.includes("--walk-only") ? [walking] : [
   ...swims,
   ["idle", PEOPLE, "idle_1", loop],
-  ["walk", PEOPLE, "walk_hurried_m", gait(1.486)],
+  walking,
   ["jog", PEOPLE, "run", gait(3.189)],
   ["sprint", PEOPLE, "sprint", gait(5.025)],
   ["turnLeft", PEOPLE, "turn_l", { by: "yaw", frames: 17 }],
@@ -276,7 +277,27 @@ const clips = {}, data = [];
 let offset = 0;
 const mm = (v) => Math.round(v * 1000);
 for (const item of list) {
-  const c = await bake(item), stride = skeleton.length * 4 + 3, block = new Int16Array(c.poses.length * stride);
+  const c = await bake(item);
+  if (c.name === "walk") {
+    // Both takes start on the same heel. Keep the recorded 1.49 m/s footwork and put a calmer
+    // walk through the shoulders and hands at that phase.
+    const neutral = await bake(["neutralWalk", PEOPLE, "walk_m", gait(1.031)]);
+    c.poses.forEach((p, frame) => {
+      if (frame === c.poses.length - 1) return; // The closing pose is the same object as the opening pose.
+      const time = frame * (neutral.poses.length - 1) / (c.poses.length - 1);
+      const from = neutral.poses[Math.floor(time)].q, to = neutral.poses[Math.ceil(time)].q;
+      const original = p.q.map(q => q.clone()), amount = time % 1;
+      for (const [i, b] of skeleton.entries()) {
+        if (!/Spine|Neck|Head|Clavicle|Arm|Forearm|Hand|Finger/.test(b.name)) continue;
+        const parent = b.parent;
+        const neutralParent = from[parent].clone().slerp(to[parent], amount);
+        const neutralLocal = neutralParent.invert().multiply(from[i].clone().slerp(to[i], amount));
+        p.q[i].copy(original[parent].clone().invert().multiply(original[i]).slerp(neutralLocal, .73));
+        p.q[i].premultiply(p.q[parent]);
+      }
+    });
+  }
+  const stride = skeleton.length * 4 + 3, block = new Int16Array(c.poses.length * stride);
   c.poses.forEach((p, f) => {
     let k = f * stride;
     for (let i = 0; i < skeleton.length; i++) {
