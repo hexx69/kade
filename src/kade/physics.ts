@@ -37,7 +37,10 @@ export async function makePhysics(list: Solid[], harbour = false) {
     const collider = world.createCollider(desc.setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.turn / 2), z: 0, w: Math.cos(s.turn / 2) }), fixed);
     material.set(collider.handle, s.material);
   }
-  const decks: { at: number[]; body: RAPIER.RigidBody }[] = [], deckHandles = new Set<number>();
+  const decks: {
+    at: number[]; body: RAPIER.RigidBody; width: number; length: number; sine: number; cosine: number;
+  }[] = [];
+  const deckHandles = new Set<number>();
   if (harbour) {
     for (const boat of town.boats) {
       // An open gunwale must block the lens even when a swimmer passes inside the boat's outline.
@@ -47,13 +50,14 @@ export async function makePhysics(list: Solid[], harbour = false) {
       if (hull) world.createCollider(hull.setSensor(true), fixed);
       if (boat.deck) {
         const deck = hullSection(0, boat.length, .5), halfYaw = boat.yaw / 2;
+        const width = deck.wide * .78, length = boat.length * .29;
         const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-        const boards = world.createCollider(RAPIER.ColliderDesc.cuboid(deck.wide * .78, .065, boat.length * .29)
+        const boards = world.createCollider(RAPIER.ColliderDesc.cuboid(width, .065, length)
           .setTranslation(0, deck.up - .065, 0)
           .setRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) }), body);
         material.set(boards.handle, "wood");
         deckHandles.add(boards.handle);
-        decks.push({ at: boat.at, body });
+        decks.push({ at: boat.at, body, width, length, sine: Math.sin(boat.yaw), cosine: Math.cos(boat.yaw) });
       }
     }
     for (const { from, to } of town.breakwater) {
@@ -77,6 +81,25 @@ export async function makePhysics(list: Solid[], harbour = false) {
   tide(0);
   return {
     world, tide,
+    /** Direction to the nearest open water if there are planks above the swimmer. */
+    deckEdge(out: V, x: number, z: number, radius: number) {
+      for (const deck of decks) {
+        const dx = x - deck.at[0], dz = z - deck.at[2];
+        const side = dx * deck.cosine - dz * deck.sine, along = dx * deck.sine + dz * deck.cosine;
+        const sideRoom = deck.width + radius + .06 - Math.abs(side);
+        const endRoom = deck.length + radius + .06 - Math.abs(along);
+        if (sideRoom <= 0 || endRoom <= 0) continue;
+        if (sideRoom < endRoom) {
+          const sign = side >= 0 ? 1 : -1;
+          set(out, sign * deck.cosine, 0, -sign * deck.sine);
+        } else {
+          const sign = along >= 0 ? 1 : -1;
+          set(out, sign * deck.sine, 0, sign * deck.cosine);
+        }
+        return true;
+      }
+      return false;
+    },
     seabed(x: number, y: number, z: number, far: number) {
       set(ray.origin as V, x, y, z); set(ray.dir as V, 0, -1, 0);
       return world.castRay(ray, far, true, LEVEL, undefined, undefined, undefined, sandOnly)?.timeOfImpact ?? far;

@@ -253,3 +253,15 @@ test("the controller's held ascent can board the rocking boat or pull up at the 
   const quay = run(w, 6, c => { c.moveY = 1; c.ascend = true; });
   assert.ok(quay.has("swim") && quay.has("") && h.pos.y > -.1, JSON.stringify(h.pos));
 });
+
+test("holding ascent under the deck takes the swimmer to a side where they can climb", async () => {
+  const w = await createWorld(area), h = active(w);
+  put(w, 11.08, -5.5, -53.04, 0);
+  let boarded = false;
+  run(w, 9, c => {
+    boarded ||= h.grounded && w.physics.groundMaterial(h.pos.x, h.pos.y, h.pos.z) === "wood";
+    w.camera.yaw = Math.atan2(11 - h.pos.x, -53 - h.pos.z);
+    c.moveY = boarded ? 0 : .6; c.ascend = !boarded;
+  });
+  assert.ok(boarded && !h.water.mode, JSON.stringify(h.pos));
+});

@@ -1,12 +1,13 @@
 // Water uses the same capsule and collision solver as land movement.
 import data from "./data/movement.json" with { type: "json" };
 import { STEP } from "./loop.ts";
+import { v } from "./physics.ts";
 import { traverse } from "./traverse.ts";
 import type { Hero, World } from "./world.ts";
 
 import { SEA, waveHeight } from "./swell.ts";
 export { SEA };
-const cfg = data.water;
+const cfg = data.water, clearDeck = v();
 export type WaterMode = "" | "wade" | "swim";
 export const waterState = () => ({ mode: "" as WaterMode, depth: 0, breath: cfg.breath, target: 0, wet: 0, spent: false });
 export const surfaceFeet = (h: Hero) => SEA - h.height * .88;
@@ -71,7 +72,10 @@ export function swim(w: World, h: Hero, amount: number) {
   s.target = Math.min(surface, Math.max(SEA - s.depth + .05, s.target));
   const speed = i.run ? cfg.fast : cfg.speed;
   const shorten = forward * (1 - Math.cos(pitch));
-  const x = i.x - shorten * Math.sin(w.camera.yaw), z = i.z - shorten * Math.cos(w.camera.yaw);
+  let x = i.x - shorten * Math.sin(w.camera.yaw), z = i.z - shorten * Math.cos(w.camera.yaw);
+  if (up && w.physics.deckEdge(clearDeck, h.pos.x, h.pos.z, h.radius)) {
+    x = clearDeck.x * .85; z = clearDeck.z * .85;
+  }
   const oz = h.pos.z - cfg.currentCentreZ, range = Math.hypot(h.pos.x, oz);
   const current = Math.min(cfg.fast + 1, Math.max(0, (range - cfg.currentStart) * .32)) / Math.max(1, range);
   const drag = Math.min(1, STEP * 5);
