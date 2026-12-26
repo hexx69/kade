@@ -125,6 +125,7 @@ export function look(w: World, seconds: number) {
     head.y = cam.pivot.y + (head.y - cam.pivot.y) * Math.min(1, data.riseSpeed * STEP);
     if (Math.abs(head.y - h.pos.y - pivotHeight) > .5) head.y = h.pos.y + pivotHeight;
   }
+  if (!h.water.mode) head.y = Math.max(head.y, w.physics.deckRim(h.pos.x, h.pos.y, h.pos.z) + data.radius + .04);
   // Keep the orbit close to the swimmer's depth as the player aims through the surface.
   cam.orbitPitch = swimming(h)
     ? Math.min(.04, cam.pitch + Math.max(0, -.08 - cam.pitch) * below)
@@ -188,6 +189,16 @@ function settleSwimView(w: World, wet: boolean) {
       set(escape, desiredEye.x + i * sx * .9, desiredEye.y + (i === 0 ? .9 : 0), desiredEye.z + i * sz * .9);
       const alternate = moveEye(w, view.from, escape, limit, proposed);
       if (alternate > best + .01) { best = alternate; copy(view.at, proposed); }
+    }
+    // The arm may be on the far side of a boat. Follow the swimmer with a closer view until it clears.
+    if (best < limit * .45) {
+      const close = moveEye(w, view.from, cam.pivot, limit, proposed);
+      if (close > best + .01) { best = close; copy(view.at, proposed); }
+    }
+    // During the climb, rise alongside the hull before trying to cross its rim.
+    if (!wet && best < limit * .45 && desiredEye.y > view.from.y) {
+      set(escape, view.from.x, desiredEye.y, view.from.z);
+      if (moveEye(w, view.from, escape, limit, proposed) > best + .01) copy(view.at, proposed);
     }
   }
   if (!wet && Math.hypot(desiredEye.x - view.at.x, desiredEye.y - view.at.y, desiredEye.z - view.at.z) < .001) view.on = false;

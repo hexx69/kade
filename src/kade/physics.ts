@@ -38,7 +38,7 @@ export async function makePhysics(list: Solid[], harbour = false) {
     material.set(collider.handle, s.material);
   }
   const decks: {
-    at: number[]; body: RAPIER.RigidBody; width: number; length: number; sine: number; cosine: number;
+    at: number[]; body: RAPIER.RigidBody; width: number; length: number; sine: number; cosine: number; rim: number;
   }[] = [];
   const deckHandles = new Set<number>();
   if (harbour) {
@@ -57,7 +57,8 @@ export async function makePhysics(list: Solid[], harbour = false) {
           .setRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) }), body);
         material.set(boards.handle, "wood");
         deckHandles.add(boards.handle);
-        decks.push({ at: boat.at, body, width, length, sine: Math.sin(boat.yaw), cosine: Math.cos(boat.yaw) });
+        const rim = boat.at[1] + hullSection(1, boat.length, 1).up + .09 + clearance;
+        decks.push({ at: boat.at, body, width, length, sine: Math.sin(boat.yaw), cosine: Math.cos(boat.yaw), rim });
       }
     }
     for (const { from, to } of town.breakwater) {
@@ -129,6 +130,16 @@ export async function makePhysics(list: Solid[], harbour = false) {
       set(ray.origin as V, x, y + .35, z); set(ray.dir as V, 0, -1, 0);
       const hit = world.castRay(ray, .85, true, LEVEL);
       return hit ? material.get(hit.collider.handle) : undefined;
+    },
+    /** The camera pivot must stand clear of the swept hull when following someone on deck. */
+    deckRim(x: number, y: number, z: number) {
+      for (const deck of decks) {
+        if (Math.abs(y - deck.at[1]) > 1) continue;
+        const dx = x - deck.at[0], dz = z - deck.at[2];
+        const side = dx * deck.cosine - dz * deck.sine, along = dx * deck.sine + dz * deck.cosine;
+        if (Math.abs(side) <= deck.width + .3 && Math.abs(along) <= deck.length + .3) return deck.rim;
+      }
+      return -Infinity;
     },
     /** How far a ball gets before touching the level. */
     sweep(from: V, dir: V, far: number, ball: InstanceType<typeof RAPIER.Ball>) {
