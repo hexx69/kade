@@ -152,19 +152,20 @@ export async function createCrabModel(c: Crab, buffer: ArrayBuffer, roof: T.Grou
           const attack = snapping || sweeping;
           hip.copy(limb.rest);
           palm.set(side * (.61 + rise * (big ? .46 : .31)), -.29 + Math.sin(clock * 4 + side) * motion * .035, .86);
+          const load = attack ? coil : 0, close = attack ? strike : 0;
           if (attack) {
-            palm.x += side * coil * (sweeping ? .60 : .78) - side * strike * (sweeping ? .95 : .19);
-            palm.y += coil * (sweeping ? .95 : 1.03) - strike * .23;
-            palm.z += strike * (sweeping ? .56 : .65) - coil * .28;
+            palm.x += side * load * (sweeping ? .60 : .72) - side * close * (sweeping ? .95 : .32);
+            palm.y += load * (sweeping ? .95 : 1.24) - close * .23;
+            palm.z += close * (sweeping ? .56 : .65) - load * .28;
           }
           palm.multiplyScalar(.45 + .55 * rise);
-          finger.set(palm.x - side * .08, palm.y + coil * .49 - strike * .20 - .11, palm.z + .43);
+          finger.set(palm.x - side * .08, palm.y + load * .56 - close * .20 - .11, palm.z + .43);
           aim(limb.arm, hip, palm, .46);
           aim(limb.palm, palm, finger, .43);
           target.set(side * (big ? .135 : .082), .294 * limb.palm.scale.y, 0)
             .applyQuaternion(limb.palm.quaternion).add(palm);
           limb.finger.position.copy(target);
-          delta.set(side * (.37 + .50 * coil * Number(attack) - .48 * strike * Number(attack)), 1, 0).normalize();
+          delta.set(side * (.37 + (snapping ? .84 : .5) * load - .54 * close), 1, 0).normalize();
           limb.finger.quaternion.setFromUnitVectors(UP, delta).premultiply(limb.palm.quaternion);
           limb.mouth.position.copy(limb.mouthRest);
           limb.mouth.rotation.set(Math.sin(clock * 15 + side) * .20, 0, side * (.10 + Math.sin(clock * 9) * .21));

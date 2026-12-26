@@ -15,6 +15,7 @@ import { createFluid } from "../figure/fluid.ts";
 import { createPoser, groundRay, ledgeOf } from "../figure/pose.ts";
 import { skinSilhouette } from "./shadow.ts";
 import { createCloak } from "./cloak.ts";
+import { createHair } from "./hair.ts";
 import { skinned } from "./materials.ts";
 
 function hoodOf(buffer) {
@@ -94,8 +95,9 @@ export async function createFigures(world, files, ktx) {
       mesh.receiveShadow = true;
       head.attach(mesh);
     }
-    const cloak = createCloak(root);
-    const poser = createPoser(root, moves), combat = createCombatPose(root, moves, hero), fluid = createFluid(root, hero, i);
+    const cloak = createCloak(root), hair = guard ? null : createHair(root);
+    const poser = createPoser(root, moves), combat = createCombatPose(root, moves, hero);
+    const fluid = createFluid(root, hero, i, guard ? undefined : world.heroes[1 - i]);
     const sheathed = [], shields = [];
     for (const group of lods.values()) group.traverse((o) => {
       if (o.isSkinnedMesh && o.name.startsWith("Sword")) sheathed.push(o);
@@ -135,6 +137,7 @@ export async function createFigures(world, files, ktx) {
         poser.update(at, hero.anim, k, dt, ground, grip, fluid.dip);
         combat.update(k, ground, dt);
         fluid.apply(at, dt, look);
+        hair?.(fluid.hairSide, fluid.hairBack);
         const drawn = !hero.water.mode && (hero.fight.drawn || (hero.fight.kind === 0 && hero.fight.move === "tool"));
         for (const mesh of sheathed) mesh.visible = !drawn;
         for (const mesh of shields) mesh.visible = !drawn;

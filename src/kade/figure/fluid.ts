@@ -20,7 +20,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 // A raw pose or a new contact may move in one sample. The displayed joints need time to get there.
 const JOINT_SPEED = 17.4;
 
-export function createFluid(root: Object3D, hero: Hero, seed = 0) {
+export function createFluid(root: Object3D, hero: Hero, seed = 0, companion?: Hero) {
   const get = (name: string) => root.getObjectByName("Bip01_" + name)!;
   const waist = get("Spine1"), chest = get("Spine2"), head = get("Head");
   const arms = ["L", "R"].map((s) => ({ upper: get(s + "_UpperArm"), lower: get(s + "_Forearm"), hand: get(s + "_Hand") }));
@@ -32,15 +32,22 @@ export function createFluid(root: Object3D, hero: Hero, seed = 0) {
   // Pitch, roll and yaw of each group.
   const trunk = [spring(2.7, .62), spring(2.4, .62), spring(2.6, .7)], limb = [spring(1.9, .42), spring(1.7, .42)], fore = spring(1.6, .38);
   const skull = [spring(3.2, .85), spring(3.2, .85)], open = spring(1.8, .5), knees = spring(2.5, .55);
-  const all = [...trunk, ...limb, fore, ...skull, open, knees];
+  const hair = [spring(3.8, .43), spring(3.1, .48)], brace = spring(2.9, .68);
+  const all = [...trunk, ...limb, fore, ...skull, open, knees, ...hair, brace];
   const right = new Vector3(), ahead = new Vector3(), up = new Vector3(0, 1, 0), q = new Quaternion();
   const last = { x: 0, y: 0, z: 0, yaw: 0, hp: hero.fight.hp, balance: hero.fight.balance, struck: 0 };
+  let companionHp = companion?.fight.hp ?? 0;
   let seen = false, applied = false, following = false, vx = 0, vz = 0, ax = 0, az = 0, rate = 0, fall = 0, air = false, breath = seed * 2, effort = 0, share = 1;
   const turn = (bone: Object3D, axis: Vector3, angle: number) => { if (Math.abs(angle) > 1e-4) twist(bone, q.setFromAxisAngle(axis, angle)); };
   return {
     /** How far the knees give, in metres. The feet are placed after it. */
     get dip() { return Math.max(0, Math.min(.2, knees.x)) * share; },
-    reset() { seen = following = false; for (const s of all) s.x = s.v = 0; vx = vz = ax = az = rate = fall = 0; },
+    get hairSide() { return clamp(hair[0].x, 1); },
+    get hairBack() { return clamp(hair[1].x, 1); },
+    reset() {
+      seen = following = false; for (const s of all) s.x = s.v = 0; vx = vz = ax = az = rate = fall = 0;
+      companionHp = companion?.fight.hp ?? 0;
+    },
     /** The mixer rewrites only what its clip changed, so the last frame's bend is taken out first. */
     before() {
       if (applied) {
@@ -70,8 +77,16 @@ export function createFluid(root: Object3D, hero: Hero, seed = 0) {
       const lost = Math.max(0, last.hp - f.hp) + .6 * Math.max(0, last.balance - f.balance);
       if (lost > 1) {
         const by = Math.min(1, lost / 26) * 4.2;
-        trunk[0].v += (f.recoil.x * s + f.recoil.z * c) * by; trunk[1].v += (f.recoil.x * c - f.recoil.z * s) * by; knees.v += .22 * by;
+        const side = f.recoil.x * c - f.recoil.z * s, front = f.recoil.x * s + f.recoil.z * c;
+        trunk[0].v += front * by; trunk[1].v += side * by; knees.v += .22 * by;
+        hair[0].v -= side * by * 5; hair[1].v -= front * by * 5;
         limb[0].v -= by * .5;
+      }
+      if (companion) {
+        const hurt = companionHp - companion.fight.hp;
+        const nearby = Math.hypot(at.x - companion.pos.x, at.y - companion.pos.y, at.z - companion.pos.z);
+        if (hurt > 1 && nearby < 6 && state !== "climb" && state !== "vault") brace.v += Math.min(1, hurt / 16) * 5.8 * (1 - nearby / 7);
+        companionHp = companion.fight.hp;
       }
       // A blade that bites kicks back into the arm.
       if (f.struck && !last.struck) { limb[0].v -= 1.6; fore.v -= 2.2; trunk[2].v -= .8; }
@@ -85,6 +100,8 @@ export function createFluid(root: Object3D, hero: Hero, seed = 0) {
       pull(trunk[0], forward * .013, dt); pull(trunk[1], side * .009, dt); pull(trunk[2], clamp(rate * .035, .22), dt);
       pull(limb[0], -forward * .021, dt); pull(limb[1], clamp(-rate * .045, .26), dt); pull(fore, forward * .017, dt);
       pull(open, flying ? Math.min(.5, .1 + Math.max(0, -ny) * .06) : 0, dt);
+      pull(hair[0], -side * .025 + rate * .022, dt); pull(hair[1], -forward * .025, dt);
+      pull(brace, 0, dt);
       // Stopping sinks into the knees a little; setting off comes out of them.
       pull(knees, Math.max(0, -forward) * .0035, dt);
     },
@@ -98,10 +115,15 @@ export function createFluid(root: Object3D, hero: Hero, seed = 0) {
         // He does not look over his own back.
         if (Math.abs(to) < 1.9 && gap > .4) { yaw = clamp(to, .85); nod = clamp(Math.atan2(at.y + hero.height * .92 - look.y, gap), .3); }
       }
+      const flinch = Math.max(0, brace.x);
+      if (companion && flinch > .005) {
+        const to = wrap(Math.atan2(companion.pos.x - at.x, companion.pos.z - at.z) - at.yaw);
+        yaw += (clamp(to, 1) - yaw) * Math.min(1, flinch * 6);
+      }
       if (dt > 0) { pull(skull[0], yaw, dt); pull(skull[1], nod, dt); }
       const k = share, air = Math.sin(breath) * (.009 + .02 * effort) * k, lean = hero.anim.lean;
       turn(waist, right, trunk[0].x * .45 * k); turn(waist, ahead, -trunk[1].x * .45 * k); turn(waist, up, trunk[2].x * .4 * k);
-      turn(chest, right, (trunk[0].x * .55 - air) * k); turn(chest, ahead, -trunk[1].x * .55 * k); turn(chest, up, trunk[2].x * .6 * k);
+      turn(chest, right, (trunk[0].x * .55 - air + flinch * .46) * k); turn(chest, ahead, -trunk[1].x * .55 * k); turn(chest, up, trunk[2].x * .6 * k);
       // The head gives back what the chest took, so that the eyes stay level. On this skeleton the arms hang from
       // the neck, so only the head itself may look round.
       turn(head, right, (skull[1].x - trunk[0].x * .8) * k + air); turn(head, ahead, (trunk[1].x * .7 + lean * .6) * k); turn(head, up, (skull[0].x - trunk[2].x * .7) * k);
