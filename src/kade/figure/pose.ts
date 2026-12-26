@@ -259,7 +259,7 @@ export function createPoser(root: Object3D, moves: Moves) {
             + 2 * upper * lower * Math.cos(bend) - flat * flat));
           // Raise or lower the hips while a supporting ankle stays fixed. This keeps the knee's
           // available range even as the body goes over a riser or the support transfers.
-          const rate = Math.min(.6, 12 * dt), gap = a.y - f.target.y;
+          const rate = Math.min(.6, 15.5 * dt), gap = a.y - f.target.y;
           const low = Math.max(minSink, gap - reachY(Math.max(.19, f.lastBend - rate)));
           const high = Math.min(maxSink, gap - reachY(Math.min(2.6, f.lastBend + rate)));
           if (low <= high) { minSink = low; maxSink = high; }

@@ -59,7 +59,7 @@ export function animate(g: Gait, h: Mover) {
   const state = choose(g, h);
   if (state !== g.state) {
     // Pass the double-support pose before the first step, leaving the outside foot free after a turn.
-    if (state === "gait" && (g.state === "idle" || g.state.startsWith("turn"))) g.phase = g.state === "turnRight" ? .59 : .09;
+    if (state === "gait" && (g.state === "idle" || g.state.startsWith("turn"))) g.phase = g.state === "turnRight" ? .585 : .085;
     g.state = state; g.since = 0;
   } else g.since += STEP;
   g.clock += STEP;
