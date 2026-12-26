@@ -20,6 +20,7 @@ export function levelsAt(x: number, y: number, z: number, submerged: boolean) {
   const beachX = clamp(x, 4.3, 39.4);
   const shoreline = x >= 4.3 && x <= 39.4 ? shoreZ : -30;
   const seaDistance = Math.hypot(y - SEA, Math.max(0, z - shoreline));
+  const seaAir = (1 + seaDistance / 30) ** -2;
   const beachDistance = Math.hypot(x - beachX, y - SEA, z - shoreZ);
   let boat = town.boats[0], boatDistance = Infinity;
   for (const candidate of town.boats) {
@@ -28,13 +29,13 @@ export function levelsAt(x: number, y: number, z: number, submerged: boolean) {
     if (distance < boatDistance) { boat = candidate; boatDistance = distance; }
   }
   return {
-    sea: .34 * falloff(seaDistance, 39),
-    wave: .55 * falloff(beachDistance, 16),
-    wind: .14 + .29 * clamp(y / 6),
+    sea: .39 * seaAir,
+    wave: .43 * falloff(beachDistance, 16),
+    wind: (.78 + .24 * clamp(y / 6)) * (1 - .12 * seaAir),
     wheat: .36 * falloff(Math.hypot(x + 32, y - 5, z + 4), 23),
     market: .17 * falloff(Math.hypot(x - market[0], (y - .5) * 2, z - market[2]), 14),
     boat: .43 * falloff(boatDistance, 10),
-    underwater: submerged ? .35 : 0,
+    underwater: submerged ? .43 : 0,
     cutoff: submerged ? 380 : 22_000,
     seaX: clamp(x, -20, 39.4), seaZ: Math.min(shoreline - 4, z - 4),
     boatX: boat.at[0], boatZ: boat.at[2],
@@ -46,8 +47,8 @@ export function placeSound(
   clips: ReadonlyMap<string, AudioBuffer>, voices: ReturnType<typeof voicePool>,
 ) {
   const beds = [
-    { clip: "sea-bed-1", level: "sea", share: .64 },
-    { clip: "sea-bed-2", level: "sea", share: .47 },
+    { clip: "sea-bed-1", level: "sea", share: .36 },
+    { clip: "sea-bed-2", level: "sea", share: .72 },
     { clip: "wind", level: "wind", share: 1 },
     { clip: "market", level: "market", share: 1 },
     { clip: "underwater", level: "underwater", share: 1 },

@@ -1075,7 +1075,9 @@ and share the game clock and the Quay wind rhythm.
 - `public/kade-audio/parry-3.m4a`: StarNinjas, `sword_clash.4.ogg`, CC0 1.0. [20 sword sound effects](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes)
 
 - `public/kade-audio/sea-bed-1.m4a` by Thomas Bruderer, CC0 1.0. [Meer_Sand_sanft_Bläschen_Sard.TB.WAV](https://freesound.org/people/Thomas%20Bruderer/sounds/188508/)
-- `public/kade-audio/sea-bed-2.m4a` by richwise, CC0 1.0. [Waves on the rocks](https://freesound.org/people/richwise/sounds/640542/)
+- `public/kade-audio/sea-bed-2.m4a` by jackmichaelking, CC0 1.0. [Ocean gentle waves on beach fizzing bubbles.wav](https://freesound.org/people/jackmichaelking/sounds/517945/)
+- `public/kade-audio/sea-pier.m4a` by bruno.auzet, CC0 1.0. [Bubble lapping wave on concrete pier](https://freesound.org/people/bruno.auzet/sounds/838025/)
+- `public/kade-audio/sea-undertow.m4a` by nicola_ariutti, CC0 1.0. [formicoli_undertow_03.wav](https://freesound.org/people/nicola_ariutti/sounds/648495/)
 - `public/kade-audio/wave-1.m4a` by jasinski, CC0 1.0. [Beach Ocean Waves, wave 01](https://opengameart.org/content/beach-ocean-waves)
 - `public/kade-audio/wave-2.m4a` by jasinski, CC0 1.0. [Beach Ocean Waves, wave 02](https://opengameart.org/content/beach-ocean-waves)
 - `public/kade-audio/wave-3.m4a` by jasinski, CC0 1.0. [Beach Ocean Waves, wave 03](https://opengameart.org/content/beach-ocean-waves)
