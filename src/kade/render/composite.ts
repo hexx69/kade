@@ -40,21 +40,25 @@ export function composite(renderer, scene, camera, samples) {
   };
   // Smooth the ink edge with its depth and normal coverage above. Leave surface strokes intact.
   const sharp = pipeline(finish(print));
-  // Built only when somebody switches the blur on: it needs the print in a texture and fourteen more reads.
+  // Enabled settings warm this pass with the first frame. It needs a print texture and fourteen more reads.
   let soft = null;
   const makeSoft = () => {
     const page = rtt(print);
     // Behind the sharp zone, a little in front of it, and at the rim when the moment is tense.
     const rim = (q) => smoothstep(.62, 1.25, length(q.sub(.5).mul(2).mul(vec2(1, .92)))).mul(tension);
-    const spread = (q) => { const z = far(q); return max(smoothstep(0, .72, sharpTo.div(z).oneMinus()), max(smoothstep(.08, 1.4, sharpFrom.div(z).sub(1)).mul(.55), rim(q).mul(.7))); };
+    const spread = (q, z) => max(smoothstep(0, .72, sharpTo.div(z).oneMinus()),
+      max(smoothstep(.08, 1.4, sharpFrom.div(z).sub(1)).mul(.55), rim(q).mul(.7)));
     return pipeline(finish(Fn(() => {
-      const q = screenUV, size = spread(q), reach = vec2(screenSize.y.div(screenSize.x), 1).mul(blur).mul(.005);
+      const q = screenUV, z = far(q), size = spread(q, z), reach = vec2(screenSize.y.div(screenSize.x), 1).mul(blur).mul(.005);
       let sum = page.sample(q).rgb, weight = float(1);
       for (let i = 0; i < 14; i++) {
         const r = Math.sqrt((i + .5) / 14), a = i * 2.39996;
         const p = q.add(reach.mul(size).mul(vec2(Math.cos(a) * r, Math.sin(a) * r)));
-        // A sharp neighbour keeps its colour to itself, or the hero would glow into the background.
-        const w = smoothstep(0, .25, spread(p));
+        // Keep bright sky and dark foliage on their own sides of the depth edge, even when both are blurred.
+        const neighbour = far(p);
+        const jump = abs(z.sub(neighbour)).div(max(1, z.min(neighbour)));
+        const sameLayer = smoothstep(.17, .035, jump);
+        const w = smoothstep(0, .25, spread(p, neighbour)).mul(sameLayer);
         sum = sum.add(page.sample(p).rgb.mul(w)); weight = weight.add(w);
       }
       return vec4(sum.div(weight).mul(rim(q).mul(.62).oneMinus()), 1);

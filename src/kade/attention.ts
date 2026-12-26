@@ -12,7 +12,7 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const far = (a: V, b: V) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 /** How deep the sharp zone is behind its subject, how strong the blur is, and how fast the lens turns (per second). */
 const LENS: Record<Kind, { behind: number; blur: number; speed: number }> = {
-  walk: { behind: 2.6, blur: .25, speed: 4 }, rest: { behind: 60, blur: .25, speed: 1.6 }, talk: { behind: 1.14, blur: 1, speed: 5 },
+  walk: { behind: 3.2, blur: .08, speed: 4 }, rest: { behind: 60, blur: .12, speed: 1.6 }, talk: { behind: 1.14, blur: 1, speed: 5 },
   thing: { behind: 1.3, blur: .75, speed: 5 }, fight: { behind: 1.3, blur: .6, speed: 9 }, threat: { behind: 1.12, blur: .8, speed: 13 },
   reveal: { behind: 1.25, blur: 1, speed: 3.6 }, lost: { behind: 1.05, blur: 1, speed: 3 }, film: { behind: 1.5, blur: .9, speed: 6 },
 };
@@ -65,8 +65,18 @@ export function createLens() {
   return {
     lens,
     cut() { first = true; },
-    update(eye: V, hero: V, seen: Seen, dt: number) {
-      const l = LENS[seen.kind], own = Math.max(.8, far(eye, hero)), aim = Math.max(.8, far(eye, seen.at));
+    update(eye: V, hero: V, seen: Seen, dt: number, lookingAt?: V) {
+      const l = LENS[seen.kind];
+      let own = far(eye, hero), aim = far(eye, seen.at);
+      if (lookingAt) {
+        // The depth buffer uses planes perpendicular to the lens, including for a speaker off to one side.
+        const x = lookingAt.x - eye.x, y = lookingAt.y - eye.y, z = lookingAt.z - eye.z;
+        const inverse = 1 / Math.max(.001, Math.hypot(x, y, z));
+        own = ((hero.x - eye.x) * x + (hero.y - eye.y) * y + (hero.z - eye.z) * z) * inverse;
+        const focus = seen.at;
+        aim = ((focus.x - eye.x) * x + (focus.y - eye.y) * y + (focus.z - eye.z) * z) * inverse;
+      }
+      own = Math.max(.8, own); aim = Math.max(.8, aim);
       // In a fight both men stay sharp. In a talk or a reveal the eye goes to the other one.
       const both = seen.kind === "fight" || seen.kind === "threat" || seen.kind === "thing";
       const wantNear = 1 / ((both ? Math.min(own, aim) : aim) * .9), wantEnd = 1 / ((both ? Math.max(own, aim) : aim) * l.behind);

@@ -181,7 +181,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
       // A cut of the camera is a cut of the lens too.
       if (cut !== shot3d || c.cut) { shot3d = cut; glass.cut(); }
       set(chest, hero.pos.x, hero.pos.y + hero.height * .6, hero.pos.z);
-      glass.update(from, chest, seen, dt);
+      glass.update(from, chest, seen, dt, at);
       let lens = glass.lens;
       if (framing) { const d = Math.max(.8, Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z)); lens = { near: d * .9, far: d * 1.3, blur: 1, tension: 0 }; }
       if (photo) return photo.render({ render: () => pipe.render(lens) });
