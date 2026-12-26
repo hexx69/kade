@@ -8,12 +8,20 @@ import { noise } from "./noise.ts";
 export const UNLIT = vec4(0, 0, 0, 0);
 /** The face of a box a point belongs to, so hatching lies flat without texture coordinates. */
 export const flat = (p, n) => { const a = abs(n); return select(a.y.greaterThan(.62), p.xz, select(a.x.greaterThan(a.z), p.zy, p.xy)); };
-/** Engraver's lines that belong to the surface. Spacing doubles with distance, so they never swim. */
+/**
+ * Engraver's lines that belong to the surface. Going away, every second line thins out and is gone when the spacing
+ * has doubled, while the others keep their place: no distance has an edge, so no sphere shows round the camera.
+ * All lines together always cover the same share of the paper.
+ */
 export const hatch = Fn(([q, dist]) => {
-  const l = log2(max(dist, .5).mul(.0052)), k = floor(l), f = fract(l), w = noise(q.mul(1.7)).mul(.25);
-  const lines = (s) => smoothstep(.45, .75, abs(fract(q.x.add(q.y.mul(.9)).div(s).add(w)).sub(.5)).mul(2));
-  const gaps = smoothstep(-.25, .30, noise(vec2(q.x.sub(q.y).mul(1.3).div(k.exp2()).mul(.05), q.x.add(q.y).div(k.exp2()).mul(.45))));
-  return mix(lines(k.exp2()), lines(k.add(1).exp2()), smoothstep(.35, .85, f)).mul(gaps);
+  const reach = max(dist, .5).mul(.0052), l = log2(reach), k = floor(l), f = fract(l), s = k.exp2();
+  const across = q.x.add(q.y.mul(.9)).add(noise(q.mul(1.7)).mul(.012)), n = floor(across.div(s).add(.5));
+  // Half the width of a line, in metres. An odd line has what is left of it at this distance.
+  const odd = fract(n.mul(.5)).mul(2), width = reach.mul(.2).mul(mix(1, f.oneMinus().exp2().sub(1), odd));
+  const off = abs(across.sub(n.mul(s))), soft = reach.mul(.075);
+  const line = smoothstep(width.add(soft), width.sub(soft), off).mul(smoothstep(0, soft, width));
+  const gap = (size) => smoothstep(-.25, .30, noise(vec2(q.x.sub(q.y).mul(1.3).div(size).mul(.05), q.x.add(q.y).div(size).mul(.45))));
+  return line.mul(mix(gap(s), gap(s.mul(2)), f));
 });
 export function ink(base, tone = float(1)) {
   const m = new THREE.MeshLambertNodeMaterial();

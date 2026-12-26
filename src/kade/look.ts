@@ -6,8 +6,8 @@ export const QUALITY = [
   { name: "High", ratio: 1.7, shadow: 2048 }, { name: "Best", ratio: 2, shadow: 4096 },
 ];
 export const DETAIL = [
-  { name: "Near", range: 1 }, { name: "Medium", range: 1.5 },
-  { name: "Far", range: 2 }, { name: "Maximum", range: 3 },
+  { name: "Near", range: 1 }, { name: "Medium", range: 2 },
+  { name: "Far", range: 5 }, { name: "Maximum", range: 12 },
 ];
 export type Look = typeof LOOK;
 const SLOT = "afterkade.look", LIMITS: Record<keyof Look, [number, number]> = { quality: [0, QUALITY.length - 1], contrast: [.7, 1.4], saturation: [0, 1.6], depth: [0, 1], distance: [0, DETAIL.length - 1] };

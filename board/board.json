@@ -1419,6 +1419,11 @@
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
   {
+   "picture": "far-detail",
+   "time": "26 Dec, 17:10",
+   "text": "No more circle of detail in the shading lines, and more detail far away"
+  },
+  {
    "picture": "now-settings",
    "time": "25 Dec, 23:50",
    "text": "New sliders: contrast, saturation, depth of field"
