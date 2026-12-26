@@ -199,3 +199,20 @@ for (const hero of [0, 1]) test(`hero ${hero + 1} keeps each displayed joint bel
     figure.w.physics.world.free();
   }
 });
+
+test("the leg he stands on comes nearly straight in every walking step, or the walk reads as a slow jog", async () => {
+  const figure = await stand(-17, 4, 24, Math.PI / 2), walk = (c) => { c.moveY = 1; c.walk = true; };
+  const joint = (name) => new Vector3().setFromMatrixPosition(figure.root.getObjectByName("Bip01_" + name).matrixWorld);
+  const bend = (s) => { const k = joint(s + "_Calf"); return Math.PI - joint(s + "_Thigh").sub(k).angleTo(joint(s + "_Foot").sub(k)); };
+  figure.run(1.5, walk);
+  const best = [[], []];
+  let hip = [Infinity, -Infinity], since = 0;
+  figure.run(4.4, walk, () => {
+    figure.root.updateMatrixWorld(true);
+    const y = joint("Pelvis").y; hip = [Math.min(hip[0], y), Math.max(hip[1], y)];
+    const cycle = Math.floor(since++ / 66);
+    ["L", "R"].forEach((s, i) => { if (figure.poser.feet[i].planted) best[i][cycle] = Math.min(best[i][cycle] ?? 9, bend(s)); });
+  });
+  for (const side of best) for (const angle of side.slice(0, 3)) assert.ok(angle < .32, `${angle * 57.3} degrees at best`);
+  assert.ok(hip[1] - hip[0] < .1, `hips move ${hip[1] - hip[0]} m`);
+});

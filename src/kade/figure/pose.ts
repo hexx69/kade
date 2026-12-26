@@ -32,6 +32,8 @@ export function ledgeOf(h: Hero, out: Ledge) {
 const UP = new Vector3(0, 1, 0), FORWARD = new Vector3(0, 0, 1), flat = new Vector3();
 const a = new Vector3(), b = new Vector3(), sum = new Vector3(), q = new Quaternion(), tilt = new Quaternion();
 const WALK = CLIPS.indexOf("walk"), SPRINT = CLIPS.indexOf("sprint");
+/** The rise over the standing leg in metres, and where in the step it begins. */
+const VAULT = .025, SHIFT = .1;
 const smooth = (from: number, to: number, x: number) => { const k = Math.max(0, Math.min(1, (x - from) / (to - from))); return k * k * (3 - 2 * k); };
 
 export function createPoser(root: Object3D, moves: Moves) {
@@ -120,6 +122,9 @@ export function createPoser(root: Object3D, moves: Moves) {
       bent.forEach((o, i) => clean[i].copy(o.quaternion)); cleanHips.copy(hips.position); posed = true;
       const walk = gait.wasWeight[WALK] + (gait.weight[WALK] - gait.wasWeight[WALK]) * k;
       hips.position.x += Math.cos(walkPhase * 2 * Math.PI) * .025 * walk;
+      // He vaults over the leg he stands on: tallest while it passes under him, low again when both feet are down.
+      // The take is a hurried one that never does this, which made the walk look like a slow jog.
+      const vault = VAULT * (1 - Math.cos((walkPhase - SHIFT) * 4 * Math.PI)) / 2;
       root.updateMatrixWorld(true);
       const sprint = gait.wasWeight[SPRINT] + (gait.weight[SPRINT] - gait.wasWeight[SPRINT]) * k;
       a.set(Math.cos(at.yaw), 0, -Math.sin(at.yaw));
@@ -270,7 +275,7 @@ export function createPoser(root: Object3D, moves: Moves) {
       }
       // Down at once when a leg needs it, back up gently.
       drop = Math.max(Math.min(need, .4), drop + Math.max(-.6 * dt, Math.min(1.2 * dt, -low * .5 - drop)));
-      const wantSink = drop + (ledge || !walking ? 0 : dip + walk * .023);
+      const wantSink = drop + (ledge || !walking ? 0 : dip + walk * (.023 - vault));
       const sink = minSink <= maxSink ? Math.max(minSink, Math.min(maxSink, wantSink)) : wantSink;
       if (sink) { hips.position.y -= sink / scale; root.updateMatrixWorld(true); }
       for (let side = 0; side < 2; side++) {

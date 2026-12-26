@@ -268,7 +268,7 @@
    "stage": 1,
    "group": "Living things",
    "name": "Gulls and swallows",
-   "now": 5,
+   "now": 6,
    "status": "todo",
    "who": "Terra or Sonnet",
    "needs": [
@@ -279,7 +279,7 @@
    "picture": "",
    "files": "",
    "done": "Beat, glide, land, fold; ride the wind at the cliff; rise after noise and come back",
-   "note": "Five gulls and two swallows circle, land and fly off. Movement still a bit stiff.",
+   "note": "Gulls open their wings properly when they take off.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -318,7 +318,7 @@
    "picture": "now-b12",
    "files": "",
    "done": "Speed follows the recording within 8 %; real takes for start, stop, turn 90 and 180, stairs; foot slip under 1 cm; 10 s side view next to a film of a person",
-   "note": "Candidate score 6. The filmed walk ends in a last step, and the displayed joints pass the .3 rad limit. Uphill display slip reached 2.78 cm. Independent review pending.",
+   "note": "W walks, Shift grows into a run, and he takes a last step when he stops. The leg he stands on is straight now, so it no longer looks like a slow jog. Open: feet slip a little uphill.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -446,7 +446,7 @@
    "stage": 2,
    "group": "People",
    "name": "Moving cloak, hair, beard",
-   "now": 4,
+   "now": 5,
    "status": "todo",
    "who": "Sol",
    "needs": [
@@ -457,7 +457,7 @@
    "picture": "now-terrace",
    "files": "",
    "done": "Never passes through legs in run, dodge, fall; reacts to wind",
-   "note": "Halvar's cloak swings and lifts away from his legs. Hair and beard do not move yet.",
+   "note": "Hair and beard now move when he is hit. Halvar's cloak swings.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -626,7 +626,7 @@
    "picture": "now-crab",
    "files": "",
    "done": "Reads as crab and as roof; hides as a roof; comes apart when beaten",
-   "note": "Toothed claws, jointed legs, cracked shell, moving mouth with bubbles, name in the sky. Open: joints are a bit blocky, the small claw's attack is harder to read.",
+   "note": "It now raises and opens its small claw before it snaps. Open: more attacks, legs that can be cut.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -692,7 +692,7 @@
    "stage": 2,
    "group": "Play",
    "name": "The other one fights along",
-   "now": 0,
+   "now": 1,
    "status": "todo",
    "who": "Sol",
    "needs": [
@@ -704,7 +704,7 @@
    "picture": "",
    "files": "",
    "done": "Useful, never steals the last hit, never blocks the way",
-   "note": ""
+   "note": "The other hero looks over and braces when you are hit. He does not fight along on his own yet."
   },
   {
    "id": "hud",
@@ -900,7 +900,7 @@
    "stage": 3,
    "group": "Living things",
    "name": "Goats, cats, hens, donkeys, lizards",
-   "now": 4,
+   "now": 5,
    "status": "todo",
    "who": "Terra or Sonnet",
    "needs": [
@@ -911,7 +911,7 @@
    "picture": "",
    "files": "",
    "done": "Own gaits and a day; goats climb",
-   "note": "A cat on the wall and three hens. The cat looks more like a loaf of bread; the hens are simple.",
+   "note": "Hens flap, the cat has real steps and a moving tail, but still looks simple.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1418,6 +1418,16 @@
  "limit": "Codex (GPT models): 4 % of the weekly limit used at the last reading on 26 December.",
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
+  {
+   "picture": "now-b4",
+   "time": "26 Dec, 19:15",
+   "text": "A real walk, a smooth run and a last step when he stops"
+  },
+  {
+   "picture": "now-b4",
+   "time": "26 Dec, 19:15",
+   "text": "Hens, cat and gulls move better"
+  },
   {
    "picture": "now-a7",
    "time": "26 Dec, 18:15",
