@@ -7,9 +7,13 @@ What it should feel like: Halvar is a heavy, experienced swordsman; Kade is a cl
 | Input (keys / pad) | Action | Rule |
 |---|---|---|
 | Left mouse / X | Light | Chain of four. Each hit gives a quarter **charge** |
+| Forward and left mouse / forward and X | Thrust | Line up the first cut with a step forward |
+| Shift, forward and left mouse / RB, forward and X | Running cut | Carry forward speed into the first cut |
+| Left mouse / X near the end of a dodge | Rising cut | Cut out of the crouch |
 | Hold left / Y | Heavy | Spends one charge: more reach, breaks balance |
 | Right mouse / LB | Guard | Stops blades, costs balance. In the first 150 ms it is a **parry** |
 | Space / B | Dodge | 520 ms, untouchable for 260 ms. Within 120 ms of a hit: time slows for 600 ms, one charge |
+| Shift + Space / RB + B | Jump | From a stance or the late recovery of a cut |
 | F / Y near a broken enemy | **Takedown** | The finishing move |
 | 1 2 3 / RB + button | Ring arts | Cost charge |
 | Tab / stick click | Lock on | Switches by flicking |
@@ -48,14 +52,19 @@ Wrong form still works. It is slower, never useless.
 
 | | Startup | Hits | Recovery | Damage | Balance |
 |---|---|---|---|---|---|
-| Light 1-3 | 150 ms | 70 | 220 | 10 | 8 |
-| Light 4 | 240 | 90 | 380 | 18 | 20 |
-| Heavy | 420 | 100 | 480 | 34 | 45 |
+| Light 1 | 300 ms | 210 | 280 | 10 | 8 |
+| Light 2 | 280 | 220 | 280 | 10 | 8 |
+| Light 3 | 300 | 240 | 290 | 10 | 8 |
+| Light 4 | 330 | 270 | 380 | 18 | 20 |
+| Heavy | 450 | 260 | 490 | 34 | 45 |
+| Thrust | 300 | 160 | 310 | 12 | 12 |
+| Running cut | 290 | 230 | 340 | 14 | 16 |
+| Rising cut | 310 | 220 | 290 | 11 | 12 |
 | Parry | - | - | - | 0 | 35 to the attacker |
 | Arrow, half to full draw | 300-800 | - | 260 | 8-24 | 5-15 |
 | Takedown | scene 1.1-1.8 s | | | kills normal enemies, a third of a boss phase | |
 
-Halvar: 120 health, 100 balance. Kade: 80 and 60. Both 3 charges. Balance returns after 1.2 s without being hit. Inputs are remembered for 150 ms. Dodge can cancel recovery, never startup.
+Halvar: 120 health, 100 balance. Kade: 80 and 60. Both 3 charges. Balance returns after 1.2 s without being hit. Inputs are remembered for 150 ms. Recovery opens into dodge at 40 ms, another cut at 90 ms, guard at 110 ms, and sprint or jump at 180 ms. The cut commits its direction 60 ms before its hit window.
 
 ## Why a hit feels like a hit
 

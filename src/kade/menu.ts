@@ -40,7 +40,7 @@ export const CONTROLS: { title: string; rows: Control[] }[] = [
     own("Guard and parry", [], [4], { key: "Right click" }),
     own("Dodge", keys.jump, [1]),
     own("Rising cut", [], [2], { key: "Left click as the dodge ends", stick: "X as the dodge ends" }),
-    own("Jump in a fight", [], [], { key: "Shift + Space", stick: "RB + B" }),
+    own("Jump in a fight", [], [5, 1], { key: "Shift + Space", chord: true }),
     own("Lock on", ["KeyT"], [11]),
     own("Finish", ["KeyF"], [3]),
   ] },

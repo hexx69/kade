@@ -126,6 +126,8 @@ export async function createFigures(world, files, ktx) {
       root, mounted,
       /** After one or more steps of the game: stand where the body is, between the last two steps. */
       update(k, dt, look: any = null) {
+        // Hit stop presents the completed sweep as soon as the guard reacts.
+        if (hero.fight.kind === 1 && hero.fight.struck && world.fight.freeze > 0) k = 1;
         const x = hero.prev.x + (hero.pos.x - hero.prev.x) * k, y = hero.prev.y + (hero.pos.y - hero.prev.y) * k, z = hero.prev.z + (hero.pos.z - hero.prev.z) * k;
         const travel = Math.hypot(x - at.x, z - at.z), rise = Math.abs(y - at.y);
         if (Math.hypot(travel, rise) > 1.5) { poser.reset(); cloak?.reset(); fluid.reset(); combat.resetSword(); }

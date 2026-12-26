@@ -1,13 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { Quaternion, Vector3 } from "three";
 import { commands, consume } from "../../src/kade/commands.ts";
 import cfg from "../../src/kade/data/fight.json" with {type: "json"};
 import area from "../../src/kade/data/terrace.json" with {type: "json"};
 import { clearLine, inCapsule, sweepBlade } from "../../src/kade/fight/blade.ts";
 import { fightHits } from "../../src/kade/fight/hits.ts";
-import { begin, phase, LIGHTS } from "../../src/kade/fight/state.ts";
-import { createCombatPose } from "../../src/kade/figure/combat.ts";
+import { attackOf, begin, blade, duration, phase, LIGHTS } from "../../src/kade/fight/state.ts";
+import { CUTS, cutBlade } from "../../src/kade/fight/cuts.ts";
+import { createFluid } from "../../src/kade/figure/fluid.ts";
+import { createPoser, groundRay } from "../../src/kade/figure/pose.ts";
+import { createCombatPose, SWORD_GRIP } from "../../src/kade/figure/combat.ts";
 import { readMoves, skeleton } from "../../src/kade/figure/moves.ts";
 import { createLoop, STEP } from "../../src/kade/loop.ts";
 import { v } from "../../src/kade/physics.ts";
@@ -30,6 +34,9 @@ async function bout(cleared = 0) {
   assert.equal(w.fight.round, cleared + 1);
   return w;
 }
+const bytes = readFileSync(new URL("../../src/kade/assets/moves.bin", import.meta.url));
+const moves = readMoves(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+
 function opponent(w, gap = 1.15) {
   const h = active(w), g = w.guards[0];
   place(g, h.pos.x, h.pos.y, h.pos.z - gap, 0); h.yaw = h.prevYaw = Math.PI;
@@ -37,7 +44,7 @@ function opponent(w, gap = 1.15) {
   return g;
 }
 
-test("four authored attacks chain from the input buffer; startup cannot be dodged", async () => {
+test("the four light paths chain from the input buffer and startup cannot be dodged", async () => {
   const w = await bout();
   const s = active(w).fight;
   w.fight.gap = 20;
@@ -58,7 +65,8 @@ test("four authored attacks chain from the input buffer; startup cannot be dodge
       run(w, 1, {light: true});
       run(w, 5);
     } else {
-      run(w, 22);
+      const at = a.startup + a.active + .055;
+      for (let ticks = 0; s.time < at && ticks < 90; ticks++) run(w);
       assert.equal(phase(a, s.time), "recovery");
       run(w, 1, {dodge: true});
       assert.equal(s.move, "dodge");
@@ -66,14 +74,9 @@ test("four authored attacks chain from the input buffer; startup cannot be dodge
   }
 });
 
-test("a live blade sample hits in front with an unobstructed path", async () => {
+test("the authored blade hits in front and misses behind an unlocked Halvar", async () => {
   const w = await bout(), h = active(w), g = opponent(w);
   w.fight.gap = 20;
-  const bytes = readFileSync(new URL("../../src/kade/assets/moves.bin", import.meta.url));
-  const moves = readMoves(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-  const root = skeleton(moves); root.scale.setScalar(1.86 / 1.75);
-  const pose = createCombatPose(root, moves, h);
-  w.fight.sampler = (_, out) => { pose.update(1); pose.blade(out); };
   run(w, 26, {light: true});
   assert.equal(g.fight.hp, 40);
   assert.equal(h.fight.charge, .25);
@@ -190,8 +193,6 @@ test("ringing the bell or clicking draws a sheathed sword", async () => {
 
 test("Halvar's back stays above the cut's lean limit throughout the blend-free pose", async () => {
   const w = await bout(), h = active(w);
-  const bytes = readFileSync(new URL("../../src/kade/assets/moves.bin", import.meta.url));
-  const moves = readMoves(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   const root = skeleton(moves), pose = createCombatPose(root, moves, h);
   const neck = root.getObjectByName("Bip01_Neck");
   const spine = root.getObjectByName("Bip01_Spine");
@@ -206,4 +207,104 @@ test("Halvar's back stays above the cut's lean limit throughout the blend-free p
       assert.ok(lean <= (move === "heavy" ? Math.PI / 4 : Math.PI / 6), `${move} at ${t.toFixed(2)} s: ${(lean * 180 / Math.PI).toFixed(1)}°`);
     }
   }
+});
+
+function cutInput(w, name) {
+  const h = active(w), s = h.fight;
+  if (name === "heavy") { s.charge = 1; return { heavy: true }; }
+  if (name === "thrust" || name === "running") return { light: true, moveY: 1, run: name === "running" };
+  if (name === "rising") { begin(s, "dodge"); s.time = s.previous = .28; return { light: true }; }
+  const link = LIGHTS.indexOf(name);
+  if (link > 0) { s.chain = link - 1; s.link = .17; }
+  return { light: true };
+}
+
+for (const [name, path] of Object.entries(CUTS)) test(`Halvar's ${name} lands from .8, 1.6 and 2.6 metres with the sword held on the path`, async (t) => {
+  let tipError = 0, gripError = 0, swing = 0;
+  for (const gap of [.8, 1.6, 2.6]) {
+    const w = await bout(), h = active(w), g = opponent(w, gap);
+    place(w.heroes[0], -4.5, .025, -13.2, Math.PI);
+    begin(g.fight, "broken"); w.fight.gap = 20;
+    const root = skeleton(moves), ground = groundRay(w.physics);
+    root.scale.setScalar(1.86 / 1.75);
+    const combat = createCombatPose(root, moves, h), fluid = createFluid(root, h, 1), poser = createPoser(root, moves);
+    const hand = root.getObjectByName("Bip01_R_Hand");
+    const joints = moves.skeleton.map(spec => root.getObjectByName(spec.name));
+    const previous = joints.map(() => new Quaternion()), q = new Quaternion(), handAt = new Vector3(), weaponAt = new Vector3(), tip = new Vector3();
+    const shown = blade(), target = blade(), a = attackOf(name);
+    const update = () => {
+      const at = { ...h.pos, yaw: h.yaw };
+      fluid.before(); fluid.step(at, STEP, w.fight.freeze > 0);
+      poser.update(at, h.anim, 1, STEP, ground, null, fluid.dip);
+      combat.update(1, ground);
+      fluid.apply(at, STEP, null);
+      combat.driveSword(1, STEP);
+    };
+    for (let i = 0; i < 15; i++) { run(w); update(); }
+    joints.forEach((joint, i) => previous[i].copy(joint.quaternion));
+    for (let i = 0; i < Math.ceil((duration(a) + .35) / STEP); i++) {
+      run(w, 1, i === 0 ? cutInput(w, name) : {});
+      update();
+      if (i === 0) assert.equal(h.fight.move, name);
+      const grip = combat.mountSword(shown, q);
+      // The mounted mesh's hilt and the same point transformed by the displayed hand.
+      weaponAt.copy(SWORD_GRIP).multiplyScalar(root.scale.x).applyQuaternion(q);
+      const mount = grip.clone().sub(weaponAt);
+      hand.localToWorld(handAt.set(.030, -.009, -.029));
+      gripError = Math.max(gripError, weaponAt.add(mount).distanceTo(handAt));
+      if (h.fight.move === name && h.fight.time >= a.startup && h.fight.time <= a.startup + a.active && h.fight.stoppedAt < 0) {
+        cutBlade(path, a, h.fight.time, h, 1, target);
+        tipError = Math.max(tipError, tip.set(shown.tip.x, shown.tip.y, shown.tip.z).distanceTo(target.tip));
+      }
+      joints.forEach((joint, n) => {
+        const angle = joint.quaternion.angleTo(previous[n]);
+        const weaponArm = /_R_(UpperArm|Forearm|Hand)$/.test(joint.name);
+        assert.ok(angle <= (weaponArm ? .48 : .30), `${name} at ${gap} m, ${joint.name} turned ${angle.toFixed(3)} rad in one step`);
+        swing = Math.max(swing, angle);
+        previous[n].copy(joint.quaternion);
+      });
+    }
+    assert.equal(g.fight.hp, 50 - a.damage, `${name} missed or hit twice from ${gap} m`);
+    w.physics.world.free();
+  }
+  assert.ok(gripError < .01, `grip error ${gripError}`);
+  assert.ok(tipError < .01, `tip error ${tipError}`);
+  t.diagnostic(`largest grip error ${(gripError * 100).toFixed(2)} cm, tip error ${(tipError * 100).toFixed(2)} cm, joint step ${swing.toFixed(3)} rad`);
+});
+
+test("Halvar can carry a cut into guard, dodge, sprint or a jump once the matching window opens", async () => {
+  const a = attackOf("light1");
+  for (const [fields, move] of [
+    [{ guard: true }, "guard"], [{ dodge: true }, "dodge"],
+    [{ moveY: 1, run: true }, "idle"], [{ run: true, jump: true, moveY: 1 }, "idle"],
+  ]) {
+    const w = await bout(), h = active(w);
+    opponent(w, 2.6); w.fight.gap = 20;
+    run(w, 1, { light: true });
+    assert.equal(h.fight.move, "light1");
+    run(w, 1, fields);
+    assert.equal(h.fight.move, "light1", "the opening cannot cancel the cut");
+    w.fight.freeze = 0;
+    h.fight.time = h.fight.previous = a.startup + a.active + .19;
+    run(w, 1, fields);
+    assert.equal(h.fight.move, move);
+    if (fields.jump) assert.ok(h.vel.y > 0);
+    if (fields.moveY && !fields.jump) assert.ok(Math.hypot(h.vel.x, h.vel.z) > 0);
+    w.physics.world.free();
+  }
+});
+
+test("a cut stops correcting its heading in the last 60 ms and leaves room for an evasion", async () => {
+  const w = await bout(), h = active(w), g = opponent(w, 2.6), a = attackOf("light1");
+  w.fight.gap = 20;
+  run(w, 1, { light: true });
+  run(w, Math.ceil((a.startup - .06) / STEP));
+  assert.equal(h.fight.move, "light1");
+  const yaw = h.yaw;
+  place(g, h.pos.x + 1.45, h.pos.y, h.pos.z - .6, 0);
+  w.physics.world.step();
+  run(w, Math.ceil((a.active + .06) / STEP));
+  assert.equal(h.yaw, yaw);
+  assert.equal(g.fight.hp, 50);
+  w.physics.world.free();
 });
