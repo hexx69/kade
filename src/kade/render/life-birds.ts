@@ -32,21 +32,36 @@ function body(swallow: boolean) {
   const parts: Part[] = [
     [ball(.083, .092, .204), swallow ? "#d2cbc0" : "#ded8c4"],
     [ball(.065, .064, .144, .067, -.003), swallow ? "#26313a" : "#9d9c91"],
-    [ball(.056, .056, .084, .062, .152), swallow ? "#343338" : "#eee6d3"],
-    [new THREE.ConeGeometry(.024, .095, 6).rotateX(Math.PI / 2).translate(0, .045, .245), swallow ? "#433025" : "#a8853b"],
-    [new THREE.BoxGeometry(.14, .014, .16).translate(0, .015, -.213), swallow ? "#20242a" : "#8d8d7f"],
   ];
   if (swallow) {
     for (const side of [-1, 1])
       parts.push([new THREE.ConeGeometry(.033, .21, 3).rotateX(-Math.PI / 2).rotateY(side * -.28).translate(side * .068, .01, -.31), "#20242a"]);
-  }
-  for (const side of [-1, 1]) {
-    parts.push([ball(.011, .009, .014, .079, .178).translate(side * .046, 0, 0), "#181b18"]);
-    if (!swallow) parts.push([new THREE.CylinderGeometry(.009, .009, .077, 5).translate(side * .035, -.106, .007), "#9c7843"]);
+  } else {
+    for (let i = -3; i <= 3; i++)
+      parts.push([ball(.022, .008, .104, .014 - Math.abs(i) * .003, -.223).rotateY(i * -.075), i % 2 ? "#c4c0ad" : "#d6cbb4"]);
   }
   const mesh = painted(parts);
   if (swallow) mesh.scale(.62, .62, .62);
   return mesh;
+}
+
+function head(swallow: boolean) {
+  const parts: Part[] = [
+    [ball(.057, .059, .083, .041, .042), swallow ? "#343338" : "#eee6d3"],
+    [ball(.036, .028, .048, .012, .087), swallow ? "#a76249" : "#f0e6cc"],
+    [new THREE.ConeGeometry(.023, swallow ? .055 : .099, 6)
+      .scale(.88, 1, .58).rotateX(Math.PI / 2).translate(0, .029, .140), swallow ? "#433025" : "#b49143"],
+    ...[-1, 1].map(side => [ball(.009, .009, .012, .055, .075).translate(side * .048, 0, 0), "#181b18"] as Part),
+  ];
+  return painted(parts);
+}
+
+function toes() {
+  return painted([
+    [new THREE.CylinderGeometry(.008, .010, .087, 5).translate(0, -.04, 0), "#a7834f"],
+    ...[-1, 0, 1].map(i => [new THREE.CylinderGeometry(.0025, .0035, .053, 4).rotateX(Math.PI / 2)
+      .rotateY(i * .39).translate(i * .011, -.08, .020), "#a7834f"] as Part),
+  ]);
 }
 
 export function birdModels(root: THREE.Group, birds: Bird[], ink: THREE.Material) {
@@ -54,16 +69,19 @@ export function birdModels(root: THREE.Group, birds: Bird[], ink: THREE.Material
     const swallow = kind === "swallow", flock = birds.filter(b => b.spec.kind === kind);
     const bodies = new THREE.InstancedMesh(body(swallow), ink, flock.length);
     const wings = new THREE.InstancedMesh(wing(swallow), ink, flock.length * 2);
-    bodies.frustumCulled = wings.frustumCulled = false;
-    root.add(bodies, wings);
-    return { flock, bodies, wings };
+    const heads = new THREE.InstancedMesh(head(swallow), ink, flock.length);
+    const feet = swallow ? null : new THREE.InstancedMesh(toes(), ink, flock.length * 2);
+    for (const part of [bodies, wings, heads, feet]) {
+      if (part) { part.frustumCulled = false; root.add(part); }
+    }
+    return { flock, bodies, wings, heads, feet, swallow };
   });
   const pivot = new THREE.Object3D(), pin = new THREE.Object3D(), matrix = new THREE.Matrix4();
   let farTick = -1;
   return (time: number, blend: number, camera: THREE.Vector3, compile: boolean) => {
     const tick = Math.floor(time * 5), far = tick !== farTick;
     farTick = tick;
-    for (const { flock, bodies, wings } of groups) {
+    for (const { flock, bodies, wings, heads, feet, swallow } of groups) {
       let dirty = false;
       for (let i = 0; i < flock.length; i++) {
         const b = flock[i];
@@ -73,16 +91,33 @@ export function birdModels(root: THREE.Group, birds: Bird[], ink: THREE.Material
         pivot.rotation.set(b.pitch, b.yaw, b.bank, "YXZ");
         pivot.updateMatrix();
         bodies.setMatrixAt(i, pivot.matrix);
+        const size = swallow ? .62 : 1;
+        const search = Math.sin(b.age * .99) * .55 + Math.sin(b.age * 2.48 + b.spec.phase) * .24;
+        const examine = Math.pow(Math.max(0, Math.sin(b.age * 1.7 + b.spec.phase)), 8) * b.fold;
+        pin.position.set(0, .032 * size - examine * .031, (.109 + examine * .048) * size);
+        pin.rotation.set(-b.pitch * .72 + examine * .55, b.fold * search, -b.bank * .75, "YXZ");
+        pin.scale.setScalar(size); pin.updateMatrix();
+        heads.setMatrixAt(i, matrix.multiplyMatrices(pivot.matrix, pin.matrix));
         for (let j = 0; j < 2; j++) {
           const side = j === 0 ? 1 : -1;
           pin.position.set(side * .026, .019, .012);
-          pin.rotation.set(0, side * b.fold * 1.21, j === 0 ? b.flap : Math.PI - b.flap, "YZX");
+          pin.rotation.set(side * b.flap * .19, side * (b.fold * 1.21 + Math.max(0, b.flap) * .24), j === 0 ? b.flap : Math.PI - b.flap, "YZX");
           pin.scale.set(1 - b.fold * .48, 1, 1);
           pin.updateMatrix();
           wings.setMatrixAt(i * 2 + j, matrix.multiplyMatrices(pivot.matrix, pin.matrix));
+          if (feet) {
+            const extended = b.mode === "land" ? Math.min(1, b.elapsed / 1.7) : b.fold;
+            pin.position.set(side * .036, -.067, -.022);
+            pin.rotation.set((1 - extended) * 1.30 + side * examine * .13, side * .09, 0);
+            pin.scale.setScalar(1); pin.updateMatrix();
+            feet.setMatrixAt(i * 2 + j, matrix.multiplyMatrices(pivot.matrix, pin.matrix));
+          }
         }
       }
-      if (dirty) bodies.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
+      if (dirty) {
+        bodies.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = true;
+        if (feet) feet.instanceMatrix.needsUpdate = true;
+      }
     }
   };
 }

@@ -272,18 +272,29 @@ test("the view clears the rocking hull and follows the player onto the deck", as
     w.steps = Math.round(phase * 60);
     w.physics.tide(phase);
     put(w, 11.1, -4.5, -55, 0);
-    let boardedAt = -1;
+    let boardedAt = -1, framed = 0;
     run(w, 6, (c, i) => {
       if (boardedAt < 0 && h.grounded && w.physics.groundMaterial(h.pos.x, h.pos.y, h.pos.z) === "wood") boardedAt = i;
       if (boardedAt < 0) w.camera.yaw = Math.atan2(11 - h.pos.x, -53 - h.pos.z);
       c.moveY = boardedAt < 0 ? .6 : 0;
       c.ascend = boardedAt < 0;
+      if (h.move.kind === "climb" && h.move.t > .43 && h.move.t < .8) {
+        const focus = { x: h.pos.x, y: h.pos.y + h.height * .67, z: h.pos.z };
+        pose(eye, aim, w.camera);
+        swimPose(eye, aim, w.camera.swimView, 1, focus);
+        const gap = Math.hypot(focus.x - eye.x, focus.y - eye.y, focus.z - eye.z);
+        const dot = ((focus.x - eye.x) * (aim.x - eye.x) + (focus.y - eye.y) * (aim.y - eye.y)
+          + (focus.z - eye.z) * (aim.z - eye.z)) / (gap * Math.hypot(aim.x - eye.x, aim.y - eye.y, aim.z - eye.z));
+        assert.ok(dot > .90 && Math.hypot(eye.x - focus.x, eye.z - focus.z) > .57,
+          JSON.stringify({ phase, dot, eye, focus }));
+        framed++;
+      }
       if (boardedAt < 0 || i < boardedAt + 50) return;
       pose(eye, aim, w.camera);
       swimPose(eye, aim, w.camera.swimView, 1);
       assert.ok(eye.y > 0 && w.physics.free(eye, .21, true), JSON.stringify({ phase, eye, feet: h.pos }));
     });
-    assert.ok(boardedAt >= 0 && !h.water.mode, JSON.stringify({ phase, feet: h.pos }));
+    assert.ok(boardedAt >= 0 && !h.water.mode && framed > 10, JSON.stringify({ phase, feet: h.pos, framed }));
     w.physics.world.free();
   }
 });

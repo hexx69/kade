@@ -53,14 +53,15 @@ function choose(g: Gait, h: Mover): State {
 }
 
 /** One simulation step. */
-export function animate(g: Gait, h: Mover) {
+export function animate(g: Gait, h: Mover, firstStep = .085) {
   g.wasWeight.set(g.weight); g.wasTime.set(g.time); g.wasLean = g.lean;
   g.speed = Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) / STEP;
   const state = choose(g, h);
   if (state !== g.state) {
-    // Setting off starts just after the left heel is down, with the right foot already leaving: from a
-    // standing pose any earlier point drags the back foot along the floor.
-    if (state === "gait" && g.state === "idle") g.phase = .1;
+    // Pass the double-support pose before the first step, leaving the outside foot free after a turn.
+    if (state === "gait" && (g.state === "idle" || g.state.startsWith("turn"))) {
+      g.phase = firstStep + (g.state === "turnRight" ? .5 : 0);
+    }
     g.state = state; g.since = 0;
   } else g.since += STEP;
   g.clock += STEP;
@@ -92,7 +93,10 @@ export function animate(g: Gait, h: Mover) {
     // The climb and vault clips are stretched over the move the physics is making.
     else if (state === "climb") g.time[i] = climbAt(h.move.t) * clip.seconds;
     else if (state === "vault") g.time[i] = h.move.t * clip.seconds;
-    else if (CLIPS[i] === state && state.startsWith("turn")) g.time[i] = h.turn.t * clip.seconds;
+    else if (CLIPS[i] === state && state.startsWith("turn")) {
+      const t = h.turn.t;
+      g.time[i] = t * t * (3 - 2 * t) * clip.seconds;
+    }
     else if (CLIPS[i] === "swimForward") g.time[i] = g.strokeTime % clip.seconds;
     else if (CLIPS[i] === "jumpLoop" || CLIPS[i] === "swimIdle") g.time[i] = g.clock % clip.seconds;
     else g.time[i] = Math.min(g.since, clip.seconds);

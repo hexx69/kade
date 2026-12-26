@@ -941,8 +941,7 @@ travel and packed into `src/kade/assets/moves.bin`.
 | climb, turnAround, swordDraw, dodgeBack, dodgeLeft, dodgeRight | [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app) `ledge-climb-up`, `turn-left-180`, `weapon-draw` and the three directional dodges (art CC0) | CC0 1.0 |
 
 Walk, jog and sprint were compared from the side with the library's own loops. The recorded takes were kept: the
-library jog never puts a foot down and its sprint is hunched. No 100STYLE or CMU take in this checkout walks or
-runs forward, so none is used here.
+library jog never puts a foot down and its sprint is hunched. The walk blends the upper body from Rocketbox’s neutral `walk_m` with the footwork from `walk_hurried_m`, using the same heel strike in both takes.
 
 Kade and Halvar use the project's own `lab/public/kade.glb` and `lab/public/halvar.glb`. The harbour guards share
 Halvar's far mesh with dyed mail, without his cloak or hair. The hood comes from Quaternius's

@@ -20,7 +20,7 @@ import { animate } from "./gait.ts";
 import { collide, walk } from "./movement.ts";
 import { copy, set, v } from "./physics.ts";
 import { STEP } from "./loop.ts";
-import { active, say, subject, type World } from "./world.ts";
+import { active, say, subject, type Hero, type World } from "./world.ts";
 
 type System = (w: World) => void;
 
@@ -100,8 +100,25 @@ const physics: System = (w) => {
   w.physics.tide((w.steps + 1) * STEP);
   w.physics.world.step();
 };
-const reactions: System = (w) => { if (w.fight.freeze <= 0) { for (const h of w.heroes) animate(h.anim, h);
-  for (let i = 0; i < w.fight.round; i++) animate(w.guards[i].anim, w.guards[i]); } stepDog(w); };
+function openingStep(w: World, h: Hero) {
+  if (!(h.anim.state === "idle" || h.anim.state.startsWith("turn")) || !h.grounded ||
+      Math.hypot(h.pos.x - h.prev.x, h.pos.z - h.prev.z) <= STEP * .15) return .085;
+  // Shorten the first support on level ground. Keep the full step into a change of grade
+  // so the first swing has enough time to clear the approaching tread.
+  const dx = Math.sin(h.yaw), dz = Math.cos(h.yaw);
+  for (const distance of [.65, 1.35, 2.55]) {
+    const ahead = w.physics.ray(h.pos.x + dx * distance, h.pos.y + .55, h.pos.z + dz * distance, 0, -1, 0, 1.35);
+    if (Math.abs(ahead - .55) > .09) return .085;
+  }
+  return .225;
+}
+const reactions: System = (w) => {
+  if (w.fight.freeze <= 0) {
+    for (const h of w.heroes) animate(h.anim, h, openingStep(w, h));
+    for (let i = 0; i < w.fight.round; i++) animate(w.guards[i].anim, w.guards[i]);
+  }
+  stepDog(w);
+};
 const events: System = (w) => {
   fightEvents(w);
   crabStep(w);
