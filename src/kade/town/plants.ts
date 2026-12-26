@@ -1,7 +1,7 @@
 // Leaves and flowers as real little shapes, not textured cards: they cost no overdraw, throw their own shadows,
 // and a few clumps repeated thousands of times make a bougainvillea, ivy, a cypress or grass in the joints.
 import type { Place } from "./house.ts";
-import { add, between, cross, one, rgb, shade, unit, type P, type Random, Shape } from "./shape.ts";
+import { add, between, cross, one, rgb, shade, sub, unit, type P, type Random, Shape } from "./shape.ts";
 
 const RED = ["#dd2f24", "#c8201f", "#e8433a", "#ab1a22", "#e2352c"].map(rgb);
 const LEAF = ["#47592f", "#5a6f38", "#3b4b29", "#66793c"].map(rgb);
@@ -16,23 +16,38 @@ const scatter = (r: Random, radius: number): P => {
   }
 };
 /** A leaf or petal from `base` to its tip, `wide` across, with a normal borrowed from the clump it is part of. */
-/** `point` makes it one triangle, widest at the tip: a bract, or anything too small to show its shape. */
-function blade(s: Shape, base: P, tip: P, wide: number, normal: P, colour: P, sway: number, point = false) {
+function blade(s: Shape, base: P, tip: P, wide: number, normal: P, colour: P, sway: number) {
   const along: P = [tip[0] - base[0], tip[1] - base[1], tip[2] - base[2]];
   const side = unit(cross(along, normal)), mid = add(base, along, .45);
   const a = add(mid, side, wide / 2), b = add(mid, side, -wide / 2);
   const paint = { colour, tone: "none" as const, sway };
   // One normal for the whole clump side keeps the light in masses instead of a sparkle of black and white.
-  if (point) return s.tri(base, a, b, paint, undefined, [normal, normal, normal]);
   s.tri(base, a, tip, paint, undefined, [normal, normal, normal]);
   s.tri(base, tip, b, paint, undefined, [normal, normal, normal]);
 }
+/** A folded midrib and two shoulders let the papery edge catch the light at arm's length. */
+function foldedBlade(s: Shape, base: P, tip: P, wide: number, normal: P, colour: P, sway: number, bract: boolean) {
+  const along = sub(tip, base), side = unit(cross(along, normal));
+  const ridge = add(add(base, along, .47), normal, wide * (bract ? .13 : .19));
+  const bend = add(base, along, bract ? .33 : .26), shoulder = add(base, along, bract ? .69 : .63);
+  for (let edge = -1; edge <= 1; edge += 2) {
+    const inner = add(bend, side, edge * wide * (bract ? .46 : .34));
+    const outer = add(shoulder, side, edge * wide * (bract ? .34 : .45));
+    const tint = bract ? (edge === 1 ? .91 : 1.12) : (edge === 1 ? .79 : 1.08);
+    const paint = { colour: shade(colour, tint), tone: "none" as const, sway };
+    const normals = [normal, normal, normal];
+    s.tri(base, inner, ridge, paint, normal, normals);
+    s.tri(ridge, inner, outer, paint, normal, normals);
+    s.tri(ridge, outer, tip, { ...paint, colour: shade(colour, tint * 1.06) }, normal, normals);
+  }
+}
+
 function clump(r: Random, radius: number, leaves: number, flowers: number, greens: P[], sway: number) {
   const s = new Shape();
   const normalAt = (p: P) => unit([p[0], p[1] + radius * .7, p[2]]);
   for (let i = 0; i < leaves; i++) {
     const p = scatter(r, radius), d = scatter(r, .11);
-    blade(s, p, add(p, [d[0], d[1] - .035, d[2]]), between(r, .06, .09), normalAt(p), one(r, greens), sway);
+    foldedBlade(s, p, add(p, [d[0], d[1] - .035, d[2]]), between(r, .06, .09), normalAt(p), one(r, greens), sway, false);
   }
   for (let i = 0; i < flowers; i++) {
     const p = scatter(r, radius * 1.05), n = normalAt(p), colour = one(r, RED);
@@ -40,7 +55,12 @@ function clump(r: Random, radius: number, leaves: number, flowers: number, green
     // Three papery bracts round a heart.
     for (let k = 0; k < 3; k++) {
       const a = turn + k * 2.09;
-      blade(s, p, add(add(add(p, side, Math.cos(a) * size * 1.35), up, Math.sin(a) * size * 1.35), n, .022), size * 1.7, n, colour, sway, true);
+      const tip = add(add(add(p, side, Math.cos(a) * size * 1.42), up, Math.sin(a) * size * 1.42), n, .03);
+      foldedBlade(s, p, tip, size * .88, n, colour, sway, true);
+      const throat = add(add(p, side, Math.cos(a) * .009), up, Math.sin(a) * .009);
+      const heart = add(throat, n, .018);
+      s.tri(add(heart, side, -.006), add(heart, side, .006), add(heart, up, .010),
+        { colour: rgb(k === 0 ? "#eee1ab" : "#d5be89"), tone: "none", sway }, n);
     }
   }
   return s;
@@ -48,7 +68,7 @@ function clump(r: Random, radius: number, leaves: number, flowers: number, green
 
 /** The repeated shapes, made once from fixed seeds. */
 export function plantParts(r: Random): Record<string, Shape> {
-  const cypress = new Shape(), cypressFar = new Shape();
+  const cypress = new Shape();
   for (let i = 0; i < 8; i++) {
     const a = i * 2.4, out = between(r, .035, .105), h = between(r, -.13, .06);
     const base: P = [Math.cos(a) * out, h, Math.sin(a) * out];
@@ -56,15 +76,6 @@ export function plantParts(r: Random): Record<string, Shape> {
     const rise: P = [n[0] * .12, between(r, .24, .39), n[2] * .12];
     const side = unit(cross(rise, n)), colour = one(r, CYPRESS);
     const tip = add(base, rise);
-    // Three interlocking sprays keep the middle-distance outline scalloped.
-    // Alternate branches supply the silhouette from the far side of the square.
-    if (i % 2 === 0) {
-      blade(cypressFar, base, tip, .095, n, colour, .012);
-      for (const turn of [-1, 1]) {
-        const root = add(base, rise, .23);
-        blade(cypressFar, root, add(add(root, side, turn * .09), rise, .48), .052, n, colour, .012);
-      }
-    }
     blade(cypress, base, tip, .06, n, shade(colour, .76), .012);
     // Opposite pairs of small scale-leaf fans along the rising shoot.
     for (let pair = 0; pair < 4; pair++) for (const turn of [-1, 1]) {
@@ -82,7 +93,7 @@ export function plantParts(r: Random): Record<string, Shape> {
   }
   return {
     bloom: clump(r, .28, 10, 13, LEAF, .028), sprig: clump(r, .22, 13, 4, LEAF, .022),
-    ivy: clump(r, .22, 13, 0, IVY, .016), cypress, cypressFar, tuft,
+    ivy: clump(r, .22, 13, 0, IVY, .016), cypress, tuft,
   };
 }
 

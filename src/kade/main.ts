@@ -13,8 +13,9 @@ import { createLoop, STEP } from "./loop.ts";
 import { createLook, QUALITY } from "./look.ts";
 import type { Loading } from "./loading.ts";
 import { createMenu } from "./menu.ts";
+import { menuView } from "./menu-view.ts";
 import { createQuality } from "./quality.ts";
-import { createView } from "./render/view.ts";
+import { createView, type Presentation } from "./render/view.ts";
 import { load, restore, snapshot, store } from "./save.ts";
 import { createStats, type Info } from "./stats.ts";
 import { endCinema, step } from "./systems.ts";
@@ -42,7 +43,7 @@ export async function start(loading: Loading) {
   let held = 0;
   const ratio = () => fixed || held || sizes.ratio;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  const presentation = { title: scenicMenu && !saved, atmosphere: 0 };
+  const presentation: Presentation = { framing: scenicMenu ? menuView(active(world).pos) : null, atmosphere: 0 };
   let nextMenuFrame = 0;
   let stale = true;
   const resize = () => { view.resize(innerWidth, innerHeight, ratio()); stale = true; };
@@ -69,12 +70,15 @@ export async function start(loading: Loading) {
   const resume = () => {
     // Esc or a pad button during loading must not start a game that is not ready.
     if (play.hidden) return;
-    presentation.title = false;
+    presentation.framing = null;
     playing = started = true; menu.close(); consume(c);
     input.lock(); sound.resume();
   };
   const pause = () => {
     playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause(); hud(false);
+    presentation.framing = scenicMenu ? menuView(active(world).pos) : null;
+    presentation.atmosphere = 0;
+    nextMenuFrame = 0;
     menu.pause();
   };
   // Esc is one step back: out of the controls, then back into a game that has begun.
@@ -138,7 +142,8 @@ export async function start(loading: Loading) {
     }
     if (playing) sound.update(view.underwater);
     // Bars and a clear screen while the cinema films.
-    if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);
+    const showCinema = world.cinema.on && playing;
+    if (showCinema !== filming) document.body.classList.toggle("cinema", filming = showCinema);
     hud(playing);
     if (world.story.enabled && !has(world, mark.regulator)) bell.hidden = true;
     if (playing && has(world, mark.regulator) && world.fight.cleared < 3 && world.fight.mode === "quiet") bell.hidden = !bellNear(active(world).pos);

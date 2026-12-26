@@ -5,6 +5,7 @@
 // --keys also exposes shotMouse({type, x, y, ...}) for native mouse input.
 // --startup measures a fresh profile and a normal reload at the title, with no click.
 // --game-shot captures the game's P output. --no-shot skips the final image.
+// --reload-strip reloads after each --strip snippet and waits for the After Kade title.
 // --hero kade selects Kade for a fresh profile. --audio-data saves the eval result's base64 audio as WebM.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -173,7 +174,17 @@ try {
   // --strip "js;;js": runs each snippet, waits, and saves <out>-1.png, -2.png ... from the same session
   let n = 0;
   for (const step of (opt("strip", "") || "").split(";;").filter(Boolean)) {
-    const value = await run(step); await sleep(Number(opt("gap", "900")));
+    const value = await run(step);
+    if (failed) throw Error(String(value));
+    if (rest.includes("--reload-strip")) {
+      await send("Page.reload", {}, sessionId);
+      const started = Date.now();
+      while (!(await run('!!globalThis.kade && document.querySelector("#loader")?.hidden').catch(() => false))) {
+        if (Date.now() - started > 45000) throw Error("After Kade did not reach its title after reloading");
+        await sleep(150);
+      }
+    }
+    await sleep(Number(opt("gap", "900")));
     await capture(out.replace(/\.png$/, `-${++n}.png`));
     if (value !== undefined && value !== null) console.log(n, JSON.stringify(value).slice(0, 200));
   }

@@ -1,6 +1,6 @@
 // Sand and the drift line where the working harbour meets the water.
 import * as THREE from "three/webgpu";
-import { attribute, color, mix, positionWorld, smoothstep, texture, vec2 } from "three/tsl";
+import { attribute, cameraPosition, color, length, mix, positionWorld, smoothstep, texture, vec2, vec3 } from "three/tsl";
 import type { World } from "../world.ts";
 import { detailCoverage, detailMask, showDetail } from "./detail.ts";
 import { SEA } from "../swim.ts";
@@ -8,7 +8,7 @@ import { beachHeight, beachSurface } from "../physics.ts";
 import { random, rgb, one, Shape, type P } from "../town/shape.ts";
 import { noise } from "./noise.ts";
 import { wash } from "./swash.ts";
-import { createBelow } from "./below.ts";
+import { belowSky, createBelow, engravedWater } from "./below.ts";
 import { ink, unlit } from "./materials.ts";
 
 export function shapeGeometry(s: Shape) {
@@ -124,7 +124,15 @@ export async function createBeach(world: World, bytes: ArrayBuffer, rockBytes: A
   let sandColour = mix(base,color("#d6bd8b"),wet);
   sandColour = mix(sandColour,color("#c4d9cb"),tide.foam);
   const ridged = texture(scan, q.mul(vec2(.43, .65)).add(vec2(ripple.mul(.1), 0))).r;
-  const sand = new THREE.Mesh(g, ink(sandColour, ridged.mul(.64).add(.36) as Parameters<typeof ink>[1]));
+  const murk = smoothstep(20, 53, length(p.sub(cameraPosition))).mul(smoothstep(SEA, SEA - .12, cameraPosition.y));
+  const shallow = smoothstep(-4, -2.15, p.y);
+  const seabedColour = engravedWater(mix(color("#879383"), color("#a0a997"), ripple.mul(.5).add(.5)), true);
+  const bottomColour = mix(mix(seabedColour, sandColour, shallow), belowSky(p), murk);
+  const tone = mix(ridged.mul(.64).add(.36), 1, murk);
+  const sandMaterial = ink(bottomColour, tone as Parameters<typeof ink>[1], murk as Parameters<typeof ink>[2]);
+  // Scattered light softens the underside of the slope where the direct beam is cut.
+  sandMaterial.emissiveNode = vec3(smoothstep(SEA + .04, SEA - .6, p.y).mul(.15));
+  const sand = new THREE.Mesh(g, sandMaterial);
   sand.position.y = .008; sand.receiveShadow = true;
   root.add(sand);
 
@@ -133,8 +141,8 @@ export async function createBeach(world: World, bytes: ArrayBuffer, rockBytes: A
   const crabs = beachCrabs(world,ground);
   root.add(crabs.mesh);
   root.add(detail);
-  const seaLife = await createBelow(world, scan, rockBytes);
-  root.add(seaLife.floor, seaLife.root);
+  const seaLife = await createBelow(world, rockBytes);
+  root.add(seaLife.root);
 
   const sole = new THREE.CircleGeometry(1, 9);
   sole.rotateX(-Math.PI / 2);

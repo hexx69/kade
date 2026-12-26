@@ -97,6 +97,7 @@ const physics: System = (w) => {
     if (!h.move.kind && h.pos.y < SEA - .055 && h.water.mode === "") senseWater(w, h);
   }
   if (w.fight.mode === "active") for (let i = 0; i < w.fight.round; i++) if (w.guards[i].fight.hp > 0) collide(w, w.guards[i]);
+  w.physics.tide((w.steps + 1) * STEP);
   w.physics.world.step();
 };
 const reactions: System = (w) => { if (w.fight.freeze <= 0) { for (const h of w.heroes) animate(h.anim, h);

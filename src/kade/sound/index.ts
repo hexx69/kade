@@ -69,7 +69,8 @@ export function createSound(w: World, moves: Moves, setting: HTMLInputElement, m
     const material = hero.water.mode === "wade" ? "water" : w.physics.groundMaterial(x, hero.pos.y, z);
     const surface = footstepSurface(material);
     const heavy = hero.name === "halvar";
-    const level = (heavy ? .46 : .33) * (1 + Math.min(impact * .09 + hero.anim.speed * .09, .75)) / (1 + distance * distance * .07);
+    const presence = hero === w.heroes[w.active] ? 1.22 : 1;
+    const level = (heavy ? .46 : .33) * presence * (1 + Math.min(impact * .09 + hero.anim.speed * .09, .75)) / (1 + distance * distance * .07);
     const variation = (Math.random() - .5) * .08;
     sample(c, surface, footstepVariants[surface], "steps", level, pan, (heavy ? .87 : 1.03) + variation);
     if (heavy) {

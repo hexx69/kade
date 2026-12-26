@@ -1,7 +1,7 @@
 import { validProgress } from "./story/mission.ts";
 import { closeSpeech } from "./story/dialogue.ts";
 // One automatic slot for both heroes. The version number decides how an old save is read.
-import { senseWater } from "./swim.ts";
+import { SEA, senseWater } from "./swim.ts";
 import { resetCrab } from "./crab/fight.ts";
 import { clearRound } from "./fight/round.ts";
 import { place, HEROES, type Name, type World } from "./world.ts";
@@ -55,6 +55,12 @@ export function restore(w: World, s: Save) {
   w.inside.clear();
   w.physics.world.step();
   for (const h of w.heroes) {
+    // The shelf now slopes off the beach. Lift an old dive save that would start beneath that sand.
+    if (w.area.name === "terrace" && h.pos.y < SEA - .055) {
+      const depth = w.physics.seabed(h.pos.x, SEA, h.pos.z, 8);
+      const floor = SEA - depth;
+      if (depth > .055 && depth < 8 && h.pos.y < floor - .02) place(h, h.pos.x, floor + .05, h.pos.z);
+    }
     senseWater(w, h);
     if (h.water.mode === "swim") {
       h.water.target = Math.min(h.water.target, h.pos.y);

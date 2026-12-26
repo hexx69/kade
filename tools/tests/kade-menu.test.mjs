@@ -9,7 +9,7 @@ import { CONTROLS, createHints, keyText, padText } from "../../src/kade/menu.ts"
 const rows = CONTROLS.flatMap((group) => group.rows);
 // What each line of the controls page must do when its key or button is pressed.
 const does = {
-  "Move": "move", "Run": "run", "Walk or jog": "jog", "Jump, vault, climb": "jump", "Dive": "dive", "Swim up": "ascend",
+  "Move": "move", "Run": "run", "Walk or jog": "jog", "Jump, vault, climb": "jump", "Dive": "dive", "Swim up": "ascend", "Climb out": "ascend",
   "Draw or sheathe": "draw", "Light cut": "light", "Heavy cut": "heavy", "Guard and parry": "guard", "Dodge": "dodge", "Lock on": "target", "Finish": "takedown",
   "Look around": "look", "Cinematic camera": "cinema", "Switch hero": "switch", "Switch in a fight": "switch", "Talk, take, or use": "use", "Open or close Kade’s notebook": "notebook",
   "Pause": "pause", "Frame numbers": "stats", "Record frames": "record",

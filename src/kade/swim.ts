@@ -1,11 +1,13 @@
 // Water uses the same capsule and collision solver as land movement.
 import data from "./data/movement.json" with { type: "json" };
 import { STEP } from "./loop.ts";
+import { v } from "./physics.ts";
 import { traverse } from "./traverse.ts";
 import type { Hero, World } from "./world.ts";
 
-export const SEA = -1.2;
-const cfg = data.water;
+import { SEA, waveHeight } from "./swell.ts";
+export { SEA };
+const cfg = data.water, clearDeck = v();
 export type WaterMode = "" | "wade" | "swim";
 export const waterState = () => ({ mode: "" as WaterMode, depth: 0, breath: cfg.breath, target: 0, wet: 0, spent: false });
 export const surfaceFeet = (h: Hero) => SEA - h.height * .88;
@@ -13,10 +15,12 @@ export const swimming = (h: Hero) => h.water.mode === "swim";
 
 export function senseWater(w: World, h: Hero) {
   const s = h.water;
-  const wet = w.area.name === "terrace" && !h.move.kind && h.pos.y < SEA - .055;
-  s.depth = wet ? w.physics.ray(h.pos.x, SEA, h.pos.z, 0, -1, 0, cfg.floorDepth + 1) : 0;
+  const surface = SEA + waveHeight(h.pos.x, h.pos.z, w.steps * STEP);
+  const wet = w.area.name === "terrace" && !h.move.kind && h.pos.y < surface - .055;
+  const depth = wet ? w.physics.waterDepth(h.pos.x, surface, h.pos.z, cfg.floorDepth + 1) : 0;
+  s.depth = wet ? depth + SEA - surface : 0;
   const old = s.mode;
-  s.mode = !wet ? "" : s.depth > (old === "swim" ? .72 : .93) ? "swim" : "wade";
+  s.mode = !wet ? "" : depth > (old === "swim" ? .72 : .93) ? "swim" : "wade";
   if (old !== s.mode) {
     if (s.mode) h.turn.t = 1;
     if (s.mode === "swim") s.target = surfaceFeet(h);
@@ -24,7 +28,7 @@ export function senseWater(w: World, h: Hero) {
   }
   if (s.mode) s.wet = cfg.wetSeconds;
   else s.wet = Math.max(0, s.wet - STEP);
-  const submerged = s.mode === "swim" && h.pos.y + h.height < SEA - .09;
+  const submerged = s.mode === "swim" && h.pos.y + h.height < surface - .09;
   if (!submerged && s.breath >= cfg.breath) s.spent = false;
   s.breath = submerged ? Math.max(0, s.breath - STEP) : Math.min(cfg.breath, s.breath + STEP * 16);
 }
@@ -48,7 +52,8 @@ export function swim(w: World, h: Hero, amount: number) {
   const up = i.jump || (mine && w.commands.ascend);
   const dx = amount > .1 ? i.x / amount : Math.sin(h.yaw);
   const dz = amount > .1 ? i.z / amount : Math.cos(h.yaw);
-  if (i.jump && h.pos.y >= surface - .3 && traverse(w, h, dx, dz, SEA - .02)) {
+  const waterline = SEA + waveHeight(h.pos.x, h.pos.z, w.steps * STEP);
+  if (up && h.pos.y >= surface + waterline - SEA - .3 && traverse(w, h, dx, dz, waterline - .08)) {
     s.mode = "";
     return;
   }
@@ -67,13 +72,18 @@ export function swim(w: World, h: Hero, amount: number) {
   s.target = Math.min(surface, Math.max(SEA - s.depth + .05, s.target));
   const speed = i.run ? cfg.fast : cfg.speed;
   const shorten = forward * (1 - Math.cos(pitch));
-  const x = i.x - shorten * Math.sin(w.camera.yaw), z = i.z - shorten * Math.cos(w.camera.yaw);
+  let x = i.x - shorten * Math.sin(w.camera.yaw), z = i.z - shorten * Math.cos(w.camera.yaw);
+  if (up && w.physics.deckEdge(clearDeck, h.pos.x, h.pos.z, h.radius)) {
+    x = clearDeck.x * .85; z = clearDeck.z * .85;
+  }
   const oz = h.pos.z - cfg.currentCentreZ, range = Math.hypot(h.pos.x, oz);
   const current = Math.min(cfg.fast + 1, Math.max(0, (range - cfg.currentStart) * .32)) / Math.max(1, range);
   const drag = Math.min(1, STEP * 5);
   h.vel.x += (x * speed - h.pos.x * current - h.vel.x) * drag;
   h.vel.z += (z * speed - oz * current - h.vel.z) * drag;
-  const bob = Math.sin(w.steps * STEP * 2.4) * .045;
+  const afloat = Math.max(0, 1 - (surface - s.target) / .8);
+  const seconds = (w.steps + 1) * STEP;
+  const bob = (waveHeight(h.pos.x, h.pos.z, seconds) + Math.sin(seconds * 2.4) * .024) * afloat;
   const ahead = amount > .1 && s.target >= surface - .15
     ? SEA - w.physics.ray(h.pos.x + dx * .65, SEA, h.pos.z + dz * .65, 0, -1, 0, cfg.floorDepth + 1)
     : -Infinity;

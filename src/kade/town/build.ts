@@ -1,7 +1,9 @@
 // The picture of the terrace. Collision is terrace.json alone; each of its pieces says with `look` how it is
 // drawn, and town.json adds what only has to be seen. Pure data in, triangles and places out, so it runs in a test.
 import type { Area, Piece } from "../area.ts";
+import { SEA } from "../swell.ts";
 import { house, type House, type Place } from "./house.ts";
+import { HULL_ROWS, hullPoint, hullSection } from "./hull.ts";
 import { arch, ashlar, column, coping, face, paving, ridge, slope, stairs, STONE, PAVING, wall } from "./masonry.ts";
 import { climber, cypress, ivy, plantParts, tufts } from "./plants.ts";
 import { add, between, one, random, rgb, shade, type P, type Random, Shape } from "./shape.ts";
@@ -15,6 +17,7 @@ export type Town = {
   places: Place[];
   /** The plant clumps made here; every other part name is in town.glb. */
   parts: Record<string, Shape>;
+  floating: { at: P; solid: Shape; sail: Shape }[];
 };
 export type Decor = {
   houses: House[];
@@ -96,12 +99,21 @@ export function buildTown(area: Area, decor: Decor): Town {
   }
 
   for (const a of decor.awnings) awning(shape, r, a);
-  for (const b of decor.boats) boat(shape("solid", b.at[0], b.at[2]), shape("cloth", b.at[0], b.at[2]), r, b);
+  const floating: Town["floating"] = [];
+  for (const b of decor.boats) {
+    if (b.at[1] > SEA + .3) {
+      boat(shape("solid", b.at[0], b.at[2]), shape("cloth", b.at[0], b.at[2]), r, b);
+      continue;
+    }
+    const solid = new Shape(), sail = new Shape();
+    boat(solid, sail, r, { ...b, at: [0, 0, 0] });
+    floating.push({ at: b.at, solid, sail });
+  }
   for (const w of decor.breakwater) {
     const s = shape("solid", w.from[0], w.from[2]), dx = w.to[0] - w.from[0], dz = w.to[2] - w.from[2];
     wall(s, r, [w.from[0] + dx / 2, -2, w.from[2] + dz / 2], 1.7, 2.45, Math.hypot(dx, dz), Math.atan2(dx, dz), { course: .5 });
   }
-  return { chunks, places, parts };
+  return { chunks, places, parts, floating };
 }
 
 type Shapes = (kind: Kind, x: number, z: number) => Shape;
@@ -274,13 +286,10 @@ function awning(shape: Shapes, r: Random, a: Decor["awnings"][number]) {
 
 /** A small working boat: a clinker hull, a mast, and a furled or full sail. */
 function boat(s: Shape, cloth: Shape, r: Random, b: Decor["boats"][number]) {
-  const [x, y, z] = b.at, half = b.length / 2, beam = b.length * .17, c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
-  const p = (along: number, side: number, up: number): P => [x + along * sn + side * c, y + up, z + along * c - side * sn];
-  const rows = 10, strakes = 4;
-  const ring = (i: number) => {
-    const t = i / rows * 2 - 1, wide = beam * Math.pow(Math.max(0, 1 - t * t), .55) + .03, sheer = .55 + t * t * .55;
-    return Array.from({ length: strakes + 1 }, (_, k) => ({ wide: wide * Math.sin((k / strakes) * Math.PI / 2 * .9 + .15), up: sheer * (k / strakes) ** 1.6 - .12 }));
-  };
+  const half = b.length / 2, c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
+  const p = (along: number, side: number, up: number) => hullPoint(b, along, side, up);
+  const rows = HULL_ROWS, strakes = 4;
+  const ring = (i: number) => Array.from({ length: strakes + 1 }, (_, k) => hullSection(i / rows * 2 - 1, b.length, k / strakes));
   for (let i = 0; i < rows; i++) {
     const a = ring(i), d = ring(i + 1), u0 = (i / rows * 2 - 1) * half, u1 = ((i + 1) / rows * 2 - 1) * half;
     for (const side of [-1, 1]) for (let k = 0; k < strakes; k++) {

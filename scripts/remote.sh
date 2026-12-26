@@ -45,13 +45,19 @@ case "$1" in
     if [[ "${KADE_AUDIO_GPU_LOCK:-0}" == 1 ]]; then
       lock='flock -w 600 "$HOME/kade-build/audio/studio/gpu.lock" '
     fi
-    command="bash source/scripts/gpu.sh $KADE_REMOTE_RUN ${lock}bash source/scripts/remote-gpu.sh $name $query$args"
+    heavy=
+    if [[ "${KADE_REMOTE_HEAVY:-0}" == 1 ]]; then
+      heavy='"$HOME/kade-build/after-kade/bin/heavy" '
+    fi
+    command="bash source/scripts/gpu.sh $KADE_REMOTE_RUN ${lock}${heavy}bash source/scripts/remote-gpu.sh $name $query$args"
     if [[ "${KADE_GPU_DETACH:-0}" == 1 ]]; then
       $SSH "$HOST" "cd $R && (setsid nohup bash -c $(printf '%q' "$command") > out/$name-run.log 2>&1 < /dev/null &)"
       exit
     fi
     $SSH "$HOST" "cd $R && $command" || status=$?
-    rsync -a -e "$SSH" "$HOST:$R/out/$name*" "$(dirname "$out")/" || exit "$((status > 0 ? status : 1))"
+    if [[ "${KADE_GPU_REMOTE_ONLY:-0}" != 1 ]]; then
+      rsync -a -e "$SSH" "$HOST:$R/out/$name*" "$(dirname "$out")/" || exit "$((status > 0 ? status : 1))"
+    fi
     exit "$status" ;;
   check)
     if [[ "$HOST" == github && "${GITHUB_ACTIONS:-}" == true ]]; then

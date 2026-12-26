@@ -125,6 +125,7 @@ export function look(w: World, seconds: number) {
     head.y = cam.pivot.y + (head.y - cam.pivot.y) * Math.min(1, data.riseSpeed * STEP);
     if (Math.abs(head.y - h.pos.y - pivotHeight) > .5) head.y = h.pos.y + pivotHeight;
   }
+  if (!h.water.mode) head.y = Math.max(head.y, w.physics.deckRim(h.pos.x, h.pos.y, h.pos.z) + data.radius + .04);
   // Keep the orbit close to the swimmer's depth as the player aims through the surface.
   cam.orbitPitch = swimming(h)
     ? Math.min(.04, cam.pitch + Math.max(0, -.08 - cam.pitch) * below)
@@ -140,5 +141,81 @@ export function look(w: World, seconds: number) {
   const want = squeeze * data.rise, headroom = want > 0 ? w.physics.sweep(side, up, want, small ??= new RAPIER.Ball(data.radius * .8)) : 0;
   cam.lift = Math.min(headroom, cam.cut ? want : cam.lift + Math.max(-data.liftSpeed * STEP, Math.min(data.liftSpeed * STEP, want - cam.lift)));
   cam.tilt = Math.min(0, data.squeezePitch - cam.pitch) * (data.rise ? cam.lift / data.rise : 0);
+  settleSwimView(w, swimming(h));
   if (cam.cut) { prev.lift = cam.lift; prev.tilt = cam.tilt; prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.orbitPitch = cam.orbitPitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; copy(prev.pivot, cam.pivot); cam.cut = false; }
+}
+
+const desiredEye = v(), travel = v(), escape = v(), proposed = v(), previousAim = v();
+const glideClearance = .015;
+function moveEye(w: World, from: V, target: V, cap: number, out: V) {
+  set(travel, target.x - from.x, target.y - from.y, target.z - from.z);
+  const distance = Math.hypot(travel.x, travel.y, travel.z);
+  if (distance < .0001) { copy(out, from); return 0; }
+  set(travel, travel.x / distance, travel.y / distance, travel.z / distance);
+  const length = Math.min(cap, distance);
+  const room = w.physics.sweep(from, travel, length, ball!);
+  const step = room === length ? length : Math.max(0, room - glideClearance);
+  set(out, from.x + travel.x * step, from.y + travel.y * step, from.z + travel.z * step);
+  return step;
+}
+
+function settleSwimView(w: World, wet: boolean) {
+  const cam = w.camera, view = cam.swimView, was = view.on;
+  view.on = wet || (was && !cam.cut);
+  if (!view.on) return;
+
+  eye(desiredEye, cam.pivot, cam.yaw, cam.orbitPitch, cam.shoulder, cam.arm);
+  desiredEye.y += cam.lift;
+  if (!was || cam.cut) {
+    if (cam.cut) copy(view.at, desiredEye); else pose(view.at, previousAim, cam.prev);
+    // Starting a saved dive inside a gunwale has no previous clear frame. Find room above the rim.
+    if (!w.physics.free(view.at, data.radius - glideClearance, true)) {
+      for (let i = 1; i <= 12; i++) {
+        set(escape, desiredEye.x, desiredEye.y + i * .25, desiredEye.z);
+        if (w.physics.free(escape, data.radius, true)) { copy(view.at, escape); break; }
+      }
+    }
+  }
+  copy(view.from, view.at);
+  if (cam.cut) return;
+
+  const limit = 12 * STEP;
+  const moved = moveEye(w, view.from, desiredEye, limit, view.at);
+  // Slide along the obstruction when the direct route crosses the bow or quay wall.
+  if (moved < limit * .45 && Math.hypot(desiredEye.x - view.at.x, desiredEye.y - view.at.y, desiredEye.z - view.at.z) > limit) {
+    const sx = Math.cos(cam.yaw), sz = -Math.sin(cam.yaw);
+    let best = moved;
+    for (let i = -1; i <= 1; i++) {
+      set(escape, desiredEye.x + i * sx * .9, desiredEye.y + (i === 0 ? .9 : 0), desiredEye.z + i * sz * .9);
+      const alternate = moveEye(w, view.from, escape, limit, proposed);
+      if (alternate > best + .01) { best = alternate; copy(view.at, proposed); }
+    }
+    // The arm may be on the far side of a boat. Follow the swimmer with a closer view until it clears.
+    if (best < limit * .45) {
+      const close = moveEye(w, view.from, cam.pivot, limit, proposed);
+      if (close > best + .01) { best = close; copy(view.at, proposed); }
+    }
+    // During the climb, rise alongside the hull before trying to cross its rim.
+    if (!wet && best < limit * .45 && desiredEye.y > view.from.y) {
+      set(escape, view.from.x, desiredEye.y, view.from.z);
+      const climb = moveEye(w, view.from, escape, limit, proposed);
+      if (climb > best + .01) { best = climb; copy(view.at, proposed); }
+    }
+    if (best < limit * .45 && Math.abs(desiredEye.y - view.from.y) > .55
+      && w.physics.skirtDeck(escape, view.from, data.radius)) {
+      if (moveEye(w, view.from, escape, limit, proposed) > best + .005) copy(view.at, proposed);
+    }
+  }
+  if (!wet && Math.hypot(desiredEye.x - view.at.x, desiredEye.y - view.at.y, desiredEye.z - view.at.z) < .001) view.on = false;
+}
+
+/** Follow the swept segment between steps so interpolation cannot cut back through the hull. */
+export function swimPose(from: V, at: V, view: World["camera"]["swimView"], fraction: number) {
+  if (!view.on) return;
+  const start = view.from, end = view.at;
+  const dx = start.x + (end.x - start.x) * fraction - from.x;
+  const dy = start.y + (end.y - start.y) * fraction - from.y;
+  const dz = start.z + (end.z - start.z) * fraction - from.z;
+  set(from, from.x + dx, from.y + dy, from.z + dz);
+  set(at, at.x + dx, at.y + dy, at.z + dz);
 }

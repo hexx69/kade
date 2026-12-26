@@ -5,7 +5,7 @@ const actionTakes: Record<Sound, number> = {
   bark: 3, crabStep: 3, crabClaw: 3, crabTile: 3, crabBubble: 3, pickup: 3, repair: 3, notebook: 3,
 };
 export const actionLevels: Record<Sound, number> = {
-  bell: 1.2, draw: .55, warn: .57, swing: .62, body: .85, heavy: 1.1, guard: .85, parry: 1, stone: .65,
+  bell: 1.2, draw: .55, warn: .72, swing: .62, body: .85, heavy: 1.1, guard: .85, parry: 1, stone: .65,
   dodge: .48, fall: .85, bark: .67, crabStep: .80, crabClaw: .9, crabTile: .66, crabBubble: .36,
   pickup: .46, repair: .67, notebook: .5,
 };

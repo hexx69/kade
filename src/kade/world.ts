@@ -43,7 +43,7 @@ export async function createWorld(area: Area, story = false) {
     const [x, y, z] = fightData.bell;
     list.push({ shape: "box", x: x + .4, y: y + .705, z, hx: .065, hy: .705, hz: .065, turn: 0, material: "wood", seen: false, solid: true });
   }
-  const physics = await makePhysics(list), heroes = HEROES.map((n) => hero(n, physics, area));
+  const physics = await makePhysics(list, area.name === "terrace"), heroes = HEROES.map((n) => hero(n, physics, area));
   const guards = fightData.guards.map((_, i) => hero("halvar", physics, area, i));
   for (const g of guards) g.walker.shape.setEnabled(false);
   // Queries see colliders only after a step.
@@ -62,6 +62,7 @@ export async function createWorld(area: Area, story = false) {
       yaw, pitch, orbitPitch: pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0,
       prev: { yaw, pitch, orbitPitch: pitch, pivot: v(p.x, p.y + cameraData.pivot, p.z), shoulder: cameraData.shoulder, arm: cameraData.distance, lift: 0, tilt: 0 },
       from: v(), blend: 0, cut: true,
+      swimView: { on: false, from: v(), at: v() },
       // With his back to a wall: seconds since the player last turned the view, and the yaw it swings round to.
       still: 0, swing: NaN,
     },
