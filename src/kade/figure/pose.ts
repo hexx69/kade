@@ -244,6 +244,9 @@ export function createPoser(root: Object3D, moves: Moves) {
 
       // Lower the hips until every planted foot can be reached, and over a lower step.
       let minSink = -.12, maxSink = .44;
+      const dx = Math.sin(at.yaw) * .44, dz = Math.cos(at.yaw) * .44;
+      const graded = walking && Math.abs(ground(at.x + dx, height, at.z + dz) - ground(at.x - dx, height, at.z - dz)) > .073;
+      const carryBend = graded || gait.speed > 2.35;
       const first = feet[1].plantedFor > feet[0].plantedFor ? 1 : 0;
       for (let side = 0; side < 2; side++) {
         const index = (first + side) % 2;
@@ -254,7 +257,7 @@ export function createPoser(root: Object3D, moves: Moves) {
         const length = upper + lower;
         const far = length * .995, flat = Math.hypot(f.target.x - a.x, f.target.z - a.z);
         if (flat < far) need = Math.max(need, a.y - f.target.y - Math.sqrt(far * far - flat * flat));
-        if (dt > 0 && Number.isFinite(f.lastBend)) {
+        if (carryBend && dt > 0 && Number.isFinite(f.lastBend)) {
           const reachY = (bend: number) => Math.sqrt(Math.max(0, upper * upper + lower * lower
             + 2 * upper * lower * Math.cos(bend) - flat * flat));
           // Raise or lower the hips while a supporting ankle stays fixed. This keeps the knee's
