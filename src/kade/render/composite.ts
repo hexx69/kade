@@ -62,11 +62,9 @@ export function composite(renderer, scene, camera, samples) {
   };
   return {
     look(l) { contrast.value = l.contrast; saturation.value = l.saturation; depthSetting = l.depth; },
-    /** `both` builds the two versions at once, behind the menu. */
-    render(lens, both = false) {
+    render(lens) {
       near.value = camera.near; end.value = camera.far;
       sharpFrom.value = lens.near; sharpTo.value = lens.far; blur.value = lens.blur * depthSetting; tension.value = lens.tension * depthSetting;
-      if (both) (soft ??= makeSoft()).render();
       (depthSetting > 0 ? soft ??= makeSoft() : sharp).render();
     },
   };

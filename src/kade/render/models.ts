@@ -49,7 +49,17 @@ export async function loadModels(renderer, world, files) {
   ktx.manager = new THREE.LoadingManager().setURLModifier((url) =>
     url.endsWith("basis_transcoder.js") ? basisJS : url.endsWith("basis_transcoder.wasm") ? basisWasm : url);
   ktx.detectSupport(renderer);
-  const out = [await createFigures(world, files, ktx), await createDogModel(world, files.hound, ktx), await createTown(world, files), await createLifeView(world, files)] as const;
-  ktx.dispose();
-  return out;
+  ktx.setWorkerLimit(2);
+  // Decode the town alongside the actors while keeping only one actor group in flight.
+  const actors = async () => {
+    try {
+      const figures = await createFigures(world, files, ktx);
+      const dog = await createDogModel(world, files.hound, ktx);
+      return [figures, dog] as const;
+    } finally {
+      ktx.dispose();
+    }
+  };
+  const [town, [figures, dog]] = await Promise.all([createTown(world, files), actors()]);
+  return [figures, dog, town, await createLifeView(world, files)] as const;
 }

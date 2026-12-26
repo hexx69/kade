@@ -1203,3 +1203,7 @@ and share the game clock and the Quay wind rhythm.
 To rebuild on the server, make an input directory with links to the read-only `fs-*` and `oga-*` folders in `~/kade-build/after-kade/free/sounds`. Place the CC0 Freesound previews for Swallow, Wading in Shallow Water, Clothes movements, and footstep Dog concreto in that directory as `supplement/393804.mp3`, `supplement/342932.mp3`, `supplement/788342.mp3`, `supplement/719668.mp3`, and the three action previews as `supplement/378799.mp3`, `supplement/369324.mp3`, and `supplement/545695.mp3`. Link the Music Loop Bundle’s `files` directory as `music` and run `~/kade-build/after-kade/bin/heavy python3 tools/assets/sound/score.py <input-dir>`. Then run `~/kade-build/after-kade/bin/heavy python3 tools/assets/sound/pack.py <input-dir> public/kade-audio` from the isolated build directory.
 
 The packer trims, fades and normalizes the selected clips by group, measures AAC true peak after encoding, and enforces the 6 MB budget. Positional effects are mono and background beds are stereo. Raw inputs stay on the server.
+
+### After Kade title image
+
+- `public/after-kade/title.webp` is an original player-height capture of the game’s harbour, used until the live title renders. It uses the shipped assets credited above.

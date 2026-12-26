@@ -326,7 +326,7 @@ export async function createMeadow(world: World, wheat: ArrayBuffer, stubble: Ar
   root.add(insects.mesh);
   const field = wheatField(world,atlas,ground,path,x,front,w,d);
   root.add(field.root);
-  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean, range: number) {
+  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean, range: number, simulationTime: number) {
     camera.updateMatrixWorld();
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     viewFrustum.setFromProjectionMatrix(viewProjection, camera.coordinateSystem);
@@ -335,7 +335,7 @@ export async function createMeadow(world: World, wheat: ArrayBuffer, stubble: Ar
       const distance = mesh.geometry.boundingBox!.distanceToPoint(camera.position);
       showDetail(mesh, detailCoverage(distance, 35 * range), true, compiling);
     }
-    field.update(camera, compiling, range);
+    field.update(camera, compiling, range, simulationTime);
     insects.update(camera,compiling);
   } };
 }

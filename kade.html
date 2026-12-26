@@ -11,19 +11,25 @@
 <body>
 <div id="game"></div>
 <div class="bar top"></div><div class="bar bottom"></div>
-<div id="menu">
+<div id="menu" class="loading">
   <h1>After Kade</h1>
   <div id="front" class="sheet">
     <h2 id="paused" hidden>Paused</h2>
-    <p id="progress" role="status">Loading…</p>
-    <progress id="bar" max="1" value="0"></progress>
+    <div id="loader">
+      <p id="progress" role="status">Starting the engine</p>
+      <progress id="bar" max="1" aria-label="Loading the game"></progress>
+      <p id="load-detail" hidden></p>
+      <button id="load-retry" type="button" hidden>Retry</button>
+    </div>
     <button id="play" type="button" hidden>Play</button>
     <button id="fresh" type="button" hidden>New game</button>
     <button id="controls-open" type="button" hidden>Controls</button>
     <button id="settings-open" type="button" hidden>Settings</button>
     <p id="warn" hidden></p>
-    <a href="/credits.html#after-kade" target="_blank" rel="noopener">Credits</a>
-    <a href="/?city=1">The old city game</a>
+    <nav aria-label="Game links">
+      <a href="/credits.html#after-kade" target="_blank" rel="noopener">Credits</a>
+      <a href="/?city=1">City game</a>
+    </nav>
   </div>
   <div id="settings" class="sheet" role="region" aria-labelledby="settings-title" hidden>
     <header><h2 id="settings-title">Settings</h2><button id="settings-back" type="button">Back</button></header>

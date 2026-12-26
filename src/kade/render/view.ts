@@ -8,6 +8,7 @@ import cinemaData from "../data/cinema.json" with { type: "json" };
 import quality from "../data/quality.json" with { type: "json" };
 import { pose } from "../camera.ts";
 import { DETAIL, LOOK, type Look } from "../look.ts";
+import type { Loading } from "../loading.ts";
 import { STEP } from "../loop.ts";
 import { set, v, type V } from "../physics.ts";
 import type { World } from "../world.ts";
@@ -25,10 +26,18 @@ import { createBeach } from "./beach.ts";
 import { createDrift, createSea, createWaterEffects } from "./sea.ts";
 
 export type View = Awaited<ReturnType<typeof createView>>;
-export async function createView(world: World, capture = false, progress?: (got: number, total: number) => void) {
-  const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance", device: capture ? await captureDevice() : undefined });
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  await renderer.init();
+export type Presentation = { title: boolean; atmosphere: number };
+const titleFrame = { eye: [-1.35, 5.85, 7.7], at: [.9, 4.7, -14], fov: 51 };
+
+export async function createView(worldReady: Promise<World>, capture: boolean, loading: Loading) {
+  const init = async () => {
+    const renderer = new THREE.WebGPURenderer({ antialias: false, powerPreference: "high-performance", device: capture ? await captureDevice() : undefined });
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+    await renderer.init();
+    return renderer;
+  };
+  const [world, files, renderer] = await Promise.all([worldReady, fetchAll(FILES, loading.assets), init()]);
+  loading.stage("scene");
   renderer.info.autoReset = false;
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "WebGPU" : "WebGL";
 
@@ -50,11 +59,12 @@ export async function createView(world: World, capture = false, progress?: (got:
   scene.add(submergedSky);
   const sea = createSea(world), waterEffects = createWaterEffects(world);
   scene.add(sea.mesh, waterEffects.root, createDrift(), sky);
-  const files = await fetchAll(FILES, progress ?? (() => {}));
-  const beach = await createBeach(world, files.sand, files["boulder_01.glb"]);
-  const meadow = await createMeadow(world, files.wheat, files.stubble);
+  const [beach, meadow, [{ figures, moves }, hound, terrace, life]] = await Promise.all([
+    createBeach(world, files.sand, files["boulder_01.glb"]),
+    createMeadow(world, files.wheat, files.stubble),
+    loadModels(renderer, world, files),
+  ]);
   scene.add(beach.root, meadow.root);
-  const [{ figures, moves }, hound, terrace, life] = await loadModels(renderer, world, files);
   const crab = await createCrabModel(world.crab, files.crab, terrace.userData.makeCrabRoof());
   const effects = fightScenery(world.fight);
   const story = createStoryProps(world, figures, files.moves);
@@ -99,12 +109,13 @@ export async function createView(world: World, capture = false, progress?: (got:
       renderer.setPixelRatio(ratio); renderer.setSize(width, height);
       camera.aspect = width / height; camera.updateProjectionMatrix();
     },
-    draw(w: World, k: number, dt = 0) {
-      if (dt > 0 && photo && !photo.ready) return;
+    draw(w: World, k: number, dt = 0, presentation?: Presentation) {
+      if ((dt > 0 || presentation) && photo && !photo.ready) return;
       pose3d(k, dt);
-      // The wind keeps the game's own time, so that a pause holds it and pictures can be repeated.
-      time.value = (w.steps + k) * STEP;
-      sun.shadow.needsUpdate = refreshShadow(time.value, compiling || capture);
+      const simulationTime = (w.steps + k) * STEP;
+      // Menu time belongs to wind, water and light. Footprints, actors, and effects use simulation time.
+      time.value = simulationTime + (presentation?.atmosphere ?? 0);
+      sun.shadow.needsUpdate = refreshShadow(simulationTime, compiling || capture);
       const c = w.camera, p = c.prev;
       shot.pivot.x = lerp(p.pivot.x, c.pivot.x, k); shot.pivot.y = lerp(p.pivot.y, c.pivot.y, k); shot.pivot.z = lerp(p.pivot.z, c.pivot.z, k);
       shot.yaw = lerp(p.yaw, c.yaw, k); shot.pitch = lerp(p.pitch, c.pitch, k); shot.shoulder = lerp(p.shoulder, c.shoulder, k);
@@ -132,16 +143,25 @@ export async function createView(world: World, capture = false, progress?: (got:
         const offset = .02 * Math.min(1, w.fight.shake / .15) * Math.cos(w.steps * 1.63);
         from.y += offset; at.y += offset * .25;
       }
-      if (this.frame) { set(from, this.frame.eye[0], this.frame.eye[1], this.frame.eye[2]); set(at, this.frame.at[0], this.frame.at[1], this.frame.at[2]); fov = this.frame.fov; }
+      const framing = this.frame ?? (presentation?.title ? titleFrame : null);
+      if (framing) {
+        set(from, framing.eye[0], framing.eye[1], framing.eye[2]);
+        set(at, framing.at[0], framing.at[1], framing.at[2]);
+        fov = framing.fov;
+        if (!this.frame && presentation) {
+          const slide = (1 - Math.cos(presentation.atmosphere * .19)) * .23;
+          from.x += slide; from.z -= slide * .85;
+        }
+      }
       const underwater = from.y < SEA;
       const far = underwater ? 35 : cameraData.far;
       if (camera.fov !== fov || camera.far !== far) { camera.fov = fov; camera.far = far; camera.updateProjectionMatrix(); }
       camera.position.set(from.x, from.y, from.z); camera.lookAt(at.x, at.y, at.z); sky.position.copy(camera.position);
       sky.visible = !underwater;
       submergedSky.visible = !sky.visible || compiling; submergedSky.position.copy(camera.position);
-      sea.update(); waterEffects.update(camera, time.value);
-      beach.update(camera, time.value, compiling, detail);
-      meadow.update(camera, compiling, detail);
+      sea.update(); waterEffects.update(camera, simulationTime);
+      beach.update(camera, simulationTime, compiling, detail);
+      meadow.update(camera, compiling, detail, simulationTime);
       for (let i = 0; i < w.heroes.length; i++) {
         const h = w.heroes[i], f = figures[i].root;
         // Right over or inside his head there is nothing to show of him but the inside of it.
@@ -151,8 +171,8 @@ export async function createView(world: World, capture = false, progress?: (got:
         figures[i].seen(Math.hypot(near, from.y - f.position.y - h.height / 2) / Math.sqrt(detail), fov);
       }
       effects.bellSight(from, w.heroes[w.active].pos, w.guards[w.fight.turn >= 0 ? w.fight.turn : w.fight.lock]?.pos);
-      crab.update(k, time.value, camera, w.heroes[w.active].pos, compiling, capture && this.frame?.crabSilhouette);
-      life.update(time.value, k, camera.position, compiling, camera, detail);
+      crab.update(k, simulationTime, camera, w.heroes[w.active].pos, compiling, capture && this.frame?.crabSilhouette);
+      life.update(simulationTime, k, camera.position, compiling, camera, detail);
       terrace.userData.detail(camera, detail, compiling);
       hound.seen(Math.hypot(from.x - hound.root.position.x, from.y - hound.root.position.y - .5, from.z - hound.root.position.z) / Math.sqrt(detail));
       renderer.info.reset();
@@ -163,17 +183,12 @@ export async function createView(world: World, capture = false, progress?: (got:
       set(chest, hero.pos.x, hero.pos.y + hero.height * .6, hero.pos.z);
       glass.update(from, chest, seen, dt);
       let lens = glass.lens;
-      if (this.frame) { const d = Math.max(.8, Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z)); lens = { near: d * .9, far: d * 1.3, blur: 1, tension: 0 }; }
-      if (photo) return photo.render({ render: () => pipe.render(lens, compiling) });
-      pipe.render(lens, compiling);
+      if (framing) { const d = Math.max(.8, Math.hypot(from.x - at.x, from.y - at.y, from.z - at.z)); lens = { near: d * .9, far: d * 1.3, blur: 1, tension: 0 }; }
+      if (photo) return photo.render({ render: () => pipe.render(lens) });
+      pipe.render(lens);
     },
-    /**
-     * Compiles every material before Play. compileAsync alone builds them for the screen, not for the print
-     * pass or the shadow, which left the rest to the first frame that showed each thing, a hitch of its own.
-     * So one whole frame is drawn behind the menu with everything in it.
-     */
+    /** Warm the actual print and shadow passes so the first step does not have to build them. */
     async compile(w: World) {
-      await renderer.compileAsync(scene, camera);
       const culled: THREE.Object3D[] = [];
       scene.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
       compiling = true;

@@ -3,6 +3,7 @@ import { createNotebook } from "./story/notebook.ts";
 import { has, interaction, mark } from "./story/mission.ts";
 // Joins the simulation, the devices and the drawing, and owns the menu.
 import type { Area } from "./area.ts";
+import { look as placeCamera } from "./camera.ts";
 import { commands, consume } from "./commands.ts";
 import terrace from "./data/terrace.json" with { type: "json" };
 import { createFightHud } from "./fight/hud.ts";
@@ -10,6 +11,7 @@ import { createSound } from "./sound/index.ts";
 import { createInput } from "./input.ts";
 import { createLoop, STEP } from "./loop.ts";
 import { createLook, QUALITY } from "./look.ts";
+import type { Loading } from "./loading.ts";
 import { createMenu } from "./menu.ts";
 import { createQuality } from "./quality.ts";
 import { createView } from "./render/view.ts";
@@ -21,11 +23,17 @@ import { active, createWorld, place, say } from "./world.ts";
 const AUTOSAVE = 5;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export async function start() {
+export async function start(loading: Loading) {
   const query = new URLSearchParams(location.search), area = terrace as unknown as Area;
-  const world = await createWorld(area, !query.has("capture") || !query.has("free")), fresh = snapshot(world), saved = load();
-  if (saved) restore(world, saved);
-  const view = await createView(world, query.has("capture"), (got, total) => { $("progress").textContent = `Loading the terrace ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB`; });
+  const capture = query.has("capture"), scenicMenu = !capture || query.has("backdrop");
+  const prepared = createWorld(area, !capture || !query.has("free")).then(world => {
+    const fresh = snapshot(world), previous = load();
+    const saved = !!previous && restore(world, previous);
+    if (saved) placeCamera(world, 0);
+    return { world, fresh, saved };
+  });
+  const view = await createView(prepared.then(({ world }) => world), capture, loading);
+  const { world, fresh, saved } = await prepared;
   $("game").append(view.canvas);
   if (view.backend !== "WebGPU") { $("warn").hidden = false; $("warn").textContent = "This browser has no WebGPU. The game runs on the WebGL fallback, which is not supported: expect it to be slow."; }
 
@@ -33,7 +41,9 @@ export async function start() {
   const fixed = Number(query.get("res")) || 0, sizes = createQuality();
   let held = 0;
   const ratio = () => fixed || held || sizes.ratio;
-  // Behind the menu the picture stands still, so it is drawn again only when something has changed it.
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const presentation = { title: scenicMenu && !saved, atmosphere: 0 };
+  let nextMenuFrame = 0;
   let stale = true;
   const resize = () => { view.resize(innerWidth, innerHeight, ratio()); stale = true; };
   addEventListener("resize", resize); resize();
@@ -52,18 +62,18 @@ export async function start() {
 
   let progress = world.story.flags;
   const save = () => { if (started && (!query.has("capture") || !query.has("free"))) store(world); since = 0; };
-  const play = $("play"), again = $("fresh");
+  const play = $("play"), again = $("fresh"), menuElement = $("menu");
   const menu = createMenu({ resume: () => resume(), started: () => started });
   // True while input.read runs. It asks to resume on a pad's A too, which in the menu chooses an item instead.
   let reading = false;
   const resume = () => {
     // Esc or a pad button during loading must not start a game that is not ready.
     if (play.hidden) return;
+    presentation.title = false;
     playing = started = true; menu.close(); consume(c);
     input.lock(); sound.resume();
   };
   const pause = () => {
-    endCinema(world, false);
     playing = false; stale = true; save(); input.unlock(); c.guard = false; sound.pause(); hud(false);
     menu.pause();
   };
@@ -89,9 +99,10 @@ export async function start() {
   addEventListener("pagehide", () => { if (playing) pause(); else { save(); sound.pause(); } });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) return; if (playing) pause(); else sound.pause(); });
 
+  loading.stage("shaders");
   await view.compile(world);
-  await view.draw(world, 1);
-  menu.ready(!!saved);
+  await view.draw(world, 1, 0, presentation);
+  menu.ready(saved);
 
   const card = $("quay-card"), bell = $("ring-bell");
   const use = $("story-use"), useLabel = use.querySelector("span")!;
@@ -118,7 +129,13 @@ export async function start() {
       if ((since += dt) >= AUTOSAVE) save();
       menu.help(world, dt);
     }
-    if (playing || stale) { view.draw(world, blend, playing ? dt : 0); stale = false; }
+    const menuMotion = scenicMenu && !playing && !menuElement.hidden && !document.hidden && !motion.matches;
+    if (menuMotion) presentation.atmosphere += Math.min(dt, .05);
+    if (playing || stale || (menuMotion && now >= nextMenuFrame)) {
+      view.draw(world, blend, playing ? dt : 0, presentation);
+      if (!playing) nextMenuFrame = now + 1000 / 24;
+      stale = false;
+    }
     if (playing) sound.update(view.underwater);
     // Bars and a clear screen while the cinema films.
     if (world.cinema.on !== filming) document.body.classList.toggle("cinema", filming = world.cinema.on);

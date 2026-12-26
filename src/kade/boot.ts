@@ -1,33 +1,59 @@
-// The first, tiny script: fetch the game with a megabyte counter, then start it.
-// The build writes the list of files and their sizes into the page (vite.config.ts).
-const progress = document.querySelector<HTMLElement>("#progress")!, bar = document.querySelector<HTMLProgressElement>("#bar")!;
-const files: [string, number][] = JSON.parse(document.querySelector("#kade-files")?.textContent ?? "[]");
-const total = files.reduce((sum, [, size]) => sum + size, 0), mb = (bytes: number) => (bytes / 1e6).toFixed(1);
-let got = 0;
-const show = () => { progress.textContent = `Loading ${mb(got)} of ${mb(total)} MB`; bar.value = got / total; };
+import type { Loading } from "./loading.ts";
 
-async function fetchAll() {
-  if (!total) return;
-  show();
-  await Promise.all(files.map(async ([url]) => {
-    const response = await fetch(url);
-    if (!response.ok || !response.body) throw Error(`${response.status} for ${url}`);
-    for (const reader = response.body.getReader();;) {
-      const { done, value } = await reader.read();
-      if (done) return;
-      got += value.length; show();
-    }
-  }));
+const loader = document.querySelector<HTMLElement>("#loader")!;
+const progress = document.querySelector<HTMLElement>("#progress")!;
+const bar = document.querySelector<HTMLProgressElement>("#bar")!;
+const detail = document.querySelector<HTMLElement>("#load-detail")!;
+const retry = document.querySelector<HTMLButtonElement>("#load-retry")!;
+const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
+let pending: number | undefined;
+let settled = false;
+
+function showStage(message: string) {
+  if (pending !== undefined) cancelAnimationFrame(pending);
+  pending = undefined;
+  progress.textContent = message;
+  detail.textContent = "";
+  detail.hidden = true;
+  bar.removeAttribute("value");
 }
+
+const loading: Loading = {
+  assets(got, total) {
+    if (settled) return;
+    if (pending !== undefined) cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => {
+      pending = undefined;
+      if (progress.textContent !== "Downloading artwork") showStage("Downloading artwork");
+      detail.hidden = false;
+      if (total === null || total === 0) {
+        bar.removeAttribute("value");
+        detail.textContent = `${mb(got)} MB received`;
+      } else {
+        bar.value = got / total;
+        detail.textContent = `${mb(got)} of ${mb(total)} MB received`;
+      }
+    });
+  },
+  stage(stage) {
+    if (!settled) showStage(stage === "scene" ? "Building the harbour" : "Preparing the first frame");
+  },
+};
+
+retry.addEventListener("click", () => location.reload());
+showStage("Starting the engine");
+
 try {
-  await fetchAll();
-  progress.textContent = `${total ? mb(total) + " MB loaded. " : ""}Building the terrace…`;
   const { start } = await import("./main.ts");
-  await start();
-  progress.textContent = total ? `${mb(total)} MB loaded` : "Ready";
-  bar.hidden = true;
+  await start(loading);
+  settled = true;
+  loader.hidden = true;
+  loader.closest("#menu")?.classList.remove("loading");
 } catch (error) {
+  settled = true;
   console.error(error);
-  progress.textContent = `The game could not start: ${error instanceof Error ? error.message : error}`;
+  showStage("The game could not start.");
+  bar.hidden = true;
+  retry.hidden = false;
+  retry.focus();
 }
-export {};

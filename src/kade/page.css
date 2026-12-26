@@ -2,45 +2,92 @@
 html, body { height: 100%; margin: 0; overflow: hidden; background: #efe6d8; color: #14101c; font: 16px/1.5 Georgia, "Times New Roman", serif; }
 #game canvas { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
 [hidden] { display: none !important; }
-/* The first page: the harbour, the name in ink on its sky, and one sheet of paper. */
-#menu { position: fixed; inset: 0; box-sizing: border-box; padding: 24px 32px 32px; display: flex; flex-direction: column; align-items: flex-start; gap: 16px; overflow: auto; }
-h1 { align-self: flex-end; margin: 0; font-size: clamp(44px, 6.6vw, 132px); line-height: 1; letter-spacing: -.02em; white-space: nowrap; }
+@font-face {
+  font-family: Geist;
+  src: url(/ui/assets/Geist.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* The left side holds the controls so the harbour can fill the rest of the frame. */
+#menu {
+  position: fixed; inset: 0; isolation: isolate; box-sizing: border-box;
+  padding: clamp(20px, 5vw, 80px) clamp(20px, 6vw, 104px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: clamp(12px, 2.8vh, 28px);
+  overflow: auto;
+  font: 400 15px/1.4 Geist, system-ui, sans-serif;
+  color: #f3f5f6;
+}
+#menu::before, #menu::after { content: ""; position: fixed; inset: 0; pointer-events: none; }
+#menu::before { z-index: -2; background: #171c2c url(/after-kade/title.webp) center / cover; opacity: 0; transition: opacity 200ms ease; }
+#menu.loading::before { opacity: 1; }
+#menu::after {
+  z-index: -1;
+  background: linear-gradient(90deg, #090a0cef, #090a0cb5 25%, #090a0c18 57%, transparent 82%),
+    linear-gradient(0deg, #090a0c9e, transparent 45%);
+}
+#menu h1 {
+  margin: auto 0 0;
+  color: #f4ebdb;
+  font: 400 clamp(48px, 7.5vw, 124px)/.92 Georgia, serif;
+  letter-spacing: -.065em;
+  text-shadow: 0 2px 30px #090a0c96;
+}
 h2 { margin: 0; font-size: 28px; line-height: 1.2; }
 p { margin: 0; }
 .sheet { box-sizing: border-box; background: #efe6d8; border: 2px solid #14101c; }
-/* Auto margins, not alignment, so that a low window can still scroll to the top. */
-#front { margin-top: auto; flex: none; width: min(300px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+#menu .sheet { color: inherit; background: #111419ed; border: 1px solid #ffffff30; }
+#menu #front {
+  flex: none; width: min(288px, 100%); padding: 0;
+  display: flex; flex-direction: column; gap: 8px;
+  background: transparent; border: 0;
+}
 #menu.paused h1, #menu.reading h1 { display: none; }
-#menu.paused #front { margin-block: auto; }
-#progress, #warn { font-size: 14px; font-style: italic; }
-#warn { border-top: 2px solid #c81d1a; padding-top: 8px; font-style: normal; }
-progress { width: 100%; height: 8px; accent-color: #c81d1a; }
+#menu.paused #front { margin-top: auto; }
+#paused { margin-bottom: 12px; font-size: clamp(32px, 5vw, 62px); font-weight: 500; letter-spacing: -.065em; }
+#loader { display: grid; gap: 9px; padding-bottom: 8px; }
+#progress, #warn { font-size: 14px; }
+#load-detail { color: #c3cbd2; font-size: 13px; font-variant-numeric: tabular-nums; }
+#warn { border-left: 2px solid #ff777b; padding-left: 8px; }
+progress { width: 100%; height: 6px; accent-color: #8ce7ff; }
 button { font: inherit; padding: 6px 12px; text-align: left; cursor: pointer; border: 1px solid #14101c; background: transparent; color: #14101c; }
 button:hover { background: #14101c14; }
-button#play { font-size: 24px; padding: 10px 12px; border-width: 2px; background: #14101c; color: #efe6d8; }
 button:focus-visible, input:focus-visible { outline: 3px solid #c81d1a; outline-offset: 2px; }
-#front a { color: inherit; font-size: 14px; }
-#front a:focus-visible { outline: 3px solid #c81d1a; outline-offset: 2px; }
-#settings { margin-block: auto; flex: none; width: min(340px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 6px; }
-#settings header { display: flex; align-items: center; justify-content: space-between; }
-h3 { margin: 10px 0 0; font-size: 15px; border-bottom: 1px solid #14101c; }
+#menu button {
+  min-height: 38px; border: 1px solid transparent; color: #f3f5f6;
+  transition: background-color 140ms, color 140ms;
+}
+#menu button:hover { border-color: #ffffff40; background: #ffffff14; }
+#menu :is(button, input, a):focus-visible { outline: 2px solid #8ce7ff; outline-offset: 3px; }
+#menu #play, #menu #load-retry { min-height: 46px; background: #e9f8fb; color: #10191e; font-weight: 600; }
+#menu #play:hover, #menu #load-retry:hover { background: #8ce7ff; }
+#menu #play::after { content: "→"; float: right; }
+#front nav { display: flex; flex-wrap: wrap; gap: 12px 18px; margin-top: 8px; }
+#front nav a { color: #c9d1d8; font-size: 13px; text-decoration-color: #ffffff59; text-underline-offset: .22em; }
+#menu.loading #front nav { display: none; }
+#settings { margin-block: auto; flex: none; width: min(400px, 100%); padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+#settings header, #controls header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#menu h3 { margin: 10px 0 0; font-size: 14px; font-weight: 550; border-bottom: 1px solid #ffffff30; padding-bottom: 4px; }
 #settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
-#settings input { flex: 0 0 140px; min-width: 0; accent-color: #14101c; }
-#settings output { display: block; font-size: 13px; font-style: italic; line-height: 1.1; }
-#look-reset { font-size: 14px; padding: 2px 8px; align-self: flex-start; }
-#controls { margin: auto; flex: none; width: min(1120px, 100%); padding: 20px 24px; }
-#controls header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-#tables { columns: 2 440px; column-gap: 40px; }
-table { width: 100%; margin-bottom: 16px; border-collapse: collapse; break-inside: avoid; table-layout: fixed; font-size: 15px; line-height: 1.35; }
-caption { text-align: left; font-size: 19px; font-weight: bold; padding-bottom: 4px; border-bottom: 2px solid #14101c; }
-th, td { text-align: left; vertical-align: top; padding: 3px 8px 3px 0; border-bottom: 1px solid #14101c33; font-weight: normal; }
-th { font-size: 13px; font-style: italic; }
+#settings input { flex: 0 1 42%; min-width: 0; accent-color: #8ce7ff; }
+#settings output { display: block; font-size: 13px; color: #a6aeb7; line-height: 1.2; }
+#menu #look-reset { font-size: 14px; align-self: flex-start; }
+#controls { margin: auto; flex: none; width: min(1040px, 100%); padding: 20px 24px; }
+#controls header { margin-bottom: 12px; }
+#tables { columns: 2 390px; column-gap: 36px; }
+#menu table { width: 100%; margin-bottom: 16px; border-collapse: collapse; break-inside: avoid; table-layout: fixed; font-size: 14px; line-height: 1.35; }
+#menu caption { text-align: left; font-size: 18px; font-weight: 550; padding-bottom: 5px; border-bottom: 1px solid #ffffff40; }
+#menu :is(th, td) { text-align: left; vertical-align: top; padding: 5px 8px 5px 0; border-bottom: 1px solid #ffffff26; font-weight: 400; }
+#menu th { font-size: 13px; color: #a6aeb7; }
+@media (prefers-reduced-motion: reduce) {
+  #menu::before, #menu button { transition: none; }
+}
 #help { position: fixed; bottom: 2.5%; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); box-sizing: border-box; padding: 2px 12px; font-size: 14px; background: #efe6d8; border: 1px solid #14101c; pointer-events: none; }
 @media (max-width: 600px) {
   #menu { padding: 16px; }
-  #front { align-self: center; }
+  #menu::after { background: linear-gradient(0deg, #090a0cf5, #090a0caa 42%, transparent 84%); }
   #controls { padding: 12px; }
-  table { font-size: 13px; }
+  #menu table { font-size: 13px; }
 }
 #notice { position: fixed; bottom: 8%; left: 50%; transform: translateX(-50%); padding: 4px 16px; background: #efe6d8; border: 2px solid #14101c; white-space: nowrap; }
 #notice:empty { display: none; }
@@ -66,8 +113,6 @@ body.cinema #notice, body.cinema #stats, body.cinema #help, #menu:not([hidden]) 
 #ring-bell, #fight-warning { position: fixed; left: 50%; bottom: 14%; margin: 0; transform: translateX(-50%); font-size: .86rem; background: #211c17ed; color: #ebd8b5; padding: .5em .9em; border: 1px solid #947651; pointer-events: none; }
 #fight-fade { position: fixed; inset: 0; background: #171411; opacity: 0; pointer-events: none; }
 .cinema #ring-bell { display: none; }
-/* A saved game can start with any view behind the title, so the letters bring their own paper edge. */
-#menu h1 { -webkit-text-stroke: 10px #f0e6d8; paint-order: stroke fill; }
 
 #speech {
   position: fixed;

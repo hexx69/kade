@@ -84,7 +84,7 @@ export function wheatField(
     const far = new THREE.Mesh(make(.82, 1.08, 2), farMaterial);
     root.add(near, far); points.push({ near, far, bounds });
   }
-  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean, range: number) {
+  return { root, update(camera: THREE.PerspectiveCamera, compiling: boolean, range: number, simulationTime: number) {
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i], last = cursor[i];
       feet[i].value.set(a.x,a.y,a.z);
@@ -92,10 +92,10 @@ export function wheatField(
         || Math.hypot(a.x-last.x,a.z-last.z) < .74) continue;
       last.x = a.x; last.z = a.z;
       const track = tracks[next++ % tracks.length];
-      track.until = time.value + 6;
+      track.until = simulationTime + 6;
       track.mark.value.set(a.x,0,a.z,1);
     }
-    for (const { mark, until } of tracks) mark.value.w = Math.min(1,Math.max(0,(until - time.value) / 4));
+    for (const { mark, until } of tracks) mark.value.w = Math.min(1,Math.max(0,(until - simulationTime) / 4));
     for (const { bounds, near, far } of points) {
       const distance = bounds.distanceToPoint(camera.position);
       const coverage = detailCoverage(distance, 13 * range);

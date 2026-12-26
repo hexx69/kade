@@ -39,31 +39,12 @@ const split = { codeSplitting: { groups: [
   { name: "rapier", test: /rapier3d-compat/ },
 ] } };
 // kade.html (the new game) is built in a second pass, so the city's files stay exactly as they were.
-// Its loader counts megabytes, so the page is told which files make up the game.
-const kadeFiles:Plugin = {
-  name: "kade-files",
-  transformIndexHtml: { order: "post", handler(_, context) {
-    const bundle = context.bundle!, entry = context.chunk!.fileName, seen = new Set<string>();
-    const add = (name:string) => {
-      const item = bundle[name];
-      if (seen.has(name) || item?.type !== "chunk") return;
-      seen.add(name);
-      for (const next of [...item.imports, ...item.dynamicImports]) add(next);
-    };
-    add(entry);
-    const files = [...seen].filter((name) => name !== entry)
-      .map((name) => ["/" + name, Buffer.byteLength((bundle[name] as {code:string}).code)]);
-    for (const item of Object.values(bundle)) if (item.type === "asset" && /rapier.*\.wasm$/.test(item.fileName))
-      files.push(["/" + item.fileName, item.source.length]);
-    return [{tag:"script",attrs:{type:"application/json",id:"kade-files"},children:JSON.stringify(files),injectTo:"body-prepend"}];
-  } },
-};
 const kadePage:Plugin = {
   name: "kade-page",
   apply: "build",
   async closeBundle() {
     const {outDir} = this.environment.config.build;
-    await viteBuild({configFile:false, logLevel:"warn", plugins:[physicsFile, chunkLimit, kadeFiles],
+    await viteBuild({configFile:false, logLevel:"warn", plugins:[physicsFile, chunkLimit],
       build:{target:"esnext", chunkSizeWarningLimit:1000, outDir, emptyOutDir:false, copyPublicDir:false, rolldownOptions:{input:"kade.html", output:split}}});
   },
 };
