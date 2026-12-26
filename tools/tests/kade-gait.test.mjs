@@ -134,3 +134,16 @@ test("a small change of direction needs no turn on the spot", async () => {
   run(w, .1, (c) => { c.moveX = -.7; c.moveY = .7; });
   assert.equal(h.turn.t, 1);
 });
+
+test("a run grows out of a walk and eases back into it, without a jump in speed", async () => {
+  const [w, h] = await stand(0, 4, 24, Math.PI);
+  let last = 0, up = 0, down = 0;
+  run(w, .6, (c) => { c.moveY = 1; c.walk = true; });
+  assert.ok(Math.abs(h.anim.speed - movement.walk) < .06, `walks at ${h.anim.speed}`);
+  last = h.anim.speed;
+  run(w, 1.3, (c) => { c.moveY = 1; c.run = true; up = Math.max(up, h.anim.speed - last); last = h.anim.speed; });
+  assert.ok(Math.abs(h.anim.speed - movement.sprint) < .06, `runs at ${h.anim.speed}`);
+  run(w, 1.2, (c) => { c.moveY = 1; c.walk = true; down = Math.max(down, last - h.anim.speed); last = h.anim.speed; });
+  assert.ok(Math.abs(h.anim.speed - movement.walk) < .06, `walks again at ${h.anim.speed}`);
+  assert.ok(up / STEP < 5 && down / STEP < 7.5, `${up / STEP} and ${down / STEP} m/s²`);
+});

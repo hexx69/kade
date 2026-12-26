@@ -103,7 +103,7 @@ Enemies learn within one fight: three of the same move in a row and they answer 
 
 ## Presence: what others call aura
 
-Nobody glows. A dangerous being changes the world around it **before** it does anything. Strength grows with distance to it and with its rank.
+Nobody glows; only the sword draws in the air (COMBAT-PLAN.md, by the owner's wish of 26 December). A dangerous being changes the world around it **before** it does anything. Strength grows with distance to it and with its rank.
 
 | Rank | Within | What changes |
 |---|---|---|

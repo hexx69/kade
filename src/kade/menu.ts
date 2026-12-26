@@ -24,7 +24,7 @@ export const CONTROLS: { title: string; rows: Control[] }[] = [
       key: [keys.forward, keys.left, keys.back, keys.right].map((list) => keyName(list[0])).join(" ") + " or arrows", stick: "Left stick",
     }),
     from("run", "Run"),
-    from("walk", "Walk", { stick: "Push the stick a little" }),
+    from("walk", "Walk or jog", { key: "C switches between them", stick: "Push the stick less or more" }),
     from("jump", "Jump, vault, climb"),
     from("dive", "Dive", { key: "C or Shift + W and aim down" }),
     from("ascend", "Swim up", { key: "Space or Shift + W and aim up" }),

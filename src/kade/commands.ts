@@ -5,7 +5,7 @@ export type Commands = {
   lookX: number; lookY: number; // radians asked for since the last step
   dive?: boolean; ascend?: boolean; // held, while swimming
   run: boolean; // sprint, held
-  walk: boolean; // walk instead of jog, a switch
+  walk: boolean; // walk instead of jog
   light: boolean; heavy: boolean; guard: boolean; dodge: boolean; draw: boolean; target: boolean; cycleTarget: boolean; takedown: boolean; use: boolean;
   jump: boolean; switch: boolean; cinema: boolean; // presses: held until one simulation step has seen them
 };

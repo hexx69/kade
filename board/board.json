@@ -318,7 +318,7 @@
    "picture": "now-walk",
    "files": "",
    "done": "Speed follows the recording within 8 %; real takes for start, stop, turn 90 and 180, stairs; foot slip under 1 cm; 10 s side view next to a film of a person",
-   "note": "Kade walks, runs, climbs, vaults and jumps in the game. Open: real start and stop, turning too fast, floating vault, bent running pose, sword moves have no keys yet.",
+   "note": "W now walks, Shift grows into a run and eases back. Open: legs snap on some steps, stopping too sudden, more character in the walk.",
    "by": "Claude Sonnet 5.6"
   },
   {
@@ -496,7 +496,7 @@
    "picture": "now-fight",
    "files": "",
    "done": "Chain, heavy, guard, parry, dodge with the times in FIGHT.md; three forms; weapon path a clean arc",
-   "note": "Guards, chain, heavy, parry, dodge, finishing move. Cuts are more upright and the finishing move touches the guard now. Open: small foot slips.",
+   "note": "New plan: cuts as paths in space, not fixed clips; the sword leaves a brush stroke; every blow reaches its target.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -685,7 +685,7 @@
    "picture": "",
    "files": "",
    "done": "The other can save him; both down means back in under 4 s; Halvar remembers",
-   "note": ""
+   "note": "New plan: every enemy falls differently; your own death runs backwards to the last anchor."
   },
   {
    "id": "companion",
@@ -813,7 +813,7 @@
    "picture": "now-crab",
    "files": "",
    "done": "Harbour Master entrance: name stands in the sky as signs, turns into English, falls as dust; own sculpture; owner says wow",
-   "note": "The crab's name in large ink letters over the harbour.",
+   "note": "New plan: first signs, then a question, then the surprise, then the name.",
    "by": "GPT-6.2 Sol"
   },
   {
