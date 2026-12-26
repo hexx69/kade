@@ -58,7 +58,7 @@
       ]
     }
   ],
-  "redirects": [
+  "rewrites": [
     {
       "source": "/",
       "missing": [
@@ -71,8 +71,7 @@
           "key": "mode"
         }
       ],
-      "destination": "/kade.html",
-      "permanent": false
+      "destination": "/kade.html"
     }
   ]
 }
