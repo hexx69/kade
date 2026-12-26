@@ -143,10 +143,10 @@
    ],
    "book": "ASSETS",
    "goal": "goal-quay",
-   "picture": "now-terrace",
+   "picture": "now-a5",
    "files": "",
    "done": "Five hand-shaped rocks, vertical structure, deep cracks, ledges with plants; reads as limestone from 5 m and 300 m",
-   "note": "White limestone with black cracks. Some blocks still look stacked; a brown patch on the right needs rock.",
+   "note": "Fine rock detail and grey tones now also from far away.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -174,7 +174,7 @@
    "stage": 1,
    "group": "Surfaces",
    "name": "The sea",
-   "now": 7,
+   "now": 8,
    "status": "look",
    "who": "Sol",
    "needs": [
@@ -182,10 +182,10 @@
    ],
    "book": "LOOK",
    "goal": "goal-quay",
-   "picture": "sea-detail",
+   "picture": "now-a7",
    "files": "",
    "done": "Swell, short strokes, foam lines around every rock and hull, shallow green near the quay; calm at distance; no repeating",
-   "note": "The colour is right. Next: swell and crests, and a sea bed without a cut edge near the quay.",
+   "note": "Long waves now lift the water, the boats and whoever swims. Open: white crests up close look like flat blocks.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -383,7 +383,7 @@
    "stage": 1,
    "group": "Sound",
    "name": "Wind, sea, gulls, rope",
-   "now": 2,
+   "now": 3,
    "status": "look",
    "who": "Haiku or Gemma",
    "needs": [
@@ -394,7 +394,7 @@
    "picture": "sea-detail",
    "files": "",
    "done": "Recorded, change with place and hour, no audible loop in 5 minutes",
-   "note": "Real recordings are in, but the land is far too quiet. Being fixed.",
+   "note": "Wind and sea on land are much louder now. You have to listen and choose.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1005,10 +1005,10 @@
    ],
    "book": "SYSTEMS",
    "goal": "goal-below",
-   "picture": "diving-controls",
+   "picture": "now-a8",
    "files": "",
    "done": "40 s breath without a bar; full 3D moves; climb out anywhere sensible",
-   "note": "The server recording shows Shift and forward steering through the camera aim, Space surfacing the swimmer and camera, and the audio filter following the camera across the waterline.",
+   "note": "You can climb out at the quay, the beach and onto a boat that moves with the waves. The sea floor has no cut edge any more.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1051,7 +1051,7 @@
    "stage": 3,
    "group": "Screens",
    "name": "Title, map, pause, settings, saves",
-   "now": 6,
+   "now": 7,
    "status": "look",
    "who": "Terra or Sonnet",
    "needs": [
@@ -1063,7 +1063,7 @@
    "picture": "title-harbour",
    "files": "",
    "done": "Terrace live behind the title; map is the drawn notebook; keys and pad",
-   "note": "A live harbour behind the menu. Fault: with a saved game the picture can sit inside a shutter.",
+   "note": "Title and pause always show a composed view of the harbour near where you stopped. The map is missing.",
    "by": "GPT-6.2 Sol"
   },
   {
@@ -1418,6 +1418,21 @@
  "limit": "Codex (GPT models): 4 % of the weekly limit used at the last reading on 26 December.",
  "play": "https://kade-one.vercel.app/kade.html",
  "news": [
+  {
+   "picture": "now-a7",
+   "time": "26 Dec, 18:15",
+   "text": "Waves that move boats and swimmers"
+  },
+  {
+   "picture": "title-harbour",
+   "time": "26 Dec, 18:15",
+   "text": "The menu always shows a good view"
+  },
+  {
+   "picture": "now-a5",
+   "time": "26 Dec, 18:15",
+   "text": "More detail far away, folded leaves and flowers"
+  },
   {
    "picture": "far-detail",
    "time": "26 Dec, 17:10",
