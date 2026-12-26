@@ -2,6 +2,9 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import movement from "./data/movement.json" with { type: "json" };
 import { wedge, type Solid } from "./area.ts";
+import town from "./data/town.json" with { type: "json" };
+import { hullVolume } from "./town/hull.ts";
+import type { P } from "./town/shape.ts";
 import { STEP } from "./loop.ts";
 export { RAPIER };
 export type Collider = RAPIER.Collider;
@@ -10,11 +13,12 @@ export const v = (x = 0, y = 0, z = 0): V => ({ x, y, z });
 export const set = (a: V, x: number, y: number, z: number) => { a.x = x; a.y = y; a.z = z; return a; };
 export const copy = (a: V, b: V) => set(a, b.x, b.y, b.z);
 /** Camera and ledge rays ask only about the level, never about the heroes. */
-export const LEVEL = RAPIER.QueryFilterFlags.ONLY_FIXED;
+const CAMERA = RAPIER.QueryFilterFlags.ONLY_FIXED;
+export const LEVEL = CAMERA | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
 /** What stops a body: the level and the other hero, who is a kinematic capsule. */
 export const BODIES = RAPIER.QueryFilterFlags.EXCLUDE_DYNAMIC | RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
 
-export async function makePhysics(list: Solid[]) {
+export async function makePhysics(list: Solid[], harbour = false) {
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: -movement.gravity, z: 0 });
   world.timestep = STEP;
@@ -31,6 +35,19 @@ export async function makePhysics(list: Solid[]) {
     const desc = s.shape === "wedge" ? RAPIER.ColliderDesc.convexHull(new Float32Array(wedge(s)))! : RAPIER.ColliderDesc.cuboid(s.hx, s.hy, s.hz);
     const collider = world.createCollider(desc.setTranslation(s.x, s.y, s.z).setRotation({ x: 0, y: Math.sin(s.turn / 2), z: 0, w: Math.cos(s.turn / 2) }), fixed);
     material.set(collider.handle, s.material);
+  }
+  if (harbour) {
+    for (const boat of town.boats) {
+      // An open gunwale must block the lens even when a swimmer passes inside the boat's outline.
+      const hull = RAPIER.ColliderDesc.convexHull(hullVolume({ ...boat, at: boat.at as P }));
+      if (hull) world.createCollider(hull.setSensor(true), fixed);
+    }
+    for (const { from, to } of town.breakwater) {
+      const dx = to[0] - from[0], dz = to[2] - from[2], halfYaw = Math.atan2(dx, dz) / 2;
+      world.createCollider(RAPIER.ColliderDesc.cuboid(.92, 1.25, Math.hypot(dx, dz) / 2 + .04)
+        .setTranslation((from[0] + to[0]) / 2, -.775, (from[2] + to[2]) / 2)
+        .setRotation({ x: 0, y: Math.sin(halfYaw), z: 0, w: Math.cos(halfYaw) }).setSensor(true), fixed);
+    }
   }
   const ray = new RAPIER.Ray(v(), v()), still = { x: 0, y: 0, z: 0, w: 1 };
   let ball: RAPIER.Ball | undefined;
@@ -60,7 +77,7 @@ export async function makePhysics(list: Solid[]) {
     },
     /** How far a ball gets before touching the level. */
     sweep(from: V, dir: V, far: number, ball: InstanceType<typeof RAPIER.Ball>) {
-      const hit = world.castShape(from, still, dir, ball, 0, far, true, LEVEL);
+      const hit = world.castShape(from, still, dir, ball, 0, far, true, CAMERA);
       return hit ? hit.time_of_impact : far;
     },
     /** Is the straight line between two points clear of the level and of everyone but `ignore`? */
@@ -71,10 +88,10 @@ export async function makePhysics(list: Solid[]) {
       return !world.castRay(ray, far, true, BODIES, undefined, ignore);
     },
     /** Is there room for a ball of this radius, clear of the level? */
-    free(at: V, radius: number) {
+    free(at: V, radius: number, camera = false) {
       ball ??= new RAPIER.Ball(radius);
       ball.radius = radius;
-      return !world.intersectionWithShape(at, still, ball, LEVEL);
+      return !world.intersectionWithShape(at, still, ball, camera ? CAMERA : LEVEL);
     },
     /** Is anything where this capsule would stand, apart from its own collider? */
     blocked(at: V, capsule: InstanceType<typeof RAPIER.Capsule>, self: InstanceType<typeof RAPIER.Collider>) {

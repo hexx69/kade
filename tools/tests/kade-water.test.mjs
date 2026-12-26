@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import area from "../../src/kade/data/terrace.json" with { type: "json" };
-import { pose } from "../../src/kade/camera.ts";
+import { pose, swimPose } from "../../src/kade/camera.ts";
 import { commands, consume } from "../../src/kade/commands.ts";
 import { snapshot, restore } from "../../src/kade/save.ts";
 import { SEA } from "../../src/kade/swim.ts";
@@ -176,4 +176,42 @@ test("the beach shelf connects to the bed and old dive saves clear the new slope
   assert.ok(Math.abs(active(w).pos.y - near - .05) < .02);
   assert.equal(active(w).water.mode, "swim");
   assert.equal(active(w).water.breath, 23);
+});
+
+test("the camera sweeps the boat hull and the segments between swimming frames", async () => {
+  const w = await createWorld(area);
+  const point = { x: 7.5, y: -.13, z: -33.1 };
+  assert.equal(w.physics.free(point, .18), true);
+  assert.equal(w.physics.free(point, .18, true), false);
+  put(w, .4, -3.08, -37, Math.PI);
+  const c = commands(), eye = {}, at = {}, last = {};
+  let steps = 0, nearest = Infinity, maximum = 0, leg = 0;
+  const route = [[1.4,-33.3],[-4,-34.9],[-5.1,-40],[.4,-43],
+    [4.1,-46.2],[8,-50.3],[9.6,-54],[12.1,-55],[13.5,-52.2],[8.4,-50.8]];
+  for (let i = 0; i < 180 * 60; i++) {
+    const h = active(w), goal = route[leg % route.length];
+    if (Math.hypot(goal[0] - h.pos.x, goal[1] - h.pos.z) < .52) leg++;
+    const bearing = Math.atan2(goal[0] - h.pos.x, goal[1] - h.pos.z);
+    const aim = bearing + Math.sin(i * .032) * .72;
+    const delta = aim - w.camera.yaw;
+    c.lookX = -Math.max(-.062, Math.min(.062, Math.atan2(Math.sin(delta), Math.cos(delta))));
+    const direction = bearing - (w.camera.yaw - c.lookX);
+    c.moveX = -Math.sin(direction); c.moveY = Math.cos(direction);
+    c.dive = i % 900 >= 500 && i % 900 < 610;
+    c.ascend = i % 900 >= 665 && i % 900 < 780;
+    step(w, c);
+    consume(c);
+    if (!w.camera.swimView.on) continue;
+    steps++;
+    nearest = Math.min(nearest, w.camera.arm);
+    for (const fraction of [.5, 1]) {
+      pose(eye, at, w.camera);
+      swimPose(eye, at, w.camera.swimView, fraction);
+      assert.ok(w.physics.free(eye, .21, true), JSON.stringify({ i, leg, fraction, eye, h: h.pos }));
+      if (steps > 1) maximum = Math.max(maximum, Math.hypot(eye.x - last.x, eye.y - last.y, eye.z - last.z));
+      Object.assign(last, eye);
+    }
+  }
+  assert.ok(steps > 10400 && leg > 16 && nearest < 1.2, JSON.stringify({ steps, leg, nearest }));
+  assert.ok(maximum < .11, `Camera moved ${maximum} m in half a step`);
 });

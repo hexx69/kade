@@ -6,7 +6,7 @@ import { SEA } from "../swim.ts";
 import cameraData from "../data/camera.json" with { type: "json" };
 import cinemaData from "../data/cinema.json" with { type: "json" };
 import quality from "../data/quality.json" with { type: "json" };
-import { pose } from "../camera.ts";
+import { pose, swimPose } from "../camera.ts";
 import { DETAIL, LOOK, type Look } from "../look.ts";
 import type { Loading } from "../loading.ts";
 import { STEP } from "../loop.ts";
@@ -122,6 +122,7 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
       shot.orbitPitch = lerp(p.orbitPitch, c.orbitPitch, k);
       shot.arm = lerp(p.arm, c.arm, k); shot.lift = lerp(p.lift, c.lift, k); shot.tilt = lerp(p.tilt, c.tilt, k);
       pose(from, at, shot);
+      swimPose(from, at, c.swimView, k);
       let fov = cameraData.fov;
       if (w.crab.move === "entrance") {
         const frame = Math.min(1, w.crab.time * 4, (3 - w.crab.time) * 5);
