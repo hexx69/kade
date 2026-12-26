@@ -123,7 +123,9 @@ export async function createView(worldReady: Promise<World>, capture: boolean, l
       shot.orbitPitch = lerp(p.orbitPitch, c.orbitPitch, k);
       shot.arm = lerp(p.arm, c.arm, k); shot.lift = lerp(p.lift, c.lift, k); shot.tilt = lerp(p.tilt, c.tilt, k);
       pose(from, at, shot);
-      swimPose(from, at, c.swimView, k);
+      const actor = figures[w.active].root.position;
+      set(chest, actor.x, actor.y + w.heroes[w.active].height * .67, actor.z);
+      swimPose(from, at, c.swimView, k, chest);
       let fov = cameraData.fov;
       if (w.crab.move === "entrance") {
         const frame = Math.min(1, w.crab.time * 4, (3 - w.crab.time) * 5);

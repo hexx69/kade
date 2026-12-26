@@ -141,7 +141,7 @@ export function look(w: World, seconds: number) {
   const want = squeeze * data.rise, headroom = want > 0 ? w.physics.sweep(side, up, want, small ??= new RAPIER.Ball(data.radius * .8)) : 0;
   cam.lift = Math.min(headroom, cam.cut ? want : cam.lift + Math.max(-data.liftSpeed * STEP, Math.min(data.liftSpeed * STEP, want - cam.lift)));
   cam.tilt = Math.min(0, data.squeezePitch - cam.pitch) * (data.rise ? cam.lift / data.rise : 0);
-  settleSwimView(w, swimming(h));
+  settleSwimView(w, h);
   if (cam.cut) { prev.lift = cam.lift; prev.tilt = cam.tilt; prev.yaw = cam.yaw; prev.pitch = cam.pitch; prev.orbitPitch = cam.orbitPitch; prev.shoulder = cam.shoulder; prev.arm = cam.arm; copy(prev.pivot, cam.pivot); cam.cut = false; }
 }
 
@@ -159,13 +159,27 @@ function moveEye(w: World, from: V, target: V, cap: number, out: V) {
   return step;
 }
 
-function settleSwimView(w: World, wet: boolean) {
+function settleSwimView(w: World, h: Hero) {
   const cam = w.camera, view = cam.swimView, was = view.on;
-  view.on = wet || (was && !cam.cut);
+  const wet = swimming(h), m = h.move;
+  const rim = m.kind === "climb"
+    ? w.physics.deckRim(m.x + m.dx * m.land, m.landY, m.z + m.dz * m.land)
+    : -Infinity;
+  const boarding = Number.isFinite(rim);
+  view.on = wet || boarding || (was && !cam.cut);
+  view.beforeTrack = view.track;
+  view.track = cam.cut ? 0 : view.track + ((boarding ? 1 : 0) - view.track) * Math.min(1, STEP * (boarding ? 9 : 7));
   if (!view.on) return;
 
   eye(desiredEye, cam.pivot, cam.yaw, cam.orbitPitch, cam.shoulder, cam.arm);
   desiredEye.y += cam.lift;
+  if (boarding) {
+    // Stay on the water side of the ledge until the body has crossed it, with room to see his hands.
+    const amount = view.track;
+    desiredEye.x += (m.x - m.dx * 1.46 + m.dz * .62 - desiredEye.x) * amount;
+    desiredEye.z += (m.z - m.dz * 1.46 - m.dx * .62 - desiredEye.z) * amount;
+    desiredEye.y += (Math.max(rim + .45, h.pos.y + 1.12) - desiredEye.y) * amount;
+  }
   if (!was || cam.cut) {
     if (cam.cut) copy(view.at, desiredEye); else pose(view.at, previousAim, cam.prev);
     // Starting a saved dive inside a gunwale has no previous clear frame. Find room above the rim.
@@ -206,11 +220,12 @@ function settleSwimView(w: World, wet: boolean) {
       if (moveEye(w, view.from, escape, limit, proposed) > best + .005) copy(view.at, proposed);
     }
   }
-  if (!wet && Math.hypot(desiredEye.x - view.at.x, desiredEye.y - view.at.y, desiredEye.z - view.at.z) < .001) view.on = false;
+  if (!wet && !boarding && view.track < .015
+    && Math.hypot(desiredEye.x - view.at.x, desiredEye.y - view.at.y, desiredEye.z - view.at.z) < .001) view.on = false;
 }
 
 /** Follow the swept segment between steps so interpolation cannot cut back through the hull. */
-export function swimPose(from: V, at: V, view: World["camera"]["swimView"], fraction: number) {
+export function swimPose(from: V, at: V, view: World["camera"]["swimView"], fraction: number, focus?: V) {
   if (!view.on) return;
   const start = view.from, end = view.at;
   const dx = start.x + (end.x - start.x) * fraction - from.x;
@@ -218,4 +233,10 @@ export function swimPose(from: V, at: V, view: World["camera"]["swimView"], frac
   const dz = start.z + (end.z - start.z) * fraction - from.z;
   set(from, from.x + dx, from.y + dy, from.z + dz);
   set(at, at.x + dx, at.y + dy, at.z + dz);
+  const track = view.beforeTrack + (view.track - view.beforeTrack) * fraction;
+  if (focus && track > .001) {
+    const x = focus.x - from.x, y = focus.y - from.y, z = focus.z - from.z, gap = Math.hypot(x, y, z);
+    if (gap > .05) set(at, at.x + (from.x + x / gap - at.x) * track,
+      at.y + (from.y + y / gap - at.y) * track, at.z + (from.z + z / gap - at.z) * track);
+  }
 }

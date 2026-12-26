@@ -32,7 +32,7 @@ export function createSea(world: World) {
   geometry.computeVertexNormals();
 
   const P = positionWorld, q = P.xz;
-  let edge = float(1e3);
+  let edge = float(1e3), hullEdge = float(1e3);
   for (const [x, z, w, d] of LAND) {
     const dx = abs(q.x.sub(x)).sub(w), dz = abs(q.y.sub(z)).sub(d);
     edge = min(edge, length(max(vec2(dx, dz), vec2(0))));
@@ -41,13 +41,16 @@ export function createSea(world: World) {
     if (y > SEA + .3) continue;
     const dx = q.x.sub(x), dz = q.y.sub(z), s = Math.sin(yaw), c = Math.cos(yaw);
     const along = dx.mul(s).add(dz.mul(c)), across = dx.mul(c).sub(dz.mul(s));
-    edge = min(edge, length(vec2(along.div(len * .5), across.div(len * .17))).sub(1).max(0).mul(len * .17));
+    // Keep the signed hull edge for foam. The broad colour field still fades out from the boat as before.
+    hullEdge = min(hullEdge, length(vec2(along.div(len * .5), across.div(len * .17))).sub(1).mul(len * .17));
   }
   for (const { at: [x, , z], size: [w, , d], yaw } of shoreRocks) {
     const dx = q.x.sub(x), dz = q.y.sub(z), s = Math.sin(yaw), c = Math.cos(yaw);
     const span = vec2(dx.mul(c).sub(dz.mul(s)).div(w * .39), dx.mul(s).add(dz.mul(c)).div(d * .39));
     edge = min(edge, length(span).sub(1).max(0).mul(Math.min(w, d) * .39));
   }
+  const fixedEdge = edge;
+  edge = min(edge, hullEdge.max(0));
   const far = length(P.sub(cameraPosition));
   const beachSide = smoothstep(3.4, 4.3, q.x).mul(smoothstep(40.3, 39.4, q.x));
   const end = smoothstep(5.6, 0, q.x.sub(3.4)).max(smoothstep(6.6, 0, float(40.3).sub(q.x)));
@@ -64,7 +67,8 @@ export function createSea(world: World) {
   const stroke = (spacing) => {
     const band = lines(spacing), gaps = noise(vec2(q.x.mul(.9 / spacing).add(time.mul(.05)), wind.mul(2.2 / spacing)));
     const dark = smoothstep(.108, .078, band).mul(smoothstep(-.12, .02, gaps));
-    const pale = smoothstep(.62, .646, band).mul(smoothstep(.683, .653, band)).mul(smoothstep(.21, .35, gaps));
+    const margin = noise(q.mul(2.8 / spacing).add(vec2(0, time.mul(.12)))).mul(.017);
+    const pale = smoothstep(.62, .648, band.add(margin)).mul(smoothstep(.676, .653, band.sub(margin))).mul(smoothstep(.19, .36, gaps));
     return vec2(dark, pale);
   };
   const near = stroke(.67), mid = stroke(4.6), s = mix(near, mid, smoothstep(20, 80, far));
@@ -86,7 +90,12 @@ export function createSea(world: World) {
   c = mix(c, color(0x40669f), smoothstep(150, 900, far));
   const lap = sin(time.mul(1.1).add(q.x.mul(.45)).add(q.y.mul(.31))).mul(.22);
   const broken = noise(q.mul(2.3).add(vec2(time.mul(.22), time.mul(-.13))));
-  const contact = smoothstep(.34, .22, edge.add(broken.mul(.3)));
+  const teeth = noise(q.mul(7.9).add(vec2(time.mul(.26), time.mul(-.33))));
+  const alongside = hullEdge.add(broken.mul(.11)).add(teeth.mul(.042).mul(smoothstep(42, 9, far)));
+  const hullFoam = smoothstep(-.14, -.027, alongside).mul(smoothstep(.22, .075, alongside))
+    .mul(smoothstep(-.34, .19, broken.add(teeth.mul(.26))));
+  const coastFoam = smoothstep(.32, .16, fixedEdge.add(broken.mul(.22))).mul(smoothstep(-.40, .016, teeth));
+  const contact = max(hullFoam, coastFoam);
   const ring = smoothstep(.13, .07, abs(edge.sub(float(.95).add(lap)))).mul(smoothstep(-.05, .1, broken));
   const outer = smoothstep(.09, .04, abs(edge.sub(float(2.0).sub(lap)))).mul(smoothstep(.15, .3, broken));
   c = mix(c, color(0xe9f0ee), max(max(contact, ring), outer.mul(.7)));
